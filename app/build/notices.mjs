@@ -12,7 +12,7 @@ function add(name,dir){
 }
 const root=execFileSync('go',['env','GOROOT'],{encoding:'utf8'}).trim()
 add('Go runtime',root)
-for(const target of ['darwin/arm64','windows/amd64']){
+for(const target of ['darwin/arm64','windows/amd64','linux/amd64','android/arm64']){
   const [GOOS,GOARCH]=target.split('/')
   const list=execFileSync('go',['list','-deps','-tags','production','-f',
     '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{"\\t"}}{{.Dir}}{{end}}{{end}}','.'],

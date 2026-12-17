@@ -7,3 +7,4 @@ node_modules/
 /app/ui/screen.js
 /app/ui/screen.css
 /app/android/out/
+/app/dist/

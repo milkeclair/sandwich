@@ -18,6 +18,7 @@ mkdir -p "$dest/jniLibs/arm64-v8a"
 CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags=-checklinkname=0 -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
 mkdir -p "$dest/assets"
 cp ui/screen.{html,css,js} "$dest/assets/"
+node build/notices.mjs "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cp -R android/java/. "$dest/java/"
 cp -R android/res "$dest/"
 cp android/AndroidManifest.xml "$dest/"
