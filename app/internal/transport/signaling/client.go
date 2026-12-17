@@ -15,7 +15,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/application/session"
 )
 
-// Client は仲介先単位で認証情報をメモリに保持します。
+// Client は仲介先単位で接続と本人確認を扱います。
 type Client struct {
 	mu         sync.Mutex
 	origin     string
@@ -46,7 +46,7 @@ const (
 // New は同時接続を1件に制限します。
 func New(origin string) *Client { return &Client{origin: origin, login: authorize} }
 
-// Close は未完了の認証を中断して認証情報を破棄します。
+// Close は未完了の認証を中断します。保存済みの認証を削除するにはLogoutを使います。
 func (c *Client) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
