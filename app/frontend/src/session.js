@@ -1,11 +1,18 @@
 import { record } from './Diagnostics'
 import { devices } from './devices'
 import { Metrics } from './performance'
-export function startApp() {
+export function startApp(token) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
   const monitor = $('#monitor')
-  const bridge = window.chrome?.webview ?? window.webkit?.messageHandlers?.external
+  const handler = window.chrome?.webview ?? window.webkit?.messageHandlers?.external
+  const bridge = handler && {
+    postMessage(raw) {
+      const message =
+        token && raw.startsWith('sandwich:') ? `sandwich:${token}:${raw.slice(9)}` : raw
+      handler.postMessage(message)
+    },
+  }
   $('#minimise').hidden = !bridge
   $('#minimise').onclick = (e) => {
     if (!e.isTrusted) return

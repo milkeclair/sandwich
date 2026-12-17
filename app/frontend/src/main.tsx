@@ -3,10 +3,12 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { startApp } from './session.js'
 
-export function mount(endpoint: string, html: string) {
+export function mount(endpoint: string, html: string, token = '') {
   if (window.top !== window || location.href !== endpoint) return
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => mount(endpoint, html), { once: true })
+    document.addEventListener('DOMContentLoaded', () => mount(endpoint, html, token), {
+      once: true,
+    })
     return
   }
   if (document.body.textContent.trim() !== 'sandwich') return
@@ -16,5 +18,5 @@ export function mount(endpoint: string, html: string) {
   if (!main) return
   const root = createRoot(main)
   flushSync(() => root.render(<App />))
-  startApp()
+  startApp(token)
 }

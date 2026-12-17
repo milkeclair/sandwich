@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	_ "embed"
 	"encoding/json"
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
@@ -23,12 +24,13 @@ var styles string
 //go:embed ui/screen.js
 var script string
 
-func windowOptions(url string) application.WebviewWindowOptions {
+func windowOptions(url, token string) application.WebviewWindowOptions {
+	nonce, _ := json.Marshal(token)
 	target, _ := json.Marshal(url)
 	markup, _ := json.Marshal(strings.Replace(screen, "<style>", "<style>"+styles, 1))
 	options := application.WebviewWindowOptions{
 		Title: "sandwich", Width: 1050, Height: 780, URL: url,
-		JS: "(()=>{\n" + script + "\nsandwichUI.mount(" + string(target) + "," + string(markup) + ")})()",
+		JS: "(()=>{\n" + script + "\nsandwichUI.mount(" + string(target) + "," + string(markup) + "," + string(nonce) + ")})()",
 	}
 	// Windows版WailsはHTML指定時だけWebView2に初期スクリプトを登録する。
 	if runtime.GOOS == "windows" {
@@ -48,7 +50,19 @@ func trusted(origin *application.OriginInfo, target, os string) bool {
 	return os == "windows" && origin.TopOrigin == target
 }
 
+func allowed(origin *application.OriginInfo, target, os, token, msg string) bool {
+	// WebKitGTK は子フレームの送信にもトップのURLを返すため、URLだけでは判別できない。
+	if os == "linux" {
+		return origin != nil && origin.Origin == target && token != "" && strings.HasPrefix(msg, "sandwich:"+token+":")
+	}
+	return trusted(origin, target, os) && strings.HasPrefix(msg, "sandwich:")
+}
+
 func main() {
+	token := ""
+	if runtime.GOOS == "linux" {
+		token = rand.Text()
+	}
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "/" || u.RawQuery != "" || u.Fragment != "" {
 		log.Fatal("接続先の設定を確認してください")
@@ -61,8 +75,11 @@ func main() {
 		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		OnShutdown: session.Stop,
 		RawMessageHandler: func(w application.Window, msg string, origin *application.OriginInfo) {
-			if !trusted(origin, endpoint, runtime.GOOS) || !strings.HasPrefix(msg, "sandwich:") {
+			if !allowed(origin, endpoint, runtime.GOOS, token, msg) {
 				return
+			}
+			if token != "" {
+				msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+token+":")
 			}
 			if msg == "sandwich:minimise" {
 				w.Minimise()
@@ -77,7 +94,7 @@ func main() {
 			})
 		},
 	})
-	app.Window.NewWithOptions(windowOptions(endpoint))
+	app.Window.NewWithOptions(windowOptions(endpoint, token))
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

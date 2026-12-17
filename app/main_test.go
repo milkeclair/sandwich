@@ -22,3 +22,19 @@ func TestForeignTop(t *testing.T) {
 		t.Fatal("外部ページを許可")
 	}
 }
+
+func TestLinuxChild(t *testing.T) {
+	if allowed(&application.OriginInfo{Origin: target}, target, "linux", "nonce", "sandwich:minimise") {
+		t.Fatal("トップのURLだけで許可")
+	}
+}
+func TestLinuxMain(t *testing.T) {
+	if !allowed(&application.OriginInfo{Origin: target}, target, "linux", "nonce", "sandwich:nonce:minimise") {
+		t.Fatal("アプリの要求を拒否")
+	}
+}
+func TestLinuxForeign(t *testing.T) {
+	if allowed(&application.OriginInfo{Origin: "https://other.example/"}, target, "linux", "nonce", "sandwich:nonce:minimise") {
+		t.Fatal("外部ページを許可")
+	}
+}
