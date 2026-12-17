@@ -67,24 +67,28 @@ func (s *Session) request(ctx context.Context, method string, opts options, args
 	}
 }
 
-func Open(parent context.Context) *Session {
+func Open(parent context.Context) (*Session, string) {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
-		return nil
+		return nil, noBus
 	}
 	s := &Session{bus: bus, obj: bus.Object(service, root), events: make(chan *dbus.Signal, 16)}
 	bus.Signal(s.events)
 	if bus.AddMatchSignalContext(ctx, dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchArg(0, service)) != nil {
 		s.Close()
-		return nil
+		return nil, noBus
 	}
-	if bus.AddMatchSignalContext(ctx, dbus.WithMatchSender(service), dbus.WithMatchPathNamespace(root)) != nil || !s.start(ctx) {
+	if bus.AddMatchSignalContext(ctx, dbus.WithMatchSender(service), dbus.WithMatchPathNamespace(root)) != nil {
 		s.Close()
-		return nil
+		return nil, noBus
 	}
-	return s
+	if reason := s.start(ctx); reason != "" {
+		s.Close()
+		return nil, reason
+	}
+	return s, ""
 }
 
 type node struct {
@@ -93,7 +97,7 @@ type node struct {
 }
 type size struct{ W, H int32 }
 
-func (s *Session) start(ctx context.Context) bool {
+func (s *Session) start(ctx context.Context) string {
 	virtual := hyprland(os.Getenv("XDG_CURRENT_DESKTOP"))
 	serviceName := remote
 	if virtual {
@@ -102,28 +106,34 @@ func (s *Session) start(ctx context.Context) bool {
 	created := s.request(ctx, serviceName+"CreateSession", options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())})
 	name, ok := created["session_handle"].Value().(string)
 	if !ok || !strings.HasPrefix(name, root+"/session/") || !dbus.ObjectPath(name).IsValid() {
-		return false
+		return noSession
 	}
 	s.handle = dbus.ObjectPath(name)
 	if !virtual && s.request(ctx, remote+"SelectDevices", options{"types": dbus.MakeVariant(uint32(3))}, s.handle) == nil {
-		return false
+		return noInput
 	}
 	if s.request(ctx, cast+"SelectSources", options{"types": dbus.MakeVariant(uint32(1)), "multiple": dbus.MakeVariant(true)}, s.handle) == nil {
-		return false
+		return noSources
 	}
 	granted := s.request(ctx, serviceName+"Start", options{}, s.handle, "")
+	if granted == nil {
+		return noGrant
+	}
 	if !virtual && granted["devices"].Value() != uint32(3) {
-		return false
+		return noDevices
 	}
 	if virtual {
 		names, ok := monitorNames(granted["streams"])
 		if !ok {
-			return false
+			return noOutput
 		}
 		s.outputs = names
 	}
 	s.layout = displays(granted["streams"])
-	return len(s.layout) > 0
+	if len(s.layout) == 0 {
+		return noSize
+	}
+	return ""
 }
 
 // ポータルの座標はノードごとに独立している。デスクトップ上の位置を加算すると二重にずれる。

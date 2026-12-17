@@ -102,8 +102,8 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		notify("end", reason)
 	}()
 	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
-	if !desk.open(ctx) {
-		reason = "Waylandの画面共有または遠隔入力を開始できません。画面の選択と入力機能の対応を確認してください。"
+	if failure := desk.open(ctx); failure != "" {
+		reason = failure
 		return
 	}
 	defer desk.close()

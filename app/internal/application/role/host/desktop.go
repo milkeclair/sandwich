@@ -4,4 +4,4 @@ package host
 
 import "context"
 
-func (d *desktop) open(_ context.Context) bool { return true }
+func (d *desktop) open(_ context.Context) string { return "" }

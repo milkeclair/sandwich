@@ -211,9 +211,9 @@ type wayland struct {
 }
 
 // Portal は共有中の画面に対応する入力経路と終了処理を返す。
-func Portal(session *portal.Session, layout capture.Layout) (*Gate, func()) {
+func Portal(session *portal.Session, layout capture.Layout) (*Gate, func(), string) {
 	if len(layout) == 0 {
-		return nil, nil
+		return nil, nil, noOutput
 	}
 	d := &wayland{session: session, keys: make(map[int32]bool), buttons: make(map[int32]bool)}
 	if len(layout) == 1 {
@@ -231,18 +231,18 @@ func Portal(session *portal.Session, layout capture.Layout) (*Gate, func()) {
 			name, ok := session.Output(m.ID)
 			if !ok || !d.safe() {
 				closeDevices()
-				return nil, nil
+				return nil, nil, notActive
 			}
 			device := virtual.Open(name)
 			if device == nil {
 				closeDevices()
-				return nil, nil
+				return nil, nil, noVirtual
 			}
 			d.native[m.ID] = device
 			d.bounds[m.ID] = m.Bounds.Size()
 		}
 	}
-	return &Gate{driver: d}, closeDevices
+	return &Gate{driver: d}, closeDevices, ""
 }
 func (d *wayland) safe() bool {
 	if C.unlocked() == 0 || !d.session.Active() {

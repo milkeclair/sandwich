@@ -9,9 +9,13 @@ import (
 )
 
 func TestMissingPortal(t *testing.T) {
-	if s := Open(t.Context()); s != nil {
+	s, reason := Open(t.Context())
+	if s != nil {
 		s.Close()
 		t.Fatal("許可なしで共有を開始")
+	}
+	if reason != noSession {
+		t.Fatal(reason)
 	}
 }
 
