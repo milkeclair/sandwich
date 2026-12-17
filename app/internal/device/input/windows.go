@@ -8,13 +8,15 @@ import (
 )
 
 var (
-	user         = windows.NewLazySystemDLL("user32.dll")
-	send         = user.NewProc("SendInput")
-	cursor       = user.NewProc("SetPhysicalCursorPos")
-	state        = user.NewProc("GetAsyncKeyState")
-	desktop      = user.NewProc("OpenInputDesktop")
-	closeDesktop = user.NewProc("CloseDesktop")
-	desktopInfo  = user.NewProc("GetUserObjectInformationW")
+	user              = windows.NewLazySystemDLL("user32.dll")
+	send              = user.NewProc("SendInput")
+	foregroundWindow  = user.NewProc("GetForegroundWindow")
+	monitorFromWindow = user.NewProc("MonitorFromWindow")
+	cursor            = user.NewProc("SetPhysicalCursorPos")
+	state             = user.NewProc("GetAsyncKeyState")
+	desktop           = user.NewProc("OpenInputDesktop")
+	closeDesktop      = user.NewProc("CloseDesktop")
+	desktopInfo       = user.NewProc("GetUserObjectInformationW")
 )
 
 type keyboard struct {
@@ -139,4 +141,13 @@ func (k *keyboard) release() {
 	}
 	clear(k.keys)
 	clear(k.buttons)
+}
+
+func (*keyboard) foreground() uint32 {
+	window, _, _ := foregroundWindow.Call()
+	if window == 0 {
+		return 0
+	}
+	monitor, _, _ := monitorFromWindow.Call(window, 0)
+	return uint32(monitor)
 }

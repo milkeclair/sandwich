@@ -36,7 +36,9 @@ func (s selection) event(c command) (input.Event, bool) {
 			return input.Event{}, false
 		}
 		e.X, e.Y = p.X, p.Y
-	case "key", "wheel", "reset":
+	case "key":
+		e.Monitor = s.Layout[s.Index].ID
+	case "wheel", "reset":
 	default:
 		return input.Event{}, false
 	}

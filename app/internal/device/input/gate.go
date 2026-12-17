@@ -7,15 +7,17 @@ import (
 )
 
 type Event struct {
-	Kind string
-	ID   string
-	Seq  int
-	X, Y int
-	Code string
-	Down bool
+	Kind    string
+	Monitor uint32
+	ID      string
+	Seq     int
+	X, Y    int
+	Code    string
+	Down    bool
 }
 type device interface {
 	safe() bool
+	foreground() uint32
 	apply(Event) bool
 	release()
 }
@@ -94,7 +96,14 @@ func (g *Gate) process(e Event) bool {
 	case "reset":
 		g.driver.release()
 		return true
-	case "move", "button", "wheel", "key":
+	case "key":
+		// 映像を切り替えてもWindowsの入力先は前の画面に残ることがある。
+		if e.Down && (e.Monitor == 0 || g.driver.foreground() != e.Monitor) {
+			g.driver.release()
+			return true
+		}
+		return g.driver.apply(e)
+	case "move", "button", "wheel":
 		return g.driver.apply(e)
 	}
 	return false

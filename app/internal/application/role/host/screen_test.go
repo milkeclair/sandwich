@@ -37,3 +37,12 @@ func TestRemoteApproval(t *testing.T) {
 		t.Fatal("遠隔からの許可要求")
 	}
 }
+
+func TestSelectedMonitor(t *testing.T) {
+	s := displays()
+	s.change(command{Screen: 1})
+	e, ok := s.event(command{Kind: "key", Generation: 1, Screen: 0, Down: true})
+	if !ok || e.Monitor != 2 {
+		t.Fatal("ホスト側の選択画面と異なる")
+	}
+}
