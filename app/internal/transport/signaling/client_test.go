@@ -65,7 +65,7 @@ func TestAccess(t *testing.T) {
 			return
 		}
 		defer func() { _ = ws.CloseNow() }()
-		_ = ws.Write(req.Context(), websocket.MessageText, []byte(`{"type":"ready"}`))
+		_ = ws.Write(req.Context(), websocket.MessageText, []byte(`{"type":"challenge"}`))
 	})
 	for {
 		reply := next(t, events)
@@ -73,7 +73,7 @@ func TestAccess(t *testing.T) {
 			t.Fatal("受信前に切断")
 		}
 		if reply.Kind == "message" {
-			if reply.Data != `{"type":"ready"}` {
+			if reply.Data != `{"type":"challenge"}` {
 				t.Fatal(reply)
 			}
 			return

@@ -1,0 +1,105 @@
+// Package session は接続交渉の順序と受信待機の再開条件を管理します。
+package session
+
+import (
+	"encoding/json"
+	"sync"
+	"time"
+)
+
+type phase uint8
+
+const (
+	initial phase = iota
+	challenged
+	proved
+	waiting
+	pending
+	offered
+	answered
+	rejected
+)
+
+// Exchange は一つの接続要求だけに使用します。送受信を直列化します。
+type Exchange struct {
+	mu    sync.Mutex
+	host  bool
+	phase phase
+	delay time.Duration
+}
+
+// New は接続を開始する側と受ける側を区別します。
+func New(host bool) *Exchange { return &Exchange{host: host} }
+
+// Receive はこの段階で受け取れるメッセージだけを通します。
+func (x *Exchange) Receive(data []byte) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	switch kind(data) {
+	case "challenge":
+		return x.advance(initial, challenged)
+	case "ready":
+		if !x.host || !x.advance(proved, waiting) {
+			return false
+		}
+		x.delay = 0
+		return true
+	case "request":
+		return x.host && x.advance(waiting, pending)
+	case "owner":
+		return !x.host && x.advance(proved, pending)
+	case "offer":
+		return !x.host && x.advance(pending, offered)
+	case "answer":
+		return x.host && x.advance(offered, answered)
+	}
+	return false
+}
+
+// Send は応答の二重送信と役割が異なる操作を拒否します。
+func (x *Exchange) Send(data string) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	switch kind([]byte(data)) {
+	case "proof":
+		return x.advance(challenged, proved)
+	case "reject":
+		return x.host && x.advance(pending, rejected)
+	case "offer":
+		return x.host && x.advance(pending, offered)
+	case "answer":
+		return !x.host && x.advance(offered, answered)
+	}
+	return false
+}
+
+func kind(data []byte) string {
+	var msg struct{ Type string }
+	if json.Unmarshal(data, &msg) != nil {
+		return ""
+	}
+	return msg.Type
+}
+
+func (x *Exchange) advance(from, to phase) bool {
+	if x.phase != from {
+		return false
+	}
+	x.phase = to
+	return true
+}
+
+const maxDelay = 30 * time.Second
+
+// Retry は受付開始後の通信断だけを再試行します。
+func (x *Exchange) Retry() time.Duration {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	// 承認要求が届いた後に以前の待機状態を復元すると、別の相手の要求と混同する。
+	if x.phase != waiting && (x.delay == 0 || x.phase > proved) {
+		return 0
+	}
+	x.delay = min(maxDelay, max(time.Second, x.delay+x.delay))
+	x.phase = initial
+	return x.delay
+}

@@ -1,0 +1,66 @@
+package signaling
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+func interrupt(w http.ResponseWriter, req *http.Request) {
+	socket, err := websocket.Accept(w, req, nil)
+	if err != nil {
+		return
+	}
+	defer func() { _ = socket.CloseNow() }()
+	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
+	defer cancel()
+	if socket.Write(ctx, websocket.MessageText, []byte(`{"type":"challenge"}`)) != nil {
+		return
+	}
+	if _, _, err = socket.Read(ctx); err != nil {
+		return
+	}
+	_ = socket.Write(ctx, websocket.MessageText, []byte(`{"type":"ready"}`))
+}
+
+func TestResume(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(interrupt))
+	t.Cleanup(srv.Close)
+	client := New(srv.URL + "/")
+	t.Cleanup(client.Close)
+	client.transport = srv.Client().Transport
+	client.credential = "local"
+	events := make(chan event, 16)
+	link := &connection{id: "12345678-1234-1234-1234-123456789012", out: make(chan string, queueSize)}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	link.cancel = cancel
+	go client.run(ctx, link, "/v2/host/123456789", client.credential, nil, func(raw string) {
+		var msg event
+		if json.Unmarshal([]byte(raw), &msg) != nil {
+			msg.Kind = "invalid"
+		}
+		events <- msg
+	})
+	wait := func(kind, data string) {
+		t.Helper()
+		msg := next(t, events)
+		if msg.Kind != kind || msg.Data != data {
+			t.Fatalf("受信 %v 期待 %s %s", msg, kind, data)
+		}
+	}
+	wait("open", "")
+	wait("message", `{"type":"challenge"}`)
+	link.out <- `{"type":"proof"}`
+	wait("message", `{"type":"ready"}`)
+	wait("retry", "1")
+	wait("open", "")
+	wait("message", `{"type":"challenge"}`)
+	link.out <- `{"type":"proof"}`
+	wait("message", `{"type":"ready"}`)
+}

@@ -6,11 +6,13 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/milkeclair/sandwich/app/internal/application/session"
 )
 
 // Client は仲介先単位で認証情報をメモリに保持します。
@@ -114,38 +116,65 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 			return
 		}
 	}
-	socket, reason := c.dial(ctx, link, path, key)
-	if socket == nil {
-		return
-	}
-	defer func() { _ = socket.CloseNow() }()
-	socket.SetReadLimit(messageLimit)
-	notify("open", "")
-	go write(ctx, link, socket)
+	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
 	for ctx.Err() == nil {
-		kind, data, err := socket.Read(ctx)
-		if err != nil {
-			var end websocket.CloseError
-			if errors.As(err, &end) {
-				reason = end.Reason
-			}
+		reason = c.exchange(ctx, link, path, key, flow, notify)
+		if reason != "failed" || ctx.Err() != nil {
 			return
 		}
-		if kind != websocket.MessageText || !json.Valid(data) {
+		delay := flow.Retry()
+		if delay == 0 {
 			return
 		}
-		notify("message", string(data))
+		notify("retry", strconv.Itoa(int(delay/time.Second)))
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+		}
 	}
 }
 
-func write(ctx context.Context, link *connection, socket *websocket.Conn) {
+func (c *Client) exchange(ctx context.Context, link *connection, path, key string, flow *session.Exchange, notify func(string, string)) string {
+	socket, reason := c.dial(ctx, link, path, key)
+	if socket == nil {
+		return reason
+	}
+	defer func() { _ = socket.CloseNow() }()
+	socket.SetReadLimit(messageLimit)
+	attempt, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		write(attempt, link, socket, flow, cancel)
+	}()
+	defer func() { cancel(); <-done }()
+	notify("open", "")
+	for attempt.Err() == nil {
+		kind, data, err := socket.Read(attempt)
+		if err != nil {
+			var end websocket.CloseError
+			if errors.As(err, &end) && end.Reason != "" {
+				return end.Reason
+			}
+			return "failed"
+		}
+		if kind != websocket.MessageText || !flow.Receive(data) {
+			return "invalid"
+		}
+		notify("message", string(data))
+	}
+	return "failed"
+}
+
+func write(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, cancel context.CancelFunc) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case data := <-link.out:
-			if socket.Write(ctx, websocket.MessageText, []byte(data)) != nil {
-				link.cancel()
+			if !flow.Send(data) || socket.Write(ctx, websocket.MessageText, []byte(data)) != nil {
+				cancel()
 				return
 			}
 		}

@@ -19,6 +19,7 @@ export function connect(bridge: Bridge, path: string, login: () => void) {
   const post = (Action: string, Data = '') =>
     bridge.postMessage('sandwich:signal:' + JSON.stringify({ ID, Action, Path: path, Data }))
   const socket = {
+    onretry: undefined as ((seconds: number) => void) | undefined,
     onopen: undefined as (() => void) | undefined,
     onmessage: undefined as ((message: { data: string }) => void) | undefined,
     onclose: undefined as ((event: { reason: string }) => void) | undefined,
@@ -33,6 +34,9 @@ export function connect(bridge: Bridge, path: string, login: () => void) {
     switch (event.Kind) {
       case 'login':
         login()
+        break
+      case 'retry':
+        socket.onretry?.(Number(event.Data))
         break
       case 'open':
         socket.onopen?.()
