@@ -21,6 +21,11 @@ public final class Gestures extends AccessibilityService {
         if (service == null) return false;
         try {
             JSONObject action = new JSONObject(message);
+            JSONObject key = action.optJSONObject("Key");
+            if (key != null) {
+                if (android.os.Build.VERSION.SDK_INT >= 33) Keyboard.send(service,key);
+                return true;
+            }
             int x = action.getInt("X"), y = action.getInt("Y");
             int toX = action.getInt("ToX"), toY = action.getInt("ToY");
             if (Math.min(x,toX) < 0 || Math.max(x,toX) >= width ||

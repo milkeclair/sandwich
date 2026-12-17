@@ -8,54 +8,67 @@ import (
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/input/mobile"
 )
 
 type touch struct {
+	keys  mobile.Keyboard
 	start Event
 	held  bool
 }
-type gesture struct{ X, Y, ToX, ToY int }
+type gesture struct {
+	X, Y, ToX, ToY int
+	Key            *mobile.Stroke
+}
 
-var mobile struct {
+var queue struct {
 	sync.Mutex
 	pending []gesture
 	last    time.Time
 }
 
 func Poll() string {
-	mobile.Lock()
-	defer mobile.Unlock()
-	mobile.last = time.Now()
-	if len(mobile.pending) == 0 {
+	queue.Lock()
+	defer queue.Unlock()
+	queue.last = time.Now()
+	if len(queue.pending) == 0 {
 		return ""
 	}
-	raw, _ := json.Marshal(mobile.pending[0])
-	mobile.pending = mobile.pending[1:]
+	raw, _ := json.Marshal(queue.pending[0])
+	queue.pending = queue.pending[1:]
 	return string(raw)
 }
 
 func Halt() {
-	mobile.Lock()
-	defer mobile.Unlock()
-	mobile.pending = nil
-	mobile.last = time.Time{}
+	queue.Lock()
+	defer queue.Unlock()
+	queue.pending = nil
+	queue.last = time.Time{}
 }
 func newDevice() device           { return &touch{} }
 func (*touch) foreground() uint32 { return 1 }
 func (*touch) safe() bool {
-	mobile.Lock()
-	defer mobile.Unlock()
-	return len(platform.Screens()) == 1 && time.Since(mobile.last) < time.Second
+	queue.Lock()
+	defer queue.Unlock()
+	return len(platform.Screens()) == 1 && time.Since(queue.last) < time.Second
 }
 
 func (t *touch) release() {
 	t.held = false
-	mobile.Lock()
-	defer mobile.Unlock()
-	mobile.pending = nil
+	t.keys = mobile.Keyboard{}
+	queue.Lock()
+	defer queue.Unlock()
+	queue.pending = nil
 }
 
 func (t *touch) apply(e Event) bool {
+	if e.Kind == "key" {
+		key := t.keys.Press(e.Code, e.Down)
+		if key == nil {
+			return true
+		}
+		return enqueue(gesture{Key: key})
+	}
 	if e.Kind != "button" || e.Code != "left" {
 		return true
 	}
@@ -68,11 +81,15 @@ func (t *touch) apply(e Event) bool {
 		return true
 	}
 	t.held = false
-	mobile.Lock()
-	defer mobile.Unlock()
-	if len(mobile.pending) >= 8 {
+	return enqueue(gesture{X: t.start.X, Y: t.start.Y, ToX: e.X, ToY: e.Y})
+}
+
+func enqueue(item gesture) bool {
+	queue.Lock()
+	defer queue.Unlock()
+	if len(queue.pending) >= 32 {
 		return false
 	}
-	mobile.pending = append(mobile.pending, gesture{t.start.X, t.start.Y, e.X, e.Y})
+	queue.pending = append(queue.pending, item)
 	return true
 }
