@@ -1,1 +1,1 @@
-SELECT id, public_key FROM devices ORDER BY id;
+SELECT id, public_key, automatic FROM devices ORDER BY id;
