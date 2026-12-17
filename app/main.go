@@ -16,15 +16,18 @@ var endpoint string
 //go:embed ui/screen.html
 var screen string
 
+//go:embed ui/screen.css
+var styles string
+
 //go:embed ui/screen.js
 var script string
 
 func windowOptions(url string) application.WebviewWindowOptions {
 	target, _ := json.Marshal(url)
-	markup, _ := json.Marshal(screen)
+	markup, _ := json.Marshal(strings.Replace(screen, "<style>", "<style>"+styles, 1))
 	options := application.WebviewWindowOptions{
 		Title: "sandwich", Width: 1050, Height: 780, URL: url,
-		JS: "(()=>{\n" + script + "\nmount(" + string(target) + "," + string(markup) + ")})()",
+		JS: "(()=>{\n" + script + "\nsandwichUI.mount(" + string(target) + "," + string(markup) + ")})()",
 	}
 	// Windows版WailsはHTML指定時だけWebView2に初期スクリプトを登録する。
 	if runtime.GOOS == "windows" {

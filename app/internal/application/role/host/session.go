@@ -220,14 +220,16 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 			if frame == nil {
 				return "画面を取得できません。"
 			}
+			start := time.Now()
 			data := encode(frame)
+			elapsed := time.Since(start)
 			if len(data) == 0 || ctx.Err() != nil {
 				return end
 			}
 			if bytes.Equal(data, last) && time.Since(sent) < time.Second {
 				continue
 			}
-			if !sendFrame(ctx, ch, view, data) {
+			if !sendFrame(ctx, ch, view, data, elapsed) {
 				return end
 			}
 			last, sent = data, time.Now()
@@ -243,8 +245,8 @@ func encode(frame image.Image) []byte {
 	return buf.Bytes()
 }
 
-func sendFrame(ctx context.Context, ch *webrtc.DataChannel, s selection, data []byte) bool {
-	header, _ := json.Marshal(map[string]int{"generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(data)})
+func sendFrame(ctx context.Context, ch *webrtc.DataChannel, s selection, data []byte, elapsed time.Duration) bool {
+	header, _ := json.Marshal(map[string]int{"generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(data), "encode": int(elapsed.Microseconds())})
 	if ch.SendText(string(header)) != nil {
 		return false
 	}
