@@ -41,7 +41,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -tags production -ldflags "-H w
 
 ## Linux（X11・Wayland 試験実装）
 
-GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の RemoteDesktop と ScreenCast、GStreamer、PipeWire が必要です。許可画面で選択した1画面だけを送信します。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
+GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の RemoteDesktop と ScreenCast、GStreamer、PipeWire が必要です。許可画面で選択したモニター間を操作側から切り替えられます。複数画面を許可できるかはポータルに依存します。切り替え後は選択した画面の入力欄をクリックしてください。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
 
 仮想画面の検証は隔離した Xvfb とテスト専用キーリングで行います。普段使うキーリングにテスト鍵を作らないよう、通常の go test から分離しています。
 
@@ -58,7 +58,7 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 非公開 Actions の Android ジョブで試験用 APK を生成します。汎用版は初回に HTTPS の仲介先を入力します。専用版はビルドで指定された URL を使用します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
 
-遠隔からのタップとスワイプは端末全体に影響します。信頼できる相手だけを許可し、使用後は共有を停止してください。通知の「共有停止」、ロック、画面回転、ユーザー補助の無効化で共有を終了する設計です。キーボード入力と複数画面の送信は未対応です。実機での動作は未確認です。
+遠隔からのタップとスワイプは端末全体に影響します。信頼できる相手だけを許可し、使用後は共有を停止してください。通知の「共有停止」、ロック、画面回転、ユーザー補助の無効化で共有を終了する設計です。Android 13 以降では、フォーカス中の入力欄に英数字、矢印、編集キー、Shift・Ctrl を送信できます。キーを受け付けないアプリや、入力欄のない画面、Android 12 以前は対象外です。Android の共有は端末の主画面のみです。実機での動作は未確認です。
 
 ## push 前の検査
 
