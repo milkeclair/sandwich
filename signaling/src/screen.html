@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sandwich | 画面共有</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#18352d;font:16px/1.6 system-ui,sans-serif}
+main{width:min(94%,800px);margin:6vh auto}header,section,article{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font:bold 26px Arial;letter-spacing:-1px}small{color:#49605a}
+article{background:white;padding:22px;border:1px solid #dbe1dd;border-radius:16px;margin:18px 0}
+h2,p{margin:0}h2{font-size:19px}div{flex:1;min-width:190px}button,input{padding:12px 16px;font:inherit;border-radius:9px;border:1px solid #cdd6d0}
+button{background:#14644b;color:white;font-weight:600;cursor:pointer}input{width:100%;margin-top:8px;letter-spacing:2px}
+.stop{color:#932f23;background:#fff2ed}strong{font:600 32px monospace;letter-spacing:2px}
+video{width:100%;max-height:70vh;background:#16221e;border-radius:12px;margin-top:20px}
+[hidden]{display:none!important}#status{font-weight:600;margin:14px 0}#end{margin-left:auto}
+</style>
+<main>
+<header><h1>🥪 sandwich</h1><small>画面共有 · 閲覧専用</small></header>
+<small id="email"></small>
+<section><p role="status" id="status">共有する側から始めてください。</p><button hidden class="stop" id="end">切断</button></section>
+<div id="home">
+<article><div><h2>この画面を共有する</h2><small>相手の要求を確認してから画面を選びます。</small></div><button id="host">受信を開始</button></article>
+<article><div><label for="code"><b>相手の画面を見る</b></label><input id="code" autocomplete="off" inputmode="numeric" maxlength="11" placeholder="9桁の端末 ID"></div><button id="join">接続を要求</button></article>
+<small>端末 ID は受信ごとに変わります。停止後に再接続するには新しい ID を使ってください。</small>
+</div>
+<article hidden id="waiting"><div><p>この端末の ID</p><strong id="number"></strong></div><button id="copy">コピー</button></article>
+<article hidden id="prompt"><div><h2>画面の閲覧要求</h2><p id="who"></p><small>心当たりがある場合だけ共有してください。60秒以内に接続してください。</small></div>
+<button id="reject" class="stop">拒否</button><button id="share">画面を選んで許可</button></article>
+<video muted autoplay playsinline hidden></video>
+<section id="tools" hidden><button id="full">全画面</button><small id="size"></small></section>
+</main>
+<script>
+const $ = s => document.querySelector(s)
+const video = $('video')
+const email = decodeURIComponent('ACCOUNT_EMAIL')
+$('#email').textContent = email
+$('#who').textContent = email + ' で認証された別の画面からの要求です。'
+let current
+function statusText(text) { $('#status').textContent = text }
+function finish(text) {
+  const session = current
+  current = null
+  if (session) {
+    clearTimeout(session.timer)
+    session.stream?.getTracks().forEach(track => track.stop())
+    session.peer?.close()
+    session.ws.close()
+  }
+  video.srcObject = null
+  video.hidden = $('#end').hidden = $('#waiting').hidden = $('#prompt').hidden = $('#tools').hidden = true
+  $('#home').hidden = false
+  $('#copy').textContent = 'コピー'
+  $('#number').textContent = ''
+  $('#size').textContent = ''
+  statusText(text)
+}
+function start(role, id) {
+  if (current) return
+  const ws = new WebSocket(location.origin.replace(/^http/,'ws') + '/' + role + '/' + id)
+  const session = {ws, role}
+  current = session
+  $('#home').hidden = true
+  $('#end').hidden = false
+  statusText('接続中…')
+  ws.onopen = () => {
+    if (current === session && role === 'viewer') statusText('承認を待っています…')
+  }
+  ws.onclose = e => {
+    if (current !== session) return
+    const reasons = {timeout:'承認の期限が切れました。', rejected:'接続が拒否されました。',ended:'相手が切断しました。'}
+    finish(reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。')
+  }
+  ws.onmessage = async e => {
+    if (current !== session) return
+    try {
+      const msg = JSON.parse(e.data)
+      switch (msg.type) {
+        case 'ready':
+          $('#waiting').hidden = false
+          $('#number').textContent = id.match(/.../g).join(' ')
+          statusText('受付中 · まだ画面は送信していません')
+          break
+        case 'request':
+          $('#waiting').hidden = true
+          $('#prompt').hidden = false
+          statusText('閲覧を許可しますか？')
+          break
+        case 'offer':
+          prepare(session)
+          await session.peer.setRemoteDescription(msg)
+          await send(session)
+          break
+        case 'answer':
+          await session.peer.setRemoteDescription(msg)
+          break
+      }
+    } catch { if (current === session) finish('接続処理に失敗しました。') }
+  }
+}
+function prepare(session) {
+  statusText('端末間の通信を確立しています…')
+  const peer = new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
+  session.peer = peer
+  session.timer = setTimeout(() => {
+    if (current === session) finish('直接接続できません。両端末のネットワークを確認してください。')
+  }, 25000)
+  peer.ontrack = e => {
+    if (session === current && session.role === 'viewer') video.srcObject = new MediaStream([e.track])
+  }
+  peer.onconnectionstatechange = () => {
+    if (session !== current) return
+    if (peer.connectionState === 'connected') {
+      clearTimeout(session.timer)
+      video.hidden = $('#tools').hidden = false
+      statusText(session.role === 'host' ? '共有中 · 閲覧のみ' : '接続中 · 閲覧のみ')
+    }
+    if (['failed','disconnected','closed'].includes(peer.connectionState)) finish('通信が途切れたため終了しました。')
+  }
+}
+async function send(session) {
+  const peer = session.peer
+  await peer.setLocalDescription()
+  if (peer.iceGatheringState !== 'complete') await new Promise(resolve => {
+    const timer = setTimeout(resolve,5000)
+    peer.onicegatheringstatechange = () => {
+      if (peer.iceGatheringState === 'complete') {clearTimeout(timer); resolve()}
+    }
+  })
+  if (session === current) session.ws.send(JSON.stringify(peer.localDescription))
+}
+$('#host').onclick = () => {
+  if (!navigator.mediaDevices?.getDisplayMedia) return statusText('このブラウザでの画面共有は利用できません。')
+  const random = crypto.getRandomValues(new Uint32Array(1))[0]
+  start('host',String(100000000 + random % 900000000))
+}
+$('#join').onclick = () => {
+  const id = $('#code').value.replace(/\s/g,'')
+  if (!/^\d{9}$/.test(id)) return statusText('9桁の端末 ID を入力してください。')
+  start('viewer', id)
+}
+$('#copy').onclick = async () => {
+  try {await navigator.clipboard.writeText($('#number').textContent); $('#copy').textContent = 'コピー済み'}
+  catch {statusText('表示された番号を手動でコピーしてください。')}
+}
+$('#share').onclick = async () => {
+  const session = current
+  $('#prompt').hidden = true
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})
+    if (session !== current) {stream.getTracks().forEach(t => t.stop());return}
+    session.stream = stream
+    const track = stream.getVideoTracks()[0]
+    track.onended = () => {if (current === session) finish('画面共有を停止しました。')}
+    video.srcObject = stream
+    prepare(session)
+    session.peer.addTrack(track,stream)
+    await send(session)
+  } catch { if (session === current) finish('共有を開始できませんでした。画面の選択とOSの権限を確認してください。') }
+}
+$('#reject').onclick = () => current.ws.send('{"type":"reject"}')
+$('#end').onclick = () => finish('切断しました。')
+$('#full').onclick = () => video.requestFullscreen().catch(() => statusText('全画面表示に対応していません。'))
+video.onresize = () => {if(video.srcObject) $('#size').textContent = video.videoWidth + ' × ' + video.videoHeight}
+window.addEventListener('pagehide', () => finish('接続を終了しました。'))
+</script></html>
