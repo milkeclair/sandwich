@@ -10,6 +10,16 @@ final class WailsBridge {
     private static native void nativeShutdown();
     private static native boolean configure(String url, String dir, byte[] seed);
 
+    private static native void nativeMainThreadCallback(int callbackID);
+    public void runOnMainThread(int id) { view.post(() -> nativeMainThreadCallback(id)); }
+    public boolean isMainThread() { return android.os.Looper.myLooper() == android.os.Looper.getMainLooper(); }
+    public boolean isDarkMode() {
+        return (view.getResources().getConfiguration().uiMode & 48) == 32;
+    }
+    public String getScreenInfoJson() {
+        android.util.DisplayMetrics m = view.getResources().getDisplayMetrics();
+        return "{\"widthPx\":" + m.widthPixels + ",\"heightPx\":" + m.heightPixels + ",\"density\":" + m.density + "}";
+    }
     private final WebView view;
     private final String endpoint;
 

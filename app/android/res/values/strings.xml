@@ -1,0 +1,3 @@
+<resources>
+    <string name="gestures">sandwichで画面共有を許可している間、接続した相手のタップとスワイプを反映します。画面共有は通知から停止できます。</string>
+</resources>

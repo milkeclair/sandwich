@@ -328,6 +328,12 @@ export function startApp(token) {
     }
     video.focus()
   }
+  document.addEventListener('visibilitychange', () => {
+    if (window.sandwichAndroid && document.hidden && current?.role === 'viewer') {
+      transmit('reset')
+      finish('バックグラウンドに移動したため切断しました。')
+    }
+  })
   window.addEventListener('pagehide', () => finish('接続を終了しました。'))
   function native(session, kind, props = {}) {
     bridge.postMessage('sandwich:' + JSON.stringify({ ...props, kind, id: session.token }))
@@ -344,7 +350,9 @@ export function startApp(token) {
           if (session === current) finish('端末を登録できません。')
         })
         showPartner(session)
-        statusText('遠隔操作中 · F12 で切断')
+        statusText(
+          window.sandwichAndroid ? '遠隔操作中 · 通知から共有停止' : '遠隔操作中 · F12 で切断',
+        )
         $('#identity').textContent = ''
         break
       case 'end':

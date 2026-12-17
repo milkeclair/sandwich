@@ -2,7 +2,9 @@ package com.wails.app;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
-import android.net.Uri;
+import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
+import org.json.JSONException;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -23,6 +25,64 @@ public final class MainActivity extends Activity {
     private WailsBridge bridge;
     private WebView view;
     private String endpoint;
+    private String pending;
+    private String session;
+    private boolean asking;
+
+    private void end(String reason) {
+        String id = session;
+        pending = session = null;
+        Share.onEnd = Share.onReady = null;
+        Share.stop();
+        if (id == null) return;
+        bridge.receive("sandwich:{\"kind\":\"stop\",\"id\":" + JSONObject.quote(id) + "}");
+        bridge.executeJavaScript("window.sandwichReply?.({kind:'end',id:"
+            + JSONObject.quote(id) + ",value:" + JSONObject.quote(reason) + "})");
+    }
+
+    private void receive(String body) {
+        if (body == null || body.length() > 55000) return;
+        if ("sandwich:minimise".equals(body)) { moveTaskToBack(true); return; }
+        if (!body.startsWith("sandwich:{")) { bridge.receive(body); return; }
+        try {
+            JSONObject req = new JSONObject(body.substring(9));
+            String id = req.getString("id");
+            String kind = req.getString("kind");
+            if ("allow".equals(kind)) {
+                if (session != null || asking || id.length()!=36) return;
+                session = id;
+                if (!Gestures.enabled()) {
+                    end("Androidのユーザー補助でsandwichを有効にしてください。");
+                    return;
+                }
+                pending = body;
+                asking = true;
+                MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
+                Intent consent = android.os.Build.VERSION.SDK_INT >= 34
+                    ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+                    : manager.createScreenCaptureIntent();
+                startActivityForResult(consent, 51);
+            } else if (id.equals(session)) {
+                if ("stop".equals(kind)) end("共有を終了しました。");
+                else if ("answer".equals(kind) && pending == null) bridge.receive(body);
+            }
+        } catch (JSONException e) { end("接続要求が不正です。"); }
+    }
+
+    @Override protected void onActivityResult(int request,int code,Intent data) {
+        super.onActivityResult(request,code,data);
+        if (request!=51) return;
+        asking = false;
+        if (pending == null) return;
+        if (code!=RESULT_OK || data==null) { end("画面共有をキャンセルしました。"); return; }
+        Share.onReady = () -> {
+            if (pending==null) return;
+            bridge.receive(pending);
+            pending = null;
+        };
+        Share.onEnd = () -> end("画面共有を終了しました。");
+        startForegroundService(new Intent(this,Share.class).setAction("share").putExtra("permission",data));
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -83,10 +143,12 @@ public final class MainActivity extends Activity {
                 (web, message, source, main, reply) -> {
                     if (!main || !origin.equals(source.toString()) || !url.equals(web.getUrl())) return;
                     String body = message.getData();
-                    if ("sandwich:minimise".equals(body)) moveTaskToBack(true);
-                    else bridge.receive(body);
+                    receive(body);
                 });
             view.setWebViewClient(new WebViewClient() {
+                @Override public void onPageStarted(WebView web,String target,android.graphics.Bitmap icon) {
+                    if (session != null) end("画面を移動したため終了しました。");
+                }
                 @Override public void onPageFinished(WebView web, String target) {
                     if (!url.equals(target) || !target.equals(web.getUrl())) return;
                     bridge.ready();
@@ -103,7 +165,10 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
-        if (bridge != null) bridge.close();
+        if (bridge != null) {
+            end("終了しました。");
+            bridge.close();
+        }
         if (view != null) view.destroy();
         super.onDestroy();
     }

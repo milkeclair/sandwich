@@ -19,6 +19,7 @@ CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production 
 mkdir -p "$dest/assets"
 cp ui/screen.{html,css,js} "$dest/assets/"
 cp -R android/java/. "$dest/java/"
+cp -R android/res "$dest/"
 cp android/AndroidManifest.xml "$dest/"
 sed -i 's/minSdk = 21/minSdk = 29/;s/applicationId = "com.wails.app"/applicationId = "com.milkeclair.sandwich"/' "$root/app/build.gradle"
 cd "$root"
