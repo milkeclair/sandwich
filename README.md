@@ -59,3 +59,9 @@ go test -p 1 -tags integration ./internal/security/keystore
 非公開 Actions の Android ジョブで試験用 APK を生成します。初回に HTTPS の仲介先を入力します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
 
 遠隔からのタップとスワイプは端末全体に影響します。信頼できる相手だけを許可し、使用後は共有を停止してください。通知の「共有停止」、ロック、画面回転、ユーザー補助の無効化で共有を終了する設計です。キーボード入力と複数画面の送信は未対応です。実機での動作は未確認です。
+
+## push 前の検査
+
+初回はリポジトリのルートで `git config --local core.hooksPath .githooks` を実行します。Go 1.27.5、CGO 用コンパイラと OS の開発ライブラリ、golangci-lint 2.16.0、Node.js 22.19 以降、npm、actionlint、Bash が必要です。新規クローンにはフックの有効化設定は引き継がれません。
+
+送信する各コミットの先端を一時領域に展開し、Actions とシェル、Biome、TypeScript、Go の整形と静的解析、テスト、ローカル Worker を順番に検査します。SQL は整形しません。作業中のファイルは変更しません。依存関係の初回取得には通信が必要です。失敗時は送信を中止します。手動で実行する場合は `bash .githooks/pre-push <<< "HEAD $(git rev-parse HEAD) HEAD 0"` を使います。
