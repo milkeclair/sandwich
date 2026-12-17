@@ -21,7 +21,7 @@ export function startApp(token) {
     transmit('reset')
     bridge.postMessage('sandwich:minimise')
   }
-  // 外部URLではWailsのフロントエンドランタイムが読み込まれず、通知しないとGoからの応答が保留される。
+  // 同梱HTMLではランタイムの準備完了を通知しないとGoからの応答が保留される。
   bridge?.postMessage('wails:runtime:ready')
   $('#receive').hidden = !bridge
   const request = devices(bridge)
@@ -155,15 +155,17 @@ export function startApp(token) {
   }
   function start(role, id) {
     if (current) return
-    const ws = signal(bridge, '/v2/' + role + '/' + id, () =>
-      statusText('標準ブラウザで本人確認を完了してください。'),
-    )
+    const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
+      session.login = true
+      statusText('標準ブラウザで本人確認を完了してください。')
+    })
     const session = { ws, role }
     current = session
     $('#home').hidden = true
     $('#end').hidden = false
     statusText('接続中…')
     ws.onopen = () => {
+      if (!document.hidden) session.login = false
       if (current === session && role === 'viewer') statusText('承認を待っています…')
     }
     ws.onclose = (e) => {
@@ -182,6 +184,11 @@ export function startApp(token) {
         const msg = JSON.parse(e.data)
         switch (msg.type) {
           case 'challenge': {
+            if (window.sandwichAndroid && session.login && document.hidden) {
+              session.challenge = e
+              return
+            }
+            session.login = false
             const signed = await request('sign', undefined, role + '/' + id + '/' + msg.nonce)
             if (current === session)
               ws.send(
@@ -408,7 +415,16 @@ export function startApp(token) {
     video.focus()
   }
   document.addEventListener('visibilitychange', () => {
-    if (window.sandwichAndroid && document.hidden && current?.role === 'viewer') {
+    if (!window.sandwichAndroid || !current) return
+    if (current.login) {
+      if (!document.hidden && current.challenge) {
+        const challenge = current.challenge
+        delete current.challenge
+        current.ws.onmessage(challenge)
+      }
+      return
+    }
+    if (document.hidden && current.role === 'viewer') {
       transmit('reset')
       finish('バックグラウンドに移動したため切断しました。')
     }
