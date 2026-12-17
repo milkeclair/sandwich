@@ -1,14 +1,37 @@
 package main
 
 import (
+	_ "embed"
+	"encoding/json"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"log"
 	"net/url"
+	"runtime"
 	"strings"
 )
 
 var endpoint string
+
+//go:embed ui/screen.html
+var screen string
+
+//go:embed ui/screen.js
+var script string
+
+func windowOptions(url string) application.WebviewWindowOptions {
+	target, _ := json.Marshal(url)
+	markup, _ := json.Marshal(screen)
+	options := application.WebviewWindowOptions{
+		Title: "sandwich", Width: 1050, Height: 780, URL: url,
+		JS: "(()=>{\n" + script + "\nmount(" + string(target) + "," + string(markup) + ")})()",
+	}
+	// Windows版WailsはHTML指定時だけWebView2に初期スクリプトを登録する。
+	if runtime.GOOS == "windows" {
+		options.HTML = "<!doctype html><script>location.replace(" + string(target) + ")</script>"
+	}
+	return options
+}
 
 func main() {
 	u, err := url.Parse(endpoint)
@@ -29,7 +52,7 @@ func main() {
 			})
 		},
 	})
-	app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: 1050, Height: 780, URL: endpoint})
+	app.Window.NewWithOptions(windowOptions(endpoint))
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

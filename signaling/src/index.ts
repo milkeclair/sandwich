@@ -1,6 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
 import { z } from 'zod'
-import page from './screen.html'
 
 interface Env {
   EMAIL: string
@@ -15,11 +14,11 @@ export default {
     }
     const url = new URL(request.url)
     if (url.pathname === '/') {
-      return new Response(page.replace('ACCOUNT_EMAIL', encodeURIComponent(env.EMAIL)), {
+      return new Response('sandwich', {
         headers: {
-          'Content-Type': 'text/html;charset=utf-8',
+          'Content-Type': 'text/plain;charset=utf-8',
           'Cache-Control': 'no-store',
-          'Content-Security-Policy': "default-src 'none'; connect-src 'self' " + url.origin.replace(/^http/, 'ws') + "; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'",
+          'Content-Security-Policy': "default-src 'none'; connect-src 'self' " + url.origin.replace(/^http/, 'ws') + "; style-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'",
           'Permissions-Policy': 'camera=(), microphone=(), display-capture=(self)',
           'Referrer-Policy': 'no-referrer',
         },

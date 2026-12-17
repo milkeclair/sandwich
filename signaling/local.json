@@ -20,15 +20,6 @@
       ]
     }
   ],
-  "rules": [
-    {
-      "type": "Text",
-      "globs": [
-        "**/*.html"
-      ],
-      "fallthrough": true
-    }
-  ],
   "vars": {
     "EMAIL": "test@example.com"
   },
