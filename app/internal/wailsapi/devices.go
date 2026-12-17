@@ -21,6 +21,7 @@ import (
 type Devices struct {
 	mu     sync.Mutex
 	origin string
+	dir    string
 	store  pairing.Store
 	key    ed25519.PrivateKey
 	closed bool
@@ -90,6 +91,7 @@ func (d *Devices) open() error {
 		return err
 	}
 	d.store = pairing.Store{DB: conn}
+	d.dir = dir
 	d.key = key
 	return nil
 }
@@ -139,4 +141,24 @@ func (d *Devices) Handle(raw string, busy bool) string {
 	res.Failed = err != nil
 	data, _ := json.Marshal(res)
 	return string(data)
+}
+
+// Read は端末鍵を画面に渡さず認証結果を復元する。
+func (d *Devices) Read() (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.open(); err != nil {
+		return "", err
+	}
+	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Read()
+}
+
+// Write は端末鍵を保持している間だけ認証結果を更新する。
+func (d *Devices) Write(value string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.open(); err != nil {
+		return err
+	}
+	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Write(value)
 }

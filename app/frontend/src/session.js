@@ -105,6 +105,18 @@ export function startApp(token) {
       if (!current && !opening) statusText('端末鍵か登録情報を読み込めません。')
     }
   }
+  $('#logout').onclick = (event) => {
+    if (!event.isTrusted || current || opening) return
+    bridge.postMessage('sandwich:logout')
+  }
+  window.logoutReply = (ok) => {
+    if (current || opening) return
+    statusText(
+      ok
+        ? 'このアプリの認証情報を削除しました。ブラウザのログイン状態は維持されます。'
+        : '認証情報を削除できません。',
+    )
+  }
   let opening
   async function connect(role, target) {
     if (current || opening) return
@@ -235,6 +247,7 @@ export function startApp(token) {
         return
       }
       const reasons = {
+        storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',
         unavailable: '接続先を確認できません。',
         limited: '接続回数の上限に達しました。しばらく待ってから再試行してください。',

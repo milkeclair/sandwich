@@ -23,6 +23,7 @@ type Client struct {
 	login      func(context.Context, string, func(string) error) (string, error)
 	active     *connection
 	credential string
+	store      Vault
 }
 type connection struct {
 	id     string
@@ -71,7 +72,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		ctx, cancel := context.WithCancel(context.Background())
 		s := &connection{cmd.ID, cancel, make(chan string, queueSize)}
 		c.active = s
-		go c.run(ctx, s, cmd.Path, c.credential, open, reply)
+		go c.run(ctx, s, cmd.Path, "", open, reply)
 		return
 	}
 	link := c.active
@@ -108,36 +109,64 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		notify("close", reason)
 	}()
 	if key == "" {
-		notify("login", "")
+		c.mu.Lock()
 		var err error
-		key, err = c.login(ctx, c.origin, open)
-		if err != nil || ctx.Err() != nil {
-			reason = "login"
+		key, err = c.restore()
+		c.mu.Unlock()
+		if err != nil {
+			reason = "storage"
 			return
 		}
 	}
-	c.mu.Lock()
-	if c.active == link {
-		c.credential = key
+	reused := key != ""
+	for ctx.Err() == nil {
+		if key == "" {
+			notify("login", "")
+			var err error
+			key, err = c.login(ctx, c.origin, open)
+			if err != nil || ctx.Err() != nil {
+				reason = "login"
+				return
+			}
+			c.mu.Lock()
+			if c.active == link {
+				err = c.save(key)
+			}
+			c.mu.Unlock()
+			if err != nil {
+				reason = "storage"
+				return
+			}
+		}
+		reason = c.exchangeLoop(ctx, link, path, key, notify)
+		if reason != "login" || !reused {
+			return
+		}
+		reused = false
+		key = ""
 	}
-	c.mu.Unlock()
+}
+
+func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key string, notify func(string, string)) string {
+	reason := "failed"
 	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
 	for ctx.Err() == nil {
 		reason = c.exchange(ctx, link, path, key, flow, notify)
 		if reason != "failed" || ctx.Err() != nil {
-			return
+			return reason
 		}
 		delay := flow.Retry()
 		if delay == 0 {
-			return
+			return reason
 		}
 		notify("retry", strconv.Itoa(int(delay/time.Second)))
 		select {
 		case <-ctx.Done():
-			return
+			return reason
 		case <-time.After(delay):
 		}
 	}
+	return reason
 }
 
 func (c *Client) exchange(ctx context.Context, link *connection, path, key string, flow *session.Exchange, notify func(string, string)) string {
@@ -207,8 +236,10 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 			}
 		}
 		if res != nil && (res.StatusCode == 401 || res.StatusCode == 403 || res.StatusCode/100 == 3) {
-			c.credential = ""
 			reason = "login"
+			if c.save("") != nil {
+				reason = "storage"
+			}
 		}
 	}
 	c.mu.Unlock()

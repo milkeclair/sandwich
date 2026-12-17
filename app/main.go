@@ -92,7 +92,7 @@ func main() {
 		app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
 	} else {
 		state.devices = wailsapi.NewDevices(endpoint)
-		state.signals = signaling.New(endpoint)
+		state.signals = signaling.WithVault(endpoint, state.devices)
 		app.Window.NewWithOptions(windowOptions(token))
 	}
 	if err := app.Run(); err != nil {
@@ -136,7 +136,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		}
 		endpoint = next
 		state.devices = wailsapi.NewDevices(endpoint)
-		state.signals = signaling.New(endpoint)
+		state.signals = signaling.WithVault(endpoint, state.devices)
 		state.app.Window.NewWithOptions(windowOptions(state.token))
 		win.Close()
 		return
@@ -149,6 +149,15 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
 		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
+		return
+	}
+	if msg == "sandwich:logout" {
+		success := state.signals.Logout() == nil
+		if success {
+			win.ExecJS("window.logoutReply?.(true)")
+		} else {
+			win.ExecJS("window.logoutReply?.(false)")
+		}
 		return
 	}
 	if msg == "sandwich:releases" {

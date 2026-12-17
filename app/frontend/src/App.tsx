@@ -66,6 +66,9 @@ export function App() {
           <button type="button" id="devices">
             登録済み端末
           </button>
+          <button type="button" id="logout">
+            この端末でログアウト
+          </button>
           <small id="self"></small>
         </section>
         <div id="peers"></div>
