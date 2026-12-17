@@ -12,7 +12,8 @@ function mount(endpoint, html) {
 
 function startApp() {
   const $ = s => document.querySelector(s)
-  const video = $('video')
+  const video = $('canvas')
+  const monitor = $('#monitor')
   const bridge = window.chrome?.webview
   // 外部URLではWailsのフロントエンドランタイムが読み込まれず、通知しないとGoからの応答が保留される。
   bridge?.postMessage('wails:runtime:ready')
@@ -23,13 +24,14 @@ function startApp() {
     const session = current
     current = null
     if (session) {
-      revoke(session)
+      clearInterval(session.pulse)
+      if (session.token) native(session,'stop')
       clearTimeout(session.timer)
-      session.stream?.getTracks().forEach(track => track.stop())
       session.peer?.close()
       session.ws.close()
     }
-    video.srcObject = null
+    video.width = 0
+    monitor.replaceChildren()
     video.hidden = $('#end').hidden = $('#waiting').hidden = $('#prompt').hidden = $('#tools').hidden = true
     $('#home').hidden = false
     $('#copy').textContent = 'コピー'
@@ -74,7 +76,7 @@ function startApp() {
             await send(session)
             break
           case 'answer':
-            await session.peer.setRemoteDescription(msg)
+            if (session.token) native(session,'answer',{sdp:msg.sdp})
             break
         }
       } catch { if (current === session) finish('接続処理に失敗しました。') }
@@ -84,18 +86,13 @@ function startApp() {
     statusText('端末間の通信を確立しています…')
     const peer = new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
     session.peer = peer
-    if(session.role==='viewer') {
-      peer.ondatachannel=e=>{
-        if(e.channel.label==='input' && !session.channel) setupControl(session,e.channel)
-        else e.channel.close()
-      }
+    peer.ondatachannel=e=>{
+      if(e.channel.label==='desktop' && !session.channel) receive(session,e.channel)
+      else e.channel.close()
     }
     session.timer = setTimeout(() => {
       if (current === session) finish('操作を開始できません。両端末のアプリと通信状態を確認してください。')
     }, 25000)
-    peer.ontrack = e => {
-      if (session === current && session.role === 'viewer') video.srcObject = new MediaStream([e.track])
-    }
     peer.onconnectionstatechange = () => {
       if (session !== current) return
       if (peer.connectionState === 'connected') {
@@ -116,7 +113,6 @@ function startApp() {
     if (session === current) session.ws.send(JSON.stringify(peer.localDescription))
   }
   $('#host').onclick = () => {
-    if (!navigator.mediaDevices?.getDisplayMedia) return statusText('このブラウザでの画面共有は利用できません。')
     const random = crypto.getRandomValues(new Uint32Array(1))[0]
     start('host',String(100000000 + random % 900000000))
   }
@@ -129,99 +125,104 @@ function startApp() {
     try {await navigator.clipboard.writeText($('#number').textContent); $('#copy').textContent = 'コピー済み'}
     catch {statusText('表示された番号を手動でコピーしてください。')}
   }
-  $('#share').onclick = async () => {
-    const session = current
+  $('#share').onclick = e => {
+    if (!e.isTrusted || !bridge || current?.role!=='host' || current.token) return
     $('#prompt').hidden = true
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})
-      if (session !== current) {stream.getTracks().forEach(t => t.stop());return}
-      session.stream = stream
-      const track = stream.getVideoTracks()[0]
-      track.onended = () => {if (current === session) finish('画面共有を停止しました。')}
-      video.srcObject = stream
-      prepare(session)
-      session.peer.addTrack(track,stream)
-      if (!bridge) return finish('Windowsアプリが必要です。')
-      if (track.getSettings().displaySurface !== 'monitor') {
-        return finish('画面全体を選択してください。')
-      }
-      const channel=session.peer.createDataChannel('input')
-      setupControl(session,channel)
-      channel.onopen=()=>{if(current===session) allowInput(session)}
-      await send(session)
-    } catch { if (session === current) finish('共有を開始できませんでした。画面の選択とOSの権限を確認してください。') }
+    const session = current
+    session.token = crypto.randomUUID()
+    native(session,'allow')
+    session.pulse = setInterval(()=>native(session,'alive'),900)
+    statusText('端末間の通信を確立しています…')
   }
   $('#reject').onclick = () => current.ws.send('{"type":"reject"}')
   $('#end').onclick = () => finish('切断しました。')
-  $('#full').onclick = () => video.requestFullscreen().then(()=>video.focus()).catch(() => statusText('全画面表示に対応していません。'))
-  video.onresize = () => {if(video.srcObject) $('#size').textContent = video.videoWidth + ' × ' + video.videoHeight}
+  $('#full').onclick = async () => {
+    try {
+      if(document.fullscreenElement) await document.exitFullscreen()
+      else await $('#stage').requestFullscreen()
+    } catch {statusText('全画面表示に対応していません。')}
+    video.focus()
+  }
   window.addEventListener('pagehide', () => finish('接続を終了しました。'))
   function native(session, kind, props={}) {
-    bridge.postMessage('sandwich:' + JSON.stringify({...props,kind,id:session.token,seq:++session.seq}))
-  }
-  function revoke(session) {
-    clearInterval(session.pulse)
-    if (session.token) native(session,'stop')
-    session.token = null
-    session.enabled = false
-  }
-  function connected(session) {
-    clearTimeout(session.timer)
-    session.enabled = true
-    video.hidden = $('#tools').hidden = false
-    if (session.role === 'viewer') video.focus()
-  }
-  function allowInput(session) {
-    session.token = crypto.randomUUID()
-    session.seq = -1
-    native(session,'allow')
+    bridge.postMessage('sandwich:' + JSON.stringify({...props,kind,id:session.token}))
   }
   window.sandwichReply = reply => {
     const session = current
     if (!session?.token || session.token !== reply.id) return
-    if (!reply.enabled || session.channel.readyState !== 'open') {
-      return finish('操作を終了しました。単一画面の通常デスクトップで接続してください。')
+    switch(reply.kind) {
+      case 'offer': session.ws.send(JSON.stringify({type:'offer',sdp:reply.value})); break
+      case 'active': statusText('遠隔操作中 · F12 で切断'); break
+      case 'end': finish(reply.value); break
     }
-    connected(session)
-    statusText('遠隔操作中 · F12 で切断')
-    session.channel.send('enabled')
-    session.pulse = setInterval(() => {
-      if (session !== current || !session.enabled) return
-      if (session.channel.readyState !== 'open' ||
-          session.peer.connectionState !== 'connected' ||
-          session.stream.getVideoTracks()[0].readyState !== 'live') {
-        finish('操作を終了しました。')
-        return
-      }
-      native(session,'alive')
-    }, 900)
   }
-  function setupControl(session, channel) {
-    session.channel = channel
-    channel.onclose = () => {
-      if (current===session) finish('操作経路が切断されました。')
-    }
-    channel.onmessage = event => {
-      if (current!==session || typeof event.data!=='string') return
-      if (session.role==='viewer') {
-        if (event.data !== 'enabled') return finish('操作を終了しました。')
-        connected(session)
-        statusText('操作中')
-        return
-      }
-      if (!session.enabled || event.data.length>300) return
+  monitor.onchange = () => {
+    const session=current
+    if(!session?.enabled) return
+    const screen=Number(monitor.value)
+    transmit('reset')
+    transmit('select',{screen})
+    if(session!==current)return
+    session.enabled=false
+    monitor.disabled=true
+    session.generation++
+    session.screen=screen
+    statusText('モニターを切り替えています…')
+    session.timer=setTimeout(()=>{if(session===current)finish('切り替えがタイムアウトしました。')},10000)
+  }
+  function receive(session,channel) {
+    session.channel=channel
+    session.generation=1
+    session.screen=0
+    channel.binaryType='arraybuffer'
+    channel.onclose=()=>{if(current===session)finish('操作経路が切断されました。')}
+    let header, data, offset, serial=0, painted=0
+    channel.onmessage=async e=>{
+      if(current!==session)return
       try {
-        const {kind,code,x,y,down} = JSON.parse(event.data)
-        if (['move','button','wheel','key','reset'].includes(kind)) {
-          native(session,kind,{code,x,y,down})
+        if(typeof e.data==='string'){
+          header=JSON.parse(e.data)
+          if(!Number.isInteger(header.size)||header.size<1||header.size>16777216||
+             !Number.isInteger(header.count)||header.count<1||header.count>64) throw Error()
+          data=new Uint8Array(header.size)
+          offset=0
+          return
         }
-      } catch { finish('入力形式が不正です。') }
+        data.set(new Uint8Array(e.data),offset)
+        offset+=e.data.byteLength
+        if(offset!==data.length)return
+        const {generation,screen,count}=header
+        if(session.generation!==generation||session.screen!==screen)return
+        const number=++serial
+        const bitmap=await createImageBitmap(new Blob([data],{type:'image/jpeg'}))
+        try {
+          if(current!==session||session.generation!==generation||number<=painted)return
+          painted=number
+          if(video.width!==bitmap.width||video.height!==bitmap.height){
+            video.width=bitmap.width
+            video.height=bitmap.height
+          }
+          video.getContext('2d').drawImage(bitmap,0,0)
+          if(session.enabled)return
+          if(!monitor.options.length){
+            for(let i=0;i<count;i++)monitor.add(new Option(String(i+1),String(i)))
+          }
+          monitor.value=String(screen)
+          monitor.disabled=false
+          session.enabled=true
+          clearTimeout(session.timer)
+          video.hidden=$('#tools').hidden=false
+          $('#size').textContent=video.width+' × '+video.height
+          statusText('操作中')
+          video.focus()
+        } finally {bitmap.close()}
+      } catch {if(current===session)finish('画面の受信に失敗しました。')}
     }
   }
   function transmit(kind,props={}) {
     if (!current?.enabled || current.role!=='viewer' || current.channel.readyState!=='open') return
     if (current.channel.bufferedAmount > 65536) return finish('操作が遅延したため切断しました。')
-    current.channel.send(JSON.stringify({kind,...props}))
+    current.channel.send(JSON.stringify({kind,generation:current.generation,...props}))
   }
   function controlling() {
     return current?.enabled && current.role==='viewer' && document.activeElement===video
@@ -239,21 +240,23 @@ function startApp() {
   }
   function move(e) {
     const rect=video.getBoundingClientRect()
-    const scale=Math.min(rect.width/video.videoWidth,rect.height/video.videoHeight)
+    const scale=Math.min(rect.width/video.width,rect.height/video.height)
     if (!Number.isFinite(scale)||!scale) return false
-    const width=video.videoWidth*scale, height=video.videoHeight*scale
+    const width=video.width*scale, height=video.height*scale
     const x=(e.clientX-rect.left-(rect.width-width)/2)/width
     const y=(e.clientY-rect.top-(rect.height-height)/2)/height
     if (x<0 || x>1 || y<0 || y>1) return false
-    transmit('move',{x:Math.round(x*65535),y:Math.round(y*65535)})
+    current.position={x:Math.round(x*65535),y:Math.round(y*65535)}
+    transmit('move',current.position)
     return true
   }
   video.onpointermove=e=>{
     if(!controlling() || current.frame) return
     const session=current
+    const generation=session.generation
     session.frame=requestAnimationFrame(()=>{
       session.frame=0
-      if (current===session && controlling()) move(e)
+      if (current===session && session.generation===generation && controlling()) move(e)
     })
   }
   video.onpointerdown=e=>{
@@ -264,10 +267,10 @@ function startApp() {
     current.frame=0
     if (!move(e)) return
     video.setPointerCapture(e.pointerId)
-    transmit('button',{code:e.button===2?'right':'left',down:true})
+    transmit('button',{...current.position,code:e.button===2?'right':'left',down:true})
   }
   video.onpointerup=e=>{
-    if (controlling() && [0,2].includes(e.button)) transmit('button',{code:e.button===2?'right':'left',down:false})
+    if (controlling() && [0,2].includes(e.button)) transmit('button',{...current.position,code:e.button===2?'right':'left',down:false})
   }
   video.onpointercancel=()=>transmit('reset')
   video.oncontextmenu=e=>{if(controlling()) e.preventDefault()}

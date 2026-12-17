@@ -9,21 +9,23 @@ article{background:white;padding:22px;border:1px solid #dbe1dd;border-radius:16p
 h2,p{margin:0}h2{font-size:19px}div{flex:1;min-width:190px}button,input{padding:12px 16px;font:inherit;border-radius:9px;border:1px solid #cdd6d0}
 button{background:#14644b;color:white;font-weight:600;cursor:pointer}input{width:100%;margin-top:8px;letter-spacing:2px}
 .stop{color:#932f23;background:#fff2ed}strong{font:600 32px monospace;letter-spacing:2px}
-video{width:100%;max-height:70vh;background:#16221e;border-radius:12px;margin-top:20px}
+canvas{width:100%;max-height:70vh;background:#16221e;border-radius:12px;margin-top:20px}
 [hidden]{display:none!important}#status{font-weight:600;margin:14px 0}#end{margin-left:auto}
+select{font:inherit;padding:8px}#stage:fullscreen{background:#16221e;color:white}#stage:fullscreen canvas{max-height:calc(100vh - 80px)}
 </style>
 <main>
 <header><h1>🥪 sandwich</h1><small>遠隔操作</small></header>
 <section><p role="status" id="status">Windowsアプリで発行した端末 ID を使います。</p><button hidden class="stop" id="end">切断</button></section>
 <div id="home">
-<article hidden id="receive"><div><h2>このPCへの接続</h2><small>相手の要求を確認してから画面を選びます。</small></div><button id="host">受信を開始</button></article>
+<article hidden id="receive"><div><h2>このPCへの接続</h2><small>許可後は相手がモニターを切り替えられます。</small></div><button id="host">受信を開始</button></article>
 <article><div><label for="code"><b>相手のPCを操作する</b></label><input id="code" autocomplete="off" inputmode="numeric" maxlength="11" placeholder="9桁の端末 ID"></div><button id="join">接続を要求</button></article>
 <small>端末 ID は受信ごとに変わります。停止後に再接続するには新しい ID を使ってください。</small>
 </div>
 <article hidden id="waiting"><div><p>この端末の ID</p><strong id="number"></strong></div><button id="copy">コピー</button></article>
-<article hidden id="prompt"><div><h2>遠隔操作の要求</h2><small>許可すると相手がWindows全体を操作できます。単一モニターの画面全体を選んでください。</small></div>
+<article hidden id="prompt"><div><h2>遠隔操作の要求</h2><small>許可すると相手がすべてのモニターを切り替えて表示し、PC全体を操作できます。</small></div>
 <button id="reject" class="stop">拒否</button><button id="share">接続を許可</button></article>
-<video tabindex="-1" style="object-fit:contain;touch-action:none" muted autoplay playsinline hidden></video>
-<section id="tools" hidden><button id="full">全画面</button><small id="size"></small></section>
+<div id="stage">
+<section id="tools" hidden><label>モニター <select id="monitor"></select></label><button id="full">全画面</button><small id="size"></small></section>
+<canvas tabindex="-1" style="object-fit:contain;touch-action:none" hidden></canvas></div>
 </main>
 </html>

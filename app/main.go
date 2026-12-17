@@ -3,7 +3,7 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
-	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/application/role/host"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"log"
 	"net/url"
@@ -38,16 +38,16 @@ func main() {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "/" || u.RawQuery != "" || u.Fragment != "" {
 		log.Fatal("接続先の設定を確認してください")
 	}
-	gate := input.New()
+	var session host.Session
 	app := application.New(application.Options{
 		Name:       "sandwich",
 		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
-		OnShutdown: gate.Stop,
+		OnShutdown: session.Stop,
 		RawMessageHandler: func(w application.Window, msg string, origin *application.OriginInfo) {
 			if origin == nil || origin.Origin != endpoint || origin.TopOrigin != endpoint || !strings.HasPrefix(msg, "sandwich:") {
 				return
 			}
-			gate.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
+			session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
 				w.ExecJS("window.sandwichReply?.(" + reply + ")")
 			})
 		},
