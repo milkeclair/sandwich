@@ -1,3 +1,5 @@
+//go:build android
+
 package keystore
 
 import "crypto/ed25519"
