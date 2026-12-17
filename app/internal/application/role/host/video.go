@@ -1,11 +1,12 @@
 package host
 
 import (
+	"strconv"
+	"time"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
-	"strconv"
-	"time"
 )
 
 type source interface {
@@ -18,27 +19,33 @@ type video struct {
 	interval time.Duration
 }
 
-func attach(pc *webrtc.PeerConnection, count int) (*video, error) {
+const (
+	stillInterval = 100 * time.Millisecond
+	frameInterval = 50 * time.Millisecond
+	videoClock    = 90000
+)
+
+func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 	capture, stream := newSource()
-	v := &video{source: capture, interval: 100 * time.Millisecond}
+	senderVideo := &video{source: capture, interval: stillInterval}
 	if !stream {
-		return v, nil
+		return senderVideo, nil
 	}
-	v.interval = 50 * time.Millisecond
+	senderVideo.interval = frameInterval
 	// 遅れて届く切替前の映像を識別するため、モニターごとにトラックを分ける。
 	for i := 0; i < count; i++ {
-		track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: 90000, SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"}, "screen-"+strconv.Itoa(i), "desktop-"+strconv.Itoa(i))
+		track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: videoClock, SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"}, "screen-"+strconv.Itoa(i), "desktop-"+strconv.Itoa(i))
 		if err != nil {
 			return nil, err
 		}
-		sender, err := pc.AddTrack(track)
+		sender, err := conn.AddTrack(track)
 		if err != nil {
 			return nil, err
 		}
-		v.tracks = append(v.tracks, track)
+		senderVideo.tracks = append(senderVideo.tracks, track)
 		go drain(sender)
 	}
-	return v, nil
+	return senderVideo, nil
 }
 
 func drain(sender *webrtc.RTPSender) {
@@ -48,6 +55,7 @@ func drain(sender *webrtc.RTPSender) {
 		}
 	}
 }
+
 func (v *video) write(index int, data []byte) error {
 	return v.tracks[index].WriteSample(media.Sample{Data: data, Duration: v.interval})
 }

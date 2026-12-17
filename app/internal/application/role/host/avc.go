@@ -3,10 +3,11 @@
 package host
 
 import (
+	"time"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/media/h264"
-	"time"
 )
 
 type avc struct{ encoder h264.Encoder }

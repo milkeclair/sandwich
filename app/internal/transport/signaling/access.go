@@ -13,14 +13,20 @@ import (
 	"github.com/cloudflare/cloudflared/token"
 )
 
-var client = &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+var client = &http.Client{Timeout: pollTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+const (
+	pollTimeout   = 60 * time.Second
+	loginTimeout  = 3 * time.Minute
+	transferLimit = 65536
+)
 
 func authorize(ctx context.Context, origin string, open func(string) error) (string, error) {
-	u, err := url.Parse(origin)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.Path != "/" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	target, err := url.Parse(origin)
+	if err != nil || target.Scheme != "https" || target.Hostname() == "" || target.Path != "/" || target.User != nil || target.RawQuery != "" || target.Fragment != "" {
 		return "", ErrAccess
 	}
-	info, err := token.GetAppInfo(u)
+	info, err := token.GetAppInfo(target)
 	if err != nil || info.AppAUD == "" || ctx.Err() != nil {
 		return "", ErrAccess
 	}
@@ -29,18 +35,11 @@ func authorize(ctx context.Context, origin string, open func(string) error) (str
 		return "", ErrAccess
 	}
 	key := box.PublicKey()
-	q := url.Values{"token": {key}, "aud": {info.AppAUD}}
-	u.RawQuery = q.Encode()
-	q.Set("redirect_url", u.String())
-	q.Set("send_org_token", "true")
-	q.Set("edge_token_transfer", "true")
-	q.Set("close_interstitial", "true")
-	u.Path = "/cdn-cgi/access/cli"
-	u.RawQuery = q.Encode()
-	if ctx.Err() != nil || open(u.String()) != nil {
+	loginURL(target, key, info.AppAUD)
+	if ctx.Err() != nil || open(target.String()) != nil {
 		return "", ErrAccess
 	}
-	wait, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	wait, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
 	for wait.Err() == nil {
 		data, server, err := poll(wait, key)
@@ -84,14 +83,25 @@ func poll(ctx context.Context, key string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", ErrAccess
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
-	case 202, 204, 404:
+	case http.StatusAccepted, http.StatusNoContent, http.StatusNotFound:
 		return nil, "", nil
-	case 200:
-		data, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
+	case http.StatusOK:
+		data, err := io.ReadAll(io.LimitReader(resp.Body, transferLimit))
 		return data, resp.Header.Get("service-public-key"), err
 	default:
 		return nil, "", ErrAccess
 	}
+}
+
+func loginURL(target *url.URL, key, audience string) {
+	query := url.Values{"token": {key}, "aud": {audience}}
+	target.RawQuery = query.Encode()
+	query.Set("redirect_url", target.String())
+	query.Set("send_org_token", "true")
+	query.Set("edge_token_transfer", "true")
+	query.Set("close_interstitial", "true")
+	target.Path = "/cdn-cgi/access/cli"
+	target.RawQuery = query.Encode()
 }

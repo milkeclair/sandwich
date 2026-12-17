@@ -27,11 +27,13 @@ func TestFrame(t *testing.T) {
 		t.Fatal(red, blue)
 	}
 }
+
 func TestMissing(t *testing.T) {
 	if Encode(nil) != nil {
 		t.Fatal("空の画像を受理した")
 	}
 }
+
 func TestShortFrame(t *testing.T) {
 	frame := image.NewRGBA(image.Rect(0, 0, 8, 8))
 	frame.Pix = frame.Pix[:255]

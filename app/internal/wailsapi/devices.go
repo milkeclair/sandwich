@@ -17,6 +17,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
+// Devices は接続中の登録変更を制限する画面側の窓口です。
 type Devices struct {
 	mu     sync.Mutex
 	origin string
@@ -40,16 +41,25 @@ type result struct {
 	Known     bool            `json:"known"`
 }
 
+const (
+	privateDir   = 0o700
+	storeTimeout = 15 * time.Second
+)
+
+// NewDevices は接続先ごとに登録先を分離します。
 func NewDevices(origin string) *Devices { return &Devices{origin: origin} }
+
+// Close はデータベースを閉じて端末鍵を消去します。
 func (d *Devices) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.closed = true
 	if d.store.DB != nil {
-		d.store.DB.Close()
+		_ = d.store.DB.Close()
 	}
 	clear(d.key)
 }
+
 func (d *Devices) open(ctx context.Context) error {
 	if d.closed {
 		return keystore.ErrLocked
@@ -63,7 +73,7 @@ func (d *Devices) open(ctx context.Context) error {
 	}
 	scope := sha256.Sum256([]byte(d.origin))
 	dir := filepath.Join(root, "sandwich", fmt.Sprintf("%x", scope[:16]))
-	if err = os.MkdirAll(dir, 0700); err != nil {
+	if err = os.MkdirAll(dir, privateDir); err != nil {
 		return err
 	}
 	key, err := keystore.Load(dir)
@@ -79,44 +89,46 @@ func (d *Devices) open(ctx context.Context) error {
 	d.key = key
 	return nil
 }
+
+// Handle は画面からの要求に対応する結果だけをJSONで返します。
 func (d *Devices) Handle(raw string, busy bool) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	var q request
-	if len(raw) > 1024 || json.Unmarshal([]byte(raw), &q) != nil {
+	var req request
+	if len(raw) > 1024 || json.Unmarshal([]byte(raw), &req) != nil {
 		return "null"
 	}
-	r := result{Seq: q.Seq}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	res := result{Seq: req.Seq}
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	err := d.open(ctx)
 	if err == nil {
-		r.Self = authentication.Identity(d.key)
-		switch q.Action {
+		res.Self = authentication.Identity(d.key)
+		switch req.Action {
 		case "list":
-			r.Devices, err = d.store.List(ctx)
+			res.Devices, err = d.store.List(ctx)
 		case "sign":
-			r.Signature, err = authentication.Sign(d.key, d.origin, q.Challenge)
+			res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
 		case "known":
-			r.Known, err = d.store.Known(ctx, q.Device)
-			if err == nil && r.Known {
-				r.Automatic, err = d.store.Automatic(ctx, q.Device)
+			res.Known, err = d.store.Known(ctx, req.Device)
+			if err == nil && res.Known {
+				res.Automatic, err = d.store.Automatic(ctx, req.Device)
 			}
 		case "auto", "confirm":
 			if busy {
 				err = pairing.ErrKey
 				break
 			}
-			err = d.store.SetApproval(ctx, q.Device, q.Action == "auto")
+			err = d.store.SetApproval(ctx, req.Device, req.Action == "auto")
 		case "register":
-			err = d.store.Register(ctx, q.Device)
+			err = d.store.Register(ctx, req.Device)
 		case "revoke":
-			err = d.store.Revoke(ctx, q.Device)
+			err = d.store.Revoke(ctx, req.Device)
 		default:
 			err = pairing.ErrKey
 		}
 	}
-	r.Failed = err != nil
-	data, _ := json.Marshal(r)
+	res.Failed = err != nil
+	data, _ := json.Marshal(res)
 	return string(data)
 }

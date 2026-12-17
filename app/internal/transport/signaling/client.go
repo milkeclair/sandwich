@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 )
 
+// Client は仲介先単位で認証情報をメモリに保持します。
 type Client struct {
 	mu         sync.Mutex
 	origin     string
@@ -26,12 +27,23 @@ type connection struct {
 	cancel context.CancelFunc
 	out    chan string
 }
-type command struct{ ID, Action, Path, Data string }
-type event struct{ ID, Kind, Data string }
+type (
+	command struct{ ID, Action, Path, Data string }
+	event   struct{ ID, Kind, Data string }
+)
 
 var route = regexp.MustCompile(`^/v2/(host|viewer)/[1-9][0-9]{8}$`)
 
+const (
+	queueSize    = 8
+	dialTimeout  = 20 * time.Second
+	messageLimit = 55000
+)
+
+// New は同時接続を1件に制限します。
 func New(origin string) *Client { return &Client{origin: origin, login: authorize} }
+
+// Close は未完了の認証を中断して認証情報を破棄します。
 func (c *Client) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -41,6 +53,8 @@ func (c *Client) Close() {
 	}
 	c.credential = ""
 }
+
+// Handle は接続IDが異なる送信や切断を無視します。
 func (c *Client) Handle(raw string, open func(string) error, reply func(string)) {
 	var cmd command
 	if len(raw) > 65000 || json.Unmarshal([]byte(raw), &cmd) != nil || len(cmd.ID) != 36 {
@@ -53,38 +67,39 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 			c.active.cancel()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		s := &connection{cmd.ID, cancel, make(chan string, 8)}
+		s := &connection{cmd.ID, cancel, make(chan string, queueSize)}
 		c.active = s
 		go c.run(ctx, s, cmd.Path, c.credential, open, reply)
 		return
 	}
-	s := c.active
-	if s == nil || cmd.ID != s.id {
+	link := c.active
+	if link == nil || cmd.ID != link.id {
 		return
 	}
 	if cmd.Action == "close" {
-		s.cancel()
+		link.cancel()
 		c.active = nil
 		return
 	}
-	if cmd.Action == "send" && len(cmd.Data) <= 55000 {
+	if cmd.Action == "send" && len(cmd.Data) <= messageLimit {
 		select {
-		case s.out <- cmd.Data:
+		case link.out <- cmd.Data:
 		default:
-			s.cancel()
+			link.cancel()
 		}
 	}
 }
-func (c *Client) run(ctx context.Context, s *connection, path, key string, open func(string) error, reply func(string)) {
+
+func (c *Client) run(ctx context.Context, link *connection, path, key string, open func(string) error, reply func(string)) {
 	notify := func(kind, data string) {
-		encoded, _ := json.Marshal(event{s.id, kind, data})
+		encoded, _ := json.Marshal(event{link.id, kind, data})
 		reply(string(encoded))
 	}
 	reason := "failed"
 	defer func() {
-		s.cancel()
+		link.cancel()
 		c.mu.Lock()
-		if c.active == s {
+		if c.active == link {
 			c.active = nil
 		}
 		c.mu.Unlock()
@@ -99,31 +114,16 @@ func (c *Client) run(ctx context.Context, s *connection, path, key string, open 
 			return
 		}
 	}
-	origin := strings.TrimSuffix(c.origin, "/")
-	headers := http.Header{"Origin": {origin}, "Cookie": {"CF_Authorization=" + key}}
-	dial, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	ws, res, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}})
-	c.mu.Lock()
-	if c.active == s {
-		if err == nil || res != nil && res.StatusCode == http.StatusConflict {
-			c.credential = key
-		}
-		if res != nil && (res.StatusCode == 401 || res.StatusCode == 403 || res.StatusCode/100 == 3) {
-			c.credential = ""
-			reason = "login"
-		}
-	}
-	c.mu.Unlock()
-	if err != nil {
+	socket, reason := c.dial(ctx, link, path, key)
+	if socket == nil {
 		return
 	}
-	defer ws.CloseNow()
-	ws.SetReadLimit(55000)
+	defer func() { _ = socket.CloseNow() }()
+	socket.SetReadLimit(messageLimit)
 	notify("open", "")
-	go write(ctx, s, ws)
+	go write(ctx, link, socket)
 	for ctx.Err() == nil {
-		kind, data, err := ws.Read(ctx)
+		kind, data, err := socket.Read(ctx)
 		if err != nil {
 			var end websocket.CloseError
 			if errors.As(err, &end) {
@@ -137,16 +137,42 @@ func (c *Client) run(ctx context.Context, s *connection, path, key string, open 
 		notify("message", string(data))
 	}
 }
-func write(ctx context.Context, s *connection, ws *websocket.Conn) {
+
+func write(ctx context.Context, link *connection, socket *websocket.Conn) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case data := <-s.out:
-			if ws.Write(ctx, websocket.MessageText, []byte(data)) != nil {
-				s.cancel()
+		case data := <-link.out:
+			if socket.Write(ctx, websocket.MessageText, []byte(data)) != nil {
+				link.cancel()
 				return
 			}
 		}
 	}
+}
+
+func (c *Client) dial(ctx context.Context, link *connection, path, key string) (*websocket.Conn, string) {
+	reason := "failed"
+	origin := strings.TrimSuffix(c.origin, "/")
+	headers := http.Header{"Origin": {origin}, "Cookie": {"CF_Authorization=" + key}}
+	dial, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	// coder/websocket が応答を閉じ、101以外では診断用のコピーを返す。
+	socket, res, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}}) //nolint:bodyclose // 接続後のストリームはwsが所有する。
+	c.mu.Lock()
+	if c.active == link {
+		if err == nil || res != nil && res.StatusCode == http.StatusConflict {
+			c.credential = key
+		}
+		if res != nil && (res.StatusCode == 401 || res.StatusCode == 403 || res.StatusCode/100 == 3) {
+			c.credential = ""
+			reason = "login"
+		}
+	}
+	c.mu.Unlock()
+	if err != nil {
+		return nil, reason
+	}
+	return socket, reason
 }

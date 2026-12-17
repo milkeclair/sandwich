@@ -15,8 +15,10 @@ func (*recorder) safe() bool           { return true }
 func (r *recorder) apply(e Event) bool { r.events = append(r.events, e); return true }
 func (r *recorder) release()           { r.releases++ }
 
-const sample = "12345678-1234-1234-1234-123456789012"
-const press = `{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":1,"monitor":1,"code":"KeyA","down":true}`
+const (
+	sample = "12345678-1234-1234-1234-123456789012"
+	press  = `{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":1,"monitor":1,"code":"KeyA","down":true}`
+)
 
 func ignore(string) {}
 func TestBeforeApproval(t *testing.T) {
@@ -59,6 +61,7 @@ func TestBlocked(t *testing.T) {
 func active(r device) *Gate {
 	return &Gate{driver: r, active: sample, deadline: time.Now().Add(time.Minute), next: 1, queue: make(map[int]Event)}
 }
+
 func TestOrdering(t *testing.T) {
 	r := &recorder{}
 	g := active(r)
@@ -68,6 +71,7 @@ func TestOrdering(t *testing.T) {
 		t.Fatal("押下と解放の順序が異なる")
 	}
 }
+
 func TestStop(t *testing.T) {
 	r := &recorder{}
 	g := active(r)
@@ -77,6 +81,7 @@ func TestStop(t *testing.T) {
 		t.Fatal("停止時の解放回数が異なる")
 	}
 }
+
 func TestExpired(t *testing.T) {
 	r := &recorder{}
 	g := active(r)
@@ -102,6 +107,7 @@ func TestPreviousMonitor(t *testing.T) {
 		t.Fatal("切替前のモニターにキーが届いた")
 	}
 }
+
 func TestCurrentMonitor(t *testing.T) {
 	r := &focused{monitor: 4}
 	g := active(r)

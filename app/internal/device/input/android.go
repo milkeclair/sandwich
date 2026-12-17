@@ -4,9 +4,10 @@ package input
 
 import (
 	"encoding/json"
-	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"sync"
 	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 )
 
 type touch struct {
@@ -32,6 +33,7 @@ func Poll() string {
 	mobile.pending = mobile.pending[1:]
 	return string(raw)
 }
+
 func Halt() {
 	mobile.Lock()
 	defer mobile.Unlock()
@@ -45,12 +47,14 @@ func (*touch) safe() bool {
 	defer mobile.Unlock()
 	return len(platform.Screens()) == 1 && time.Since(mobile.last) < time.Second
 }
+
 func (t *touch) release() {
 	t.held = false
 	mobile.Lock()
 	defer mobile.Unlock()
 	mobile.pending = nil
 }
+
 func (t *touch) apply(e Event) bool {
 	if e.Kind != "button" || e.Code != "left" {
 		return true

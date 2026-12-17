@@ -26,11 +26,12 @@ static int captureRect(Display *d,int x,int y,int w,int h,uint8_t *dst) {
 import "C"
 
 import (
-	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"image"
 	"os"
 	"sort"
 	"unsafe"
+
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
 func Screens() capture.Layout {

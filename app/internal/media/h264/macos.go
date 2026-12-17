@@ -86,17 +86,24 @@ static CFMutableDataRef submit(VTCompressionSessionRef s, uint8_t *pixels,int w,
 }
 */
 import "C"
+
 import (
 	"image"
 	"unsafe"
 )
 
+// Encoder は同じ画面のフレーム間で圧縮状態を保持します。
 type Encoder struct {
 	session C.VTCompressionSessionRef
 	size    image.Point
 	index   int64
 }
 
+const (
+	pixelSize = 4
+)
+
+// Close は画面切り替え時に以前の参照フレームを破棄します。
 func (e *Encoder) Close() {
 	if e.session != 0 {
 		C.VTCompressionSessionInvalidate(e.session)
@@ -104,24 +111,26 @@ func (e *Encoder) Close() {
 		e.session = 0
 	}
 }
+
+// Encode は画面端を偶数ピクセルに揃えて符号化します。
 func (e *Encoder) Encode(frame *image.RGBA) []byte {
 	if frame == nil {
 		return nil
 	}
-	w, h := frame.Rect.Dx()&^1, frame.Rect.Dy()&^1
-	if w < 2 || h < 2 || w > 8192 || h > 8192 || frame.Stride < 4*w || frame.Stride > 1<<26 || int64(frame.Stride)*int64(h-1)+int64(w*4) > int64(len(frame.Pix)) {
+	width, height := frame.Rect.Dx()&^1, frame.Rect.Dy()&^1
+	if width < 2 || height < 2 || width > 8192 || height > 8192 || frame.Stride < 4*width || frame.Stride > 1<<26 || int64(frame.Stride)*int64(height-1)+int64(width*pixelSize) > int64(len(frame.Pix)) {
 		return nil
 	}
-	if e.session == 0 || e.size != image.Pt(w, h) {
+	if e.session == 0 || e.size != image.Pt(width, height) {
 		e.Close()
-		e.session = C.startEncoder(C.int(w), C.int(h))
+		e.session = C.startEncoder(C.int(width), C.int(height))
 		if e.session == 0 {
 			return nil
 		}
-		e.size = image.Pt(w, h)
+		e.size = image.Pt(width, height)
 		e.index = 0
 	}
-	data := C.submit(e.session, (*C.uint8_t)(unsafe.Pointer(&frame.Pix[0])), C.int(w), C.int(h), C.int(frame.Stride), C.int64_t(e.index))
+	data := C.submit(e.session, (*C.uint8_t)(unsafe.Pointer(&frame.Pix[0])), C.int(width), C.int(height), C.int(frame.Stride), C.int64_t(e.index))
 	e.index++
 	if data == 0 {
 		return nil

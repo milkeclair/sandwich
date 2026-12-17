@@ -4,11 +4,12 @@ package host
 
 import (
 	"context"
+	"os"
+	"time"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
-	"os"
-	"time"
 )
 
 type pipe struct{ *portal.Session }

@@ -32,6 +32,7 @@ static int loadSeed(const char *scope, unsigned char *seed) {
 }
 */
 import "C"
+
 import (
 	"crypto/ed25519"
 	"crypto/rand"
@@ -39,6 +40,7 @@ import (
 	"unsafe"
 )
 
+// Load は登録先ごとにOSで保護した端末鍵を取得します。
 func Load(dir string) (ed25519.PrivateKey, error) {
 	scope := C.CString(filepath.Base(dir))
 	defer C.free(unsafe.Pointer(scope))

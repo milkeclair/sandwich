@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// Event は同じ接続内で順序付けられた操作です。
 type Event struct {
 	Kind    string
 	Monitor uint32
@@ -21,6 +22,8 @@ type device interface {
 	apply(Event) bool
 	release()
 }
+
+// Gate は承認済み接続の入力を処理し、通信が途切れると押下を解除します。
 type Gate struct {
 	mu       sync.Mutex
 	driver   device
@@ -32,39 +35,48 @@ type Gate struct {
 	reply    func(string)
 }
 
+const (
+	inputTimeout  = 4 * time.Second
+	watchInterval = 80 * time.Millisecond
+)
+
+// New はホストの入力権限を確認する前の状態で作成します。
 func New() *Gate { return &Gate{driver: newDevice()} }
+
 func respond(reply func(string), id string, ok bool) {
 	data, _ := json.Marshal(map[string]any{"id": id, "enabled": ok})
 	reply(string(data))
 }
+
+// Receive は許可中の接続に属する入力だけを順番に反映します。
 func (g *Gate) Receive(raw string, reply func(string)) {
-	var e Event
-	if len(raw) > 512 || json.Unmarshal([]byte(raw), &e) != nil || len(e.ID) != 36 {
+	var msg Event
+	if len(raw) > 512 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
 		return
 	}
 	g.mu.Lock()
-	if e.Kind == "allow" && e.Seq == 0 && !g.stopped && g.active == "" {
+	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
 		if g.driver.safe() {
-			g.active = e.ID
+			g.active = msg.ID
 			g.next = 1
 			g.queue = make(map[int]Event)
 			g.reply = reply
-			g.deadline = time.Now().Add(4 * time.Second)
-			go g.watch(e.ID)
+			g.deadline = time.Now().Add(inputTimeout)
+			go g.watch(msg.ID)
 		}
-		enabled := g.active == e.ID
+		enabled := g.active == msg.ID
 		g.mu.Unlock()
-		respond(reply, e.ID, enabled)
+		respond(reply, msg.ID, enabled)
 		return
 	}
-	if g.active != e.ID {
+	if g.active != msg.ID {
 		g.mu.Unlock()
 		return
 	}
-	if e.Kind == "stop" || !g.driver.safe() || time.Now().After(g.deadline) || !g.ordered(e) {
+	if msg.Kind == "stop" || !g.driver.safe() || time.Now().After(g.deadline) || !g.ordered(msg) {
 		g.close()
 		g.mu.Unlock()
-		respond(reply, e.ID, false)
+		respond(reply, msg.ID, false)
 		return
 	}
 	g.mu.Unlock()
@@ -88,32 +100,34 @@ func (g *Gate) ordered(e Event) bool {
 		}
 	}
 }
-func (g *Gate) process(e Event) bool {
-	switch e.Kind {
+
+func (g *Gate) process(msg Event) bool {
+	switch msg.Kind {
 	case "alive":
-		g.deadline = time.Now().Add(4 * time.Second)
+		g.deadline = time.Now().Add(inputTimeout)
 		return true
 	case "reset":
 		g.driver.release()
 		return true
 	case "key":
 		// 映像を切り替えてもWindowsの入力先は前の画面に残ることがある。
-		if e.Down && (e.Monitor == 0 || g.driver.foreground() != e.Monitor) {
+		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
 			g.driver.release()
 			return true
 		}
-		return g.driver.apply(e)
+		return g.driver.apply(msg)
 	case "move", "button", "wheel":
-		return g.driver.apply(e)
+		return g.driver.apply(msg)
 	}
 	return false
 }
-func (g *Gate) watch(id string) {
-	ticker := time.NewTicker(80 * time.Millisecond)
+
+func (g *Gate) watch(session string) {
+	ticker := time.NewTicker(watchInterval)
 	defer ticker.Stop()
 	for range ticker.C {
 		g.mu.Lock()
-		if g.active != id {
+		if g.active != session {
 			g.mu.Unlock()
 			return
 		}
@@ -121,18 +135,21 @@ func (g *Gate) watch(id string) {
 			reply := g.reply
 			g.close()
 			g.mu.Unlock()
-			respond(reply, id, false)
+			respond(reply, session, false)
 			return
 		}
 		g.mu.Unlock()
 	}
 }
+
 func (g *Gate) close() {
 	g.driver.release()
 	g.active = ""
 	g.queue = nil
 	g.reply = nil
 }
+
+// Stop は押下状態を解放し、以後の要求を拒否します。
 func (g *Gate) Stop() {
 	g.mu.Lock()
 	defer g.mu.Unlock()

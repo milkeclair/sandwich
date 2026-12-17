@@ -3,8 +3,9 @@
 package input
 
 import (
-	"golang.org/x/sys/windows"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 var (
@@ -27,8 +28,8 @@ type keyboard struct {
 func newDevice() device {
 	return &keyboard{keys: make(map[uint16]bool), buttons: make(map[uint32]bool)}
 }
-func (*keyboard) safe() bool {
 
+func (*keyboard) safe() bool {
 	stop, _, _ := state.Call(0x7b)
 	if stop&0x8000 != 0 {
 		return false
@@ -55,9 +56,11 @@ func inject(p *packet) bool {
 	count, _, _ := send.Call(1, uintptr(unsafe.Pointer(p)), unsafe.Sizeof(*p))
 	return count == 1
 }
+
 func mouse(flags, data uint32) bool {
 	return inject(&packet{fields: [4]uint32{0, 0, data, flags}})
 }
+
 func key(code uint16, down bool) bool {
 	var flags uint32
 	if !down {
@@ -86,6 +89,7 @@ func lookup(code string) uint16 {
 	}
 	return special[code]
 }
+
 func (k *keyboard) apply(e Event) bool {
 	switch e.Kind {
 	case "key":
@@ -128,6 +132,7 @@ func (k *keyboard) apply(e Event) bool {
 	}
 	return false
 }
+
 func (k *keyboard) release() {
 	for code, down := range k.keys {
 		if down {

@@ -24,11 +24,17 @@ var list string
 //go:embed queries/revoke.sql
 var revoke string
 
-type Store struct{ DB *sql.DB }
-type Entry struct {
-	Device
-	Automatic bool `json:"automatic"`
-}
+// Store は配備先ごとに相手の公開鍵と承認設定を管理します。
+type (
+	Store struct{ DB *sql.DB }
+	// Entry は登録時点の端末と現在の許可設定です。
+	Entry struct {
+		Device
+		Automatic bool `json:"automatic"`
+	}
+)
+
+// Device は表示用IDと照合用の公開鍵の組です。
 type Device struct {
 	ID  string `json:"id"`
 	Key string `json:"key"`
@@ -41,13 +47,15 @@ func (d Device) decode() ([]byte, error) {
 	}
 	return key, nil
 }
-func (s Store) Known(ctx context.Context, d Device) (bool, error) {
-	key, err := d.decode()
+
+// Known は登録済みIDの鍵が変わった場合はエラーを返します。
+func (s Store) Known(ctx context.Context, device Device) (bool, error) {
+	key, err := device.decode()
 	if err != nil {
 		return false, err
 	}
 	var saved []byte
-	err = s.DB.QueryRowContext(ctx, find, d.ID).Scan(&saved)
+	err = s.DB.QueryRowContext(ctx, find, device.ID).Scan(&saved)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -59,15 +67,17 @@ func (s Store) Known(ctx context.Context, d Device) (bool, error) {
 	}
 	return true, nil
 }
-func (s Store) Register(ctx context.Context, d Device) error {
-	key, err := d.decode()
+
+// Register は既存の鍵を上書きせずに相手を登録します。
+func (s Store) Register(ctx context.Context, device Device) error {
+	key, err := device.decode()
 	if err != nil {
 		return err
 	}
-	if _, err = s.DB.ExecContext(ctx, register, d.ID, key); err != nil {
+	if _, err = s.DB.ExecContext(ctx, register, device.ID, key); err != nil {
 		return err
 	}
-	known, err := s.Known(ctx, d)
+	known, err := s.Known(ctx, device)
 	if err != nil {
 		return err
 	}
@@ -76,6 +86,8 @@ func (s Store) Register(ctx context.Context, d Device) error {
 	}
 	return nil
 }
+
+// Revoke はIDと鍵が両方一致する登録を解除します。
 func (s Store) Revoke(ctx context.Context, d Device) error {
 	key, err := d.decode()
 	if err != nil {
@@ -84,21 +96,23 @@ func (s Store) Revoke(ctx context.Context, d Device) error {
 	_, err = s.DB.ExecContext(ctx, revoke, d.ID, key)
 	return err
 }
+
+// List は操作画面に表示する登録情報を返します。
 func (s Store) List(ctx context.Context) ([]Entry, error) {
 	rows, err := s.DB.QueryContext(ctx, list)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	devices := []Entry{}
 	for rows.Next() {
-		var id string
+		var deviceID string
 		var key []byte
 		var enabled bool
-		if err := rows.Scan(&id, &key, &enabled); err != nil {
+		if err := rows.Scan(&deviceID, &key, &enabled); err != nil {
 			return nil, err
 		}
-		devices = append(devices, Entry{Device: Device{ID: id, Key: base64.RawURLEncoding.EncodeToString(key)}, Automatic: enabled})
+		devices = append(devices, Entry{Device: Device{ID: deviceID, Key: base64.RawURLEncoding.EncodeToString(key)}, Automatic: enabled})
 	}
 	return devices, rows.Err()
 }
@@ -109,6 +123,7 @@ var approval string
 //go:embed queries/automatic.sql
 var automatic string
 
+// SetApproval は登録済みの相手だけに自動許可を設定します。
 func (s Store) SetApproval(ctx context.Context, d Device, enabled bool) error {
 	key, err := d.decode()
 	if err != nil {
@@ -127,13 +142,15 @@ func (s Store) SetApproval(ctx context.Context, d Device, enabled bool) error {
 	}
 	return nil
 }
-func (s Store) Automatic(ctx context.Context, d Device) (bool, error) {
-	key, err := d.decode()
+
+// Automatic は未登録なら自動許可を拒否します。
+func (s Store) Automatic(ctx context.Context, device Device) (bool, error) {
+	key, err := device.decode()
 	if err != nil {
 		return false, err
 	}
 	var enabled bool
-	err = s.DB.QueryRowContext(ctx, automatic, d.ID, key).Scan(&enabled)
+	err = s.DB.QueryRowContext(ctx, automatic, device.ID, key).Scan(&enabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

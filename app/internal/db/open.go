@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 
+	// database/sql に sqlite3 ドライバーを登録する。
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/pressly/goose/v3"
 )
@@ -15,6 +16,7 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
+// Open はSQLiteの移行に失敗した場合は接続を返しません。
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	path = filepath.ToSlash(path)
 	if filepath.VolumeName(path) != "" {
@@ -27,11 +29,12 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	}
 	conn.SetMaxOpenConns(1)
 	if err = migrate(ctx, conn); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 	return conn, nil
 }
+
 func migrate(ctx context.Context, conn *sql.DB) error {
 	files, err := fs.Sub(migrations, "migrations")
 	if err != nil {

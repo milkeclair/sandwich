@@ -13,23 +13,27 @@ func TestLeft(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
 func TestAbove(t *testing.T) {
 	p, ok := screens.Point(2, 0, 0)
 	if !ok || p != image.Pt(0, -1440) {
 		t.Fatal(p)
 	}
 }
+
 func TestFourth(t *testing.T) {
 	p, ok := screens.Point(3, 32768, 32768)
 	if !ok || p != image.Pt(3520, 540) {
 		t.Fatal(p)
 	}
 }
+
 func TestUnknown(t *testing.T) {
 	if _, ok := screens.Point(4, 0, 0); ok {
 		t.Fatal("存在しない画面")
 	}
 }
+
 func TestOutside(t *testing.T) {
 	if _, ok := screens.Point(1, -1, 0); ok {
 		t.Fatal("範囲外")

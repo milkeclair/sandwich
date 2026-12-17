@@ -3,9 +3,10 @@
 package host
 
 import (
+	"time"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
-	"time"
 )
 
 type stills struct{}

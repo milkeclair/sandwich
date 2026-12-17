@@ -5,12 +5,13 @@ package portal
 import (
 	"context"
 	"crypto/rand"
-	"github.com/godbus/dbus/v5"
-	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"image"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/godbus/dbus/v5"
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
 const (
@@ -20,15 +21,17 @@ const (
 	cast    = "org.freedesktop.portal.ScreenCast."
 )
 
-type options = map[string]dbus.Variant
-type Session struct {
-	bus     *dbus.Conn
-	obj     dbus.BusObject
-	handle  dbus.ObjectPath
-	events  chan *dbus.Signal
-	monitor capture.Display
-	video   *stream
-}
+type (
+	options = map[string]dbus.Variant
+	Session struct {
+		bus     *dbus.Conn
+		obj     dbus.BusObject
+		handle  dbus.ObjectPath
+		events  chan *dbus.Signal
+		monitor capture.Display
+		video   *stream
+	}
+)
 
 func (s *Session) request(ctx context.Context, method string, opts options, args ...any) options {
 	tag := "sandwich_" + rand.Text()
@@ -121,6 +124,7 @@ func (s *Session) start(ctx context.Context) bool {
 	s.video = openStream(int(fd), s.monitor)
 	return s.video != nil
 }
+
 func (s *Session) Active() bool {
 	if !s.bus.Connected() {
 		return false
@@ -137,17 +141,20 @@ func (s *Session) Active() bool {
 		}
 	}
 }
+
 func (s *Session) Screens() capture.Layout {
 	if !s.Active() {
 		return nil
 	}
 	return capture.Layout{s.monitor}
 }
+
 func (s *Session) Notify(method string, args ...any) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	return s.obj.CallWithContext(ctx, remote+"Notify"+method, 0, append([]any{s.handle, options{}}, args...)...).Err == nil
 }
+
 func (s *Session) Close() {
 	if s.handle != "" && s.bus.Connected() {
 		s.bus.Object(service, s.handle).Call("org.freedesktop.portal.Session.Close", dbus.FlagNoReplyExpected)

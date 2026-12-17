@@ -3,8 +3,9 @@
 package platform
 
 import (
-	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"image"
+
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
 func Screens() capture.Layout           { return nil }

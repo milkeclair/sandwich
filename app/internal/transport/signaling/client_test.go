@@ -3,12 +3,13 @@ package signaling
 import (
 	"context"
 	"encoding/json"
-	"github.com/coder/websocket"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 func TestRoute(t *testing.T) {
@@ -16,11 +17,13 @@ func TestRoute(t *testing.T) {
 		t.Fatal("クエリ付きの経路を受理")
 	}
 }
+
 func TestInvalidLogin(t *testing.T) {
 	if _, err := authorize(t.Context(), "http://localhost/", nil); err == nil {
 		t.Fatal("平文の認証を許可")
 	}
 }
+
 func connect(t *testing.T, h http.HandlerFunc) <-chan event {
 	t.Helper()
 	srv := httptest.NewTLSServer(h)
@@ -39,6 +42,7 @@ func connect(t *testing.T, h http.HandlerFunc) <-chan event {
 	})
 	return events
 }
+
 func next(t *testing.T, events <-chan event) event {
 	t.Helper()
 	select {
@@ -49,39 +53,41 @@ func next(t *testing.T, events <-chan event) event {
 		return event{}
 	}
 }
+
 func TestAccess(t *testing.T) {
-	events := connect(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Cookie") != "CF_Authorization=mock-secret" || r.Header.Get("Origin") != "https://"+r.Host {
+	events := connect(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("Cookie") != "CF_Authorization=mock-secret" || req.Header.Get("Origin") != "https://"+req.Host {
 			w.WriteHeader(403)
 			return
 		}
-		ws, err := websocket.Accept(w, r, nil)
+		ws, err := websocket.Accept(w, req, nil)
 		if err != nil {
 			return
 		}
-		defer ws.CloseNow()
-		_ = ws.Write(r.Context(), websocket.MessageText, []byte(`{"type":"ready"}`))
+		defer func() { _ = ws.CloseNow() }()
+		_ = ws.Write(req.Context(), websocket.MessageText, []byte(`{"type":"ready"}`))
 	})
 	for {
-		e := next(t, events)
-		if e.Kind == "close" {
+		reply := next(t, events)
+		if reply.Kind == "close" {
 			t.Fatal("受信前に切断")
 		}
-		if e.Kind == "message" {
-			if e.Data != `{"type":"ready"}` {
-				t.Fatal(e)
+		if reply.Kind == "message" {
+			if reply.Data != `{"type":"ready"}` {
+				t.Fatal(reply)
 			}
 			return
 		}
 	}
 }
+
 func TestRedirect(t *testing.T) {
 	events := connect(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/other" {
 			t.Error("リダイレクトに追従")
 			return
 		}
-		http.Redirect(w, r, "/other", 302)
+		http.Redirect(w, r, "/other", http.StatusFound)
 	})
 	for {
 		e := next(t, events)

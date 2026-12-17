@@ -6,10 +6,11 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
-	"golang.org/x/sys/windows"
 	"os"
 	"path/filepath"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 func protect(data []byte, save bool) ([]byte, error) {
@@ -32,6 +33,7 @@ func protect(data []byte, save bool) ([]byte, error) {
 	defer clear(plain)
 	return append([]byte(nil), plain...), nil
 }
+
 func Load(dir string) (ed25519.PrivateKey, error) {
 	file := filepath.Join(dir, "device.dpapi")
 	raw, err := os.ReadFile(file)
@@ -43,7 +45,7 @@ func Load(dir string) (ed25519.PrivateKey, error) {
 		if err != nil {
 			return nil, err
 		}
-		f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err != nil {
 			return nil, err
 		}

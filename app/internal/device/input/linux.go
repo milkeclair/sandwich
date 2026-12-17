@@ -48,12 +48,14 @@ static int focused(Display *d,int *x,int *y,int *w,int *h) {
 }
 */
 import "C"
+
 import (
-	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
-	"github.com/milkeclair/sandwich/app/internal/device/portal"
 	"image"
 	"os"
 	"strings"
+
+	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/portal"
 )
 
 type desktop struct {
@@ -63,6 +65,7 @@ type desktop struct {
 }
 
 func newDevice() device { return &desktop{keys: make(map[C.uint]bool), buttons: make(map[C.uint]bool)} }
+
 func (d *desktop) safe() bool {
 	if os.Getenv("XDG_SESSION_TYPE") != "x11" || os.Getenv("WAYLAND_DISPLAY") != "" || C.unlocked() == 0 {
 		return false
@@ -79,6 +82,7 @@ func (d *desktop) safe() bool {
 	}
 	return true
 }
+
 func (d *desktop) foreground() uint32 {
 	var x, y, w, h C.int
 	if d.display == nil || C.focused(d.display, &x, &y, &w, &h) == 0 {
@@ -113,6 +117,7 @@ func symbol(code string) C.KeySym {
 	}
 	return symbols[code]
 }
+
 func (d *desktop) apply(e Event) bool {
 	display := d.display
 	if display == nil {
@@ -172,6 +177,7 @@ func (d *desktop) apply(e Event) bool {
 	}
 	return true
 }
+
 func (d *desktop) release() {
 	if d.display == nil {
 		return
@@ -239,6 +245,7 @@ func (d *wayland) apply(e Event) bool {
 	}
 	return false
 }
+
 func (d *wayland) release() {
 	for k, down := range d.keys {
 		if down && !d.session.Notify("KeyboardKeysym", k, uint32(0)) {

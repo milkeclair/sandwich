@@ -3,8 +3,9 @@
 package portal
 
 import (
-	"github.com/godbus/dbus/v5"
 	"testing"
+
+	"github.com/godbus/dbus/v5"
 )
 
 func TestMissingPortal(t *testing.T) {
@@ -13,6 +14,7 @@ func TestMissingPortal(t *testing.T) {
 		t.Fatal("許可なしで共有を開始")
 	}
 }
+
 func TestRevoked(t *testing.T) {
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
@@ -25,6 +27,7 @@ func TestRevoked(t *testing.T) {
 		t.Fatal("取り消された共有が有効")
 	}
 }
+
 func TestOtherSession(t *testing.T) {
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {

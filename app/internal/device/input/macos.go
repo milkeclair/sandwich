@@ -59,14 +59,21 @@ type keyboard struct {
 	point   C.CGPoint
 }
 
+const (
+	stopKey   = 111
+	wheelStep = 120
+)
+
 func newDevice() device {
 	return &keyboard{keys: make(map[string]bool), buttons: make(map[string]bool)}
 }
+
 func (*keyboard) safe() bool {
-	return bool(C.CGPreflightScreenCaptureAccess()) && C.AXIsProcessTrusted() != 0 && C.unlocked() != 0 && !bool(C.CGEventSourceKeyState(C.kCGEventSourceStateHIDSystemState, 111))
+	return bool(C.CGPreflightScreenCaptureAccess()) && C.AXIsProcessTrusted() != 0 && C.unlocked() != 0 && !bool(C.CGEventSourceKeyState(C.kCGEventSourceStateHIDSystemState, stopKey))
 }
 func (*keyboard) foreground() uint32 { return uint32(C.focusedDisplay()) }
 
+//nolint:mnd // macOS の仮想キーコードと Web の code の対応表。
 var macKeys = map[string]C.CGKeyCode{
 	"KeyA": 0, "KeyS": 1, "KeyD": 2, "KeyF": 3, "KeyH": 4, "KeyG": 5, "KeyZ": 6, "KeyX": 7, "KeyC": 8, "KeyV": 9, "KeyB": 11, "KeyQ": 12, "KeyW": 13, "KeyE": 14, "KeyR": 15, "KeyY": 16, "KeyT": 17,
 	"Digit1": 18, "Digit2": 19, "Digit3": 20, "Digit4": 21, "Digit6": 22, "Digit5": 23, "Digit9": 25, "Digit7": 26, "Minus": 27, "Digit8": 28, "Digit0": 29,
@@ -74,18 +81,18 @@ var macKeys = map[string]C.CGKeyCode{
 	"ShiftLeft": 56, "ControlLeft": 59, "ShiftRight": 60, "ControlRight": 62, "Home": 115, "PageUp": 116, "Delete": 117, "End": 119, "PageDown": 121, "ArrowLeft": 123, "ArrowRight": 124, "ArrowDown": 125, "ArrowUp": 126,
 }
 
-func (k *keyboard) apply(e Event) bool {
+func (k *keyboard) apply(msg Event) bool {
 	var event C.CGEventRef
-	switch e.Kind {
+	switch msg.Kind {
 	case "key":
-		code, ok := macKeys[e.Code]
-		if !ok || (!e.Down && !k.keys[e.Code]) {
+		code, ok := macKeys[msg.Code]
+		if !ok || (!msg.Down && !k.keys[msg.Code]) {
 			return true
 		}
-		event = C.CGEventCreateKeyboardEvent(0, code, C.bool(e.Down))
-		k.keys[e.Code] = e.Down
+		event = C.CGEventCreateKeyboardEvent(0, code, C.bool(msg.Down))
+		k.keys[msg.Code] = msg.Down
 	case "move":
-		k.point = C.CGPoint{x: C.CGFloat(e.X), y: C.CGFloat(e.Y)}
+		k.point = C.CGPoint{x: C.CGFloat(msg.X), y: C.CGFloat(msg.Y)}
 		if k.buttons["left"] {
 			event = C.CGEventCreateMouseEvent(0, C.kCGEventLeftMouseDragged, k.point, 0)
 		} else if k.buttons["right"] {
@@ -94,25 +101,25 @@ func (k *keyboard) apply(e Event) bool {
 			event = C.CGEventCreateMouseEvent(0, C.kCGEventMouseMoved, k.point, 0)
 		}
 	case "button":
-		if !e.Down && !k.buttons[e.Code] {
+		if !msg.Down && !k.buttons[msg.Code] {
 			return true
 		}
 		button, kind := C.CGMouseButton(0), C.CGEventType(C.kCGEventLeftMouseDown)
-		if e.Code == "right" {
+		if msg.Code == "right" {
 			button, kind = 1, C.kCGEventRightMouseDown
-		} else if e.Code != "left" {
+		} else if msg.Code != "left" {
 			return false
 		}
-		if !e.Down {
+		if !msg.Down {
 			kind++
 		}
 		event = C.CGEventCreateMouseEvent(0, kind, k.point, button)
-		k.buttons[e.Code] = e.Down
+		k.buttons[msg.Code] = msg.Down
 	case "wheel":
-		if e.Y != 120 && e.Y != -120 {
+		if msg.Y != 120 && msg.Y != -120 {
 			return false
 		}
-		event = C.scroll(C.int(e.Y / 120))
+		event = C.scroll(C.int(msg.Y / wheelStep))
 	default:
 		return false
 	}
@@ -131,6 +138,7 @@ func (k *keyboard) apply(e Event) bool {
 	C.CGEventPost(C.kCGHIDEventTap, event)
 	return true
 }
+
 func (k *keyboard) release() {
 	for code, down := range k.keys {
 		if down {

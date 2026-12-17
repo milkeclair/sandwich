@@ -22,6 +22,7 @@ type desktop struct {
 	close   func()
 }
 
+// Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
 	mu       sync.Mutex
 	id       string
@@ -31,12 +32,22 @@ type Session struct {
 }
 type message struct{ Kind, ID, SDP string }
 
+const (
+	signalBuffer   = 8
+	inputBuffer    = 128
+	connectTimeout = 30 * time.Second
+	maxBuffer      = 65536
+	chunkSize      = 16384
+)
+
+// Busy は接続の後処理が完了するまで登録変更を禁止します。
 func (s *Session) Busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.cancel != nil
 }
 
+// Stop はアプリ終了時に次の受け付けも停止します。
 func (s *Session) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -46,9 +57,10 @@ func (s *Session) Stop() {
 	}
 }
 
+// Receive は端末内の承認と接続応答をセッションIDで振り分けます。
 func (s *Session) Receive(raw string, reply func(string)) {
-	var m message
-	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &m) != nil || len(m.ID) != 36 {
+	var msg message
+	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
 		return
 	}
 	s.mu.Lock()
@@ -56,34 +68,31 @@ func (s *Session) Receive(raw string, reply func(string)) {
 	if s.stopped {
 		return
 	}
-	if m.Kind == "allow" && s.cancel == nil {
+	if msg.Kind == "allow" && s.cancel == nil {
 		ctx, cancel := context.WithCancel(context.Background())
-		s.id, s.cancel, s.messages = m.ID, cancel, make(chan message, 8)
-		go s.run(ctx, cancel, m.ID, s.messages, reply)
+		s.id, s.cancel, s.messages = msg.ID, cancel, make(chan message, signalBuffer)
+		go s.run(ctx, cancel, msg.ID, s.messages, reply)
 		return
 	}
-	if s.cancel == nil || s.id != m.ID {
+	if s.cancel == nil || s.id != msg.ID {
 		return
 	}
-	if m.Kind == "stop" {
+	if msg.Kind == "stop" {
 		s.cancel()
 		return
 	}
-	if m.Kind != "answer" {
+	if msg.Kind != "answer" {
 		return
 	}
 	select {
-	case s.messages <- m:
+	case s.messages <- msg:
 	default:
 		s.cancel()
 	}
 }
 
-func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string, messages <-chan message, reply func(string)) {
-	notify := func(kind, value string) {
-		raw, _ := json.Marshal(map[string]string{"id": id, "kind": kind, "value": value})
-		reply(string(raw))
-	}
+func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, messages <-chan message, reply func(string)) {
+	notify := report(sessionID, reply)
 	reason := "接続を終了しました。"
 	defer func() {
 		cancel()
@@ -92,90 +101,72 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 		s.mu.Unlock()
 		notify("end", reason)
 	}()
-	d := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
-	if !d.open(ctx) {
+	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
+	if !desk.open(ctx) {
 		reason = "Waylandの画面共有と遠隔入力を許可できません。RemoteDesktopとScreenCastの対応を確認してください。"
 		return
 	}
-	defer d.close()
-	screens := d.screens()
+	defer desk.close()
+	screens := desk.screens()
 	if len(screens) == 0 {
 		reason = "モニターを取得できません。"
 		return
 	}
-	pc, err := peer.New()
+	conn, err := peer.New()
 	if err != nil {
 		return
 	}
-	defer pc.Close()
-	video, err := attach(pc, len(screens))
+	defer func() { _ = conn.Close() }()
+	video, err := attach(conn, len(screens))
 	if err != nil {
 		return
 	}
-	if d.video != nil {
-		video.source = d.video
+	if desk.video != nil {
+		video.source = desk.video
 	}
 	defer video.reset()
-	ch, err := pc.CreateDataChannel("desktop", nil)
+	channel, err := conn.CreateDataChannel("desktop", nil)
 	if err != nil {
 		return
 	}
-	opened := make(chan struct{})
-	incoming := make(chan command, 128)
-	ch.OnOpen(func() { close(opened) })
-	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		switch state {
-		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
-			cancel()
-		}
-	})
-	ch.OnError(func(error) { cancel() })
-	ch.OnClose(cancel)
-	ch.OnMessage(func(msg webrtc.DataChannelMessage) {
-		var c command
-		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &c) != nil {
-			cancel()
-			return
-		}
-		if c.Kind == "stop" {
-			cancel()
-			return
-		}
-		select {
-		case incoming <- c:
-		default:
-			cancel()
-		}
-	})
-	offer, err := peer.Offer(ctx, pc)
+	opened, incoming := listen(conn, channel, cancel)
+	offer, err := peer.Offer(ctx, conn)
 	if err != nil || offer == nil {
 		return
 	}
 	notify("offer", offer.SDP)
-	timeout := time.NewTimer(30 * time.Second)
+	if status := await(ctx, conn, opened, messages); status != "" {
+		reason = status
+		return
+	}
+	reason = serve(ctx, cancel, sessionID, channel, incoming, screens, notify, video, desk)
+}
+
+func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message) string {
+	timeout := time.NewTimer(connectTimeout)
 	defer timeout.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return end
 		case <-timeout.C:
-			reason = "直接接続できません。"
-			return
+			return "直接接続できません。"
 		case m := <-messages:
 			if m.Kind == "answer" {
-				if pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: m.SDP}) != nil {
-					return
+				if conn.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: m.SDP}) != nil {
+					return end
 				}
 			}
 		case <-opened:
-			reason = serve(ctx, cancel, id, ch, incoming, screens, notify, video, d)
-			return
+			return ""
 		}
 	}
 }
 
-func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, d desktop) string {
-	gate := d.gate
+const end = "操作を終了しました。"
+
+func serve(ctx context.Context, cancel context.CancelFunc, id string, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
+	gate := desk.gate
 	defer gate.Stop()
 	seq := 0
 	apply := func(e input.Event) {
@@ -190,7 +181,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 		})
 	}
 	apply(input.Event{Kind: "allow"})
-	const end = "操作を終了しました。"
+
 	if ctx.Err() != nil {
 		return "画面収録・操作権限と画面ロックを確認してください。"
 	}
@@ -198,95 +189,153 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 	notify("active", "")
 	ticker := time.NewTicker(video.interval)
 	defer ticker.Stop()
-	var last []byte
-	var sent time.Time
+	frames := output{video: video}
 	for {
 		select {
 		case <-ctx.Done():
 			return end
-
-		case c := <-incoming:
+		case cmd := <-incoming:
 			if ctx.Err() != nil {
 				return end
 			}
-			if c.Kind == "alive" {
-				apply(input.Event{Kind: "alive"})
-				continue
+			if reason := frames.control(cmd, &view, desk, apply); reason != "" {
+				return reason
 			}
-			if c.Kind == "select" {
-				apply(input.Event{Kind: "reset"})
-				if !view.change(c) {
-					return end
-				}
-				last = nil
-				video.reset()
-				continue
-			}
-			e, ok := view.event(c)
-			if !ok {
-				continue
-			}
-			if e.Kind == "move" || e.Kind == "button" {
-				if !slices.Equal(screens, d.screens()) {
-					return "画面構成が変わりました。再接続してください。"
-				}
-			}
-			if e.Kind == "button" && e.Down {
-				apply(input.Event{Kind: "move", X: e.X, Y: e.Y})
-			}
-			apply(e)
 		case <-ticker.C:
-			if !slices.Equal(screens, d.screens()) {
-				return "画面構成が変わりました。再接続してください。"
+			if reason := frames.draw(ctx, channel, view, desk); reason != "" {
+				return reason
 			}
-			if ch.BufferedAmount() > 65536 {
-				continue
-			}
-			data, elapsed := video.snapshot(screens[view.Index])
-			if ctx.Err() != nil {
-				return end
-			}
-			if data == nil {
-				return "画面取得または映像の圧縮に失敗しました。"
-			}
-			if len(data) == 0 {
-				continue
-			}
-			if len(video.tracks) > 0 {
-				if last == nil || time.Since(sent) >= time.Second {
-					meta, _ := json.Marshal(map[string]int{"generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1})
-					if ch.SendText(string(meta)) != nil {
-						return end
-					}
-					last, sent = data, time.Now()
-				}
-				if video.write(view.Index, data) != nil {
-					return end
-				}
-				continue
-			}
-			if bytes.Equal(data, last) && time.Since(sent) < time.Second {
-				continue
-			}
-			if !sendFrame(ctx, ch, view, data, elapsed) {
-				return end
-			}
-			last, sent = data, time.Now()
 		}
 	}
 }
 
-func sendFrame(ctx context.Context, ch *webrtc.DataChannel, s selection, data []byte, elapsed time.Duration) bool {
+type output struct {
+	video *video
+	last  []byte
+	sent  time.Time
+}
+
+func (f *output) control(cmd command, view *selection, desk desktop, apply func(input.Event)) string {
+	screens := view.Layout
+	if cmd.Kind == "alive" {
+		apply(input.Event{Kind: "alive"})
+		return ""
+	}
+	if cmd.Kind == "select" {
+		apply(input.Event{Kind: "reset"})
+		if !view.change(cmd) {
+			return end
+		}
+		f.last = nil
+		f.video.reset()
+		return ""
+	}
+	event, ok := view.event(cmd)
+	if !ok {
+		return ""
+	}
+	if event.Kind == "move" || event.Kind == "button" {
+		if !slices.Equal(screens, desk.screens()) {
+			return "画面構成が変わりました。再接続してください。"
+		}
+	}
+	if event.Kind == "button" && event.Down {
+		apply(input.Event{Kind: "move", X: event.X, Y: event.Y})
+	}
+	apply(event)
+	return ""
+}
+
+func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view selection, desk desktop) string {
+	screens := view.Layout
+	if !slices.Equal(screens, desk.screens()) {
+		return "画面構成が変わりました。再接続してください。"
+	}
+	if channel.BufferedAmount() > maxBuffer {
+		return ""
+	}
+	data, elapsed := f.video.snapshot(screens[view.Index])
+	if ctx.Err() != nil {
+		return end
+	}
+	if data == nil {
+		return "画面取得または映像の圧縮に失敗しました。"
+	}
+	if len(data) == 0 {
+		return ""
+	}
+	if len(f.video.tracks) > 0 {
+		if f.last == nil || time.Since(f.sent) >= time.Second {
+			meta, _ := json.Marshal(map[string]int{"generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1})
+			if channel.SendText(string(meta)) != nil {
+				return end
+			}
+			f.last, f.sent = data, time.Now()
+		}
+		if f.video.write(view.Index, data) != nil {
+			return end
+		}
+		return ""
+	}
+	if bytes.Equal(data, f.last) && time.Since(f.sent) < time.Second {
+		return ""
+	}
+	if !sendFrame(ctx, channel, view, data, elapsed) {
+		return end
+	}
+	f.last, f.sent = data, time.Now()
+	return ""
+}
+
+func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, data []byte, elapsed time.Duration) bool {
 	header, _ := json.Marshal(map[string]int{"generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(data), "encode": int(elapsed.Microseconds())})
-	if ch.SendText(string(header)) != nil {
+	if channel.SendText(string(header)) != nil {
 		return false
 	}
 	for len(data) > 0 {
-		n := min(len(data), 16384)
-		if ctx.Err() != nil || ch.Send(data[:n]) != nil {
+		n := min(len(data), chunkSize)
+		if ctx.Err() != nil || channel.Send(data[:n]) != nil {
 			return false
 		}
 		data = data[n:]
 	}
 	return true
+}
+
+func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel context.CancelFunc) (<-chan struct{}, <-chan command) {
+	opened := make(chan struct{})
+	incoming := make(chan command, inputBuffer)
+	channel.OnOpen(func() { close(opened) })
+	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		switch state {
+		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
+			cancel()
+		}
+	})
+	channel.OnError(func(error) { cancel() })
+	channel.OnClose(cancel)
+	channel.OnMessage(func(msg webrtc.DataChannelMessage) {
+		var cmd command
+		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
+			cancel()
+			return
+		}
+		if cmd.Kind == "stop" {
+			cancel()
+			return
+		}
+		select {
+		case incoming <- cmd:
+		default:
+			cancel()
+		}
+	})
+	return opened, incoming
+}
+
+func report(id string, reply func(string)) func(string, string) {
+	return func(kind, value string) {
+		raw, _ := json.Marshal(map[string]string{"id": id, "kind": kind, "value": value})
+		reply(string(raw))
+	}
 }

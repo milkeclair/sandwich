@@ -4,9 +4,10 @@ package h264
 
 import (
 	"bytes"
-	"github.com/pion/webrtc/v4/pkg/media/h264reader"
 	"image"
 	"testing"
+
+	"github.com/pion/webrtc/v4/pkg/media/h264reader"
 )
 
 func TestVideo(t *testing.T) {

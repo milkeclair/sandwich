@@ -18,14 +18,16 @@ static int copySeed(JNIEnv *e,jbyteArray in,void *out){
 }
 */
 import "C"
+
 import (
+	"os"
+	"time"
+	"unsafe"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"os"
-	"time"
-	"unsafe"
 )
 
 func init() { application.RegisterAndroidMain(main) }

@@ -24,23 +24,24 @@ func (s *selection) change(c command) bool {
 	s.Generation++
 	return true
 }
-func (s selection) event(c command) (input.Event, bool) {
-	if c.Generation != s.Generation {
+
+func (s selection) event(cmd command) (input.Event, bool) {
+	if cmd.Generation != s.Generation {
 		return input.Event{}, false
 	}
-	e := input.Event{Kind: c.Kind, Code: c.Code, Down: c.Down, Y: c.Y}
-	switch c.Kind {
+	event := input.Event{Kind: cmd.Kind, Code: cmd.Code, Down: cmd.Down, Y: cmd.Y}
+	switch cmd.Kind {
 	case "move", "button":
-		p, ok := s.Layout.Point(s.Index, c.X, c.Y)
+		p, ok := s.Layout.Point(s.Index, cmd.X, cmd.Y)
 		if !ok {
 			return input.Event{}, false
 		}
-		e.X, e.Y = p.X, p.Y
+		event.X, event.Y = p.X, p.Y
 	case "key":
-		e.Monitor = s.Layout[s.Index].ID
+		event.Monitor = s.Layout[s.Index].ID
 	case "wheel", "reset":
 	default:
 		return input.Event{}, false
 	}
-	return e, true
+	return event, true
 }

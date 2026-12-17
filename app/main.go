@@ -1,19 +1,21 @@
+// Package main は sandwich の操作画面を起動します。
 package main
 
 import (
 	"crypto/rand"
 	_ "embed"
 	"encoding/json"
-	"github.com/milkeclair/sandwich/app/internal/application/role/host"
-	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
-	"github.com/milkeclair/sandwich/app/internal/wailsapi"
-	"github.com/wailsapp/wails/v3/pkg/application"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+
+	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 var endpoint string
@@ -27,15 +29,22 @@ var styles string
 //go:embed ui/screen.js
 var script string
 
+const (
+	mainWidth   = 1050
+	mainHeight  = 780
+	setupWidth  = 560
+	setupHeight = 440
+)
+
 func windowOptions(token string) application.WebviewWindowOptions {
 	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
 	init := "<script>" + script + ";sandwichUI.local('" + token + "')</script>"
-	return application.WebviewWindowOptions{Title: "sandwich", Width: 1050, Height: 780, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
+	return application.WebviewWindowOptions{Title: "sandwich", Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
 }
 
 // 送信元URLを取得できないWebViewでも、同梱HTMLにだけ渡した値を照合する。
-func allowed(origin *application.OriginInfo, os, token, msg string) bool {
-	if os == "android" {
+func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
+	if platform == "android" {
 		return strings.HasPrefix(msg, "sandwich:")
 	}
 	if token == "" || !strings.HasPrefix(msg, "sandwich:"+token+":") {
@@ -45,14 +54,14 @@ func allowed(origin *application.OriginInfo, os, token, msg string) bool {
 		if origin.TopOrigin != "" && origin.TopOrigin != origin.Origin {
 			return false
 		}
-		if os == "darwin" && !origin.IsMainFrame {
+		if platform == "darwin" && !origin.IsMainFrame {
 			return false
 		}
 		if strings.HasPrefix(origin.Origin, "https:") || strings.HasPrefix(origin.Origin, "http:") {
 			return false
 		}
 	}
-	return os == "windows" || os == "darwin" || os == "linux"
+	return platform == "windows" || platform == "darwin" || platform == "linux"
 }
 
 func main() {
@@ -68,85 +77,98 @@ func main() {
 	if runtime.GOOS != "android" {
 		endpoint = configured(file, endpoint)
 	}
-	var session host.Session
-	var signals *signaling.Client
-	var devices *wailsapi.Devices
-	var app *application.App
-	var mu sync.Mutex
-	setup := "setup:" + rand.Text() + ":"
-	app = application.New(application.Options{
-		Name: "sandwich",
-		Mac:  application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
-		OnShutdown: func() {
-			session.Stop()
-			mu.Lock()
-			defer mu.Unlock()
-			if signals != nil {
-				signals.Close()
-			}
-			if devices != nil {
-				devices.Close()
-			}
-		},
-		RawMessageHandler: func(w application.Window, msg string, origin *application.OriginInfo) {
-			mu.Lock()
-			defer mu.Unlock()
-			if endpoint == "" {
-				raw, ok := strings.CutPrefix(msg, setup)
-				if !ok {
-					return
-				}
-				next := address(raw)
-				if next == "" || save(file, next) != nil {
-					w.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
-					return
-				}
-				endpoint = next
-				devices = wailsapi.NewDevices(endpoint)
-				signals = signaling.New(endpoint)
-				app.Window.NewWithOptions(windowOptions(token))
-				w.Close()
-				return
-			}
-			if !allowed(origin, runtime.GOOS, token, msg) {
-				return
-			}
-			if token != "" {
-				msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+token+":")
-			}
-			if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
-				open := app.Browser.OpenURL
-				if runtime.GOOS == "android" {
-					open = func(url string) error {
-						data, _ := json.Marshal(url)
-						w.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(data) + ")")
-						return nil
-					}
-				}
-				signals.Handle(raw, open, func(data string) { w.ExecJS("window.signalReply?.(" + data + ")") })
-				return
-			}
-			if msg == "sandwich:minimise" {
-				w.Minimise()
-				return
-			}
-			if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
-				w.ExecJS("window.deviceReply?.(" + devices.Handle(raw, session.Busy()) + ")")
-				return
-			}
-			session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
-				w.ExecJS("window.sandwichReply?.(" + reply + ")")
-			})
-		},
+	state := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
+	app := application.New(application.Options{
+		Name:              "sandwich",
+		Mac:               application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		OnShutdown:        state.shutdown,
+		RawMessageHandler: state.receive,
 	})
+	state.app = app
 	if endpoint == "" {
-		app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: 560, Height: 440, HTML: strings.Replace(setupPage, "setup:NONCE:", setup, 1)})
+		app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
 	} else {
-		devices = wailsapi.NewDevices(endpoint)
-		signals = signaling.New(endpoint)
+		state.devices = wailsapi.NewDevices(endpoint)
+		state.signals = signaling.New(endpoint)
 		app.Window.NewWithOptions(windowOptions(token))
 	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+type runtimeState struct {
+	lock               sync.Mutex
+	session            host.Session
+	devices            *wailsapi.Devices
+	signals            *signaling.Client
+	app                *application.App
+	token, file, setup string
+}
+
+func (state *runtimeState) shutdown() {
+	state.session.Stop()
+	state.lock.Lock()
+	defer state.lock.Unlock()
+	if state.signals != nil {
+		state.signals.Close()
+	}
+	if state.devices != nil {
+		state.devices.Close()
+	}
+}
+
+func (state *runtimeState) receive(win application.Window, msg string, origin *application.OriginInfo) {
+	state.lock.Lock()
+	defer state.lock.Unlock()
+	if endpoint == "" {
+		raw, ok := strings.CutPrefix(msg, state.setup)
+		if !ok {
+			return
+		}
+		next := address(raw)
+		if next == "" || save(state.file, next) != nil {
+			win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
+			return
+		}
+		endpoint = next
+		state.devices = wailsapi.NewDevices(endpoint)
+		state.signals = signaling.New(endpoint)
+		state.app.Window.NewWithOptions(windowOptions(state.token))
+		win.Close()
+		return
+	}
+	if !allowed(origin, runtime.GOOS, state.token, msg) {
+		return
+	}
+	if state.token != "" {
+		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
+		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
+		return
+	}
+	if msg == "sandwich:minimise" {
+		win.Minimise()
+		return
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
+		win.ExecJS("window.deviceReply?.(" + state.devices.Handle(raw, state.session.Busy()) + ")")
+		return
+	}
+	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
+		win.ExecJS("window.sandwichReply?.(" + reply + ")")
+	})
+}
+
+func browser(app *application.App, win application.Window) func(string) error {
+	open := app.Browser.OpenURL
+	if runtime.GOOS == "android" {
+		open = func(url string) error {
+			data, _ := json.Marshal(url)
+			win.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(data) + ")")
+			return nil
+		}
+	}
+	return open
 }

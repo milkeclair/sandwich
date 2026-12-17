@@ -34,6 +34,7 @@ static int loadSeed(const char *scope, unsigned char *seed) {
 }
 */
 import "C"
+
 import (
 	"crypto/ed25519"
 	"crypto/rand"

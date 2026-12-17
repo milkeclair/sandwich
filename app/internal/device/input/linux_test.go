@@ -12,6 +12,7 @@ func TestNoSession(t *testing.T) {
 		t.Fatal("ログイン状態が不明のまま入力を許可した")
 	}
 }
+
 func TestStopKey(t *testing.T) {
 	if symbol("F12") != 0 {
 		t.Fatal("停止キーを遠隔から送信できる")

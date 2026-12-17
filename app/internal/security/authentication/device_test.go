@@ -17,6 +17,7 @@ func TestTarget(t *testing.T) {
 		t.Fatal("署名不一致")
 	}
 }
+
 func TestOtherRole(t *testing.T) {
 	_, key, _ := ed25519.GenerateKey(nil)
 	if _, err := Sign(key, "https://test.example/", "admin/123456789/12345678-1234-1234-1234-123456789012"); err == nil {

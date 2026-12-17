@@ -2,9 +2,10 @@ package pairing
 
 import (
 	"errors"
-	"github.com/milkeclair/sandwich/app/internal/db"
 	"path/filepath"
 	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/db"
 )
 
 func open(t *testing.T, path string) Store {
@@ -13,7 +14,11 @@ func open(t *testing.T, path string) Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { conn.Close() })
+	t.Cleanup(func() {
+		if err := conn.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	return Store{conn}
 }
 
@@ -25,12 +30,15 @@ func TestRestart(t *testing.T) {
 	if err := store.Register(t.Context(), sample); err != nil {
 		t.Fatal(err)
 	}
-	store.DB.Close()
+	if err := store.DB.Close(); err != nil {
+		t.Fatal(err)
+	}
 	saved, err := open(t, path).List(t.Context())
 	if err != nil || len(saved) != 1 || saved[0].Device != sample {
 		t.Fatal(saved, err)
 	}
 }
+
 func TestReplacement(t *testing.T) {
 	store := open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err := store.Register(t.Context(), sample); err != nil {
@@ -42,6 +50,7 @@ func TestReplacement(t *testing.T) {
 		t.Fatal("鍵が上書きされた")
 	}
 }
+
 func TestRevoke(t *testing.T) {
 	store := open(t, filepath.Join(t.TempDir(), "test.db"))
 	if err := store.Register(t.Context(), sample); err != nil {
@@ -65,35 +74,37 @@ func TestDefaultApproval(t *testing.T) {
 		t.Fatal("初回登録で自動許可")
 	}
 }
+
 func TestApprovalKey(t *testing.T) {
-	s := open(t, filepath.Join(t.TempDir(), "test.db"))
-	if err := s.Register(t.Context(), sample); err != nil {
+	store := open(t, filepath.Join(t.TempDir(), "test.db"))
+	if err := store.Register(t.Context(), sample); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetApproval(t.Context(), sample, true); err != nil {
+	if err := store.SetApproval(t.Context(), sample, true); err != nil {
 		t.Fatal(err)
 	}
 	other := sample
 	other.Key = "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	if ok, err := s.Automatic(t.Context(), other); ok || err != nil {
+	if ok, err := store.Automatic(t.Context(), other); ok || err != nil {
 		t.Fatal("別の鍵に許可が引き継がれた")
 	}
 }
+
 func TestForgotten(t *testing.T) {
-	s := open(t, filepath.Join(t.TempDir(), "test.db"))
-	if err := s.Register(t.Context(), sample); err != nil {
+	store := open(t, filepath.Join(t.TempDir(), "test.db"))
+	if err := store.Register(t.Context(), sample); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetApproval(t.Context(), sample, true); err != nil {
+	if err := store.SetApproval(t.Context(), sample, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Revoke(t.Context(), sample); err != nil {
+	if err := store.Revoke(t.Context(), sample); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Register(t.Context(), sample); err != nil {
+	if err := store.Register(t.Context(), sample); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.Automatic(t.Context(), sample); ok || err != nil {
+	if ok, err := store.Automatic(t.Context(), sample); ok || err != nil {
 		t.Fatal("再登録で自動許可が復活")
 	}
 }

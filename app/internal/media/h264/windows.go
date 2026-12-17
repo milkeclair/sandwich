@@ -11,6 +11,7 @@ void closeVideo(State *s);
 int submitFrame(State *s,uint8_t *pixels,int stride,uint8_t *data,int capacity);
 */
 import "C"
+
 import (
 	"image"
 	"runtime"
@@ -29,6 +30,7 @@ func (e *Encoder) Close() {
 		runtime.UnlockOSThread()
 	}
 }
+
 func (e *Encoder) Encode(frame *image.RGBA) []byte {
 	if frame == nil {
 		return nil

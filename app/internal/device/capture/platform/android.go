@@ -3,10 +3,11 @@
 package platform
 
 import (
-	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"image"
 	"sync"
 	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
 var projection struct {
@@ -23,6 +24,7 @@ func Publish(w, h int, data []byte, elapsed time.Duration) {
 	projection.frame = data
 	projection.elapsed = elapsed
 }
+
 func Screens() capture.Layout {
 	projection.Lock()
 	defer projection.Unlock()
@@ -31,6 +33,7 @@ func Screens() capture.Layout {
 	}
 	return capture.Layout{projection.display}
 }
+
 func Snapshot(d capture.Display) ([]byte, time.Duration) {
 	projection.Lock()
 	defer projection.Unlock()

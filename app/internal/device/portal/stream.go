@@ -49,12 +49,14 @@ static int readFrame(GstElement *pipe,unsigned char *pixels,int w,int h,int wait
 }
 */
 import "C"
+
 import (
+	"image"
+	"time"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/media/codec"
 	"golang.org/x/sys/unix"
-	"image"
-	"time"
 )
 
 type stream struct {
