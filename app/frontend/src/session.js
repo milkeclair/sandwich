@@ -96,7 +96,14 @@ export function startApp(token) {
       peers.append(row)
     }
   }
-  $('#devices').onclick = () => list().catch(() => statusText('端末鍵か登録情報を読み込めません。'))
+  $('#devices').onclick = async () => {
+    try {
+      await list()
+      if (!current && !opening) statusText('登録情報を読み込みました。')
+    } catch {
+      if (!current && !opening) statusText('端末鍵か登録情報を読み込めません。')
+    }
+  }
   let opening
   async function connect(role, target) {
     if (current || opening) return
