@@ -61,7 +61,7 @@ func (d *Devices) Close() {
 	clear(d.key)
 }
 
-func (d *Devices) open(ctx context.Context) error {
+func (d *Devices) open() error {
 	if d.closed {
 		return keystore.ErrLocked
 	}
@@ -81,6 +81,9 @@ func (d *Devices) open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// OSの鍵利用確認にかかる時間をDBの制限時間に含めない。
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
 	conn, err := db.Open(ctx, filepath.Join(dir, "devices.db"))
 	if err != nil {
 		clear(key)
@@ -100,9 +103,9 @@ func (d *Devices) Handle(raw string, busy bool) string {
 		return "null"
 	}
 	res := result{Seq: req.Seq}
+	err := d.open()
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	err := d.open(ctx)
 	if err == nil {
 		res.Self = authentication.Identity(d.key)
 		switch req.Action {

@@ -96,15 +96,23 @@ export function startApp(token) {
     }
   }
   $('#devices').onclick = () => list().catch(() => statusText('端末鍵か登録情報を読み込めません。'))
+  let opening
   async function connect(role, target) {
-    if (current) return
+    if (current || opening) return
+    const attempt = Symbol()
+    opening = attempt
+    $('#home').hidden = true
+    $('#end').hidden = false
+    statusText('端末鍵を確認中です。OSの許可画面が表示された場合は確認してください。')
     try {
       const { self } = await request('list')
-      if (current) return
-      if (target === self.id) return statusText('この端末自身には接続できません。')
+      if (opening !== attempt) return
+      if (target === self.id) return finish('この端末自身には接続できません。')
       start(role, target ?? self.id)
     } catch {
-      statusText('OSの鍵保管と登録情報を確認してください。')
+      if (opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
+    } finally {
+      if (opening === attempt) opening = undefined
     }
   }
   function statusText(text) {
@@ -129,6 +137,7 @@ export function startApp(token) {
     }
   }
   function finish(text) {
+    opening = undefined
     $('#remote').textContent = ''
     $('#partner').hidden = true
     const session = current

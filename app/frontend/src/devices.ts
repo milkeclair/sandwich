@@ -37,10 +37,13 @@ export function devices(bridge: Bridge) {
   ) =>
     new Promise<Response>((resolve, reject) => {
       const seq = ++sequence
-      const expire = setTimeout(() => {
-        pending.delete(seq)
-        reject(Error())
-      }, 20000)
+      const expire = setTimeout(
+        () => {
+          pending.delete(seq)
+          reject(Error())
+        },
+        action === 'list' ? 180000 : 20000,
+      )
       pending.set(seq, (reply) => {
         clearTimeout(expire)
         pending.delete(seq)
