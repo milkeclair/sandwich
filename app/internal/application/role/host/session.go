@@ -58,6 +58,9 @@ func (s *Session) Receive(raw string, reply func(string)) {
 		s.cancel()
 		return
 	}
+	if m.Kind != "answer" {
+		return
+	}
 	select {
 	case s.messages <- m:
 	default:
@@ -95,10 +98,21 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 	opened := make(chan struct{})
 	incoming := make(chan command, 128)
 	ch.OnOpen(func() { close(opened) })
+	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		switch state {
+		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
+			cancel()
+		}
+	})
+	ch.OnError(func(error) { cancel() })
 	ch.OnClose(cancel)
 	ch.OnMessage(func(msg webrtc.DataChannelMessage) {
 		var c command
 		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &c) != nil {
+			cancel()
+			return
+		}
+		if c.Kind == "stop" {
 			cancel()
 			return
 		}
@@ -129,13 +143,13 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 				}
 			}
 		case <-opened:
-			reason = serve(ctx, cancel, id, ch, messages, incoming, screens, notify)
+			reason = serve(ctx, cancel, id, ch, incoming, screens, notify)
 			return
 		}
 	}
 }
 
-func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc.DataChannel, messages <-chan message, incoming <-chan command, screens capture.Layout, notify func(string, string)) string {
+func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string)) string {
 	gate := input.New()
 	defer gate.Stop()
 	seq := 0
@@ -165,13 +179,14 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 		select {
 		case <-ctx.Done():
 			return end
-		case m := <-messages:
-			if m.Kind == "alive" {
-				apply(input.Event{Kind: "alive"})
-			}
+
 		case c := <-incoming:
 			if ctx.Err() != nil {
 				return end
+			}
+			if c.Kind == "alive" {
+				apply(input.Event{Kind: "alive"})
+				continue
 			}
 			if c.Kind == "select" {
 				apply(input.Event{Kind: "reset"})

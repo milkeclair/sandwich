@@ -27,6 +27,9 @@ function startApp() {
       clearInterval(session.pulse)
       if (session.token) native(session,'stop')
       clearTimeout(session.timer)
+      if (session.channel?.readyState==='open') {
+        try {session.channel.send('{"kind":"stop"}')} catch {}
+      }
       session.peer?.close()
       session.ws.close()
     }
@@ -131,7 +134,7 @@ function startApp() {
     const session = current
     session.token = crypto.randomUUID()
     native(session,'allow')
-    session.pulse = setInterval(()=>native(session,'alive'),900)
+
     statusText('端末間の通信を確立しています…')
   }
   $('#reject').onclick = () => current.ws.send('{"type":"reject"}')
@@ -172,6 +175,10 @@ function startApp() {
   }
   function receive(session,channel) {
     session.channel=channel
+    // ホスト自身のタイマーでは相手の離脱を検出できない。
+    session.pulse=setInterval(()=>{
+      if(current===session && channel.readyState==='open') channel.send('{"kind":"alive"}')
+    },900)
     session.generation=1
     session.screen=0
     channel.binaryType='arraybuffer'
@@ -232,7 +239,11 @@ function startApp() {
   window.addEventListener('focus',()=>{
     if (current?.enabled && current.role==='viewer') video.focus()
   })
-  video.onkeydown=video.onkeyup=e=>{
+  document.addEventListener('keydown',keyboard)
+  document.addEventListener('keyup',keyboard)
+  function keyboard(e) {
+    if (!document.hasFocus() || document.hidden) return
+    if (e.target===document.body && current?.enabled && current.role==='viewer') video.focus()
     if(!controlling()) return
     e.preventDefault()
     if(e.metaKey || e.altKey) return
