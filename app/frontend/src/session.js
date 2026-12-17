@@ -1,6 +1,7 @@
 import { version } from '../../../signaling/src/release'
 import { record } from './Diagnostics'
 import { devices } from './devices'
+import { keyCode } from './keyboard.mjs'
 import { monitorIndex } from './monitor.mjs'
 import { Metrics } from './performance'
 import { identifier, connect as signal } from './signaling'
@@ -667,7 +668,8 @@ export function startApp(token) {
     if (!controlling()) return
     e.preventDefault()
     if (e.metaKey || e.altKey) return
-    transmit('key', { code: e.code, down: e.type === 'keydown' })
+    const code = keyCode(e)
+    if (code) transmit('key', { code, down: e.type === 'keydown' })
   }
   function move(e) {
     const rect = video.getBoundingClientRect()
