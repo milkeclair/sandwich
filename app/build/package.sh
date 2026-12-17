@@ -6,7 +6,8 @@ dest=$(cd "$dest" && pwd)
 flags="-s -w"
 if [[ "${EDITION:-generic}" == private ]]; then
     [[ "${SIGNALING_URL:-}" =~ ^https://[a-z0-9.-]+/$ ]] || exit 1
-    flags="$flags -X main.endpoint=$SIGNALING_URL"
+    [[ "${RELEASES_URL:-}" =~ ^https://github.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/releases$ ]] || exit 1
+    flags="$flags -X main.endpoint=$SIGNALING_URL -X main.releases=$RELEASES_URL"
 elif [[ -n "${SIGNALING_URL:-}" || "${EDITION:-generic}" != generic ]]; then
     exit 1
 fi

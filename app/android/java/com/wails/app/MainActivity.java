@@ -42,6 +42,13 @@ public final class MainActivity extends Activity {
 
     private void receive(String body) {
         if (body == null || body.length() > 55000) return;
+        if ("sandwich:releases".equals(body)) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(asset("releases")))); }
+            catch (Exception unavailable) {
+                android.widget.Toast.makeText(this,"配布ページを開けません。",android.widget.Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         if (body.startsWith("login:")) {
             String address = body.substring(6);
             if (address.startsWith(endpoint + "cdn-cgi/access/cli?")) {

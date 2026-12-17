@@ -18,7 +18,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-var endpoint string
+var (
+	endpoint string
+	releases = "https://github.com/milkeclair/sandwich/releases"
+)
 
 //go:embed ui/screen.html
 var screen string
@@ -146,6 +149,12 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
 		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
+		return
+	}
+	if msg == "sandwich:releases" {
+		if err := state.app.Browser.OpenURL(releases); err != nil {
+			win.ExecJS("document.getElementById('status').textContent='標準ブラウザを開けません。'")
+		}
 		return
 	}
 	if msg == "sandwich:minimise" {

@@ -1,3 +1,4 @@
+import { version } from '../../../signaling/src/release'
 import { record } from './Diagnostics'
 import { devices } from './devices'
 import { Metrics } from './performance'
@@ -27,6 +28,9 @@ export function startApp(token) {
       handler.postMessage(message)
     },
   }
+  const updates = $('#updates')
+  updates.textContent = version + ' · 更新を確認'
+  updates.onclick = () => bridge.postMessage('sandwich:releases')
   $('#minimise').hidden = !bridge
   $('#minimise').onclick = (e) => {
     if (!e.isTrusted) return
@@ -234,6 +238,8 @@ export function startApp(token) {
         const msg = JSON.parse(e.data)
         switch (msg.type) {
           case 'challenge': {
+            if (typeof msg.version === 'string' && msg.version !== version)
+              updates.textContent = '仲介先とバージョンが異なります · 更新を確認'
             if (window.sandwichAndroid && session.login && document.hidden) {
               session.challenge = e
               return

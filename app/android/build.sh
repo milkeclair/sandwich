@@ -22,6 +22,12 @@ if [[ "${EDITION:-generic}" == private ]]; then
 elif [[ -n "${SIGNALING_URL:-}" || "${EDITION:-generic}" != generic ]]; then
     exit 1
 fi
+if [[ "${EDITION:-generic}" == private ]]; then
+    [[ "${RELEASES_URL:-}" =~ ^https://github.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/releases$ ]] || exit 1
+    printf '%s' "$RELEASES_URL" > "$dest/assets/releases"
+else
+    printf '%s' https://github.com/milkeclair/sandwich/releases > "$dest/assets/releases"
+fi
 printf '%s' "${SIGNALING_URL:-}" > "$dest/assets/endpoint"
 cp ui/screen.{html,css,js} "$dest/assets/"
 node build/notices.mjs "$dest/assets/THIRD_PARTY_NOTICES.txt"
