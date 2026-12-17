@@ -99,6 +99,15 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         SharedPreferences prefs = getSharedPreferences("sandwich", MODE_PRIVATE);
         String url = prefs.getString("endpoint", "");
+        if (url.isEmpty()) {
+            try { url = asset("endpoint"); }
+            catch (Exception unavailable) {
+                TextView error = new TextView(this);
+                error.setText("配布ファイルの設定を読み込めません。");
+                setContentView(error);
+                return;
+            }
+        }
         if (!url.isEmpty()) {
             open(prefs, url);
             return;

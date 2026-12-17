@@ -1,8 +1,8 @@
 # sandwich
 
-Windows x64（WebView2）と Apple Silicon Mac（macOS 15.2 以降）に受信・操作の両方を実装した試験版です。Mac ホストは実機検証中です。両端末に最新版が必要です。
+Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、Android の遠隔操作用試験版です。実機検証は完了していません。端末間で同じ版を使用してください。
 
-1. 両端末のアプリでCloudflare Accessにサインインします。
+1. 初回の受信または接続時に開く標準ブラウザでCloudflare Accessの本人確認を行い、アプリに戻ります。アプリ用の認証情報は終了時に破棄します。ブラウザにはログイン状態が残ることがあります。
 2. 操作される端末で「受信を開始」を押し、操作側で9桁の端末 ID を入力して「接続を要求」を押します。
 3. 操作される端末で相手からの要求を確認し、60秒以内に初回は「許可して登録」、登録済みの場合は「接続を許可」を押します。相手がすべてのモニターを切り替えてPC全体を操作できるため、事前に各画面の表示を確認してください。
 4. 操作側では接続直後から英数字、矢印、Shift、Control、Enter、左右クリック、ドラッグ、ホイールなどが使えます。日本語の直接入力、OS予約キー、管理者権限の画面は対象外です。
@@ -39,9 +39,9 @@ go build -tags production -ldflags "-X main.endpoint=$ENDPOINT" -o sandwich .
 GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -tags production -ldflags "-H windowsgui -X main.endpoint=$ENDPOINT" -o sandwich.exe .
 ```
 
-## Linux（X11 試験実装）
+## Linux（X11・Wayland 試験実装）
 
-GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には X11 セッションと systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland での受信は未対応です。
+GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の RemoteDesktop と ScreenCast、GStreamer、PipeWire が必要です。許可画面で選択した1画面だけを送信します。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
 
 仮想画面の検証は隔離した Xvfb とテスト専用キーリングで行います。普段使うキーリングにテスト鍵を作らないよう、通常の go test から分離しています。
 
@@ -56,7 +56,7 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 ## Android（arm64、Android 10以降、試験実装）
 
-非公開 Actions の Android ジョブで試験用 APK を生成します。初回に HTTPS の仲介先を入力します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
+非公開 Actions の Android ジョブで試験用 APK を生成します。汎用版は初回に HTTPS の仲介先を入力します。専用版はビルドで指定された URL を使用します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
 
 遠隔からのタップとスワイプは端末全体に影響します。信頼できる相手だけを許可し、使用後は共有を停止してください。通知の「共有停止」、ロック、画面回転、ユーザー補助の無効化で共有を終了する設計です。キーボード入力と複数画面の送信は未対応です。実機での動作は未確認です。
 
