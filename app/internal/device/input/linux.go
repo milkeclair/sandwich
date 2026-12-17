@@ -50,6 +50,7 @@ static int focused(Display *d,int *x,int *y,int *w,int *h) {
 import "C"
 import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/portal"
 	"image"
 	"os"
 	"strings"
@@ -189,4 +190,66 @@ func (d *desktop) release() {
 	clear(d.buttons)
 	C.XCloseDisplay(d.display)
 	d.display = nil
+}
+
+type wayland struct {
+	session *portal.Session
+	screen  uint32
+	keys    map[int32]bool
+	buttons map[int32]bool
+}
+
+func Portal(session *portal.Session, id uint32) *Gate {
+	return &Gate{driver: &wayland{session: session, screen: id, keys: make(map[int32]bool), buttons: make(map[int32]bool)}}
+}
+func (d *wayland) safe() bool         { return C.unlocked() != 0 && d.session.Active() }
+func (d *wayland) foreground() uint32 { return d.screen }
+func (d *wayland) apply(e Event) bool {
+	var state uint32
+	if e.Down {
+		state = 1
+	}
+	switch e.Kind {
+	case "move":
+		return d.session.Notify("PointerMotionAbsolute", d.screen, float64(e.X), float64(e.Y))
+	case "wheel":
+		if e.Y != 120 && e.Y != -120 {
+			return false
+		}
+		return d.session.Notify("PointerAxisDiscrete", uint32(0), int32(-e.Y/120))
+	case "button":
+		b := int32(0x110)
+		if e.Code == "right" {
+			b++
+		} else if e.Code != "left" {
+			return false
+		}
+		if !e.Down && !d.buttons[b] {
+			return true
+		}
+		d.buttons[b] = e.Down
+		return d.session.Notify("PointerButton", b, state)
+	case "key":
+		k := int32(symbol(e.Code))
+		if k == 0 || !e.Down && !d.keys[k] {
+			return true
+		}
+		d.keys[k] = e.Down
+		return d.session.Notify("KeyboardKeysym", k, state)
+	}
+	return false
+}
+func (d *wayland) release() {
+	for k, down := range d.keys {
+		if down && !d.session.Notify("KeyboardKeysym", k, uint32(0)) {
+			break
+		}
+	}
+	for b, down := range d.buttons {
+		if down && !d.session.Notify("PointerButton", b, uint32(0)) {
+			break
+		}
+	}
+	clear(d.keys)
+	clear(d.buttons)
 }

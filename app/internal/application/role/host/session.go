@@ -15,6 +15,13 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
+type desktop struct {
+	screens func() capture.Layout
+	gate    *input.Gate
+	video   source
+	close   func()
+}
+
 type Session struct {
 	mu       sync.Mutex
 	id       string
@@ -85,7 +92,13 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 		s.mu.Unlock()
 		notify("end", reason)
 	}()
-	screens := platform.Screens()
+	d := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
+	if !d.open(ctx) {
+		reason = "Waylandの画面共有と遠隔入力を許可できません。RemoteDesktopとScreenCastの対応を確認してください。"
+		return
+	}
+	defer d.close()
+	screens := d.screens()
 	if len(screens) == 0 {
 		reason = "モニターを取得できません。"
 		return
@@ -98,6 +111,9 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 	video, err := attach(pc, len(screens))
 	if err != nil {
 		return
+	}
+	if d.video != nil {
+		video.source = d.video
 	}
 	defer video.reset()
 	ch, err := pc.CreateDataChannel("desktop", nil)
@@ -152,14 +168,14 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 				}
 			}
 		case <-opened:
-			reason = serve(ctx, cancel, id, ch, incoming, screens, notify, video)
+			reason = serve(ctx, cancel, id, ch, incoming, screens, notify, video, d)
 			return
 		}
 	}
 }
 
-func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video) string {
-	gate := input.New()
+func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, d desktop) string {
+	gate := d.gate
 	defer gate.Stop()
 	seq := 0
 	apply := func(e input.Event) {
@@ -211,7 +227,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 				continue
 			}
 			if e.Kind == "move" || e.Kind == "button" {
-				if !slices.Equal(screens, platform.Screens()) {
+				if !slices.Equal(screens, d.screens()) {
 					return "画面構成が変わりました。再接続してください。"
 				}
 			}
@@ -220,7 +236,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 			}
 			apply(e)
 		case <-ticker.C:
-			if !slices.Equal(screens, platform.Screens()) {
+			if !slices.Equal(screens, d.screens()) {
 				return "画面構成が変わりました。再接続してください。"
 			}
 			if ch.BufferedAmount() > 65536 {
