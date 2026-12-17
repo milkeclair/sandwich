@@ -15,9 +15,9 @@ select{font:inherit;padding:8px}#stage:fullscreen{background:#16221e;color:white
 </style>
 <main>
 <header><h1>🥪 sandwich</h1><button id="minimise" hidden>最小化</button></header>
-<section><p role="status" id="status">Windowsアプリで発行した端末 ID を使います。</p><button hidden class="stop" id="end">切断</button></section>
+<section><p role="status" id="status">相手のアプリで発行した端末 ID を使います。</p><button hidden class="stop" id="end">切断</button></section>
 <div id="home">
-<article hidden id="receive"><div><h2>このPCへの接続</h2><small>許可後は相手がモニターを切り替えられます。</small></div><button id="host">受信を開始</button></article>
+<article hidden id="receive"><div><h2>このPCへの接続</h2><small>許可後は相手が全画面を切り替えて操作できます。Macでは画面収録とアクセシビリティの許可が必要です。</small></div><button id="host">受信を開始</button></article>
 <article><div><label for="code"><b>相手のPCを操作する</b></label><input id="code" autocomplete="off" inputmode="numeric" maxlength="11" placeholder="9桁の端末 ID"></div><button id="join">接続を要求</button></article>
 <small>端末 ID は受信ごとに変わります。停止後に再接続するには新しい ID を使ってください。</small>
 </div>

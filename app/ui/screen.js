@@ -23,7 +23,7 @@ function startApp() {
   }
   // 外部URLではWailsのフロントエンドランタイムが読み込まれず、通知しないとGoからの応答が保留される。
   bridge?.postMessage('wails:runtime:ready')
-  $('#receive').hidden = !window.chrome?.webview
+  $('#receive').hidden = !bridge
   let current
   function statusText(text) { $('#status').textContent = text }
   function finish(text) {

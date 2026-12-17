@@ -167,7 +167,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 	apply(input.Event{Kind: "allow"})
 	const end = "操作を終了しました。"
 	if ctx.Err() != nil {
-		return "通常のデスクトップで操作を許可してください。"
+		return "画面収録・操作権限と画面ロックを確認してください。"
 	}
 	view := selection{Layout: screens, Generation: 1}
 	notify("active", "")
