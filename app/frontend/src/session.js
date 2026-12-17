@@ -124,6 +124,7 @@ export function startApp(token) {
       $('#metrics').textContent = ''
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
       if (session.token) native(session, 'stop')
+      clearTimeout(session.retry)
       clearTimeout(session.timer)
       if (session.channel?.readyState === 'open') {
         try {
@@ -153,13 +154,13 @@ export function startApp(token) {
     $('#size').textContent = ''
     statusText(text)
   }
-  function start(role, id) {
+  function start(role, id, retries = 0) {
     if (current) return
     const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
       session.login = true
       statusText('標準ブラウザで本人確認を完了してください。')
     })
-    const session = { ws, role }
+    const session = { ws, role, waiting: retries > 0 }
     current = session
     $('#home').hidden = true
     $('#end').hidden = false
@@ -170,6 +171,20 @@ export function startApp(token) {
     }
     ws.onclose = (e) => {
       if (current !== session) return
+      if (e.reason === 'failed' && session.active) {
+        statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
+        return
+      }
+      if (e.reason === 'failed' && role === 'host' && session.waiting) {
+        const seconds = Math.min(30, 2 ** retries)
+        statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
+        session.retry = setTimeout(() => {
+          if (current !== session) return
+          current = null
+          start(role, id, retries + 1)
+        }, seconds * 1000)
+        return
+      }
       const reasons = {
         login: '本人確認の期限が切れたか、認証できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
@@ -209,11 +224,14 @@ export function startApp(token) {
             session.device = msg.device
             break
           case 'ready':
+            session.waiting = true
+            retries = 0
             $('#waiting').hidden = false
             $('#number').textContent = id.match(/.../g).join(' ')
             statusText('受付中 · まだ画面は送信していません')
             break
           case 'request': {
+            session.waiting = false
             if (role !== 'host') throw Error()
             const { known, automatic } = await request('known', msg.device)
             if (current !== session) return
@@ -261,6 +279,7 @@ export function startApp(token) {
         if (session === current) finish('端末を登録できません。')
       })
     }
+    session.active = true
     session.enabled = true
     clearTimeout(session.timer)
     video.hidden = $('#tools').hidden = false
@@ -441,6 +460,7 @@ export function startApp(token) {
         session.ws.send(JSON.stringify({ type: 'offer', sdp: reply.value }))
         break
       case 'active':
+        session.active = true
         request('register', session.device).catch(() => {
           if (session === current) finish('端末を登録できません。')
         })
