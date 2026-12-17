@@ -15,7 +15,6 @@ var (
 	desktop      = user.NewProc("OpenInputDesktop")
 	closeDesktop = user.NewProc("CloseDesktop")
 	desktopInfo  = user.NewProc("GetUserObjectInformationW")
-	dialog       = user.NewProc("MessageBoxW")
 )
 
 type keyboard struct {
@@ -25,12 +24,6 @@ type keyboard struct {
 
 func newDevice() device {
 	return &keyboard{keys: make(map[uint16]bool), buttons: make(map[uint32]bool)}
-}
-func (*keyboard) confirm() bool {
-	title, _ := windows.UTF16PtrFromString("sandwich · 遠隔操作の確認")
-	text, _ := windows.UTF16PtrFromString("画面を見ている相手に、このPCのマウスとキーボードの操作を許可しますか？\n\n信頼できる相手に限り許可してください。F12 で操作を停止できます。複数画面には対応していません。")
-	result, _, _ := dialog.Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), 0x40000|0x100|0x30|4)
-	return result == 6
 }
 func (*keyboard) safe() bool {
 	monitors, _, _ := metrics.Call(80)

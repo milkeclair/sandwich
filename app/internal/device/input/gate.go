@@ -15,20 +15,19 @@ type Event struct {
 	Down bool
 }
 type device interface {
-	confirm() bool
 	safe() bool
 	apply(Event) bool
 	release()
 }
 type Gate struct {
-	mu              sync.Mutex
-	driver          device
-	queue           map[int]Event
-	pending, active string
-	next            int
-	deadline        time.Time
-	stopped         bool
-	reply           func(string)
+	mu       sync.Mutex
+	driver   device
+	queue    map[int]Event
+	active   string
+	next     int
+	deadline time.Time
+	stopped  bool
+	reply    func(string)
 }
 
 func New() *Gate { return &Gate{driver: newDevice()} }
@@ -42,20 +41,8 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 		return
 	}
 	g.mu.Lock()
-	if e.Kind == "stop" && e.ID == g.pending {
-		g.pending = ""
-	}
-	if e.Kind == "allow" && !g.stopped && g.pending == "" && g.active == "" {
-		g.pending = e.ID
-		g.mu.Unlock()
-		ok := g.driver.confirm()
-		g.mu.Lock()
-		if g.pending != e.ID || g.stopped {
-			g.mu.Unlock()
-			return
-		}
-		g.pending = ""
-		if ok && g.driver.safe() {
+	if e.Kind == "allow" && e.Seq == 0 && !g.stopped && g.active == "" {
+		if g.driver.safe() {
 			g.active = e.ID
 			g.next = 1
 			g.queue = make(map[int]Event)
@@ -141,6 +128,5 @@ func (g *Gate) Stop() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.stopped = true
-	g.pending = ""
 	g.close()
 }

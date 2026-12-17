@@ -10,7 +10,6 @@ type recorder struct {
 	releases int
 }
 
-func (*recorder) confirm() bool        { return false }
 func (*recorder) safe() bool           { return true }
 func (r *recorder) apply(e Event) bool { r.events = append(r.events, e); return true }
 func (r *recorder) release()           { r.releases++ }
@@ -19,15 +18,43 @@ const sample = "12345678-1234-1234-1234-123456789012"
 const press = `{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":1,"code":"KeyA","down":true}`
 
 func ignore(string) {}
-func TestDenied(t *testing.T) {
+func TestBeforeApproval(t *testing.T) {
 	r := &recorder{}
 	g := Gate{driver: r}
-	g.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"allow"}`, ignore)
+
 	g.Receive(press, ignore)
 	if len(r.events) != 0 {
-		t.Fatal("拒否後に入力が実行された")
+		t.Fatal("承認前に入力が実行された")
 	}
 }
+
+const allow = `{"id":"12345678-1234-1234-1234-123456789012","kind":"allow","seq":0}`
+
+func TestApproved(t *testing.T) {
+	r := &recorder{}
+	g := Gate{driver: r}
+	defer g.Stop()
+	g.Receive(allow, ignore)
+	g.Receive(press, ignore)
+	if len(r.events) != 1 {
+		t.Fatal("許可直後のキーが届かない")
+	}
+}
+
+type blocked struct{ recorder }
+
+func (*blocked) safe() bool { return false }
+
+func TestBlocked(t *testing.T) {
+	r := &blocked{}
+	g := Gate{driver: r}
+	defer g.Stop()
+	g.Receive(allow, ignore)
+	if g.active != "" {
+		t.Fatal("操作できない画面で受信を開始した")
+	}
+}
+
 func active(r device) *Gate {
 	return &Gate{driver: r, active: sample, deadline: time.Now().Add(time.Minute), next: 1, queue: make(map[int]Event)}
 }
