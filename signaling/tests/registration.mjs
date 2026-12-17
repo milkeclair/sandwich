@@ -18,7 +18,7 @@ async function connect(t,owner) {
   const {nonce}=JSON.parse(message)
   const input=Buffer.from('sandwich/v2/'+origin+'/host/'+owner.id+'/'+nonce)
   const signature=sign(null,input,owner.privateKey).toString('base64url')
-  return {ws,proof:JSON.stringify({type:'proof',key:owner.key,signature})}
+  return {ws,proof:JSON.stringify({type:'proof',nonce:crypto.randomUUID(),key:owner.key,signature})}
 }
 test('署名が正しい所有者だけが待機できる',async t=>{
  const {ws,proof}=await connect(t,device())
@@ -36,6 +36,19 @@ test('異なる要求の署名を拒否する',async t=>{
 test('署名確認前の接続情報を受け付けない',async t=>{
  const {ws}=await connect(t,device())
  ws.send(JSON.stringify({type:'offer',sdp:'test'}))
+ const [,reason]=await once(ws,'close')
+ assert.equal(reason.toString(),'invalid')
+})
+
+test('端末署名のない旧経路を受け付けない',async()=>{
+ const ws=new WebSocket(origin.replace('http:','ws:')+'/host/123456789',{origin})
+ const [,res]=await once(ws,'unexpected-response')
+ res.resume()
+ assert.equal(res.statusCode,404)
+})
+test('端末名の制御文字を拒否する',async t=>{
+ const {ws,proof}=await connect(t,device())
+ ws.send(JSON.stringify({...JSON.parse(proof),name:'invalid\nname'}))
  const [,reason]=await once(ws,'close')
  assert.equal(reason.toString(),'invalid')
 })

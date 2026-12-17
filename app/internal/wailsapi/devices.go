@@ -26,10 +26,11 @@ type Devices struct {
 	closed bool
 }
 type request struct {
-	Seq       int            `json:"seq"`
-	Action    string         `json:"action"`
-	Challenge string         `json:"challenge"`
-	Device    pairing.Device `json:"device"`
+	Description authentication.Description `json:"description"`
+	Seq         int                        `json:"seq"`
+	Action      string                     `json:"action"`
+	Challenge   string                     `json:"challenge"`
+	Device      pairing.Device             `json:"device"`
 }
 type result struct {
 	Automatic bool            `json:"automatic"`
@@ -95,7 +96,7 @@ func (d *Devices) Handle(raw string, busy bool) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var req request
-	if len(raw) > 1024 || json.Unmarshal([]byte(raw), &req) != nil {
+	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &req) != nil {
 		return "null"
 	}
 	res := result{Seq: req.Seq}
@@ -107,6 +108,10 @@ func (d *Devices) Handle(raw string, busy bool) string {
 		switch req.Action {
 		case "list":
 			res.Devices, err = d.store.List(ctx)
+		case "seal":
+			res.Signature, err = req.Description.Seal(d.origin, d.key, req.Device)
+		case "verify":
+			err = req.Description.Verify(d.origin, res.Self, req.Device)
 		case "sign":
 			res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
 		case "known":

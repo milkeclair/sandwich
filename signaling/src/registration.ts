@@ -11,16 +11,24 @@ type State = {
   nonce: string
   expires: number
   partner?: string
+  session?: string
   device?: Device
 }
 const proof = z.object({
   type: z.literal('proof'),
+  nonce: z.uuid(),
+  name: z
+    .string()
+    .max(32)
+    .regex(/^[^\p{Cc}\p{Cf}]*$/u)
+    .optional(),
   key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
 })
 const description = z.object({
   type: z.enum(['offer', 'answer']),
   sdp: z.string().min(1).max(50000),
+  signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
 })
 function decode(value: string) {
   const text = atob(value.replaceAll('-', '+').replaceAll('_', '/'))
@@ -46,7 +54,8 @@ export class Registration {
     const email = request.headers.get('X-Verified-Email')
     if (!target || !email) return new Response(null, { status: 403 })
     const host = this.get('host')
-    if (this.get(role) || (role === 'viewer' && (!host || state(host).stage !== 'waiting')))
+    if (role === 'viewer' && !host) return new Response(null, { status: 404 })
+    if (this.get(role) || (role === 'viewer' && host && state(host).stage !== 'waiting'))
       return new Response(null, { status: 409 })
     const pair = new WebSocketPair()
     const ws = pair[1]
@@ -77,6 +86,7 @@ export class Registration {
     const id = String(100000000 + (new DataView(hash).getUint32(0) % 900000000))
     if (s.expires <= Date.now() || state(ws).stage !== 'challenge' || this.get(s.role) !== ws)
       throw Error()
+    s.session = m.nonce
     s.device = { id, key: m.key }
     if (s.role === 'host') {
       if (id !== s.target) throw Error()
@@ -100,8 +110,14 @@ export class Registration {
     host.serializeAttachment(owner)
     ws.serializeAttachment(s)
     await this.ctx.storage.setAlarm(s.expires)
-    send(ws, { type: 'owner', device: owner.device })
-    send(host, { type: 'request', device: s.device, email: s.email })
+    send(ws, { type: 'owner', device: owner.device, nonce: owner.session })
+    send(host, {
+      type: 'request',
+      device: s.device,
+      email: s.email,
+      nonce: s.session,
+      name: m.name,
+    })
   }
   async message(ws: WebSocket, raw: string | ArrayBuffer) {
     try {

@@ -21,9 +21,19 @@ export function devices(bridge: Bridge) {
     if (reply) pending.get(reply.seq)?.(reply)
   }
   return (
-    action: 'list' | 'sign' | 'known' | 'register' | 'revoke' | 'auto' | 'confirm',
+    action:
+      | 'seal'
+      | 'verify'
+      | 'list'
+      | 'sign'
+      | 'known'
+      | 'register'
+      | 'revoke'
+      | 'auto'
+      | 'confirm',
     device?: Device,
     challenge?: string,
+    description?: { type: string; local: string; remote: string; sdp: string; signature?: string },
   ) =>
     new Promise<Response>((resolve, reject) => {
       const seq = ++sequence
@@ -37,6 +47,8 @@ export function devices(bridge: Bridge) {
         if (!reply || reply.failed) reject(Error())
         else resolve(reply)
       })
-      bridge.postMessage('sandwich:devices:' + JSON.stringify({ action, seq, device, challenge }))
+      bridge.postMessage(
+        'sandwich:devices:' + JSON.stringify({ action, seq, device, challenge, description }),
+      )
     })
 }

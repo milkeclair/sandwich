@@ -168,13 +168,31 @@ export function startApp(token) {
     $('#size').textContent = ''
     statusText(text)
   }
+  async function describe(session, type, sdp) {
+    const { signature } = await request('seal', session.device, undefined, {
+      type,
+      sdp,
+      local: session.nonce,
+      remote: session.remote,
+    })
+    if (current === session) session.ws.send(JSON.stringify({ type, sdp, signature }))
+  }
+  async function verify(session, msg) {
+    await request('verify', session.device, undefined, {
+      type: msg.type,
+      sdp: msg.sdp,
+      signature: msg.signature,
+      local: session.nonce,
+      remote: session.remote,
+    })
+  }
   function start(role, id, retries = 0) {
     if (current) return
     const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
       session.login = true
       statusText('標準ブラウザで本人確認を完了してください。')
     })
-    const session = { ws, role, waiting: retries > 0 }
+    const session = { ws, role, nonce: identifier(), waiting: retries > 0 }
     current = session
     $('#home').hidden = true
     $('#end').hidden = false
@@ -200,6 +218,9 @@ export function startApp(token) {
         return
       }
       const reasons = {
+        busy: '接続先は現在使用中です。',
+        unavailable: '接続先を確認できません。',
+        limited: '接続回数の上限に達しました。しばらく待ってから再試行してください。',
         login: '本人確認の期限が切れたか、認証できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
         rejected: '接続が拒否されました。',
@@ -223,6 +244,8 @@ export function startApp(token) {
               ws.send(
                 JSON.stringify({
                   type: 'proof',
+                  nonce: session.nonce,
+                  name: $('#nickname').value.trim(),
                   key: signed.self.key,
                   signature: signed.signature,
                 }),
@@ -235,6 +258,7 @@ export function startApp(token) {
             session.owner.catch(() => {
               if (current === session) finish('登録済みの端末鍵が一致しません。')
             })
+            session.remote = msg.nonce
             session.device = msg.device
             break
           case 'ready':
@@ -249,9 +273,17 @@ export function startApp(token) {
             if (role !== 'host') throw Error()
             const { known, automatic } = await request('known', msg.device)
             if (current !== session) return
+            session.remote = msg.nonce
             session.device = msg.device
             session.email = msg.email
-            $('#identity').textContent = msg.email + ' · ' + msg.device.id + ' · ' + msg.device.key
+            $('#identity').textContent = [
+              msg.email,
+              msg.name ? '申告名 ' + msg.name : '',
+              msg.device.id,
+              msg.device.key,
+            ]
+              .filter(Boolean)
+              .join(' · ')
             $('#share').textContent = known ? '接続を許可' : '許可して登録'
             $('#waiting').hidden = true
             if (known && automatic) {
@@ -265,13 +297,16 @@ export function startApp(token) {
           case 'offer':
             if (!session.owner) throw Error()
             await session.owner
+            await verify(session, msg)
             if (current !== session) return
             prepare(session)
             await session.peer.setRemoteDescription(msg)
             await send(session)
             break
           case 'answer':
-            if (session.token) native(session, 'answer', { sdp: msg.sdp })
+            if (!session.token) throw Error()
+            await verify(session, msg)
+            if (current === session) native(session, 'answer', { sdp: msg.sdp })
             break
         }
       } catch {
@@ -369,7 +404,11 @@ export function startApp(token) {
         if (!session.enabled) statusText('操作の準備中…')
       }
       if (['failed', 'disconnected', 'closed'].includes(peer.connectionState))
-        finish('通信が途切れたため終了しました。')
+        finish(
+          session.active
+            ? '通信が途切れたため終了しました。'
+            : '端末間の直接通信を確立できません。',
+        )
     }
   }
   async function send(session) {
@@ -385,7 +424,7 @@ export function startApp(token) {
           }
         }
       })
-    if (session === current) session.ws.send(JSON.stringify(peer.localDescription))
+    if (session === current) await describe(session, 'answer', peer.localDescription.sdp)
   }
   $('#host').onclick = () => {
     connect('host')
@@ -471,7 +510,9 @@ export function startApp(token) {
     if (!session?.token || session.token !== reply.id) return
     switch (reply.kind) {
       case 'offer':
-        session.ws.send(JSON.stringify({ type: 'offer', sdp: reply.value }))
+        describe(session, 'offer', reply.value).catch(() => {
+          if (current === session) finish('接続情報に署名できません。')
+        })
         break
       case 'active':
         session.active = true

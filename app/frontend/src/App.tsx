@@ -52,7 +52,13 @@ export function App() {
             接続を要求
           </button>
         </article>
-        <small>接続先には確認済みのメールアドレスと端末の公開鍵が表示されます。</small>
+        <label>
+          相手に表示する端末名（任意）
+          <input id="nickname" maxLength={32} autoComplete="off" />
+        </label>
+        <small>
+          接続先には確認済みのメールアドレス、申告した端末名、端末の公開鍵が表示されます。
+        </small>
         <section>
           <button type="button" id="devices">
             登録済み端末
