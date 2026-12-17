@@ -10,7 +10,7 @@ import (
 var (
 	user         = windows.NewLazySystemDLL("user32.dll")
 	send         = user.NewProc("SendInput")
-	metrics      = user.NewProc("GetSystemMetrics")
+	cursor       = user.NewProc("SetPhysicalCursorPos")
 	state        = user.NewProc("GetAsyncKeyState")
 	desktop      = user.NewProc("OpenInputDesktop")
 	closeDesktop = user.NewProc("CloseDesktop")
@@ -26,9 +26,9 @@ func newDevice() device {
 	return &keyboard{keys: make(map[uint16]bool), buttons: make(map[uint32]bool)}
 }
 func (*keyboard) safe() bool {
-	monitors, _, _ := metrics.Call(80)
+
 	stop, _, _ := state.Call(0x7b)
-	if monitors != 1 || stop&0x8000 != 0 {
+	if stop&0x8000 != 0 {
 		return false
 	}
 	handle, _, _ := desktop.Call(0, 0, 1)
@@ -116,10 +116,8 @@ func (k *keyboard) apply(e Event) bool {
 		k.buttons[flag] = e.Down
 		return true
 	case "move":
-		if e.X < 0 || e.X > 65535 || e.Y < 0 || e.Y > 65535 {
-			return false
-		}
-		return inject(&packet{fields: [4]uint32{uint32(e.X), uint32(e.Y), 0, 0x8001}})
+		ok, _, _ := cursor.Call(uintptr(e.X), uintptr(e.Y))
+		return ok != 0
 	case "wheel":
 		if e.Y != 120 && e.Y != -120 {
 			return false
