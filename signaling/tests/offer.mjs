@@ -35,3 +35,39 @@ test('承認要求後のオファーを操作側へそのまま届ける', { tim
   const [data] = await received
   assert.deepEqual(JSON.parse(data), offer)
 })
+
+test('ホストが拒否すると両端に拒否の理由が届く', { timeout: 10000 }, async (t) => {
+  const host = await register(t, 'host')
+  const request = once(host.ws, 'message')
+  const viewer = await register(t, 'viewer', host.id)
+  await request
+  const local = once(host.ws, 'close')
+  const remote = once(viewer.ws, 'close')
+  host.ws.send(JSON.stringify({ type: 'reject' }))
+  const [, hostReason] = await local
+  const [, viewerReason] = await remote
+  assert.deepEqual([hostReason.toString(), viewerReason.toString()], ['rejected', 'rejected'])
+})
+
+test('承認を待つ間は別の操作側を受け付けない', { timeout: 10000 }, async (t) => {
+  const host = await register(t, 'host')
+  const request = once(host.ws, 'message')
+  await register(t, 'viewer', host.id)
+  await request
+  const other = new WebSocket(origin.replace('http:', 'ws:') + '/v2/viewer/' + host.id, { origin })
+  const [, response] = await once(other, 'unexpected-response')
+  response.resume()
+  assert.equal(response.statusCode, 409)
+})
+
+test('オファーに先行した操作側の応答を拒否する', { timeout: 10000 }, async (t) => {
+  const offer = JSON.parse(await readFile(new URL('../../protocol/offer.json', import.meta.url), 'utf8'))
+  const host = await register(t, 'host')
+  const request = once(host.ws, 'message')
+  const viewer = await register(t, 'viewer', host.id)
+  await request
+  const closed = once(viewer.ws, 'close')
+  viewer.ws.send(JSON.stringify({ ...offer, type: 'answer' }))
+  const [, reason] = await closed
+  assert.equal(reason.toString(), 'invalid')
+})
