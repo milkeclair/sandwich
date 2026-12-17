@@ -5,7 +5,8 @@ export function startApp(token) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
   const monitor = $('#monitor')
-  const handler = window.chrome?.webview ?? window.webkit?.messageHandlers?.external
+  const handler =
+    window.sandwichAndroid ?? window.chrome?.webview ?? window.webkit?.messageHandlers?.external
   const bridge = handler && {
     postMessage(raw) {
       const message =

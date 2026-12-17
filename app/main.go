@@ -51,6 +51,10 @@ func trusted(origin *application.OriginInfo, target, os string) bool {
 }
 
 func allowed(origin *application.OriginInfo, target, os, token, msg string) bool {
+	// Android は WebMessageListener で送信元とメインフレームを検証してから JNI に渡す。
+	if os == "android" {
+		return strings.HasPrefix(msg, "sandwich:")
+	}
 	// WebKitGTK は子フレームの送信にもトップのURLを返すため、URLだけでは判別できない。
 	if os == "linux" {
 		return origin != nil && origin.Origin == target && token != "" && strings.HasPrefix(msg, "sandwich:"+token+":")
