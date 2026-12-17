@@ -521,12 +521,17 @@ export function startApp(token) {
     transmit('button', { ...current.position, code: e.button === 2 ? 'right' : 'left', down: true })
   }
   video.onpointerup = (e) => {
-    if (controlling() && [0, 2].includes(e.button))
-      transmit('button', {
-        ...current.position,
-        code: e.button === 2 ? 'right' : 'left',
-        down: false,
-      })
+    if (!controlling() || ![0, 2].includes(e.button)) return
+    // 短いスワイプは描画予約より先に終わるため、指を離した位置をここで確定する。
+    cancelAnimationFrame(current.frame)
+    current.frame = 0
+    move(e)
+    if (!controlling()) return
+    transmit('button', {
+      ...current.position,
+      code: e.button === 2 ? 'right' : 'left',
+      down: false,
+    })
   }
   video.onpointercancel = () => transmit('reset')
   video.oncontextmenu = (e) => {
