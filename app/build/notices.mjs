@@ -4,7 +4,7 @@ import {join} from 'node:path'
 
 const modules=new Map()
 function add(name,dir){
-  const files=readdirSync(dir).filter(f=>/^(license(\.txt)?|notice(\.txt)?)$/i.test(f))
+  const files=readdirSync(dir).filter(f=>/^(license(\.(txt|md))?|notice(\.txt)?)$/i.test(f))
   if(!files.length)throw Error(name+' のライセンス文がありません')
   const texts=files.sort().map(file=>readFileSync(join(dir,file),'utf8'))
   if(texts.some(text=>!text.trim()))throw Error(name+' のライセンス文が空です')

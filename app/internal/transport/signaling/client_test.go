@@ -1,0 +1,95 @@
+package signaling
+
+import (
+	"context"
+	"encoding/json"
+	"github.com/coder/websocket"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestRoute(t *testing.T) {
+	if route.MatchString("/v2/host/123456789?redirect=evil") {
+		t.Fatal("クエリ付きの経路を受理")
+	}
+}
+func TestInvalidLogin(t *testing.T) {
+	if _, err := authorize(t.Context(), "http://localhost/", nil); err == nil {
+		t.Fatal("平文の認証を許可")
+	}
+}
+func connect(t *testing.T, h http.HandlerFunc) <-chan event {
+	t.Helper()
+	srv := httptest.NewTLSServer(h)
+	t.Cleanup(srv.Close)
+	c := New(srv.URL + "/")
+	t.Cleanup(c.Close)
+	c.transport = srv.Client().Transport
+	c.login = func(context.Context, string, func(string) error) (string, error) { return "mock-secret", nil }
+	events := make(chan event, 8)
+	c.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/123456789"}`, nil, func(raw string) {
+		var e event
+		if strings.Contains(raw, "mock-secret") || json.Unmarshal([]byte(raw), &e) != nil {
+			t.Error("不正なイベント")
+		}
+		events <- e
+	})
+	return events
+}
+func next(t *testing.T, events <-chan event) event {
+	t.Helper()
+	select {
+	case e := <-events:
+		return e
+	case <-time.After(5 * time.Second):
+		t.Fatal("応答なし")
+		return event{}
+	}
+}
+func TestAccess(t *testing.T) {
+	events := connect(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Cookie") != "CF_Authorization=mock-secret" || r.Header.Get("Origin") != "https://"+r.Host {
+			w.WriteHeader(403)
+			return
+		}
+		ws, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer ws.CloseNow()
+		_ = ws.Write(r.Context(), websocket.MessageText, []byte(`{"type":"ready"}`))
+	})
+	for {
+		e := next(t, events)
+		if e.Kind == "close" {
+			t.Fatal("受信前に切断")
+		}
+		if e.Kind == "message" {
+			if e.Data != `{"type":"ready"}` {
+				t.Fatal(e)
+			}
+			return
+		}
+	}
+}
+func TestRedirect(t *testing.T) {
+	events := connect(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/other" {
+			t.Error("リダイレクトに追従")
+			return
+		}
+		http.Redirect(w, r, "/other", 302)
+	})
+	for {
+		e := next(t, events)
+		if e.Kind == "close" {
+			if e.Data != "login" {
+				t.Fatal(e)
+			}
+			return
+		}
+	}
+}
