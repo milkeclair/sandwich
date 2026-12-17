@@ -16,7 +16,7 @@ import android.view.WindowManager;
 import java.io.ByteArrayOutputStream;
 
 public final class Share extends Service {
-    private static native boolean frame(int w,int h,byte[] data);
+    private static native boolean frame(int w,int h,byte[] data, long nanos);
     private static native String poll();
     private static native void halt();
     private static Share current;
@@ -120,13 +120,16 @@ public final class Share extends Service {
             packed.flip();
             Bitmap bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            long elapsed;
             try {
                 bitmap.copyPixelsFromBuffer(packed);
+                long start = System.nanoTime();
                 if (!bitmap.compress(Bitmap.CompressFormat.JPEG,72,bytes)) throw new IllegalStateException();
+                elapsed = System.nanoTime() - start;
             } finally { bitmap.recycle(); }
             synchronized (this) {
                 if (!running) return;
-                if (!frame(width,height,bytes.toByteArray())) { main.post(this::finish); return; }
+                if (!frame(width,height,bytes.toByteArray(),elapsed)) { main.post(this::finish); return; }
                 if (!ready) {
                     ready = true;
                     main.post(() -> { if (running && onReady != null) onReady.run(); });

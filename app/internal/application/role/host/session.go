@@ -220,9 +220,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 			if ch.BufferedAmount() > 65536 {
 				continue
 			}
-			start := time.Now()
-			data := platform.Snapshot(screens[view.Index])
-			elapsed := time.Since(start)
+			data, elapsed := platform.Snapshot(screens[view.Index])
 			if len(data) == 0 || ctx.Err() != nil {
 				return end
 			}

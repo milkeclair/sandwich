@@ -24,6 +24,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"os"
+	"time"
 	"unsafe"
 )
 
@@ -52,7 +53,7 @@ func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, 
 }
 
 //export Java_com_wails_app_Share_frame
-func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, w, h C.jint, data C.jbyteArray) C.jboolean {
+func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, w, h C.jint, data C.jbyteArray, elapsed C.jlong) C.jboolean {
 	n := int(C.length(env, data))
 	if w <= 0 || h <= 0 || w > 8192 || h > 8192 || n < 1 || n > 1<<24 {
 		return 0
@@ -61,7 +62,7 @@ func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, w, h C.jint, da
 	if C.copyFrame(env, data, unsafe.Pointer(&buf[0]), C.int(n)) == 0 {
 		return 0
 	}
-	platform.Publish(int(w), int(h), buf)
+	platform.Publish(int(w), int(h), buf, time.Duration(elapsed))
 	return 1
 }
 
@@ -74,6 +75,6 @@ func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass) C.jstring {
 
 //export Java_com_wails_app_Share_halt
 func Java_com_wails_app_Share_halt(env *C.JNIEnv, cls C.jclass) {
-	platform.Publish(0, 0, nil)
+	platform.Publish(0, 0, nil, 0)
 	input.Halt()
 }
