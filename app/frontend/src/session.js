@@ -432,7 +432,7 @@ export function startApp(token, platform) {
       end: (message) => {
         if (current === session) finish(message)
       },
-      draw(frame, index, generation, elapsed) {
+      draw(frame, index, generation, elapsed, received) {
         if (
           session !== current ||
           session.generation !== generation ||
@@ -447,7 +447,7 @@ export function startApp(token, platform) {
         video.getContext('2d').drawImage(frame, 0, 0)
         if (session.metrics) {
           session.metrics.frames++
-          session.metrics.received++
+          session.metrics.received += received
           session.metrics.decoded++
           session.metrics.decode += elapsed
           session.metrics.encode =

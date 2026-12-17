@@ -1,3 +1,4 @@
+import { Frames } from './frames.mjs'
 import { identifier } from './signaling'
 
 type Reply = {
@@ -11,7 +12,13 @@ type Receiver = {
   post: (message: string) => void
   sign: (sdp: string) => Promise<void>
   open: (channel: Channel) => void
-  draw: (frame: VideoFrame, screen: number, generation: number, elapsed: number) => void
+  draw: (
+    frame: VideoFrame,
+    screen: number,
+    generation: number,
+    elapsed: number,
+    received: number,
+  ) => void
   end: (message: string) => void
 }
 type Channel = {
@@ -47,6 +54,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
     send: (raw) => post('input', raw),
   }
   let decoder: VideoDecoder | undefined
+  let frames = new Frames()
   let generation = 0
   let stats: Map<string, unknown> = new Map()
   let screen = 0
@@ -62,8 +70,17 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       const instance: VideoDecoder = new VideoDecoder({
         output(frame) {
           try {
-            if (!closed && decoder === instance)
-              receiver.draw(frame, selected, serial, performance.now() - frame.timestamp / 1000)
+            if (!closed && decoder === instance) {
+              const received = frames.draw(frame.timestamp)
+              if (received)
+                receiver.draw(
+                  frame,
+                  selected,
+                  serial,
+                  performance.now() - frame.timestamp / 1000,
+                  received,
+                )
+            }
           } finally {
             frame.close()
           }
@@ -80,11 +97,11 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       })
     }
     if (decoder.decodeQueueSize > 8) throw Error()
-    const started = performance.now()
+
     decoder.decode(
       new EncodedVideoChunk({
         type: key ? 'key' : 'delta',
-        timestamp: Math.round(started * 1000),
+        timestamp: frames.receive(performance.now()),
         data,
       }),
     )
@@ -110,6 +127,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
     } else {
       decoder?.close()
       decoder = undefined
+      frames = new Frames()
       generation = meta.generation
       screen = meta.screen
       mime = codec
