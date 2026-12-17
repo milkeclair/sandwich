@@ -5,7 +5,8 @@ import { keyCode } from './keyboard.mjs'
 import { monitorIndex } from './monitor.mjs'
 import { Metrics } from './performance'
 import { identifier, connect as signal } from './signaling'
-export function startApp(token) {
+import { linuxViewer } from './viewer'
+export function startApp(token, platform) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
   const monitor = $('#monitor')
@@ -264,8 +265,10 @@ export function startApp(token) {
         const msg = JSON.parse(e.data)
         switch (msg.type) {
           case 'challenge': {
-            if (typeof msg.version === 'string' && msg.version !== version)
-              updates.textContent = '仲介先とバージョンが異なります · 更新を確認'
+            updates.textContent =
+              typeof msg.version === 'string' && msg.version !== version
+                ? '仲介先とバージョンが異なります · 更新を確認'
+                : version + ' · 更新を確認'
             if (window.sandwichAndroid && session.login && document.hidden) {
               session.challenge = e
               return
@@ -328,6 +331,10 @@ export function startApp(token) {
             await session.owner
             await verify(session, msg)
             if (current !== session) return
+            if (platform === 'linux') {
+              prepareLinux(session, msg.sdp)
+              break
+            }
             prepare(session)
             await session.peer.setRemoteDescription(msg)
             await send(session)
@@ -410,6 +417,44 @@ export function startApp(token) {
     player.requestVideoFrameCallback(draw)
     player.play().catch(() => {
       if (current === session) finish('映像を再生できません。')
+    })
+  }
+  function prepareLinux(session, sdp) {
+    statusText('端末間の通信を確立しています…')
+    session.timer = setTimeout(() => {
+      if (current === session)
+        finish('Linuxで映像を開始できません。通信とGStreamerの構成を確認してください。')
+    }, 25000)
+    session.peer = linuxViewer(sdp, {
+      post: (raw) => bridge.postMessage(raw),
+      sign: (answer) => describe(session, 'answer', answer),
+      open: (channel) => receive(session, channel),
+      end: (message) => {
+        if (current === session) finish(message)
+      },
+      draw(frame, index, generation, elapsed) {
+        if (
+          session !== current ||
+          session.generation !== generation ||
+          session.screen !== index ||
+          session.header?.generation !== generation
+        )
+          return
+        if (video.width !== frame.displayWidth || video.height !== frame.displayHeight) {
+          video.width = frame.displayWidth
+          video.height = frame.displayHeight
+        }
+        video.getContext('2d').drawImage(frame, 0, 0)
+        if (session.metrics) {
+          session.metrics.frames++
+          session.metrics.received++
+          session.metrics.decoded++
+          session.metrics.decode += elapsed
+          session.metrics.encode =
+            session.header.encode < 0 ? undefined : session.header.encode / 1000
+        }
+        activate(session, index, session.header.count)
+      },
     })
   }
   function prepare(session) {

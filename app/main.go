@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -41,7 +42,7 @@ const (
 
 func windowOptions(token string) application.WebviewWindowOptions {
 	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
-	init := "<script>" + script + ";sandwichUI.local('" + token + "')</script>"
+	init := "<script>" + script + ";sandwichUI.local('" + token + "','" + runtime.GOOS + "')</script>"
 	return application.WebviewWindowOptions{Title: "sandwich", Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
 }
 
@@ -103,6 +104,7 @@ func main() {
 type runtimeState struct {
 	lock               sync.Mutex
 	session            host.Session
+	viewer             viewer.Session
 	devices            *wailsapi.Devices
 	signals            *signaling.Client
 	app                *application.App
@@ -113,6 +115,7 @@ func (state *runtimeState) shutdown() {
 	state.session.Stop()
 	state.lock.Lock()
 	defer state.lock.Unlock()
+	state.viewer.Close()
 	if state.signals != nil {
 		state.signals.Close()
 	}
@@ -125,20 +128,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	state.lock.Lock()
 	defer state.lock.Unlock()
 	if endpoint == "" {
-		raw, ok := strings.CutPrefix(msg, state.setup)
-		if !ok {
-			return
-		}
-		next := address(raw)
-		if next == "" || save(state.file, next) != nil {
-			win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
-			return
-		}
-		endpoint = next
-		state.devices = wailsapi.NewDevices(endpoint)
-		state.signals = signaling.WithVault(endpoint, state.devices)
-		state.app.Window.NewWithOptions(windowOptions(state.token))
-		win.Close()
+		state.configure(win, msg)
 		return
 	}
 	if !allowed(origin, runtime.GOOS, state.token, msg) {
@@ -146,6 +136,10 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	}
 	if state.token != "" {
 		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
+		state.viewer.Handle(raw, func(data string) { win.ExecJS("window.viewerReply?.(" + data + ")") })
+		return
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
 		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
@@ -189,4 +183,21 @@ func browser(app *application.App, win application.Window) func(string) error {
 		}
 	}
 	return open
+}
+
+func (state *runtimeState) configure(win application.Window, msg string) {
+	raw, ok := strings.CutPrefix(msg, state.setup)
+	if !ok {
+		return
+	}
+	next := address(raw)
+	if next == "" || save(state.file, next) != nil {
+		win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
+		return
+	}
+	endpoint = next
+	state.devices = wailsapi.NewDevices(endpoint)
+	state.signals = signaling.WithVault(endpoint, state.devices)
+	state.app.Window.NewWithOptions(windowOptions(state.token))
+	win.Close()
 }
