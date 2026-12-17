@@ -21,11 +21,10 @@ final class WailsBridge {
         return "{\"widthPx\":" + m.widthPixels + ",\"heightPx\":" + m.heightPixels + ",\"density\":" + m.density + "}";
     }
     private final WebView view;
-    private final String endpoint;
+    static final String PAGE = "https://appassets.androidplatform.net/";
 
     WailsBridge(WebView view, String url, String dir, byte[] seed) {
         this.view = view;
-        endpoint = url;
         if (!configure(url, dir, seed)) throw new IllegalStateException();
         nativeInit(this);
     }
@@ -37,12 +36,12 @@ final class WailsBridge {
         }
     }
 
-    void ready() { nativeOnPageFinished(endpoint); }
+    void ready() { nativeOnPageFinished(PAGE); }
     void close() { nativeShutdown(); }
 
     public void executeJavaScript(String script) {
         view.post(() -> {
-            if (endpoint.equals(view.getUrl())) view.evaluateJavascript(script, null);
+            if (PAGE.equals(view.getUrl())) view.evaluateJavascript(script, null);
         });
     }
 }

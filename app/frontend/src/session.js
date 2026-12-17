@@ -1,6 +1,7 @@
 import { record } from './Diagnostics'
 import { devices } from './devices'
 import { Metrics } from './performance'
+import { identifier, connect as signal } from './signaling'
 export function startApp(token) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
@@ -154,7 +155,9 @@ export function startApp(token) {
   }
   function start(role, id) {
     if (current) return
-    const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/v2/' + role + '/' + id)
+    const ws = signal(bridge, '/v2/' + role + '/' + id, () =>
+      statusText('標準ブラウザで本人確認を完了してください。'),
+    )
     const session = { ws, role }
     current = session
     $('#home').hidden = true
@@ -166,6 +169,7 @@ export function startApp(token) {
     ws.onclose = (e) => {
       if (current !== session) return
       const reasons = {
+        login: '本人確認の期限が切れたか、認証できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
         rejected: '接続が拒否されました。',
         ended: '相手が切断しました。',
@@ -367,7 +371,7 @@ export function startApp(token) {
   function approve(session) {
     if (session !== current || session.role !== 'host' || session.token || !session.device) return
     $('#prompt').hidden = true
-    session.token = crypto.randomUUID()
+    session.token = identifier()
     native(session, 'allow')
 
     statusText('端末間の通信を確立しています…')

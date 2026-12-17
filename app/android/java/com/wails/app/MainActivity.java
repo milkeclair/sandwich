@@ -42,6 +42,17 @@ public final class MainActivity extends Activity {
 
     private void receive(String body) {
         if (body == null || body.length() > 55000) return;
+        if (body.startsWith("login:")) {
+            String address = body.substring(6);
+            if (address.startsWith(endpoint + "cdn-cgi/access/cli?")) {
+                Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(address));
+                try { startActivity(browser); }
+                catch (android.content.ActivityNotFoundException unavailable) {
+                    android.widget.Toast.makeText(this,"ブラウザを確認してください。",android.widget.Toast.LENGTH_LONG).show();
+                }
+            }
+            return;
+        }
         if ("sandwich:minimise".equals(body)) { moveTaskToBack(true); return; }
         if (!body.startsWith("sandwich:{")) { bridge.receive(body); return; }
         try {
@@ -131,33 +142,32 @@ public final class MainActivity extends Activity {
             view.getSettings().setDomStorageEnabled(true);
             view.getSettings().setAllowFileAccess(false);
             view.getSettings().setAllowContentAccess(false);
-            String origin = url.substring(0,url.length()-1);
+            String origin = "https://appassets.androidplatform.net";
             String html = asset("screen.html").replace("<style>", "<style>" + asset("screen.css"));
-            String script = "(()=>{if(location.href!==" + JSONObject.quote(url)
-                + "||window!==top)return;" + asset("screen.js") + ";sandwichUI.mount("
-                + JSONObject.quote(url) + "," + JSONObject.quote(html) + ")})()";
+            String script = "(()=>{" + asset("screen.js") + ";sandwichUI.local()})()";
             byte[] seed = DeviceKey.load(prefs, url);
             try { bridge = new WailsBridge(view,url,getFilesDir().getAbsolutePath(),seed); }
             finally { Arrays.fill(seed,(byte)0); }
             WebViewCompat.addWebMessageListener(view,"sandwichAndroid",Collections.singleton(origin),
                 (web, message, source, main, reply) -> {
-                    if (!main || !origin.equals(source.toString()) || !url.equals(web.getUrl())) return;
+                    if (!main || !origin.equals(source.toString()) || !WailsBridge.PAGE.equals(web.getUrl())) return;
                     String body = message.getData();
                     receive(body);
                 });
             view.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView web, android.webkit.WebResourceRequest request) { return true; }
                 @Override public void onPageStarted(WebView web,String target,android.graphics.Bitmap icon) {
                     if (session != null) end("画面を移動したため終了しました。");
                 }
                 @Override public void onPageFinished(WebView web, String target) {
-                    if (!url.equals(target) || !target.equals(web.getUrl())) return;
+                    if (!WailsBridge.PAGE.equals(target) || !target.equals(web.getUrl())) return;
                     bridge.ready();
                     web.evaluateJavascript(script, null);
                 }
             });
             prefs.edit().putString("endpoint",url).apply();
             setContentView(view);
-            view.loadUrl(endpoint);
+            view.loadDataWithBaseURL(WailsBridge.PAGE, html, "text/html", "UTF-8", null);
         } catch (Exception e) {
             TextView error = new TextView(this);
             error.setText("Android System WebView と端末鍵を確認してください。");

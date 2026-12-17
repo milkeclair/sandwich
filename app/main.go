@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"log"
@@ -26,47 +27,37 @@ var styles string
 //go:embed ui/screen.js
 var script string
 
-func windowOptions(url, token string) application.WebviewWindowOptions {
-	nonce, _ := json.Marshal(token)
-	target, _ := json.Marshal(url)
-	markup, _ := json.Marshal(strings.Replace(screen, "<style>", "<style>"+styles, 1))
-	options := application.WebviewWindowOptions{
-		Title: "sandwich", Width: 1050, Height: 780, URL: url,
-		JS: "(()=>{\n" + script + "\nsandwichUI.mount(" + string(target) + "," + string(markup) + "," + string(nonce) + ")})()",
-	}
-	// Windows版WailsはHTML指定時だけWebView2に初期スクリプトを登録する。
-	if runtime.GOOS == "windows" {
-		options.HTML = "<!doctype html><script>location.replace(" + string(target) + ")</script>"
-	}
-	return options
+func windowOptions(token string) application.WebviewWindowOptions {
+	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
+	init := "<script>" + script + ";sandwichUI.local('" + token + "')</script>"
+	return application.WebviewWindowOptions{Title: "sandwich", Width: 1050, Height: 780, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
 }
 
-func trusted(origin *application.OriginInfo, target, os string) bool {
-	if origin == nil || origin.Origin != target {
-		return false
-	}
-	// WKWebView は TopOrigin を渡さず、送信元フレームを明示する。
-	if os == "darwin" {
-		return origin.IsMainFrame
-	}
-	return os == "windows" && origin.TopOrigin == target
-}
-
-func allowed(origin *application.OriginInfo, target, os, token, msg string) bool {
-	// Android は WebMessageListener で送信元とメインフレームを検証してから JNI に渡す。
+// 送信元URLを取得できないWebViewでも、同梱HTMLにだけ渡した値を照合する。
+func allowed(origin *application.OriginInfo, os, token, msg string) bool {
 	if os == "android" {
 		return strings.HasPrefix(msg, "sandwich:")
 	}
-	// WebKitGTK は子フレームの送信にもトップのURLを返すため、URLだけでは判別できない。
-	if os == "linux" {
-		return origin != nil && origin.Origin == target && token != "" && strings.HasPrefix(msg, "sandwich:"+token+":")
+	if token == "" || !strings.HasPrefix(msg, "sandwich:"+token+":") {
+		return false
 	}
-	return trusted(origin, target, os) && strings.HasPrefix(msg, "sandwich:")
+	if origin != nil {
+		if origin.TopOrigin != "" && origin.TopOrigin != origin.Origin {
+			return false
+		}
+		if os == "darwin" && !origin.IsMainFrame {
+			return false
+		}
+		if strings.HasPrefix(origin.Origin, "https:") || strings.HasPrefix(origin.Origin, "http:") {
+			return false
+		}
+	}
+	return os == "windows" || os == "darwin" || os == "linux"
 }
 
 func main() {
 	token := ""
-	if runtime.GOOS == "linux" {
+	if runtime.GOOS != "android" {
 		token = rand.Text()
 	}
 	root, err := os.UserConfigDir()
@@ -78,6 +69,7 @@ func main() {
 		endpoint = configured(file, endpoint)
 	}
 	var session host.Session
+	var signals *signaling.Client
 	var devices *wailsapi.Devices
 	var app *application.App
 	var mu sync.Mutex
@@ -89,6 +81,9 @@ func main() {
 			session.Stop()
 			mu.Lock()
 			defer mu.Unlock()
+			if signals != nil {
+				signals.Close()
+			}
 			if devices != nil {
 				devices.Close()
 			}
@@ -108,15 +103,28 @@ func main() {
 				}
 				endpoint = next
 				devices = wailsapi.NewDevices(endpoint)
-				app.Window.NewWithOptions(windowOptions(endpoint, token))
+				signals = signaling.New(endpoint)
+				app.Window.NewWithOptions(windowOptions(token))
 				w.Close()
 				return
 			}
-			if !allowed(origin, endpoint, runtime.GOOS, token, msg) {
+			if !allowed(origin, runtime.GOOS, token, msg) {
 				return
 			}
 			if token != "" {
 				msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+token+":")
+			}
+			if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
+				open := app.Browser.OpenURL
+				if runtime.GOOS == "android" {
+					open = func(url string) error {
+						data, _ := json.Marshal(url)
+						w.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(data) + ")")
+						return nil
+					}
+				}
+				signals.Handle(raw, open, func(data string) { w.ExecJS("window.signalReply?.(" + data + ")") })
+				return
 			}
 			if msg == "sandwich:minimise" {
 				w.Minimise()
@@ -135,7 +143,8 @@ func main() {
 		app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: 560, Height: 440, HTML: strings.Replace(setupPage, "setup:NONCE:", setup, 1)})
 	} else {
 		devices = wailsapi.NewDevices(endpoint)
-		app.Window.NewWithOptions(windowOptions(endpoint, token))
+		signals = signaling.New(endpoint)
+		app.Window.NewWithOptions(windowOptions(token))
 	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
