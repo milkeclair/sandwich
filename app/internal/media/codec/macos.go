@@ -1,0 +1,54 @@
+//go:build darwin && cgo && !ios
+
+package codec
+
+/*
+#cgo LDFLAGS: -framework CoreFoundation -framework CoreGraphics -framework ImageIO
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreGraphics/CoreGraphics.h>
+#include <ImageIO/ImageIO.h>
+
+static CFMutableDataRef compressFrame(void *pixels, int w, int h, int stride) {
+ CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+ if (!space) return NULL;
+ CGContextRef ctx = CGBitmapContextCreate(pixels,w,h,8,stride,space,
+   kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
+ CGColorSpaceRelease(space);
+ if (!ctx) return NULL;
+ CGImageRef image = CGBitmapContextCreateImage(ctx);
+ CGContextRelease(ctx);
+ if (!image) return NULL;
+ CFMutableDataRef bytes = CFDataCreateMutable(NULL,0);
+ CGImageDestinationRef dest = bytes ? CGImageDestinationCreateWithData(bytes,CFSTR("public.jpeg"),1,NULL) : NULL;
+ bool ok = false;
+ if (dest) {
+   double quality = 0.72;
+   CFNumberRef value = CFNumberCreate(NULL,kCFNumberDoubleType,&quality);
+   const void *keys[] = {kCGImageDestinationLossyCompressionQuality};
+   const void *values[] = {value};
+   CFDictionaryRef opts = CFDictionaryCreate(NULL,keys,values,1,&kCFTypeDictionaryKeyCallBacks,&kCFTypeDictionaryValueCallBacks);
+   CGImageDestinationAddImage(dest,image,opts);
+   ok = CGImageDestinationFinalize(dest);
+   CFRelease(opts);
+   CFRelease(value);
+   CFRelease(dest);
+ }
+ CGImageRelease(image);
+ if (!ok && bytes) {CFRelease(bytes);return NULL;}
+ return bytes;
+}
+*/
+import "C"
+import "unsafe"
+
+func encode(p []byte, w, h, stride int) []byte {
+	data := C.compressFrame(unsafe.Pointer(&p[0]), C.int(w), C.int(h), C.int(stride))
+	if data == 0 {
+		return nil
+	}
+	defer C.CFRelease(C.CFTypeRef(data))
+	if C.CFDataGetLength(C.CFDataRef(data)) > 1<<24 {
+		return nil
+	}
+	return C.GoBytes(unsafe.Pointer(C.CFDataGetBytePtr(C.CFDataRef(data))), C.int(C.CFDataGetLength(C.CFDataRef(data))))
+}
