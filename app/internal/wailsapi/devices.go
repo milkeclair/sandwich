@@ -31,12 +31,13 @@ type request struct {
 	Device    pairing.Device `json:"device"`
 }
 type result struct {
-	Seq       int              `json:"seq"`
-	Failed    bool             `json:"failed"`
-	Self      pairing.Device   `json:"self"`
-	Devices   []pairing.Device `json:"devices"`
-	Signature string           `json:"signature"`
-	Known     bool             `json:"known"`
+	Automatic bool            `json:"automatic"`
+	Seq       int             `json:"seq"`
+	Failed    bool            `json:"failed"`
+	Self      pairing.Device  `json:"self"`
+	Devices   []pairing.Entry `json:"devices"`
+	Signature string          `json:"signature"`
+	Known     bool            `json:"known"`
 }
 
 func NewDevices(origin string) *Devices { return &Devices{origin: origin} }
@@ -78,7 +79,7 @@ func (d *Devices) open(ctx context.Context) error {
 	d.key = key
 	return nil
 }
-func (d *Devices) Handle(raw string) string {
+func (d *Devices) Handle(raw string, busy bool) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var q request
@@ -98,6 +99,15 @@ func (d *Devices) Handle(raw string) string {
 			r.Signature, err = authentication.Sign(d.key, d.origin, q.Challenge)
 		case "known":
 			r.Known, err = d.store.Known(ctx, q.Device)
+			if err == nil && r.Known {
+				r.Automatic, err = d.store.Automatic(ctx, q.Device)
+			}
+		case "auto", "confirm":
+			if busy {
+				err = pairing.ErrKey
+				break
+			}
+			err = d.store.SetApproval(ctx, q.Device, q.Action == "auto")
 		case "register":
 			err = d.store.Register(ctx, q.Device)
 		case "revoke":

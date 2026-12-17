@@ -26,6 +26,12 @@ type Session struct {
 }
 type message struct{ Kind, ID, SDP string }
 
+func (s *Session) Busy() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cancel != nil
+}
+
 func (s *Session) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

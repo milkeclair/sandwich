@@ -69,7 +69,7 @@ func main() {
 				return
 			}
 			if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
-				w.ExecJS("window.deviceReply?.(" + devices.Handle(raw) + ")")
+				w.ExecJS("window.deviceReply?.(" + devices.Handle(raw, session.Busy()) + ")")
 				return
 			}
 			session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {

@@ -3,7 +3,8 @@ type Response = {
   seq: number
   failed: boolean
   self: Device
-  devices: Device[]
+  devices: (Device & { automatic: boolean })[]
+  automatic: boolean
   signature: string
   known: boolean
 }
@@ -20,7 +21,7 @@ export function devices(bridge: Bridge) {
     if (reply) pending.get(reply.seq)?.(reply)
   }
   return (
-    action: 'list' | 'sign' | 'known' | 'register' | 'revoke',
+    action: 'list' | 'sign' | 'known' | 'register' | 'revoke' | 'auto' | 'confirm',
     device?: Device,
     challenge?: string,
   ) =>

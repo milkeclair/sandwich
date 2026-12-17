@@ -42,7 +42,31 @@ export function startApp() {
           statusText('登録を解除できません。')
         }
       }
-      row.append(join, label, remove)
+      const mode = document.createElement('select')
+      mode.size = 2
+      mode.setAttribute('aria-label', device.id + ' からの遠隔操作')
+      mode.add(new Option('毎回確認', 'confirm'))
+      mode.add(new Option('受信中は自動許可', 'auto'))
+      mode.value = device.automatic ? 'auto' : 'confirm'
+      mode.onchange = async (e) => {
+        if (!e.isTrusted || current) return
+        mode.disabled = true
+        try {
+          await request(mode.value, device)
+          device.automatic = mode.value === 'auto'
+          statusText(
+            device.automatic
+              ? '受信中、この端末は確認なしで画面を表示・操作できます。'
+              : '次回から毎回確認します。',
+          )
+        } catch {
+          mode.value = device.automatic ? 'auto' : 'confirm'
+          statusText('承認設定を変更できません。')
+        } finally {
+          mode.disabled = false
+        }
+      }
+      row.append(join, label, mode, remove)
       peers.append(row)
     }
   }
@@ -168,13 +192,17 @@ export function startApp() {
             break
           case 'request': {
             if (role !== 'host') throw Error()
-            const { known } = await request('known', msg.device)
+            const { known, automatic } = await request('known', msg.device)
             if (current !== session) return
             session.device = msg.device
             session.email = msg.email
             $('#identity').textContent = msg.email + ' · ' + msg.device.id + ' · ' + msg.device.key
             $('#share').textContent = known ? '接続を許可' : '許可して登録'
             $('#waiting').hidden = true
+            if (known && automatic) {
+              approve(session)
+              break
+            }
             $('#prompt').hidden = false
             statusText('60秒以内に応答してください。')
             break
@@ -251,8 +279,11 @@ export function startApp() {
   $('#share').onclick = (e) => {
     if (!e.isTrusted || !bridge || current?.role !== 'host' || current.token || !current.device)
       return
+    approve(current)
+  }
+  function approve(session) {
+    if (session !== current || session.role !== 'host' || session.token || !session.device) return
     $('#prompt').hidden = true
-    const session = current
     session.token = crypto.randomUUID()
     native(session, 'allow')
 
