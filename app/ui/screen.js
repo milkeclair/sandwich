@@ -14,10 +14,16 @@ function startApp() {
   const $ = s => document.querySelector(s)
   const video = $('canvas')
   const monitor = $('#monitor')
-  const bridge = window.chrome?.webview
+  const bridge = window.chrome?.webview ?? window.webkit?.messageHandlers?.external
+  $('#minimise').hidden = !bridge
+  $('#minimise').onclick = e => {
+    if (!e.isTrusted) return
+    transmit('reset')
+    bridge.postMessage('sandwich:minimise')
+  }
   // 外部URLではWailsのフロントエンドランタイムが読み込まれず、通知しないとGoからの応答が保留される。
   bridge?.postMessage('wails:runtime:ready')
-  $('#receive').hidden = !bridge
+  $('#receive').hidden = !window.chrome?.webview
   let current
   function statusText(text) { $('#status').textContent = text }
   function finish(text) {

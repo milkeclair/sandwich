@@ -33,6 +33,17 @@ func windowOptions(url string) application.WebviewWindowOptions {
 	return options
 }
 
+func trusted(origin *application.OriginInfo, target, os string) bool {
+	if origin == nil || origin.Origin != target {
+		return false
+	}
+	// WKWebView は TopOrigin を渡さず、送信元フレームを明示する。
+	if os == "darwin" {
+		return origin.IsMainFrame
+	}
+	return os == "windows" && origin.TopOrigin == target
+}
+
 func main() {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "/" || u.RawQuery != "" || u.Fragment != "" {
@@ -44,7 +55,11 @@ func main() {
 		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		OnShutdown: session.Stop,
 		RawMessageHandler: func(w application.Window, msg string, origin *application.OriginInfo) {
-			if origin == nil || origin.Origin != endpoint || origin.TopOrigin != endpoint || !strings.HasPrefix(msg, "sandwich:") {
+			if !trusted(origin, endpoint, runtime.GOOS) || !strings.HasPrefix(msg, "sandwich:") {
+				return
+			}
+			if msg == "sandwich:minimise" {
+				w.Minimise()
 				return
 			}
 			session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
