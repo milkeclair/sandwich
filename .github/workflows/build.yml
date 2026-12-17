@@ -77,7 +77,7 @@ jobs:
           go vet -p 1 ./...
           if [[ "$RUNNER_OS" == Linux ]]; then
             XDG_SESSION_TYPE=x11 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" go test -p 1 -tags integration ./internal/device/capture/platform ./internal/device/input
-            dbus-run-session -- go test -p 1 -tags integration ./internal/device/portal
+            dbus-run-session -- go test -p 1 -tags integration ./internal/device/portal ./internal/application/role/host
             go test -race -p 1 ./internal/...
           fi
           bash build/package.sh dist

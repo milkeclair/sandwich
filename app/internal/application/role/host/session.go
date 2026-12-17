@@ -106,7 +106,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		reason = failure
 		return
 	}
-	defer desk.close()
+	defer func() { desk.close() }()
 	screens := desk.screens()
 	if len(screens) == 0 {
 		reason = "モニターを取得できません。"
@@ -137,6 +137,10 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	notify("offer", offer.SDP)
 	if status := await(ctx, conn, opened, messages); status != "" {
 		reason = status
+		return
+	}
+	if failure := desk.activate(ctx, screens); failure != "" {
+		reason = failure
 		return
 	}
 	reason = serve(ctx, cancel, sessionID, channel, incoming, screens, notify, video, desk)

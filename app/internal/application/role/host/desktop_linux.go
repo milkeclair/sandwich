@@ -29,20 +29,34 @@ func (d *desktop) open(ctx context.Context) string {
 		s.Close()
 		return noScreen
 	}
+	d.close = s.Close
+	d.screens = s.Screens
+	d.video = pipe{s}
+	return ""
+}
+
+func (d *desktop) activate(ctx context.Context, screens capture.Layout) string {
+	if ctx.Err() != nil {
+		return end
+	}
+	stream, ok := d.video.(pipe)
+	if !ok {
+		return ""
+	}
+	s := stream.Session
+	if !s.Active() {
+		return noScreen
+	}
 	if _, virtual := s.Output(screens[0].ID); virtual {
 		if data, _ := s.Snapshot(screens[0]); len(data) == 0 || ctx.Err() != nil {
-			s.Close()
 			return noFrame
 		}
 	}
 	gate, release, failure := input.Portal(s, screens)
 	if gate == nil {
-		s.Close()
 		return failure
 	}
 	d.close = func() { release(); s.Close() }
-	d.screens = s.Screens
-	d.video = pipe{s}
 	d.gate = gate
 	return ""
 }
