@@ -54,6 +54,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
 )
@@ -200,16 +201,21 @@ func (d *desktop) release() {
 
 type wayland struct {
 	session *portal.Session
-	screen  uint32
+	focus   uint32
+	pointer uint32
 	keys    map[int32]bool
 	buttons map[int32]bool
 }
 
-func Portal(session *portal.Session, id uint32) *Gate {
-	return &Gate{driver: &wayland{session: session, screen: id, keys: make(map[int32]bool), buttons: make(map[int32]bool)}}
+func Portal(session *portal.Session, layout capture.Layout) *Gate {
+	var focus uint32
+	if len(layout) == 1 {
+		focus = layout[0].ID
+	}
+	return &Gate{driver: &wayland{session: session, focus: focus, keys: make(map[int32]bool), buttons: make(map[int32]bool)}}
 }
 func (d *wayland) safe() bool         { return C.unlocked() != 0 && d.session.Active() }
-func (d *wayland) foreground() uint32 { return d.screen }
+func (d *wayland) foreground() uint32 { return d.focus }
 func (d *wayland) apply(e Event) bool {
 	var state uint32
 	if e.Down {
@@ -217,8 +223,12 @@ func (d *wayland) apply(e Event) bool {
 	}
 	switch e.Kind {
 	case "move":
-		return d.session.Notify("PointerMotionAbsolute", d.screen, float64(e.X), float64(e.Y))
+		d.pointer = e.Monitor
+		return d.session.Notify("PointerMotionAbsolute", e.Monitor, float64(e.X), float64(e.Y))
 	case "wheel":
+		if d.pointer != e.Monitor {
+			return true
+		}
 		if e.Y != 120 && e.Y != -120 {
 			return false
 		}
@@ -234,7 +244,13 @@ func (d *wayland) apply(e Event) bool {
 			return true
 		}
 		d.buttons[b] = e.Down
-		return d.session.Notify("PointerButton", b, state)
+		if !d.session.Notify("PointerButton", b, state) {
+			return false
+		}
+		if e.Down {
+			d.focus = e.Monitor
+		}
+		return true
 	case "key":
 		k := int32(symbol(e.Code))
 		if k == 0 || !e.Down && !d.keys[k] {
@@ -247,6 +263,8 @@ func (d *wayland) apply(e Event) bool {
 }
 
 func (d *wayland) release() {
+	d.focus = 0
+	d.pointer = 0
 	for k, down := range d.keys {
 		if down && !d.session.Notify("KeyboardKeysym", k, uint32(0)) {
 			break

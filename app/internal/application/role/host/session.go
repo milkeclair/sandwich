@@ -240,7 +240,7 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 		}
 	}
 	if event.Kind == "button" && event.Down {
-		apply(input.Event{Kind: "move", X: event.X, Y: event.Y})
+		apply(input.Event{Kind: "move", Monitor: event.Monitor, X: event.X, Y: event.Y})
 	}
 	apply(event)
 	return ""

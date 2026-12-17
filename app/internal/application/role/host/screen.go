@@ -29,7 +29,7 @@ func (s selection) event(cmd command) (input.Event, bool) {
 	if cmd.Generation != s.Generation {
 		return input.Event{}, false
 	}
-	event := input.Event{Kind: cmd.Kind, Code: cmd.Code, Down: cmd.Down, Y: cmd.Y}
+	event := input.Event{Monitor: s.Layout[s.Index].ID, Kind: cmd.Kind, Code: cmd.Code, Down: cmd.Down, Y: cmd.Y}
 	switch cmd.Kind {
 	case "move", "button":
 		p, ok := s.Layout.Point(s.Index, cmd.X, cmd.Y)
@@ -37,9 +37,7 @@ func (s selection) event(cmd command) (input.Event, bool) {
 			return input.Event{}, false
 		}
 		event.X, event.Y = p.X, p.Y
-	case "key":
-		event.Monitor = s.Layout[s.Index].ID
-	case "wheel", "reset":
+	case "key", "wheel", "reset":
 	default:
 		return input.Event{}, false
 	}

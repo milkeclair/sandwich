@@ -40,3 +40,26 @@ func TestOtherSession(t *testing.T) {
 		t.Fatal("別の共有の終了で停止")
 	}
 }
+
+func TestMultiple(t *testing.T) {
+	layout := displays(dbus.MakeVariant([]node{
+		{ID: 17, Props: options{"size": dbus.MakeVariant(size{1920, 1080})}},
+		{ID: 24, Props: options{"logical_size": dbus.MakeVariant(size{800, 600}), "size": dbus.MakeVariant(size{1600, 1200})}},
+	}))
+	if len(layout) != 2 || layout[1].ID != 24 || layout[1].Bounds.Dx() != 800 {
+		t.Fatal(layout)
+	}
+}
+
+func TestDuplicate(t *testing.T) {
+	m := node{ID: 17, Props: options{"size": dbus.MakeVariant(size{1920, 1080})}}
+	if displays(dbus.MakeVariant([]node{m, m})) != nil {
+		t.Fatal("重複した画面を許可")
+	}
+}
+
+func TestMissingSize(t *testing.T) {
+	if displays(dbus.MakeVariant([]node{{ID: 4}})) != nil {
+		t.Fatal("寸法なし")
+	}
+}

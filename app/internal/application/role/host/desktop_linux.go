@@ -25,13 +25,13 @@ func (d *desktop) open(ctx context.Context) bool {
 		return false
 	}
 	screens := s.Screens()
-	if len(screens) != 1 {
+	if len(screens) == 0 {
 		s.Close()
 		return false
 	}
 	d.close = s.Close
 	d.screens = s.Screens
 	d.video = pipe{s}
-	d.gate = input.Portal(s, screens[0].ID)
+	d.gate = input.Portal(s, screens)
 	return true
 }

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"image"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ type (
 		obj     dbus.BusObject
 		handle  dbus.ObjectPath
 		events  chan *dbus.Signal
+		layout  capture.Layout
 		monitor capture.Display
 		video   *stream
 	}
@@ -96,22 +98,57 @@ func (s *Session) start(ctx context.Context) bool {
 	if s.request(ctx, remote+"SelectDevices", options{"types": dbus.MakeVariant(uint32(3))}, s.handle) == nil {
 		return false
 	}
-	if s.request(ctx, cast+"SelectSources", options{"types": dbus.MakeVariant(uint32(1)), "multiple": dbus.MakeVariant(false)}, s.handle) == nil {
+	if s.request(ctx, cast+"SelectSources", options{"types": dbus.MakeVariant(uint32(1)), "multiple": dbus.MakeVariant(true)}, s.handle) == nil {
 		return false
 	}
 	granted := s.request(ctx, remote+"Start", options{}, s.handle, "")
 	if granted["devices"].Value() != uint32(3) {
 		return false
 	}
+	s.layout = displays(granted["streams"])
+	return len(s.layout) > 0
+}
+
+// ポータルの座標はノードごとに独立している。デスクトップ上の位置を加算すると二重にずれる。
+func displays(value dbus.Variant) capture.Layout {
 	var nodes []node
-	if granted["streams"].Store(&nodes) != nil || len(nodes) != 1 || nodes[0].ID == 0 {
+	if value.Value() == nil || value.Store(&nodes) != nil {
+		return nil
+	}
+	var layout capture.Layout
+	seen := map[uint32]bool{}
+	for _, item := range nodes {
+		if item.ID == 0 || seen[item.ID] {
+			return nil
+		}
+		seen[item.ID] = true
+		dimensions, ok := item.Props["logical_size"]
+		if !ok {
+			dimensions = item.Props["size"]
+		}
+		var dims size
+		if dimensions.Value() == nil || dimensions.Store(&dims) != nil || dims.W <= 0 || dims.H <= 0 || dims.W > 8192 || dims.H > 8192 {
+			return nil
+		}
+		layout = append(layout, capture.Display{ID: item.ID, Bounds: image.Rect(0, 0, int(dims.W), int(dims.H))})
+	}
+	return layout
+}
+
+func (s *Session) selectStream(m capture.Display) bool {
+	if !slices.Contains(s.layout, m) {
 		return false
 	}
-	var dims size
-	if nodes[0].Props["size"].Store(&dims) != nil || dims.W <= 0 || dims.H <= 0 || dims.W > 8192 || dims.H > 8192 {
-		return false
+	if s.video != nil {
+		if m == s.monitor {
+			return true
+		}
+		s.video.close()
+		s.video = nil
 	}
-	s.monitor = capture.Display{ID: nodes[0].ID, Bounds: image.Rect(0, 0, int(dims.W), int(dims.H))}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	s.monitor = m
 	var fd dbus.UnixFD
 	if s.obj.CallWithContext(ctx, cast+"OpenPipeWireRemote", 0, s.handle, options{}).Store(&fd) != nil {
 		return false
@@ -146,7 +183,7 @@ func (s *Session) Screens() capture.Layout {
 	if !s.Active() {
 		return nil
 	}
-	return capture.Layout{s.monitor}
+	return s.layout
 }
 
 func (s *Session) Notify(method string, args ...any) bool {

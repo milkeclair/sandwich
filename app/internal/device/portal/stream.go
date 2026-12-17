@@ -80,10 +80,10 @@ func openStream(fd int, m capture.Display) *stream {
 }
 func (v *stream) close() { C.stop(v.pipe); unix.Close(v.fd) }
 func (s *Session) Snapshot(m capture.Display) ([]byte, time.Duration) {
-	v := s.video
-	if m != s.monitor || !s.Active() {
+	if !s.Active() || !s.selectStream(m) {
 		return nil, 0
 	}
+	v := s.video
 	wait := 0
 	if v.last == nil {
 		wait = 1500

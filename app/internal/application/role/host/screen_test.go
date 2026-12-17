@@ -51,3 +51,12 @@ func TestSelectedMonitor(t *testing.T) {
 		t.Fatal("ホスト側の選択画面と異なる")
 	}
 }
+
+func TestPointerTarget(t *testing.T) {
+	view := displays()
+	view.change(command{Screen: 1})
+	event, ok := view.event(command{Kind: "button", Generation: 1, Down: true})
+	if !ok || event.Monitor != 2 {
+		t.Fatal(event)
+	}
+}
