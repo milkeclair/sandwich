@@ -35,6 +35,8 @@ darwin)
 linux)
     root="$(mktemp -d)"
     build "$root/AppRun"
+    chmod 0755 "$root"
+    ln -s sandwich.svg "$root/.DirIcon"
     cp "$dest/THIRD_PARTY_NOTICES.txt" build/sandwich.{desktop,svg} "$root/"
     tool=$(mktemp)
     curl -fsSL https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$tool"
