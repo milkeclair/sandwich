@@ -13,27 +13,24 @@ video{width:100%;max-height:70vh;background:#16221e;border-radius:12px;margin-to
 [hidden]{display:none!important}#status{font-weight:600;margin:14px 0}#end{margin-left:auto}
 </style>
 <main>
-<header><h1>🥪 sandwich</h1><small>画面共有 · 初期状態は閲覧のみ</small></header>
-<small id="email"></small>
-<section><p role="status" id="status">共有する側から始めてください。</p><button hidden class="stop" id="end">切断</button></section>
+<header><h1>🥪 sandwich</h1><small>遠隔操作</small></header>
+<section><p role="status" id="status">Windowsアプリで発行した端末 ID を使います。</p><button hidden class="stop" id="end">切断</button></section>
 <div id="home">
-<article><div><h2>この画面を共有する</h2><small>相手の要求を確認してから画面を選びます。</small></div><button id="host">受信を開始</button></article>
-<article><div><label for="code"><b>相手の画面を見る</b></label><input id="code" autocomplete="off" inputmode="numeric" maxlength="11" placeholder="9桁の端末 ID"></div><button id="join">接続を要求</button></article>
+<article hidden id="receive"><div><h2>このPCへの接続</h2><small>相手の要求を確認してから画面を選びます。</small></div><button id="host">受信を開始</button></article>
+<article><div><label for="code"><b>相手のPCを操作する</b></label><input id="code" autocomplete="off" inputmode="numeric" maxlength="11" placeholder="9桁の端末 ID"></div><button id="join">接続を要求</button></article>
 <small>端末 ID は受信ごとに変わります。停止後に再接続するには新しい ID を使ってください。</small>
 </div>
 <article hidden id="waiting"><div><p>この端末の ID</p><strong id="number"></strong></div><button id="copy">コピー</button></article>
-<article hidden id="prompt"><div><h2>画面の閲覧要求</h2><p id="who"></p><small>心当たりがある場合だけ共有してください。60秒以内に接続してください。</small></div>
-<label id="control" hidden><input style="width:auto" id="permission" type="checkbox"> この接続でWindows全体の遠隔操作を許可する（単一画面のみ）</label>
-<button id="reject" class="stop">拒否</button><button id="share">画面を選んで許可</button></article>
+<article hidden id="prompt"><div><h2>遠隔操作の要求</h2><small>許可すると相手がWindows全体を操作できます。単一モニターの画面全体を選んでください。</small></div>
+<button id="reject" class="stop">拒否</button><button id="share">接続を許可</button></article>
 <video tabindex="-1" style="object-fit:contain;touch-action:none" muted autoplay playsinline hidden></video>
-<section id="tools" hidden><button hidden id="capture">操作を開始</button><button hidden class="stop" id="revoke">操作停止</button><button id="full">全画面</button><small id="size"></small></section>
+<section id="tools" hidden><button id="full">全画面</button><small id="size"></small></section>
 </main>
 <script>
 const $ = s => document.querySelector(s)
 const video = $('video')
-const email = decodeURIComponent('ACCOUNT_EMAIL')
-$('#email').textContent = email
-$('#who').textContent = email + ' で認証された別の画面からの要求です。'
+const bridge = window.chrome?.webview
+$('#receive').hidden = !bridge
 let current
 function statusText(text) { $('#status').textContent = text }
 function finish(text) {
@@ -83,9 +80,7 @@ function start(role, id) {
         case 'request':
           $('#waiting').hidden = true
           $('#prompt').hidden = false
-          permission.checked = false
-          $('#control').hidden = !bridge
-          statusText('閲覧を許可しますか？')
+          statusText('60秒以内に応答してください。')
           break
         case 'offer':
           prepare(session)
@@ -110,7 +105,7 @@ function prepare(session) {
     }
   }
   session.timer = setTimeout(() => {
-    if (current === session) finish('直接接続できません。両端末のネットワークを確認してください。')
+    if (current === session) finish('操作を開始できません。両端末のアプリと通信状態を確認してください。')
   }, 25000)
   peer.ontrack = e => {
     if (session === current && session.role === 'viewer') video.srcObject = new MediaStream([e.track])
@@ -118,9 +113,7 @@ function prepare(session) {
   peer.onconnectionstatechange = () => {
     if (session !== current) return
     if (peer.connectionState === 'connected') {
-      clearTimeout(session.timer)
-      video.hidden = $('#tools').hidden = false
-      if(!session.enabled) statusText(session.role === 'host' ? '共有中 · 閲覧のみ' : '接続中 · 閲覧のみ')
+      if (!session.enabled) statusText('操作の準備中…')
     }
     if (['failed','disconnected','closed'].includes(peer.connectionState)) finish('通信が途切れたため終了しました。')
   }
@@ -162,26 +155,21 @@ $('#share').onclick = async () => {
     video.srcObject = stream
     prepare(session)
     session.peer.addTrack(track,stream)
-    if (bridge && permission.checked) {
-      if (track.getSettings().displaySurface !== 'monitor') {
-        finish('操作を許可するには画面全体を選択してください。')
-        return
-      }
-      const channel=session.peer.createDataChannel('input')
-      setupControl(session,channel)
-      channel.onopen=()=>{if(current===session) allowInput(session)}
+    if (!bridge) return finish('Windowsアプリが必要です。')
+    if (track.getSettings().displaySurface !== 'monitor') {
+      return finish('画面全体を選択してください。')
     }
+    const channel=session.peer.createDataChannel('input')
+    setupControl(session,channel)
+    channel.onopen=()=>{if(current===session) allowInput(session)}
     await send(session)
   } catch { if (session === current) finish('共有を開始できませんでした。画面の選択とOSの権限を確認してください。') }
 }
 $('#reject').onclick = () => current.ws.send('{"type":"reject"}')
 $('#end').onclick = () => finish('切断しました。')
-$('#full').onclick = () => video.requestFullscreen().catch(() => statusText('全画面表示に対応していません。'))
+$('#full').onclick = () => video.requestFullscreen().then(()=>video.focus()).catch(() => statusText('全画面表示に対応していません。'))
 video.onresize = () => {if(video.srcObject) $('#size').textContent = video.videoWidth + ' × ' + video.videoHeight}
 window.addEventListener('pagehide', () => finish('接続を終了しました。'))
-const bridge = window.chrome?.webview
-const permission = $('#permission')
-const capture = $('#capture')
 function native(session, kind, props={}) {
   bridge.postMessage('sandwich:' + JSON.stringify({...props,kind,id:session.token,seq:++session.seq}))
 }
@@ -190,27 +178,26 @@ function revoke(session) {
   if (session.token) native(session,'stop')
   session.token = null
   session.enabled = false
-  if (session.channel?.readyState === 'open') session.channel.send('disabled')
-  $('#revoke').hidden = true
-  capture.hidden = true
+}
+function connected(session) {
+  clearTimeout(session.timer)
+  session.enabled = true
+  video.hidden = $('#tools').hidden = false
+  if (session.role === 'viewer') video.focus()
 }
 function allowInput(session) {
   session.token = crypto.randomUUID()
   session.seq = -1
   native(session,'allow')
-  statusText('画面共有中 · Windowsの確認を待っています')
 }
 window.sandwichReply = reply => {
   const session = current
   if (!session?.token || session.token !== reply.id) return
   if (!reply.enabled || session.channel.readyState !== 'open') {
-    revoke(session)
-    statusText('共有中 · 閲覧のみ')
-    return
+    return finish('操作を終了しました。単一画面の通常デスクトップで接続してください。')
   }
-  session.enabled = true
-  $('#revoke').hidden = false
-  statusText('遠隔操作を許可中 · F12 で操作停止')
+  connected(session)
+  statusText('遠隔操作中 · F12 で切断')
   session.channel.send('enabled')
   session.pulse = setInterval(() => {
     if (session !== current || !session.enabled) return
@@ -231,10 +218,9 @@ function setupControl(session, channel) {
   channel.onmessage = event => {
     if (current!==session || typeof event.data!=='string') return
     if (session.role==='viewer') {
-      session.enabled = event.data === 'enabled'
-      capture.hidden = !session.enabled
-      capture.textContent = '操作を開始'
-      statusText(session.enabled ? '操作許可済み · 操作を開始できます' : '接続中 · 閲覧のみ')
+      if (event.data !== 'enabled') return finish('操作を終了しました。')
+      connected(session)
+      statusText('操作中')
       return
     }
     if (!session.enabled || event.data.length>300) return
@@ -254,24 +240,14 @@ function transmit(kind,props={}) {
 function controlling() {
   return current?.enabled && current.role==='viewer' && document.activeElement===video
 }
-$('#revoke').onclick=()=>{
-  revoke(current)
-  statusText('共有中 · 閲覧のみ')
-}
-capture.onclick=()=>video.focus()
-video.onfocus=()=>{
-  if (controlling()) statusText('操作中 · Esc で入力を解除')
-}
-video.onblur=()=>{
-  if (!current?.enabled || current.role!=='viewer') return
-  transmit('reset')
-  statusText('操作を一時停止しました。')
-}
-window.addEventListener('blur',()=>video.blur())
+video.onblur=()=>transmit('reset')
+window.addEventListener('blur',()=>transmit('reset'))
+window.addEventListener('focus',()=>{
+  if (current?.enabled && current.role==='viewer') video.focus()
+})
 video.onkeydown=video.onkeyup=e=>{
   if(!controlling()) return
   e.preventDefault()
-  if(e.code==='Escape'){video.blur();return}
   if(e.metaKey || e.altKey) return
   transmit('key',{code:e.code,down:e.type==='keydown'})
 }
