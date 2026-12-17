@@ -54,6 +54,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input/virtual"
@@ -201,6 +202,7 @@ func (d *desktop) release() {
 }
 
 type wayland struct {
+	system  *dbus.Conn
 	native  map[uint32]*virtual.Client
 	bounds  map[uint32]image.Point
 	session *portal.Session
@@ -220,11 +222,19 @@ func Portal(session *portal.Session, layout capture.Layout) (*Gate, func(), stri
 		d.focus = layout[0].ID
 	}
 	closeDevices := func() {
+		if d.system != nil {
+			_ = d.system.Close()
+		}
 		for _, device := range d.native {
 			device.Close()
 		}
 	}
 	if _, ok := session.Output(layout[0].ID); ok {
+		bus, err := dbus.ConnectSystemBus()
+		if err != nil {
+			return nil, nil, notActive
+		}
+		d.system = bus
 		d.native = make(map[uint32]*virtual.Client)
 		d.bounds = make(map[uint32]image.Point)
 		for _, m := range layout {
@@ -245,7 +255,14 @@ func Portal(session *portal.Session, layout capture.Layout) (*Gate, func(), stri
 	return &Gate{driver: d}, closeDevices, ""
 }
 func (d *wayland) safe() bool {
-	if C.unlocked() == 0 || !d.session.Active() {
+	if !d.session.Active() {
+		return false
+	}
+	if d.native != nil {
+		if d.system == nil || !unlocked(d.system) {
+			return false
+		}
+	} else if C.unlocked() == 0 {
 		return false
 	}
 	for _, device := range d.native {
