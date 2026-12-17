@@ -162,6 +162,16 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 	socket, res, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}}) //nolint:bodyclose // 接続後のストリームはwsが所有する。
 	c.mu.Lock()
 	if c.active == link {
+		if res != nil {
+			switch res.StatusCode {
+			case http.StatusConflict:
+				reason = "busy"
+			case http.StatusNotFound:
+				reason = "unavailable"
+			case http.StatusTooManyRequests:
+				reason = "limited"
+			}
+		}
 		if err == nil || res != nil && res.StatusCode == http.StatusConflict {
 			c.credential = key
 		}
