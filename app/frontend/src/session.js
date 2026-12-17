@@ -129,6 +129,10 @@ export function startApp(token) {
           session.channel.send('{"kind":"stop"}')
         } catch {}
       }
+      for (const player of session.players ?? []) {
+        player.pause()
+        player.srcObject = null
+      }
       session.peer?.close()
       session.ws.close()
     }
@@ -232,10 +236,81 @@ export function startApp(token) {
       }
     }
   }
+  function activate(session, screen, count) {
+    if (session.enabled) return
+    if (!monitor.options.length) {
+      for (let i = 0; i < count; i++) monitor.add(new Option(String(i + 1), String(i)))
+    }
+    monitor.value = String(screen)
+    monitor.disabled = false
+    if (!session.registered) {
+      session.registered = true
+      showPartner(session)
+      request('register', session.device).catch(() => {
+        if (session === current) finish('端末を登録できません。')
+      })
+    }
+    session.enabled = true
+    clearTimeout(session.timer)
+    video.hidden = $('#tools').hidden = false
+    $('#size').textContent = video.width + ' × ' + video.height
+    statusText('操作中')
+    video.focus()
+  }
+  function watch(session, track) {
+    const match = /^screen-(\d+)$/.exec(track.id)
+    if (!match || track.kind !== 'video') return finish('映像トラックを確認できません。')
+    const index = Number(match[1])
+    const player = document.createElement('video')
+    player.playsInline = true
+    player.muted = true
+    player.srcObject = new MediaStream([track])
+    session.players.push(player)
+    let previous
+    const draw = (_, meta) => {
+      if (session !== current) return
+      player.requestVideoFrameCallback(draw)
+      const header = session.header
+      if (
+        !header ||
+        session.screen !== index ||
+        header.screen !== index ||
+        header.generation !== session.generation
+      )
+        return
+      if (!player.videoWidth || !player.videoHeight) return
+      if (video.width !== player.videoWidth || video.height !== player.videoHeight) {
+        video.width = player.videoWidth
+        video.height = player.videoHeight
+      }
+      video.getContext('2d').drawImage(player, 0, 0)
+      if (session.metrics) {
+        const m = session.metrics
+        m.frames++
+        m.track = track.id
+        m.received += previous === undefined ? 1 : Math.max(1, meta.presentedFrames - previous)
+        m.encode = header.encode / 1000
+        if (Number.isFinite(meta.processingDuration)) {
+          m.decoded++
+          m.decode += meta.processingDuration * 1000
+        }
+      }
+      previous = meta.presentedFrames
+      activate(session, index, header.count)
+    }
+    player.requestVideoFrameCallback(draw)
+    player.play().catch(() => {
+      if (current === session) finish('映像を再生できません。')
+    })
+  }
   function prepare(session) {
     statusText('端末間の通信を確立しています…')
     const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
     session.peer = peer
+    session.players = []
+    peer.ontrack = (e) => {
+      if (session === current) watch(session, e.track)
+    }
     peer.ondatachannel = (e) => {
       if (e.channel.label === 'desktop' && !session.channel) receive(session, e.channel)
       else e.channel.close()
@@ -309,7 +384,7 @@ export function startApp(token) {
     output.textContent = ''
     session.metrics = undefined
     if (!output.hidden) {
-      const metrics = new Metrics()
+      const metrics = new Metrics(session.header ? 'H.264' : 'JPEG')
       session.metrics = metrics
       output.textContent = '計測中…'
       session.stats = setInterval(async () => {
@@ -400,6 +475,17 @@ export function startApp(token) {
       try {
         if (typeof e.data === 'string') {
           header = JSON.parse(e.data)
+          if (header.video === 1) {
+            if (
+              !Number.isInteger(header.count) ||
+              header.count < 1 ||
+              header.count > 64 ||
+              !Number.isFinite(header.encode)
+            )
+              throw Error()
+            session.header = header
+            return
+          }
           if (
             !Number.isInteger(header.size) ||
             header.size < 1 ||
@@ -428,6 +514,7 @@ export function startApp(token) {
             const metrics = session.metrics
             metrics.received += number - painted
             metrics.frames++
+            metrics.decoded++
             metrics.decode += performance.now() - started
             if (Number.isFinite(encoding)) metrics.encode = encoding / 1000
           }
@@ -437,25 +524,7 @@ export function startApp(token) {
             video.height = bitmap.height
           }
           video.getContext('2d').drawImage(bitmap, 0, 0)
-          if (session.enabled) return
-          if (!monitor.options.length) {
-            for (let i = 0; i < count; i++) monitor.add(new Option(String(i + 1), String(i)))
-          }
-          monitor.value = String(screen)
-          monitor.disabled = false
-          if (!session.registered) {
-            session.registered = true
-            showPartner(session)
-            request('register', session.device).catch(() => {
-              if (session === current) finish('端末を登録できません。')
-            })
-          }
-          session.enabled = true
-          clearTimeout(session.timer)
-          video.hidden = $('#tools').hidden = false
-          $('#size').textContent = video.width + ' × ' + video.height
-          statusText('操作中')
-          video.focus()
+          activate(session, screen, count)
         } finally {
           bitmap.close()
         }
