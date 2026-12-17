@@ -13,7 +13,7 @@ video{width:100%;max-height:70vh;background:#16221e;border-radius:12px;margin-to
 [hidden]{display:none!important}#status{font-weight:600;margin:14px 0}#end{margin-left:auto}
 </style>
 <main>
-<header><h1>🥪 sandwich</h1><small>画面共有 · 閲覧専用</small></header>
+<header><h1>🥪 sandwich</h1><small>画面共有 · 初期状態は閲覧のみ</small></header>
 <small id="email"></small>
 <section><p role="status" id="status">共有する側から始めてください。</p><button hidden class="stop" id="end">切断</button></section>
 <div id="home">
@@ -23,9 +23,10 @@ video{width:100%;max-height:70vh;background:#16221e;border-radius:12px;margin-to
 </div>
 <article hidden id="waiting"><div><p>この端末の ID</p><strong id="number"></strong></div><button id="copy">コピー</button></article>
 <article hidden id="prompt"><div><h2>画面の閲覧要求</h2><p id="who"></p><small>心当たりがある場合だけ共有してください。60秒以内に接続してください。</small></div>
+<label id="control" hidden><input style="width:auto" id="permission" type="checkbox"> この接続でWindows全体の遠隔操作を許可する（単一画面のみ）</label>
 <button id="reject" class="stop">拒否</button><button id="share">画面を選んで許可</button></article>
-<video muted autoplay playsinline hidden></video>
-<section id="tools" hidden><button id="full">全画面</button><small id="size"></small></section>
+<video tabindex="-1" style="object-fit:contain;touch-action:none" muted autoplay playsinline hidden></video>
+<section id="tools" hidden><button hidden id="capture">操作を開始</button><button hidden class="stop" id="revoke">操作停止</button><button id="full">全画面</button><small id="size"></small></section>
 </main>
 <script>
 const $ = s => document.querySelector(s)
@@ -39,6 +40,7 @@ function finish(text) {
   const session = current
   current = null
   if (session) {
+    revoke(session)
     clearTimeout(session.timer)
     session.stream?.getTracks().forEach(track => track.stop())
     session.peer?.close()
@@ -81,6 +83,8 @@ function start(role, id) {
         case 'request':
           $('#waiting').hidden = true
           $('#prompt').hidden = false
+          permission.checked = false
+          $('#control').hidden = !bridge
           statusText('閲覧を許可しますか？')
           break
         case 'offer':
@@ -99,6 +103,12 @@ function prepare(session) {
   statusText('端末間の通信を確立しています…')
   const peer = new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
   session.peer = peer
+  if(session.role==='viewer') {
+    peer.ondatachannel=e=>{
+      if(e.channel.label==='input' && !session.channel) setupControl(session,e.channel)
+      else e.channel.close()
+    }
+  }
   session.timer = setTimeout(() => {
     if (current === session) finish('直接接続できません。両端末のネットワークを確認してください。')
   }, 25000)
@@ -110,7 +120,7 @@ function prepare(session) {
     if (peer.connectionState === 'connected') {
       clearTimeout(session.timer)
       video.hidden = $('#tools').hidden = false
-      statusText(session.role === 'host' ? '共有中 · 閲覧のみ' : '接続中 · 閲覧のみ')
+      if(!session.enabled) statusText(session.role === 'host' ? '共有中 · 閲覧のみ' : '接続中 · 閲覧のみ')
     }
     if (['failed','disconnected','closed'].includes(peer.connectionState)) finish('通信が途切れたため終了しました。')
   }
@@ -152,6 +162,15 @@ $('#share').onclick = async () => {
     video.srcObject = stream
     prepare(session)
     session.peer.addTrack(track,stream)
+    if (bridge && permission.checked) {
+      if (track.getSettings().displaySurface !== 'monitor') {
+        finish('操作を許可するには画面全体を選択してください。')
+        return
+      }
+      const channel=session.peer.createDataChannel('input')
+      setupControl(session,channel)
+      channel.onopen=()=>{if(current===session) allowInput(session)}
+    }
     await send(session)
   } catch { if (session === current) finish('共有を開始できませんでした。画面の選択とOSの権限を確認してください。') }
 }
@@ -160,4 +179,139 @@ $('#end').onclick = () => finish('切断しました。')
 $('#full').onclick = () => video.requestFullscreen().catch(() => statusText('全画面表示に対応していません。'))
 video.onresize = () => {if(video.srcObject) $('#size').textContent = video.videoWidth + ' × ' + video.videoHeight}
 window.addEventListener('pagehide', () => finish('接続を終了しました。'))
+const bridge = window.chrome?.webview
+const permission = $('#permission')
+const capture = $('#capture')
+function native(session, kind, props={}) {
+  bridge.postMessage('sandwich:' + JSON.stringify({...props,kind,id:session.token,seq:++session.seq}))
+}
+function revoke(session) {
+  clearInterval(session.pulse)
+  if (session.token) native(session,'stop')
+  session.token = null
+  session.enabled = false
+  if (session.channel?.readyState === 'open') session.channel.send('disabled')
+  $('#revoke').hidden = true
+  capture.hidden = true
+}
+function allowInput(session) {
+  session.token = crypto.randomUUID()
+  session.seq = -1
+  native(session,'allow')
+  statusText('画面共有中 · Windowsの確認を待っています')
+}
+window.sandwichReply = reply => {
+  const session = current
+  if (!session?.token || session.token !== reply.id) return
+  if (!reply.enabled || session.channel.readyState !== 'open') {
+    revoke(session)
+    statusText('共有中 · 閲覧のみ')
+    return
+  }
+  session.enabled = true
+  $('#revoke').hidden = false
+  statusText('遠隔操作を許可中 · F12 で操作停止')
+  session.channel.send('enabled')
+  session.pulse = setInterval(() => {
+    if (session !== current || !session.enabled) return
+    if (session.channel.readyState !== 'open' ||
+        session.peer.connectionState !== 'connected' ||
+        session.stream.getVideoTracks()[0].readyState !== 'live') {
+      finish('操作を終了しました。')
+      return
+    }
+    native(session,'alive')
+  }, 900)
+}
+function setupControl(session, channel) {
+  session.channel = channel
+  channel.onclose = () => {
+    if (current===session) finish('操作経路が切断されました。')
+  }
+  channel.onmessage = event => {
+    if (current!==session || typeof event.data!=='string') return
+    if (session.role==='viewer') {
+      session.enabled = event.data === 'enabled'
+      capture.hidden = !session.enabled
+      capture.textContent = '操作を開始'
+      statusText(session.enabled ? '操作許可済み · 操作を開始できます' : '接続中 · 閲覧のみ')
+      return
+    }
+    if (!session.enabled || event.data.length>300) return
+    try {
+      const {kind,code,x,y,down} = JSON.parse(event.data)
+      if (['move','button','wheel','key','reset'].includes(kind)) {
+        native(session,kind,{code,x,y,down})
+      }
+    } catch { finish('入力形式が不正です。') }
+  }
+}
+function transmit(kind,props={}) {
+  if (!current?.enabled || current.role!=='viewer' || current.channel.readyState!=='open') return
+  if (current.channel.bufferedAmount > 65536) return finish('操作が遅延したため切断しました。')
+  current.channel.send(JSON.stringify({kind,...props}))
+}
+function controlling() {
+  return current?.enabled && current.role==='viewer' && document.activeElement===video
+}
+$('#revoke').onclick=()=>{
+  revoke(current)
+  statusText('共有中 · 閲覧のみ')
+}
+capture.onclick=()=>video.focus()
+video.onfocus=()=>{
+  if (controlling()) statusText('操作中 · Esc で入力を解除')
+}
+video.onblur=()=>{
+  if (!current?.enabled || current.role!=='viewer') return
+  transmit('reset')
+  statusText('操作を一時停止しました。')
+}
+window.addEventListener('blur',()=>video.blur())
+video.onkeydown=video.onkeyup=e=>{
+  if(!controlling()) return
+  e.preventDefault()
+  if(e.code==='Escape'){video.blur();return}
+  if(e.metaKey || e.altKey) return
+  transmit('key',{code:e.code,down:e.type==='keydown'})
+}
+function move(e) {
+  const rect=video.getBoundingClientRect()
+  const scale=Math.min(rect.width/video.videoWidth,rect.height/video.videoHeight)
+  if (!Number.isFinite(scale)||!scale) return false
+  const width=video.videoWidth*scale, height=video.videoHeight*scale
+  const x=(e.clientX-rect.left-(rect.width-width)/2)/width
+  const y=(e.clientY-rect.top-(rect.height-height)/2)/height
+  if (x<0 || x>1 || y<0 || y>1) return false
+  transmit('move',{x:Math.round(x*65535),y:Math.round(y*65535)})
+  return true
+}
+video.onpointermove=e=>{
+  if(!controlling() || current.frame) return
+  const session=current
+  session.frame=requestAnimationFrame(()=>{
+    session.frame=0
+    if (current===session && controlling()) move(e)
+  })
+}
+video.onpointerdown=e=>{
+  if (!current?.enabled || current.role!=='viewer' || ![0,2].includes(e.button)) return
+  e.preventDefault()
+  video.focus()
+  cancelAnimationFrame(current.frame)
+  current.frame=0
+  if (!move(e)) return
+  video.setPointerCapture(e.pointerId)
+  transmit('button',{code:e.button===2?'right':'left',down:true})
+}
+video.onpointerup=e=>{
+  if (controlling() && [0,2].includes(e.button)) transmit('button',{code:e.button===2?'right':'left',down:false})
+}
+video.onpointercancel=()=>transmit('reset')
+video.oncontextmenu=e=>{if(controlling()) e.preventDefault()}
+video.onwheel=e=>{
+  if (!controlling()) return
+  e.preventDefault()
+  transmit('wheel',{y:e.deltaY>0?-120:120})
+}
 </script></html>
