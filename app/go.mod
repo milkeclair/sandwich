@@ -3,7 +3,9 @@ module github.com/milkeclair/sandwich/app
 go 1.27.5
 
 require (
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/pion/webrtc/v4 v4.2.30
+	github.com/pressly/goose/v3 v3.30.2
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0
 )
@@ -14,7 +16,6 @@ require (
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/godbus/dbus/v5 v5.2.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/mattn/go-sqlite3 v1.14.55 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect
 	github.com/pion/datachannel v1.6.4 // indirect
 	github.com/pion/dtls/v3 v3.1.16 // indirect
@@ -31,7 +32,6 @@ require (
 	github.com/pion/stun/v4 v4.0.1 // indirect
 	github.com/pion/transport/v5 v5.1.7 // indirect
 	github.com/pion/turn/v5 v5.1.4 // indirect
-	github.com/pressly/goose/v3 v3.30.2 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect

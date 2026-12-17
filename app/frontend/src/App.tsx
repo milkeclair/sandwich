@@ -17,6 +17,12 @@ export function App() {
           切断
         </button>
       </section>
+      <section hidden id="partner">
+        <span id="remote"></span>
+        <button type="button" id="revoke">
+          切断して登録解除
+        </button>
+      </section>
       <div id="home">
         <article hidden id="receive">
           <div>
@@ -46,9 +52,14 @@ export function App() {
             接続を要求
           </button>
         </article>
-        <small>
-          端末 ID は受信ごとに変わります。停止後に再接続するには新しい ID を使ってください。
-        </small>
+        <small>接続先には確認済みのメールアドレスと端末の公開鍵が表示されます。</small>
+        <section>
+          <button type="button" id="devices">
+            登録済み端末
+          </button>
+          <small id="self"></small>
+        </section>
+        <div id="peers"></div>
       </div>
       <article hidden id="waiting">
         <div>
@@ -62,13 +73,14 @@ export function App() {
       <article hidden id="prompt">
         <div>
           <h2>遠隔操作の要求</h2>
+          <p id="identity"></p>
           <small>許可すると相手がすべてのモニターを切り替えて表示し、PC全体を操作できます。</small>
         </div>
         <button type="button" id="reject" className={styles.stop}>
           拒否
         </button>
         <button type="button" id="share">
-          接続を許可
+          許可して登録
         </button>
       </article>
       <div id="stage">

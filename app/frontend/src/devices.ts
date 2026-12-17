@@ -1,0 +1,41 @@
+type Device = { id: string; key: string }
+type Response = {
+  seq: number
+  failed: boolean
+  self: Device
+  devices: Device[]
+  signature: string
+  known: boolean
+}
+type Bridge = { postMessage: (raw: string) => void }
+declare global {
+  interface Window {
+    deviceReply?: (reply: Response | null) => void
+  }
+}
+export function devices(bridge: Bridge) {
+  let sequence = 0
+  const pending = new Map<number, (reply: Response | null) => void>()
+  window.deviceReply = (reply) => {
+    if (reply) pending.get(reply.seq)?.(reply)
+  }
+  return (
+    action: 'list' | 'sign' | 'known' | 'register' | 'revoke',
+    device?: Device,
+    challenge?: string,
+  ) =>
+    new Promise<Response>((resolve, reject) => {
+      const seq = ++sequence
+      const expire = setTimeout(() => {
+        pending.delete(seq)
+        reject(Error())
+      }, 20000)
+      pending.set(seq, (reply) => {
+        clearTimeout(expire)
+        pending.delete(seq)
+        if (!reply || reply.failed) reject(Error())
+        else resolve(reply)
+      })
+      bridge.postMessage('sandwich:devices:' + JSON.stringify({ action, seq, device, challenge }))
+    })
+}

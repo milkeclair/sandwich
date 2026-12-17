@@ -4,10 +4,16 @@ Windows x64（WebView2）と Apple Silicon Mac（macOS 15.2 以降）に受信�
 
 1. 両端末のアプリでCloudflare Accessにサインインします。
 2. 操作される端末で「受信を開始」を押し、操作側で9桁の端末 ID を入力して「接続を要求」を押します。
-3. 操作される端末で相手からの要求を確認し、60秒以内に「接続を許可」を押します。相手がすべてのモニターを切り替えてPC全体を操作できるため、事前に各画面の表示を確認してください。
+3. 操作される端末で相手からの要求を確認し、60秒以内に初回は「許可して登録」、登録済みの場合は「接続を許可」を押します。相手がすべてのモニターを切り替えてPC全体を操作できるため、事前に各画面の表示を確認してください。
 4. 操作側では接続直後から英数字、矢印、Shift、Control、Enter、左右クリック、ドラッグ、ホイールなどが使えます。日本語の直接入力、OS予約キー、管理者権限の画面は対象外です。
 5. 操作側の「モニター」で表示先を選びます。1は主画面、残りは左から順に並び、同じ横位置では上から順です。Windowsの設定番号と異なる場合があります。切替時はキーとボタンを解放し、新しい画面が届くまで入力を止めます。切り替え後は対象の入力欄をクリックしてください。前面ウィンドウが別画面にある間はキー押下を破棄します。複数画面にまたがるウィンドウは、最も広い部分がある画面で判定します。画面の追加や配置変更後は再接続してください。
-6. 「切断」またはホストの F12 長押しで終了します。再接続時は ID を再発行します。
+6. 「切断」またはホストの F12 長押しで終了します。次回は「登録済み端末」からIDを選べます。受信は毎回手動で開始し、相手の確認を行います。
+
+## 端末登録
+
+同じ配備先とOSユーザーで端末鍵を保持します。Macはキーチェーン、WindowsはDPAPIを使用します。SQLiteには承認後の端末IDと公開鍵を保存します。ホームの「登録済み端末」から削除でき、接続中は「切断して登録解除」を選べます。相手側に残る記録は別途削除してください。登録解除後の再接続には再承認が必要です。
+
+端末IDは公開鍵のハッシュから生成した9桁です。仲介側が端末鍵の署名を検証し、ホストIDと公開鍵の対応を保持します。IDが衝突した場合は接続を拒否します。Cloudflare Accessの認証期限が切れると再ログインが必要です。以前の試験版との相互接続はできません。
 
 ## 最小化と診断
 
@@ -24,11 +30,11 @@ Windows x64（WebView2）と Apple Silicon Mac（macOS 15.2 以降）に受信�
 
 signaling で Node 24 を使い npm ci、npm run check、npm run build を順番に実行します。local.json はテスト用の架空の本人情報を使うため外部公開しないでください。
 
-app で信頼する HTTPS 配備先のルート URL（末尾の / を含む）を指定します。
+Windows向けはMinGW互換のCコンパイラが必要です。app で信頼する HTTPS 配備先のルート URL（末尾の / を含む）を指定します。
 
 ```sh
 (cd frontend && npm ci && npm run build)
 go test -p 1 ./...
 go build -tags production -ldflags "-X main.endpoint=$ENDPOINT" -o sandwich .
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -tags production -ldflags "-H windowsgui -X main.endpoint=$ENDPOINT" -o sandwich.exe .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -tags production -ldflags "-H windowsgui -X main.endpoint=$ENDPOINT" -o sandwich.exe .
 ```

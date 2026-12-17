@@ -1,4 +1,5 @@
 import { record } from './Diagnostics'
+import { devices } from './devices'
 import { Metrics } from './performance'
 export function startApp() {
   const $ = (s) => document.querySelector(s)
@@ -14,12 +15,73 @@ export function startApp() {
   // 外部URLではWailsのフロントエンドランタイムが読み込まれず、通知しないとGoからの応答が保留される。
   bridge?.postMessage('wails:runtime:ready')
   $('#receive').hidden = !bridge
+  const request = devices(bridge)
   let current
+  async function list() {
+    const { self, devices } = await request('list')
+    if (current) return
+    $('#self').textContent = 'この端末 ' + self.id
+    const peers = $('#peers')
+    peers.replaceChildren()
+    if (!devices.length) peers.textContent = '登録済みの端末はありません。'
+    for (const device of devices) {
+      const row = document.createElement('article')
+      const join = document.createElement('button')
+      join.textContent = device.id
+      join.onclick = () => connect('viewer', device.id)
+      const label = document.createElement('small')
+      label.textContent = device.key
+      const remove = document.createElement('button')
+      remove.textContent = '登録解除'
+      remove.onclick = async () => {
+        if (current) return
+        try {
+          await request('revoke', device)
+          await list()
+        } catch {
+          statusText('登録を解除できません。')
+        }
+      }
+      row.append(join, label, remove)
+      peers.append(row)
+    }
+  }
+  $('#devices').onclick = () => list().catch(() => statusText('端末鍵か登録情報を読み込めません。'))
+  async function connect(role, target) {
+    if (current) return
+    try {
+      const { self } = await request('list')
+      if (current) return
+      if (target === self.id) return statusText('この端末自身には接続できません。')
+      start(role, target ?? self.id)
+    } catch {
+      statusText('OSの鍵保管と登録情報を確認してください。')
+    }
+  }
   function statusText(text) {
     record(text)
     $('#status').textContent = text
   }
+  function showPartner(session) {
+    $('#remote').textContent = [session.email, session.device.id, '画面共有・遠隔操作']
+      .filter(Boolean)
+      .join(' · ')
+    $('#partner').hidden = false
+  }
+  $('#revoke').onclick = async () => {
+    const device = current?.device
+    if (!device) return
+    finish('切断しました。')
+    try {
+      await request('revoke', device)
+      if (!current) statusText('登録を解除しました。')
+    } catch {
+      if (!current) statusText('登録を解除できません。')
+    }
+  }
   function finish(text) {
+    $('#remote').textContent = ''
+    $('#partner').hidden = true
     const session = current
     current = null
     if (session) {
@@ -49,12 +111,14 @@ export function startApp() {
     $('#home').hidden = false
     $('#copy').textContent = 'コピー'
     $('#number').textContent = ''
+    $('#identity').textContent = ''
+    $('#peers').replaceChildren()
     $('#size').textContent = ''
     statusText(text)
   }
   function start(role, id) {
     if (current) return
-    const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/' + role + '/' + id)
+    const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/v2/' + role + '/' + id)
     const session = { ws, role }
     current = session
     $('#home').hidden = true
@@ -77,17 +141,48 @@ export function startApp() {
       try {
         const msg = JSON.parse(e.data)
         switch (msg.type) {
+          case 'challenge': {
+            const signed = await request('sign', undefined, role + '/' + id + '/' + msg.nonce)
+            if (current === session)
+              ws.send(
+                JSON.stringify({
+                  type: 'proof',
+                  key: signed.self.key,
+                  signature: signed.signature,
+                }),
+              )
+            break
+          }
+          case 'owner':
+            if (role !== 'viewer' || msg.device.id !== id) throw Error()
+            session.owner = request('known', msg.device)
+            session.owner.catch(() => {
+              if (current === session) finish('登録済みの端末鍵が一致しません。')
+            })
+            session.device = msg.device
+            break
           case 'ready':
             $('#waiting').hidden = false
             $('#number').textContent = id.match(/.../g).join(' ')
             statusText('受付中 · まだ画面は送信していません')
             break
-          case 'request':
+          case 'request': {
+            if (role !== 'host') throw Error()
+            const { known } = await request('known', msg.device)
+            if (current !== session) return
+            session.device = msg.device
+            session.email = msg.email
+            $('#identity').textContent = msg.email + ' · ' + msg.device.id + ' · ' + msg.device.key
+            $('#share').textContent = known ? '接続を許可' : '許可して登録'
             $('#waiting').hidden = true
             $('#prompt').hidden = false
             statusText('60秒以内に応答してください。')
             break
+          }
           case 'offer':
+            if (!session.owner) throw Error()
+            await session.owner
+            if (current !== session) return
             prepare(session)
             await session.peer.setRemoteDescription(msg)
             await send(session)
@@ -138,13 +233,12 @@ export function startApp() {
     if (session === current) session.ws.send(JSON.stringify(peer.localDescription))
   }
   $('#host').onclick = () => {
-    const random = crypto.getRandomValues(new Uint32Array(1))[0]
-    start('host', String(100000000 + (random % 900000000)))
+    connect('host')
   }
   $('#join').onclick = () => {
     const id = $('#code').value.replace(/\s/g, '')
     if (!/^\d{9}$/.test(id)) return statusText('9桁の端末 ID を入力してください。')
-    start('viewer', id)
+    connect('viewer', id)
   }
   $('#copy').onclick = async () => {
     try {
@@ -155,7 +249,8 @@ export function startApp() {
     }
   }
   $('#share').onclick = (e) => {
-    if (!e.isTrusted || !bridge || current?.role !== 'host' || current.token) return
+    if (!e.isTrusted || !bridge || current?.role !== 'host' || current.token || !current.device)
+      return
     $('#prompt').hidden = true
     const session = current
     session.token = crypto.randomUUID()
@@ -206,7 +301,12 @@ export function startApp() {
         session.ws.send(JSON.stringify({ type: 'offer', sdp: reply.value }))
         break
       case 'active':
+        request('register', session.device).catch(() => {
+          if (session === current) finish('端末を登録できません。')
+        })
+        showPartner(session)
         statusText('遠隔操作中 · F12 で切断')
+        $('#identity').textContent = ''
         break
       case 'end':
         finish(reply.value)
@@ -230,6 +330,8 @@ export function startApp() {
     }, 10000)
   }
   function receive(session, channel) {
+    if (!session.device) return finish('接続相手を確認できません。')
+
     session.channel = channel
     // ホスト自身のタイマーでは相手の離脱を検出できない。
     session.pulse = setInterval(() => {
@@ -294,6 +396,13 @@ export function startApp() {
           }
           monitor.value = String(screen)
           monitor.disabled = false
+          if (!session.registered) {
+            session.registered = true
+            showPartner(session)
+            request('register', session.device).catch(() => {
+              if (session === current) finish('端末を登録できません。')
+            })
+          }
           session.enabled = true
           clearTimeout(session.timer)
           video.hidden = $('#tools').hidden = false
