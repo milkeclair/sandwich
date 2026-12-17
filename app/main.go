@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"log"
 	"net/url"
@@ -53,6 +54,8 @@ func main() {
 		log.Fatal("接続先の設定を確認してください")
 	}
 	var session host.Session
+	devices := wailsapi.NewDevices(endpoint)
+	defer devices.Close()
 	app := application.New(application.Options{
 		Name:       "sandwich",
 		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
@@ -63,6 +66,10 @@ func main() {
 			}
 			if msg == "sandwich:minimise" {
 				w.Minimise()
+				return
+			}
+			if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
+				w.ExecJS("window.deviceReply?.(" + devices.Handle(raw) + ")")
 				return
 			}
 			session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
