@@ -1,6 +1,7 @@
 import { version } from '../../../signaling/src/release'
 import { record } from './Diagnostics'
 import { devices } from './devices'
+import { monitorIndex } from './monitor.mjs'
 import { Metrics } from './performance'
 import { identifier, connect as signal } from './signaling'
 export function startApp(token) {
@@ -155,7 +156,7 @@ export function startApp(token) {
           session.channel.send('{"kind":"stop"}')
         } catch {}
       }
-      for (const player of session.players ?? []) {
+      for (const player of session.players?.values() ?? []) {
         player.pause()
         player.srcObject = null
       }
@@ -343,15 +344,16 @@ export function startApp(token) {
     statusText('操作中')
     video.focus()
   }
-  function watch(session, track) {
-    const match = /^screen-(\d+)$/.exec(track.id)
-    if (!match || track.kind !== 'video') return finish('映像トラックを確認できません。')
-    const index = Number(match[1])
+  function watch(session, event) {
+    const index = monitorIndex(event)
+    if (index === null || session.players.has(index))
+      return finish('映像トラックを確認できません。')
+    const { track } = event
     const player = document.createElement('video')
     player.playsInline = true
     player.muted = true
     player.srcObject = new MediaStream([track])
-    session.players.push(player)
+    session.players.set(index, player)
     let previous
     const draw = (_, meta) => {
       if (session !== current) return
@@ -393,9 +395,9 @@ export function startApp(token) {
     statusText('端末間の通信を確立しています…')
     const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
     session.peer = peer
-    session.players = []
+    session.players = new Map()
     peer.ontrack = (e) => {
-      if (session === current) watch(session, e.track)
+      if (session === current) watch(session, e)
     }
     peer.ondatachannel = (e) => {
       if (e.channel.label === 'desktop' && !session.channel) receive(session, e.channel)
