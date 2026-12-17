@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"image"
-	"image/jpeg"
 	"slices"
 	"sync"
 	"time"
@@ -13,6 +11,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/media/codec"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/pion/webrtc/v4"
 )
@@ -227,7 +226,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 				return "画面を取得できません。"
 			}
 			start := time.Now()
-			data := encode(frame)
+			data := codec.Encode(frame)
 			elapsed := time.Since(start)
 			if len(data) == 0 || ctx.Err() != nil {
 				return end
@@ -241,14 +240,6 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 			last, sent = data, time.Now()
 		}
 	}
-}
-
-func encode(frame image.Image) []byte {
-	var buf bytes.Buffer
-	if jpeg.Encode(&buf, frame, &jpeg.Options{Quality: 72}) != nil {
-		return nil
-	}
-	return buf.Bytes()
 }
 
 func sendFrame(ctx context.Context, ch *webrtc.DataChannel, s selection, data []byte, elapsed time.Duration) bool {

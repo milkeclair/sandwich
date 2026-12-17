@@ -24,7 +24,7 @@ Windows x64（WebView2）と Apple Silicon Mac（macOS 15.2 以降）に受信�
 
 ## 接続方式
 
-操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。この試験版はWindows GDI または macOS ScreenCaptureKit で選択中の画面だけを取得し、JPEGと入力をWebRTC DataChannelで直接送受信します。最大毎秒10枚で、動画や高速操作には向きません。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
+操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。この試験版はWindows GDI または macOS ScreenCaptureKit で選択中の画面だけを取得し、WindowsはWIC、macOSはImage I/OでJPEGに圧縮します。映像と入力をWebRTC DataChannelで直接送受信します。最大毎秒10枚で、動画や高速操作には向きません。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
 
 ## 検証とビルド
 
