@@ -99,3 +99,31 @@ func TestRedirect(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineReuse(t *testing.T) {
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	client := New(srv.URL + "/")
+	t.Cleanup(client.Close)
+	client.transport = srv.Client().Transport
+	client.login = func(context.Context, string, func(string) error) (string, error) {
+		return "mock", nil
+	}
+	events := make(chan event, 8)
+	reply := func(raw string) {
+		var e event
+		if json.Unmarshal([]byte(raw), &e) != nil {
+			t.Error("不正なイベント")
+		}
+		events <- e
+	}
+	const request = `{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/123456789"}`
+	client.Handle(request, nil, reply)
+	if next(t, events).Kind != "login" || next(t, events).Data != "unavailable" {
+		t.Fatal("初回の認証か接続先の確認に失敗")
+	}
+	client.Handle(request, nil, reply)
+	if next(t, events).Data != "unavailable" {
+		t.Fatal("接続先が不在のために本人確認が再発")
+	}
+}

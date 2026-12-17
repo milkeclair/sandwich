@@ -116,6 +116,11 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 			return
 		}
 	}
+	c.mu.Lock()
+	if c.active == link {
+		c.credential = key
+	}
+	c.mu.Unlock()
 	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
 	for ctx.Err() == nil {
 		reason = c.exchange(ctx, link, path, key, flow, notify)
@@ -200,9 +205,6 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 			case http.StatusTooManyRequests:
 				reason = "limited"
 			}
-		}
-		if err == nil || res != nil && res.StatusCode == http.StatusConflict {
-			c.credential = key
 		}
 		if res != nil && (res.StatusCode == 401 || res.StatusCode == 403 || res.StatusCode/100 == 3) {
 			c.credential = ""
