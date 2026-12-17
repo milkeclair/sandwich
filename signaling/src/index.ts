@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { z } from 'zod'
+import { Registration } from './registration'
 
 interface Env {
   EMAIL: string
@@ -18,15 +19,31 @@ export default {
         headers: {
           'Content-Type': 'text/plain;charset=utf-8',
           'Cache-Control': 'no-store',
-          'Content-Security-Policy': "default-src 'none'; connect-src 'self' " + url.origin.replace(/^http/, 'ws') + "; style-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'",
+          'Content-Security-Policy':
+            "default-src 'none'; connect-src 'self' " +
+            url.origin.replace(/^http/, 'ws') +
+            "; style-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'",
           'Permissions-Policy': 'camera=(), microphone=(), display-capture=(self)',
           'Referrer-Policy': 'no-referrer',
         },
       })
     }
+    const paired = /^\/v2\/(host|viewer)\/([1-9]\d{8})$/.exec(url.pathname)
+    if (
+      paired &&
+      request.headers.get('Origin') === url.origin &&
+      request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
+    ) {
+      const forwarded = new Request(request)
+      forwarded.headers.set('X-Verified-Email', identity.email)
+      return env.ROOMS.getByName('v2:' + paired[2]).fetch(forwarded)
+    }
     const route = /^\/(host|viewer)\/(\d{9})$/.exec(url.pathname)
-    if (!route || request.headers.get('Origin') !== url.origin ||
-        request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+    if (
+      !route ||
+      request.headers.get('Origin') !== url.origin ||
+      request.headers.get('Upgrade')?.toLowerCase() !== 'websocket'
+    ) {
       return new Response(null, { status: 404 })
     }
     return env.ROOMS.getByName(route[2]).fetch(request)
@@ -40,12 +57,26 @@ const signal = z.discriminatedUnion('type', [
 ])
 
 export class Room extends DurableObject<Env> {
+  private registration = new Registration(this.ctx)
+  webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    return this.registration.message(ws, raw)
+  }
+  webSocketClose(ws: WebSocket) {
+    this.registration.end(ws)
+  }
+  webSocketError(ws: WebSocket) {
+    this.registration.end(ws)
+  }
+  alarm() {
+    this.registration.alarm()
+  }
   private host?: WebSocket
   private viewer?: WebSocket
   private stage: 'idle' | 'pending' | 'offered' | 'active' = 'idle'
   private deadline?: ReturnType<typeof setTimeout>
 
   async fetch(request: Request) {
+    if (new URL(request.url).pathname.startsWith('/v2/')) return this.registration.connect(request)
     const hosting = new URL(request.url).pathname.startsWith('/host/')
     if (hosting ? this.host : !this.host || this.viewer) {
       return new Response(null, { status: 409 })
@@ -54,7 +85,7 @@ export class Room extends DurableObject<Env> {
     socket.accept()
     socket.addEventListener('close', () => this.end(socket))
     socket.addEventListener('error', () => this.end(socket))
-    socket.addEventListener('message', e => this.forward(socket, e.data))
+    socket.addEventListener('message', (e) => this.forward(socket, e.data))
     if (hosting) {
       this.host = socket
       socket.send('{"type":"ready"}')
