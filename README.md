@@ -38,3 +38,14 @@ go test -p 1 ./...
 go build -tags production -ldflags "-X main.endpoint=$ENDPOINT" -o sandwich .
 GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -tags production -ldflags "-H windowsgui -X main.endpoint=$ENDPOINT" -o sandwich.exe .
 ```
+
+## Linux（X11 試験実装）
+
+GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には X11 セッションと systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland での受信は未対応です。
+
+仮想画面の検証は隔離した Xvfb とテスト専用キーリングで行います。普段使うキーリングにテスト鍵を作らないよう、通常の go test から分離しています。
+
+```sh
+XDG_SESSION_TYPE=x11 xvfb-run -a go test -p 1 -tags integration ./internal/device/capture/platform ./internal/device/input
+go test -p 1 -tags integration ./internal/security/keystore
+```

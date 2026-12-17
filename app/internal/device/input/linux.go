@@ -1,0 +1,192 @@
+//go:build linux && !android && cgo
+
+package input
+
+/*
+#cgo pkg-config: x11 xtst gio-2.0
+#include <X11/Xlib.h>
+#include <X11/keysym.h>
+#include <X11/extensions/XTest.h>
+#include <gio/gio.h>
+
+static int unlocked(void) {
+    GDBusConnection *bus=g_bus_get_sync(G_BUS_TYPE_SYSTEM,NULL,NULL);
+    if(!bus) return 0;
+    GVariant *reply=g_dbus_connection_call_sync(bus,"org.freedesktop.login1",
+        "/org/freedesktop/login1/session/self","org.freedesktop.DBus.Properties",
+        "GetAll",g_variant_new("(s)","org.freedesktop.login1.Session"),
+        G_VARIANT_TYPE("(a{sv})"),G_DBUS_CALL_FLAGS_NONE,250,NULL,NULL);
+    g_object_unref(bus);
+    if(!reply) return 0;
+    GVariant *props=g_variant_get_child_value(reply,0);
+    gboolean active=FALSE,locked=TRUE;
+    g_variant_lookup(props,"Active","b",&active);
+    g_variant_lookup(props,"LockedHint","b",&locked);
+    g_variant_unref(props);
+    g_variant_unref(reply);
+    return active && !locked;
+}
+
+static int ready(Display *d) {
+    int a,b,c,e;
+    char map[32];
+    KeyCode stop=XKeysymToKeycode(d,XK_F12);
+    if (!stop || !XTestQueryExtension(d,&a,&b,&c,&e)) return 0;
+    XQueryKeymap(d,map);
+    return !(map[stop/8] & (1<<(stop%8)));
+}
+static int focused(Display *d,int *x,int *y,int *w,int *h) {
+    Window win,child,root=DefaultRootWindow(d);
+    int revert;
+    XGetInputFocus(d,&win,&revert);
+    if (win==None || win==PointerRoot || win==root) return 0;
+    XWindowAttributes attr;
+    if (!XGetWindowAttributes(d,win,&attr) || attr.map_state!=IsViewable) return 0;
+    *w=attr.width;
+    *h=attr.height;
+    return XTranslateCoordinates(d,win,root,0,0,x,y,&child);
+}
+*/
+import "C"
+import (
+	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"image"
+	"os"
+	"strings"
+)
+
+type desktop struct {
+	display *C.Display
+	keys    map[C.uint]bool
+	buttons map[C.uint]bool
+}
+
+func newDevice() device { return &desktop{keys: make(map[C.uint]bool), buttons: make(map[C.uint]bool)} }
+func (d *desktop) safe() bool {
+	if os.Getenv("XDG_SESSION_TYPE") != "x11" || os.Getenv("WAYLAND_DISPLAY") != "" || C.unlocked() == 0 {
+		return false
+	}
+	if d.display == nil {
+		d.display = C.XOpenDisplay(nil)
+	}
+	if d.display == nil {
+		return false
+	}
+	if C.ready(d.display) == 0 {
+		d.release()
+		return false
+	}
+	return true
+}
+func (d *desktop) foreground() uint32 {
+	var x, y, w, h C.int
+	if d.display == nil || C.focused(d.display, &x, &y, &w, &h) == 0 {
+		return 0
+	}
+	window := image.Rect(int(x), int(y), int(x+w), int(y+h))
+	var id uint32
+	largest := 0
+	for _, m := range platform.Screens() {
+		r := window.Intersect(m.Bounds)
+		if area := r.Dx() * r.Dy(); area > largest {
+			largest, id = area, m.ID
+		}
+	}
+	return id
+}
+
+var symbols = map[string]C.KeySym{
+	"ShiftLeft": C.XK_Shift_L, "ShiftRight": C.XK_Shift_R, "ControlLeft": C.XK_Control_L, "ControlRight": C.XK_Control_R,
+	"ArrowUp": C.XK_Up, "ArrowDown": C.XK_Down, "ArrowLeft": C.XK_Left, "ArrowRight": C.XK_Right,
+	"Enter": C.XK_Return, "Escape": C.XK_Escape, "Space": C.XK_space, "Backspace": C.XK_BackSpace,
+	"Tab": C.XK_Tab, "Delete": C.XK_Delete, "Home": C.XK_Home, "End": C.XK_End, "PageUp": C.XK_Page_Up, "PageDown": C.XK_Page_Down,
+	"Comma": C.XK_comma, "Period": C.XK_period, "Slash": C.XK_slash, "Minus": C.XK_minus, "Equal": C.XK_equal,
+}
+
+func symbol(code string) C.KeySym {
+	if len(code) == 4 && strings.HasPrefix(code, "Key") && code[3] >= 'A' && code[3] <= 'Z' {
+		return C.KeySym(code[3] + 32)
+	}
+	if len(code) == 6 && strings.HasPrefix(code, "Digit") && code[5] >= '0' && code[5] <= '9' {
+		return C.KeySym(code[5])
+	}
+	return symbols[code]
+}
+func (d *desktop) apply(e Event) bool {
+	display := d.display
+	if display == nil {
+		return false
+	}
+	defer C.XFlush(display)
+	var down C.int
+	if e.Down {
+		down = 1
+	}
+	switch e.Kind {
+	case "move":
+		return C.XTestFakeMotionEvent(display, -1, C.int(e.X), C.int(e.Y), 0) != 0
+	case "key":
+		s := symbol(e.Code)
+		if s == 0 {
+			return true
+		}
+		k := C.uint(C.XKeysymToKeycode(display, s))
+		if k == 0 || (!e.Down && !d.keys[k]) {
+			return true
+		}
+		if C.XTestFakeKeyEvent(display, k, down, 0) == 0 {
+			return false
+		}
+		d.keys[k] = e.Down
+	case "button":
+		var b C.uint
+		switch e.Code {
+		case "left":
+			b = 1
+		case "right":
+			b = 3
+		default:
+			return false
+		}
+		if !e.Down && !d.buttons[b] {
+			return true
+		}
+		if C.XTestFakeButtonEvent(display, b, down, 0) == 0 {
+			return false
+		}
+		d.buttons[b] = e.Down
+	case "wheel":
+		var b C.uint
+		switch e.Y {
+		case 120:
+			b = 4
+		case -120:
+			b = 5
+		default:
+			return false
+		}
+		return C.XTestFakeButtonEvent(display, b, 1, 0) != 0 && C.XTestFakeButtonEvent(display, b, 0, 0) != 0
+	default:
+		return false
+	}
+	return true
+}
+func (d *desktop) release() {
+	if d.display == nil {
+		return
+	}
+	for k, held := range d.keys {
+		if held {
+			C.XTestFakeKeyEvent(d.display, k, 0, 0)
+		}
+	}
+	for b, held := range d.buttons {
+		if held {
+			C.XTestFakeButtonEvent(d.display, b, 0, 0)
+		}
+	}
+	clear(d.keys)
+	clear(d.buttons)
+	C.XCloseDisplay(d.display)
+	d.display = nil
+}
