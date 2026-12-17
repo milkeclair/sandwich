@@ -63,3 +63,16 @@ func TestMissingSize(t *testing.T) {
 		t.Fatal("寸法なし")
 	}
 }
+
+func TestPortalExit(t *testing.T) {
+	bus, err := dbus.ConnectSessionBus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.Close()
+	s := Session{bus: bus, events: make(chan *dbus.Signal, 1)}
+	s.events <- &dbus.Signal{Name: "org.freedesktop.DBus.NameOwnerChanged"}
+	if s.Active() {
+		t.Fatal("ポータル終了後も共有状態が残った")
+	}
+}

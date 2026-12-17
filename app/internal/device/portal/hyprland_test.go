@@ -1,0 +1,43 @@
+//go:build linux && !android && cgo
+
+package portal
+
+import (
+	"testing"
+
+	"github.com/godbus/dbus/v5"
+)
+
+func TestHyprland(t *testing.T) {
+	if !hyprland("Hyprland:wlroots") {
+		t.Fatal("Hyprland未検出")
+	}
+}
+func TestOtherDesktop(t *testing.T) {
+	if hyprland("GNOME") {
+		t.Fatal("別環境で仮想入力を選択")
+	}
+}
+func TestSharedOutput(t *testing.T) {
+	stream := dbus.MakeVariant([]node{{ID: 42, Props: options{"source_type": dbus.MakeVariant(uint32(1)), "mapping_id": dbus.MakeVariant("Virtual-1")}}})
+	outputs, ok := monitorNames(stream)
+	if !ok || outputs[42] != "Virtual-1" {
+		t.Fatal(outputs)
+	}
+}
+func TestWindowDenied(t *testing.T) {
+	stream := dbus.MakeVariant([]node{{ID: 42, Props: options{"source_type": dbus.MakeVariant(uint32(2))}}})
+	if _, ok := monitorNames(stream); ok {
+		t.Fatal("ウィンドウのみの共有で入力が可能")
+	}
+}
+
+func TestAmbiguousOutput(t *testing.T) {
+	streams := dbus.MakeVariant([]node{
+		{ID: 1, Props: options{"source_type": dbus.MakeVariant(uint32(1))}},
+		{ID: 2, Props: options{"source_type": dbus.MakeVariant(uint32(1))}},
+	})
+	if _, ok := monitorNames(streams); ok {
+		t.Fatal("出力を区別できない")
+	}
+}

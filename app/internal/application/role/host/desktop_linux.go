@@ -29,9 +29,20 @@ func (d *desktop) open(ctx context.Context) bool {
 		s.Close()
 		return false
 	}
-	d.close = s.Close
+	if _, virtual := s.Output(screens[0].ID); virtual {
+		if data, _ := s.Snapshot(screens[0]); len(data) == 0 || ctx.Err() != nil {
+			s.Close()
+			return false
+		}
+	}
+	gate, release := input.Portal(s, screens)
+	if gate == nil {
+		s.Close()
+		return false
+	}
+	d.close = func() { release(); s.Close() }
 	d.screens = s.Screens
 	d.video = pipe{s}
-	d.gate = input.Portal(s, screens)
+	d.gate = gate
 	return true
 }

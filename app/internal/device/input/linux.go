@@ -56,6 +56,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/input/virtual"
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
 )
 
@@ -200,6 +201,8 @@ func (d *desktop) release() {
 }
 
 type wayland struct {
+	native  map[uint32]*virtual.Client
+	bounds  map[uint32]image.Point
 	session *portal.Session
 	focus   uint32
 	pointer uint32
@@ -207,14 +210,65 @@ type wayland struct {
 	buttons map[int32]bool
 }
 
-func Portal(session *portal.Session, layout capture.Layout) *Gate {
-	var focus uint32
-	if len(layout) == 1 {
-		focus = layout[0].ID
+// Portal は共有中の画面に対応する入力経路と終了処理を返す。
+func Portal(session *portal.Session, layout capture.Layout) (*Gate, func()) {
+	if len(layout) == 0 {
+		return nil, nil
 	}
-	return &Gate{driver: &wayland{session: session, focus: focus, keys: make(map[int32]bool), buttons: make(map[int32]bool)}}
+	d := &wayland{session: session, keys: make(map[int32]bool), buttons: make(map[int32]bool)}
+	if len(layout) == 1 {
+		d.focus = layout[0].ID
+	}
+	closeDevices := func() {
+		for _, device := range d.native {
+			device.Close()
+		}
+	}
+	if _, ok := session.Output(layout[0].ID); ok {
+		d.native = make(map[uint32]*virtual.Client)
+		d.bounds = make(map[uint32]image.Point)
+		for _, m := range layout {
+			name, ok := session.Output(m.ID)
+			if !ok || !d.safe() {
+				closeDevices()
+				return nil, nil
+			}
+			device := virtual.Open(name)
+			if device == nil {
+				closeDevices()
+				return nil, nil
+			}
+			d.native[m.ID] = device
+			d.bounds[m.ID] = m.Bounds.Size()
+		}
+	}
+	return &Gate{driver: d}, closeDevices
 }
-func (d *wayland) safe() bool         { return C.unlocked() != 0 && d.session.Active() }
+func (d *wayland) safe() bool {
+	if C.unlocked() == 0 || !d.session.Active() {
+		return false
+	}
+	for _, device := range d.native {
+		if !device.Active() {
+			return false
+		}
+	}
+	return true
+}
+func (d *wayland) key(k int32, state uint32) bool {
+	if d.native != nil {
+		client := d.native[d.focus]
+		return client != nil && client.Key(k, state)
+	}
+	return d.session.Notify("KeyboardKeysym", k, state)
+}
+func (d *wayland) button(b int32, state uint32) bool {
+	if d.native != nil {
+		client := d.native[d.pointer]
+		return client != nil && client.Button(b, state)
+	}
+	return d.session.Notify("PointerButton", b, state)
+}
 func (d *wayland) foreground() uint32 { return d.focus }
 func (d *wayland) apply(e Event) bool {
 	var state uint32
@@ -224,6 +278,11 @@ func (d *wayland) apply(e Event) bool {
 	switch e.Kind {
 	case "move":
 		d.pointer = e.Monitor
+		if d.native != nil {
+			size := d.bounds[e.Monitor]
+			client := d.native[e.Monitor]
+			return client != nil && client.Move(e.X, e.Y, size.X, size.Y)
+		}
 		return d.session.Notify("PointerMotionAbsolute", e.Monitor, float64(e.X), float64(e.Y))
 	case "wheel":
 		if d.pointer != e.Monitor {
@@ -231,6 +290,10 @@ func (d *wayland) apply(e Event) bool {
 		}
 		if e.Y != 120 && e.Y != -120 {
 			return false
+		}
+		if d.native != nil {
+			client := d.native[e.Monitor]
+			return client != nil && client.Wheel(-e.Y/120)
 		}
 		return d.session.Notify("PointerAxisDiscrete", uint32(0), int32(-e.Y/120))
 	case "button":
@@ -244,7 +307,7 @@ func (d *wayland) apply(e Event) bool {
 			return true
 		}
 		d.buttons[b] = e.Down
-		if !d.session.Notify("PointerButton", b, state) {
+		if !d.button(b, state) {
 			return false
 		}
 		if e.Down {
@@ -257,24 +320,24 @@ func (d *wayland) apply(e Event) bool {
 			return true
 		}
 		d.keys[k] = e.Down
-		return d.session.Notify("KeyboardKeysym", k, state)
+		return d.key(k, state)
 	}
 	return false
 }
 
 func (d *wayland) release() {
-	d.focus = 0
-	d.pointer = 0
 	for k, down := range d.keys {
-		if down && !d.session.Notify("KeyboardKeysym", k, uint32(0)) {
+		if down && !d.key(k, 0) {
 			break
 		}
 	}
 	for b, down := range d.buttons {
-		if down && !d.session.Notify("PointerButton", b, uint32(0)) {
+		if down && !d.button(b, 0) {
 			break
 		}
 	}
+	d.focus = 0
+	d.pointer = 0
 	clear(d.keys)
 	clear(d.buttons)
 }

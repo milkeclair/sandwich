@@ -103,7 +103,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	}()
 	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
 	if !desk.open(ctx) {
-		reason = "Waylandの画面共有と遠隔入力を許可できません。RemoteDesktopとScreenCastの対応を確認してください。"
+		reason = "Waylandの画面共有または遠隔入力を開始できません。画面の選択と入力機能の対応を確認してください。"
 		return
 	}
 	defer desk.close()

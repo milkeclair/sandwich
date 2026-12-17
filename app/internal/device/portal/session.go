@@ -32,6 +32,7 @@ type (
 		layout  capture.Layout
 		monitor capture.Display
 		video   *stream
+		outputs map[uint32]string
 	}
 )
 
@@ -75,6 +76,10 @@ func Open(parent context.Context) *Session {
 	}
 	s := &Session{bus: bus, obj: bus.Object(service, root), events: make(chan *dbus.Signal, 16)}
 	bus.Signal(s.events)
+	if bus.AddMatchSignalContext(ctx, dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchArg(0, service)) != nil {
+		s.Close()
+		return nil
+	}
 	if bus.AddMatchSignalContext(ctx, dbus.WithMatchSender(service), dbus.WithMatchPathNamespace(root)) != nil || !s.start(ctx) {
 		s.Close()
 		return nil
@@ -89,21 +94,33 @@ type node struct {
 type size struct{ W, H int32 }
 
 func (s *Session) start(ctx context.Context) bool {
-	created := s.request(ctx, remote+"CreateSession", options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())})
+	virtual := hyprland(os.Getenv("XDG_CURRENT_DESKTOP"))
+	serviceName := remote
+	if virtual {
+		serviceName = cast
+	}
+	created := s.request(ctx, serviceName+"CreateSession", options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())})
 	name, ok := created["session_handle"].Value().(string)
 	if !ok || !strings.HasPrefix(name, root+"/session/") || !dbus.ObjectPath(name).IsValid() {
 		return false
 	}
 	s.handle = dbus.ObjectPath(name)
-	if s.request(ctx, remote+"SelectDevices", options{"types": dbus.MakeVariant(uint32(3))}, s.handle) == nil {
+	if !virtual && s.request(ctx, remote+"SelectDevices", options{"types": dbus.MakeVariant(uint32(3))}, s.handle) == nil {
 		return false
 	}
 	if s.request(ctx, cast+"SelectSources", options{"types": dbus.MakeVariant(uint32(1)), "multiple": dbus.MakeVariant(true)}, s.handle) == nil {
 		return false
 	}
-	granted := s.request(ctx, remote+"Start", options{}, s.handle, "")
-	if granted["devices"].Value() != uint32(3) {
+	granted := s.request(ctx, serviceName+"Start", options{}, s.handle, "")
+	if !virtual && granted["devices"].Value() != uint32(3) {
 		return false
+	}
+	if virtual {
+		names, ok := monitorNames(granted["streams"])
+		if !ok {
+			return false
+		}
+		s.outputs = names
 	}
 	s.layout = displays(granted["streams"])
 	return len(s.layout) > 0
@@ -169,7 +186,7 @@ func (s *Session) Active() bool {
 	for {
 		select {
 		case signal := <-s.events:
-			if signal == nil || signal.Path == s.handle && signal.Name == "org.freedesktop.portal.Session.Closed" {
+			if signal == nil || signal.Name == "org.freedesktop.DBus.NameOwnerChanged" || signal.Path == s.handle && signal.Name == "org.freedesktop.portal.Session.Closed" {
 				s.bus.Close()
 				return false
 			}
