@@ -14,7 +14,8 @@ test -x "$cc"
 test -f "$ANDROID_HOME/platforms/android-36/android.jar"
 dest="$root/app/src/main"
 mkdir -p "$dest/jniLibs/arm64-v8a"
-CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
+# Pion が Android のインターフェース列挙に使う anet v0.0.5 は net.zoneCache を参照する。
+CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags=-checklinkname=0 -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
 mkdir -p "$dest/assets"
 cp ui/screen.{html,css,js} "$dest/assets/"
 cp -R android/java/. "$dest/java/"
