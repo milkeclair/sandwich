@@ -1,4 +1,4 @@
-//go:build darwin && !ios && cgo && integration
+//go:build (windows || (darwin && !ios)) && cgo && integration
 
 package h264
 

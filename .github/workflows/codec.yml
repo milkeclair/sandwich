@@ -1,0 +1,24 @@
+name: Windows codec
+on:
+  push:
+    paths:
+      - 'app/internal/media/**'
+      - '.github/workflows/codec.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - run: go test -v -p 1 -count=1 -tags integration ./internal/media/...
+        working-directory: app
+        env:
+          CGO_ENABLED: '1'
