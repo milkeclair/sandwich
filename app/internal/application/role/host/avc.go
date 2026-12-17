@@ -1,0 +1,21 @@
+//go:build (windows || (darwin && !ios)) && cgo
+
+package host
+
+import (
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
+	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/media/h264"
+	"time"
+)
+
+type avc struct{ encoder h264.Encoder }
+
+func newSource() (source, bool) { return &avc{}, true }
+func (a *avc) reset()           { a.encoder.Close() }
+func (a *avc) snapshot(d capture.Display) ([]byte, time.Duration) {
+	frame := platform.Frame(d)
+	start := time.Now()
+	data := a.encoder.Encode(frame)
+	return data, time.Since(start)
+}

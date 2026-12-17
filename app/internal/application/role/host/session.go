@@ -95,6 +95,11 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 		return
 	}
 	defer pc.Close()
+	video, err := attach(pc, len(screens))
+	if err != nil {
+		return
+	}
+	defer video.reset()
 	ch, err := pc.CreateDataChannel("desktop", nil)
 	if err != nil {
 		return
@@ -147,13 +152,13 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, id string,
 				}
 			}
 		case <-opened:
-			reason = serve(ctx, cancel, id, ch, incoming, screens, notify)
+			reason = serve(ctx, cancel, id, ch, incoming, screens, notify, video)
 			return
 		}
 	}
 }
 
-func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string)) string {
+func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video) string {
 	gate := input.New()
 	defer gate.Stop()
 	seq := 0
@@ -175,7 +180,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 	}
 	view := selection{Layout: screens, Generation: 1}
 	notify("active", "")
-	ticker := time.NewTicker(100 * time.Millisecond)
+	ticker := time.NewTicker(video.interval)
 	defer ticker.Stop()
 	var last []byte
 	var sent time.Time
@@ -198,6 +203,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 					return end
 				}
 				last = nil
+				video.reset()
 				continue
 			}
 			e, ok := view.event(c)
@@ -220,9 +226,28 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 			if ch.BufferedAmount() > 65536 {
 				continue
 			}
-			data, elapsed := platform.Snapshot(screens[view.Index])
-			if len(data) == 0 || ctx.Err() != nil {
+			data, elapsed := video.snapshot(screens[view.Index])
+			if ctx.Err() != nil {
 				return end
+			}
+			if data == nil {
+				return "画面取得または映像の圧縮に失敗しました。"
+			}
+			if len(data) == 0 {
+				continue
+			}
+			if len(video.tracks) > 0 {
+				if last == nil || time.Since(sent) >= time.Second {
+					meta, _ := json.Marshal(map[string]int{"generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1})
+					if ch.SendText(string(meta)) != nil {
+						return end
+					}
+					last, sent = data, time.Now()
+				}
+				if video.write(view.Index, data) != nil {
+					return end
+				}
+				continue
 			}
 			if bytes.Equal(data, last) && time.Since(sent) < time.Second {
 				continue
