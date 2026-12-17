@@ -88,6 +88,16 @@ export function App() {
           <label>
             モニター <select id="monitor"></select>
           </label>
+          <label>
+            倍率
+            <select id="zoom">
+              <option value="100">画面に合わせる</option>
+              <option value="75">75%</option>
+              <option value="125">125%</option>
+              <option value="150">150%</option>
+              <option value="200">200%</option>
+            </select>
+          </label>
           <button type="button" id="full">
             全画面
           </button>
@@ -100,7 +110,13 @@ export function App() {
           </button>
         </section>
         <p id="metrics" hidden></p>
-        <canvas tabIndex={-1} style={{ objectFit: 'contain', touchAction: 'none' }} hidden></canvas>
+        <div className={styles.viewport}>
+          <canvas
+            tabIndex={-1}
+            style={{ objectFit: 'contain', touchAction: 'none' }}
+            hidden
+          ></canvas>
+        </div>
       </div>
       <Diagnostics className={styles.panel} />
     </>

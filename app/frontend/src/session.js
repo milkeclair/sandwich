@@ -6,6 +6,18 @@ export function startApp(token) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
   const monitor = $('#monitor')
+  const zoom = $('#zoom')
+  function scale() {
+    const fit = zoom.value === '100'
+    video.style.setProperty('--zoom', fit ? '' : zoom.value + '%')
+    video.style.setProperty('--limit', fit ? '' : 'none')
+    video.parentElement.scrollTo(0, 0)
+  }
+  zoom.onchange = () => {
+    transmit('reset')
+    scale()
+    video.focus({ preventScroll: true })
+  }
   const handler =
     window.sandwichAndroid ?? window.chrome?.webview ?? window.webkit?.messageHandlers?.external
   const bridge = handler && {
@@ -138,6 +150,8 @@ export function startApp(token) {
       session.peer?.close()
       session.ws.close()
     }
+    zoom.value = '100'
+    scale()
     video.width = 0
     monitor.replaceChildren()
     video.hidden =
@@ -479,6 +493,7 @@ export function startApp(token) {
     const session = current
     if (!session?.enabled) return
     const screen = Number(monitor.value)
+    video.parentElement.scrollTo(0, 0)
     transmit('reset')
     transmit('select', { screen })
     if (session !== current) return

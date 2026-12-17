@@ -77,9 +77,15 @@ strong {
   font: 600 32px monospace;
   letter-spacing: 2px;
 }
-canvas {
-  width: 100%;
+.viewport {
+  overflow: auto;
   max-height: 70vh;
+}
+canvas {
+  display: block;
+  margin-inline: auto;
+  width: var(--zoom, 100%);
+  max-height: var(--limit, 70vh);
   background: #16221e;
   border-radius: 12px;
   margin-top: 20px;
@@ -101,9 +107,14 @@ select {
 :global(#stage):fullscreen {
   background: #16221e;
   color: white;
+  display: flex;
+  flex-direction: column;
+}
+:global(#stage):fullscreen .viewport {
+  max-height: none;
 }
 :global(#stage):fullscreen canvas {
-  max-height: calc(100vh - 80px);
+  max-height: var(--limit, calc(100vh - 80px));
 }
 
 .panel {
