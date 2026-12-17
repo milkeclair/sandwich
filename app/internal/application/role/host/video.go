@@ -15,6 +15,7 @@ type source interface {
 }
 type video struct {
 	source
+	codec    string
 	tracks   []*webrtc.TrackLocalStaticSample
 	interval time.Duration
 }
@@ -26,15 +27,19 @@ const (
 )
 
 func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
-	capture, stream := newSource()
-	senderVideo := &video{source: capture, interval: stillInterval}
-	if !stream {
+	capture, codec := newSource()
+	senderVideo := &video{source: capture, codec: codec, interval: stillInterval}
+	if codec == "" {
 		return senderVideo, nil
 	}
 	senderVideo.interval = frameInterval
+	capability := webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: videoClock, SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"}
+	if codec == "VP8" {
+		capability = webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: videoClock}
+	}
 	// 遅れて届く切替前の映像を識別するため、モニターごとにトラックを分ける。
 	for i := 0; i < count; i++ {
-		track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: videoClock, SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"}, "screen-"+strconv.Itoa(i), "desktop-"+strconv.Itoa(i))
+		track, err := webrtc.NewTrackLocalStaticSample(capability, "screen-"+strconv.Itoa(i), "desktop-"+strconv.Itoa(i))
 		if err != nil {
 			return nil, err
 		}

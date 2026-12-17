@@ -484,7 +484,9 @@ export function startApp(token) {
     output.textContent = ''
     session.metrics = undefined
     if (!output.hidden) {
-      const metrics = new Metrics(session.header ? 'H.264' : 'JPEG')
+      const metrics = new Metrics(
+        session.header?.codec === 'VP8' ? 'VP8' : session.header ? 'H.264' : 'JPEG',
+      )
       session.metrics = metrics
       output.textContent = '計測中…'
       session.stats = setInterval(async () => {

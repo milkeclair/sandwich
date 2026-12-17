@@ -12,8 +12,8 @@ import (
 
 type avc struct{ encoder h264.Encoder }
 
-func newSource() (source, bool) { return &avc{}, true }
-func (a *avc) reset()           { a.encoder.Close() }
+func newSource() (source, string) { return &avc{}, "H.264" }
+func (a *avc) reset()             { a.encoder.Close() }
 func (a *avc) snapshot(d capture.Display) ([]byte, time.Duration) {
 	frame := platform.Frame(d)
 	start := time.Now()

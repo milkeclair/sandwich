@@ -1,4 +1,4 @@
-//go:build (!windows && !darwin) || ios || !cgo
+//go:build (!windows && !darwin && !linux) || android || ios || !cgo
 
 package host
 
@@ -11,6 +11,6 @@ import (
 
 type stills struct{}
 
-func newSource() (source, bool)                                   { return stills{}, false }
+func newSource() (source, string)                                 { return stills{}, "" }
 func (stills) reset()                                             {}
 func (stills) snapshot(d capture.Display) ([]byte, time.Duration) { return platform.Snapshot(d) }

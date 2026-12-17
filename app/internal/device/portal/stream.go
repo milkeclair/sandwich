@@ -52,10 +52,9 @@ import "C"
 
 import (
 	"image"
-	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
-	"github.com/milkeclair/sandwich/app/internal/media/codec"
+
 	"golang.org/x/sys/unix"
 )
 
@@ -63,7 +62,7 @@ type stream struct {
 	pipe  *C.GstElement
 	fd    int
 	frame *image.RGBA
-	last  []byte
+	ready bool
 }
 
 func openStream(fd int, m capture.Display) *stream {
@@ -79,23 +78,24 @@ func openStream(fd int, m capture.Display) *stream {
 	return &stream{pipe: pipe, fd: owned, frame: image.NewRGBA(m.Bounds)}
 }
 func (v *stream) close() { C.stop(v.pipe); unix.Close(v.fd) }
-func (s *Session) Snapshot(m capture.Display) ([]byte, time.Duration) {
+func (s *Session) Frame(m capture.Display) *image.RGBA {
 	if !s.Active() || !s.selectStream(m) {
-		return nil, 0
+		return nil
 	}
 	v := s.video
 	wait := 0
-	if v.last == nil {
+	if !v.ready {
 		wait = 1500
 	}
 	switch C.readFrame(v.pipe, (*C.uchar)(&v.frame.Pix[0]), C.int(m.Bounds.Dx()), C.int(m.Bounds.Dy()), C.int(wait)) {
-	case 0:
-		return v.last, 0
 	case 1:
-		start := time.Now()
-		v.last = codec.Encode(v.frame)
-		return v.last, time.Since(start)
+		v.ready = true
+	case 0:
+		if !v.ready {
+			return nil
+		}
 	default:
-		return nil, 0
+		return nil
 	}
+	return v.frame
 }

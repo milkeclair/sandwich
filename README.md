@@ -26,7 +26,7 @@ Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、A
 
 ## 接続方式
 
-操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows GDI または macOS ScreenCaptureKit で選択中の画面だけを取得し、WindowsはMedia Foundation、macOSはVideoToolboxで H.264 に圧縮します。操作側はモニターごとの WebRTC 映像トラックから選択した画面だけを表示します。目標は毎秒20枚です。Mac側でハードウェア圧縮が利用できない場合は接続を終了します。Linux と Android の試験実装は毎秒最大10枚のJPEGをDataChannelで送ります。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
+操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows GDI または macOS ScreenCaptureKit で選択中の画面だけを取得し、WindowsはMedia Foundation、macOSはVideoToolboxで H.264 に圧縮します。操作側はモニターごとの WebRTC 映像トラックから選択した画面だけを表示します。目標は毎秒20枚です。Mac側でハードウェア圧縮が利用できない場合は接続を終了します。Linux はシステムの GStreamer（gst-plugins-good の vp8enc）を使い、X11 と Wayland で VP8 映像を送ります。Android は毎秒最大10枚のJPEGをDataChannelで送ります。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
 
 ## 検証とビルド
 

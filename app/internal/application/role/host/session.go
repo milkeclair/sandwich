@@ -270,7 +270,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	}
 	if len(f.video.tracks) > 0 {
 		if f.last == nil || time.Since(f.sent) >= time.Second {
-			meta, _ := json.Marshal(map[string]int{"generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1})
+			meta, _ := json.Marshal(map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1})
 			if channel.SendText(string(meta)) != nil {
 				return end
 			}

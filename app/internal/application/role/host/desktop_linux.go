@@ -5,17 +5,17 @@ package host
 import (
 	"context"
 	"os"
-	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
 )
 
-type pipe struct{ *portal.Session }
+type pipe struct {
+	*vp8Source
+	*portal.Session
+}
 
-func (p pipe) snapshot(m capture.Display) ([]byte, time.Duration) { return p.Snapshot(m) }
-func (p pipe) reset()                                             {}
 func (d *desktop) open(ctx context.Context) string {
 	if os.Getenv("WAYLAND_DISPLAY") == "" && os.Getenv("XDG_SESSION_TYPE") != "wayland" {
 		return ""
@@ -31,7 +31,7 @@ func (d *desktop) open(ctx context.Context) string {
 	}
 	d.close = s.Close
 	d.screens = s.Screens
-	d.video = pipe{s}
+	d.video = pipe{&vp8Source{frame: s.Frame}, s}
 	return ""
 }
 
@@ -48,7 +48,7 @@ func (d *desktop) activate(ctx context.Context, screens capture.Layout) string {
 		return noScreen
 	}
 	if _, virtual := s.Output(screens[0].ID); virtual {
-		if data, _ := s.Snapshot(screens[0]); len(data) == 0 || ctx.Err() != nil {
+		if s.Frame(screens[0]) == nil || ctx.Err() != nil {
 			return noFrame
 		}
 	}
