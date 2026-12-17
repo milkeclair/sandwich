@@ -130,13 +130,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		return
 	}
 	opened, incoming := listen(conn, channel, cancel)
-	offer, err := peer.Offer(ctx, conn)
-	if err != nil || offer == nil {
-		return
-	}
-	notify("offer", offer.SDP)
-	if status := await(ctx, conn, opened, messages); status != "" {
-		reason = status
+	if reason = negotiate(ctx, conn, opened, messages, notify); reason != "" {
 		return
 	}
 	if failure := desk.activate(ctx, screens); failure != "" {
@@ -144,6 +138,15 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		return
 	}
 	reason = serve(ctx, cancel, sessionID, channel, incoming, screens, notify, video, desk)
+}
+
+func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message, notify func(string, string)) string {
+	offer, err := peer.Offer(ctx, conn)
+	if err != nil || offer == nil {
+		return end
+	}
+	notify("offer", offer.SDP)
+	return await(ctx, conn, opened, messages)
 }
 
 func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message) string {

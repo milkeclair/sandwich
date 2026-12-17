@@ -385,7 +385,7 @@ export function startApp(token) {
         m.frames++
         m.track = track.id
         m.received += previous === undefined ? 1 : Math.max(1, meta.presentedFrames - previous)
-        m.encode = header.encode / 1000
+        m.encode = header.encode < 0 ? undefined : header.encode / 1000
         if (Number.isFinite(meta.processingDuration)) {
           m.decoded++
           m.decode += meta.processingDuration * 1000

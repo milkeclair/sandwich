@@ -1,4 +1,4 @@
-//go:build (!windows && !darwin && !linux) || android || ios || !cgo
+//go:build (!windows && !darwin && !linux) || ios || (!cgo && !android)
 
 package host
 

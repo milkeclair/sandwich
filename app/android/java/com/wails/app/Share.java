@@ -2,33 +2,35 @@ package com.wails.app;
 
 import android.app.*;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.PixelFormat;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
-import android.media.Image;
-import android.media.ImageReader;
+import android.view.Surface;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.*;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
-import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
 
 public final class Share extends Service {
-    private static native boolean frame(int w,int h,byte[] data, long nanos);
+    private static native boolean prepare(int w, int h);
+    private static native boolean started();
+    private static native boolean frame(byte[] data, long nanos);
     private static native String poll();
     private static native void halt();
     private static Share current;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread worker = new HandlerThread("capture");
     private MediaProjection projection;
-    private ImageReader reader;
+    private MediaCodec encoder;
+    private Surface surface;
+    private int density;
     private VirtualDisplay display;
     private volatile boolean running;
     private int width, height, rotation;
-    private long last;
-    private boolean ready;
     static Runnable onReady, onEnd;
 
     static void stop() {
@@ -41,7 +43,8 @@ public final class Share extends Service {
         main.removeCallbacksAndMessages(null);
         if (display != null) display.release();
         if (projection != null) projection.stop();
-        if (reader != null) reader.close();
+        if (encoder != null) encoder.release();
+        if (surface != null) surface.release();
         worker.quitSafely();
         current = null;
         stopForeground(STOP_FOREGROUND_REMOVE);
@@ -80,11 +83,9 @@ public final class Share extends Service {
                     if (w != width || h != height) finish();
                 }
             },main);
-            worker.start();
-            reader = ImageReader.newInstance(width,height,PixelFormat.RGBA_8888,3);
-            reader.setOnImageAvailableListener(this::capture,new Handler(worker.getLooper()));
-            display = projection.createVirtualDisplay("sandwich",width,height,metrics.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,main);
+            density = metrics.densityDpi;
+            if (!prepare(width, height) || onReady == null) { finish(); return START_NOT_STICKY; }
+            onReady.run();
             tick();
         } catch (Exception e) { finish(); }
         return START_NOT_STICKY;
@@ -98,43 +99,57 @@ public final class Share extends Service {
             finish();
             return;
         }
+        if (encoder == null && started()) {
+            try { startVideo(); }
+            catch (Exception e) { finish(); return; }
+        }
         String event = poll();
         if (!event.isEmpty() && !Gestures.dispatch(event,width,height)) { finish(); return; }
         main.postDelayed(this::tick,32);
     }
 
-    private void capture(ImageReader source) {
-        try (Image image = source.acquireLatestImage()) {
-            if (image == null || !running || SystemClock.elapsedRealtime()-last < 95) return;
-            last = SystemClock.elapsedRealtime();
-            Image.Plane plane = image.getPlanes()[0];
-            if (plane.getPixelStride()!=4) { main.post(this::finish); return; }
-            int stride = plane.getRowStride();
-            java.nio.ByteBuffer pixels = plane.getBuffer();
-            java.nio.ByteBuffer packed = java.nio.ByteBuffer.allocateDirect(width*height*4);
-            for (int y=0;y<height;y++) {
-                pixels.limit(y*stride+width*4);
-                pixels.position(y*stride);
-                packed.put(pixels);
+    private void startVideo() throws java.io.IOException {
+        worker.start();
+        MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_VP8, width, height);
+        format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+        format.setInteger(MediaFormat.KEY_BIT_RATE, 4000000);
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, 20);
+        format.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, 20f);
+        format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+        format.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 200000L);
+        encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_VP8);
+        encoder.setCallback(new MediaCodec.Callback() {
+            @Override public void onInputBufferAvailable(MediaCodec codec, int index) {}
+            @Override public void onOutputFormatChanged(MediaCodec codec, MediaFormat format) {}
+            @Override public void onError(MediaCodec codec, MediaCodec.CodecException error) {
+                main.post(Share.this::finish);
             }
-            packed.flip();
-            Bitmap bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            long elapsed;
-            try {
-                bitmap.copyPixelsFromBuffer(packed);
-                long start = System.nanoTime();
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG,72,bytes)) throw new IllegalStateException();
-                elapsed = System.nanoTime() - start;
-            } finally { bitmap.recycle(); }
-            synchronized (this) {
-                if (!running) return;
-                if (!frame(width,height,bytes.toByteArray(),elapsed)) { main.post(this::finish); return; }
-                if (!ready) {
-                    ready = true;
-                    main.post(() -> { if (running && onReady != null) onReady.run(); });
-                }
+            @Override public void onOutputBufferAvailable(MediaCodec codec, int index, MediaCodec.BufferInfo info) {
+                publish(codec, index, info);
             }
-        } catch (Exception e) { main.post(this::finish); }
+        }, new Handler(worker.getLooper()));
+        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+        surface = encoder.createInputSurface();
+        encoder.start();
+        display = projection.createVirtualDisplay("sandwich", width, height, density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, main);
+        if (display == null) throw new IllegalStateException();
+    }
+
+    private synchronized void publish(MediaCodec codec, int index, MediaCodec.BufferInfo info) {
+        if (!running) return;
+        try {
+            if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                main.post(this::finish);
+            } else if (info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                ByteBuffer buffer = codec.getOutputBuffer(index);
+                if (buffer == null || info.size > (1 << 24)) throw new IllegalStateException();
+                byte[] data = new byte[info.size];
+                buffer.get(data);
+                // Surface入力の時刻は端末によって基準が異なるため、圧縮時間には使えない。
+                if (!frame(data, -1)) main.post(this::finish);
+            }
+            codec.releaseOutputBuffer(index, false);
+        } catch (RuntimeException error) { main.post(this::finish); }
     }
 }
