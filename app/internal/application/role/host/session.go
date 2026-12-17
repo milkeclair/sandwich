@@ -11,7 +11,6 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
-	"github.com/milkeclair/sandwich/app/internal/media/codec"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/pion/webrtc/v4"
 )
@@ -221,12 +220,8 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, ch *webrtc
 			if ch.BufferedAmount() > 65536 {
 				continue
 			}
-			frame := platform.Frame(screens[view.Index])
-			if frame == nil {
-				return "画面を取得できません。"
-			}
 			start := time.Now()
-			data := codec.Encode(frame)
+			data := platform.Snapshot(screens[view.Index])
 			elapsed := time.Since(start)
 			if len(data) == 0 || ctx.Err() != nil {
 				return end

@@ -2,6 +2,13 @@ package main
 
 /*
 #include <jni.h>
+#include <stdlib.h>
+static jstring text(JNIEnv *e,const char *v){return (*e)->NewStringUTF(e,v);}
+static int length(JNIEnv *e,jbyteArray in){return (*e)->GetArrayLength(e,in);}
+static int copyFrame(JNIEnv *e,jbyteArray in,void *out,int n){
+ (*e)->GetByteArrayRegion(e,in,0,n,out);
+ return !(*e)->ExceptionCheck(e);
+}
 static const char *chars(JNIEnv *e,jstring s){return (*e)->GetStringUTFChars(e,s,NULL);}
 static void release(JNIEnv *e,jstring s,const char *p){(*e)->ReleaseStringUTFChars(e,s,p);}
 static int copySeed(JNIEnv *e,jbyteArray in,void *out){
@@ -12,6 +19,8 @@ static int copySeed(JNIEnv *e,jbyteArray in,void *out){
 */
 import "C"
 import (
+	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"os"
@@ -40,4 +49,31 @@ func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, 
 	endpoint = C.GoString(target)
 	keystore.SetSeed(data)
 	return 1
+}
+
+//export Java_com_wails_app_Share_frame
+func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, w, h C.jint, data C.jbyteArray) C.jboolean {
+	n := int(C.length(env, data))
+	if w <= 0 || h <= 0 || w > 8192 || h > 8192 || n < 1 || n > 1<<24 {
+		return 0
+	}
+	buf := make([]byte, n)
+	if C.copyFrame(env, data, unsafe.Pointer(&buf[0]), C.int(n)) == 0 {
+		return 0
+	}
+	platform.Publish(int(w), int(h), buf)
+	return 1
+}
+
+//export Java_com_wails_app_Share_poll
+func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass) C.jstring {
+	value := C.CString(input.Poll())
+	defer C.free(unsafe.Pointer(value))
+	return C.text(env, value)
+}
+
+//export Java_com_wails_app_Share_halt
+func Java_com_wails_app_Share_halt(env *C.JNIEnv, cls C.jclass) {
+	platform.Publish(0, 0, nil)
+	input.Halt()
 }
