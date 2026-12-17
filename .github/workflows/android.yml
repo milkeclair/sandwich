@@ -1,9 +1,6 @@
 name: Android
 on:
-  push:
-    paths:
-      - 'app/**'
-      - '.github/workflows/android.yml'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
