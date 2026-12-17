@@ -8,9 +8,11 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"log"
-	"net/url"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 )
 
 var endpoint string
@@ -67,18 +69,49 @@ func main() {
 	if runtime.GOOS == "linux" {
 		token = rand.Text()
 	}
-	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "/" || u.RawQuery != "" || u.Fragment != "" {
-		log.Fatal("接続先の設定を確認してください")
+	root, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	file := filepath.Join(root, "sandwich", "endpoint")
+	if runtime.GOOS != "android" {
+		endpoint = configured(file, endpoint)
 	}
 	var session host.Session
-	devices := wailsapi.NewDevices(endpoint)
-	defer devices.Close()
-	app := application.New(application.Options{
-		Name:       "sandwich",
-		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
-		OnShutdown: session.Stop,
+	var devices *wailsapi.Devices
+	var app *application.App
+	var mu sync.Mutex
+	setup := "setup:" + rand.Text() + ":"
+	app = application.New(application.Options{
+		Name: "sandwich",
+		Mac:  application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		OnShutdown: func() {
+			session.Stop()
+			mu.Lock()
+			defer mu.Unlock()
+			if devices != nil {
+				devices.Close()
+			}
+		},
 		RawMessageHandler: func(w application.Window, msg string, origin *application.OriginInfo) {
+			mu.Lock()
+			defer mu.Unlock()
+			if endpoint == "" {
+				raw, ok := strings.CutPrefix(msg, setup)
+				if !ok {
+					return
+				}
+				next := address(raw)
+				if next == "" || save(file, next) != nil {
+					w.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
+					return
+				}
+				endpoint = next
+				devices = wailsapi.NewDevices(endpoint)
+				app.Window.NewWithOptions(windowOptions(endpoint, token))
+				w.Close()
+				return
+			}
 			if !allowed(origin, endpoint, runtime.GOOS, token, msg) {
 				return
 			}
@@ -98,7 +131,12 @@ func main() {
 			})
 		},
 	})
-	app.Window.NewWithOptions(windowOptions(endpoint, token))
+	if endpoint == "" {
+		app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: 560, Height: 440, HTML: strings.Replace(setupPage, "setup:NONCE:", setup, 1)})
+	} else {
+		devices = wailsapi.NewDevices(endpoint)
+		app.Window.NewWithOptions(windowOptions(endpoint, token))
+	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

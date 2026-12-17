@@ -49,3 +49,13 @@ GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各�
 XDG_SESSION_TYPE=x11 xvfb-run -a go test -p 1 -tags integration ./internal/device/capture/platform ./internal/device/input
 go test -p 1 -tags integration ./internal/security/keystore
 ```
+
+## 仲介先
+
+汎用デスクトップ版は接続先のビルド指定を省略できます。初回設定で信頼する HTTPS または WSS のホスト名を指定します。手動指定は OS のユーザー設定フォルダ内の sandwich/endpoint に保存し、ビルド時の指定に優先します。認証情報やパスを含む URL は指定できません。
+
+## Android（arm64、Android 10以降、試験実装）
+
+非公開 Actions の Android ジョブで試験用 APK を生成します。初回に HTTPS の仲介先を入力します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
+
+遠隔からのタップとスワイプは端末全体に影響します。信頼できる相手だけを許可し、使用後は共有を停止してください。通知の「共有停止」、ロック、画面回転、ユーザー補助の無効化で共有を終了する設計です。キーボード入力と複数画面の送信は未対応です。実機での動作は未確認です。
