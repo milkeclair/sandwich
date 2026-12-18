@@ -109,4 +109,6 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 初回設定と接続画面の「ライセンス」から、オフラインで全文を読めます。配布時に別ファイルのダウンロードは不要です。アプリに組み込む各 OS 共通の `THIRD_PARTY_NOTICES.txt` の冒頭に Sandwich の MIT ライセンスを収録し、続けて外部ライブラリの通知を掲載します。Linux 版が動的に読み込む共有ライブラリと LGPL 2.1 の原文も収録します。Linux のパッケージ作成時に `readelf` で実行ファイルの直接の依存先を調べ、`app/build/licenses/linux.txt` と照合します。差分がある場合は依存先の変更理由と利用条件を確認してください。実行時に選択される GStreamer プラグインは、この照合の対象外です。
 
+AppImage は単体で配布できます。起動部の再ビルド用に type2-runtime、libfuse、squashfuse のソースを AppImage 内の `sources/` に収録します。取り出し方はアプリ内の「ライセンス」にあります。起動部の更新時は `app/build/runtime.sh` のバイナリとソースの SHA-256、上流の変更パッチ、`app/build/licenses/appimage.txt` の原文と手順を一緒に確認します。
+
 pre-push と配布時に、Go・フロントエンド・AndroidX WebKit の依存名とバージョン、各通知原文の SHA-256 を `app/build/licenses/hashes.json` と照合します。追加、削除、原文の変更があれば停止します。`app` で `node build/notices.mjs --list` を実行すると現在の一覧を確認できます。差分のある依存元の LICENSE と NOTICE を読み、配布条件と必要な原文が揃っていることを確認してから一覧を更新してください。
