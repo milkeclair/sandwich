@@ -3,6 +3,7 @@ set -euo pipefail
 export GOMAXPROCS=2 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
 actionlint .github/workflows/*.yml
 for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
+node --test app/build/edition.test.mjs
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
 app/frontend/node_modules/.bin/biome check --diagnostic-level=error app/frontend/src signaling/src

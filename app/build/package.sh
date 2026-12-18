@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+node build/edition.mjs
 bash build/vp9.sh
 dest="${1:?出力先が必要です}"
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)
 flags="-s -w"
 if [[ "${EDITION:-generic}" == private ]]; then
-    [[ "${SIGNALING_URL:-}" =~ ^https://[a-z0-9.-]+/$ ]] || exit 1
-    [[ "${RELEASES_URL:-}" =~ ^https://github.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/releases$ ]] || exit 1
     flags="$flags -X main.endpoint=$SIGNALING_URL -X main.releases=$RELEASES_URL"
-elif [[ -n "${SIGNALING_URL:-}" || "${EDITION:-generic}" != generic ]]; then
-    exit 1
 fi
 node build/notices.mjs "$dest/THIRD_PARTY_NOTICES.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"

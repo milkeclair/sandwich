@@ -1,4 +1,5 @@
 set -euo pipefail
+node build/edition.mjs
 export GOMAXPROCS=2
 go mod download
 wails=$(go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)
@@ -19,12 +20,6 @@ mkdir -p "$dest/jniLibs/arm64-v8a"
 CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags=-checklinkname=0 -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
 mkdir -p "$dest/assets"
 if [[ "${EDITION:-generic}" == private ]]; then
-    [[ "${SIGNALING_URL:-}" =~ ^https://[a-z0-9.-]+/$ ]] || exit 1
-elif [[ -n "${SIGNALING_URL:-}" || "${EDITION:-generic}" != generic ]]; then
-    exit 1
-fi
-if [[ "${EDITION:-generic}" == private ]]; then
-    [[ "${RELEASES_URL:-}" =~ ^https://github.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/releases$ ]] || exit 1
     printf '%s' "$RELEASES_URL" > "$dest/assets/releases"
 else
     printf '%s' https://github.com/milkeclair/sandwich/releases > "$dest/assets/releases"
