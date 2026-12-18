@@ -209,3 +209,11 @@ describe('受付の再接続', () => {
     expect(pending).toHaveLength(1)
   })
 })
+
+describe('仲介先からの切断通知', () => {
+  it('受付中の経路が見つからない場合は受信側の案内を表示する', async () => {
+    const host = await listening()
+    host.event('close', 'unavailable')
+    expect(screen.getByText(/受信を開始できません。仲介サーバー/)).toBeTruthy()
+  })
+})

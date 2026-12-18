@@ -274,14 +274,18 @@ export function startApp(token, platform) {
     }
     ws.onclose = (e) => {
       if (current !== session) return
-      if (e.reason === 'failed' && session.active) {
+      // 操作開始後の生存確認は端末間の通信で行う。仲介先からの応答だけで操作を終了しない。
+      if (session.active && (e.reason === 'failed' || e.reason === 'unavailable')) {
         statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
         return
       }
       const reasons = {
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',
-        unavailable: '接続先を確認できません。',
+        unavailable:
+          role === 'host'
+            ? '受信を開始できません。仲介サーバーとアプリのバージョンを確認してください。'
+            : '接続先を確認できません。相手の端末IDと「受付中」の表示を確認してください。',
         limited: '接続回数の上限に達しました。しばらく待ってから再試行してください。',
         denied: '仲介先へのアクセスが拒否されました。接続先とアクセス設定を確認してください。',
         login: '本人確認を完了できませんでした。もう一度お試しください。',
