@@ -92,3 +92,7 @@ go test -p 1 -tags integration ./internal/security/keystore
 画面の操作テストは `app/frontend` で `npm ci` の後に `npm test` で実行できます。Vitest と Testing Library で入力エラー、承認ボタンの表示、診断ログの初期状態を確認します。`npm run build` でも同じテストを実行します。
 
 送信する各コミットの先端を一時領域に展開し、Actions とシェル、Biome、TypeScript、Go の整形と静的解析、テスト、ローカル Worker を順番に検査します。SQL は整形しません。作業中のファイルは変更しません。依存関係の初回取得には通信が必要です。失敗時は送信を中止します。手動で実行する場合は `bash .githooks/pre-push <<< "HEAD $(git rev-parse HEAD) HEAD 0"` を使います。
+
+### 配布時のライセンス通知
+
+各 OS 共通の `THIRD_PARTY_NOTICES.txt` に、Linux 版が動的に読み込む共有ライブラリと LGPL 2.1 の原文も収録します。Linux のパッケージ作成時に `readelf` で実行ファイルの直接の依存先を調べ、`app/build/licenses/linux.txt` と照合します。差分がある場合は依存先の変更理由と利用条件を確認してください。実行時に選択される GStreamer プラグインは、この照合の対象外です。

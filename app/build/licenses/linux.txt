@@ -1,0 +1,35 @@
+Linux 版が利用するシステムライブラリ
+
+Sandwich は以下の共有ライブラリを Linux 環境から動的に読み込みます。
+これらのライブラリ本体は AppImage に含まれません。各ライブラリの著作権表示、
+ソースと個別のライセンスは、ご利用のディストリビューションのパッケージを参照してください。
+
+画面の取得と映像の圧縮には GStreamer を使用します。VP8 の圧縮には
+システムの vp8enc プラグインを使用します。プラグインには個別の条件が適用されます。
+https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html
+
+GStreamer、GTK、GLib、libsecret などには GNU Lesser General Public License
+（LGPL）が適用されます。WebKitGTK には LGPL や BSD 系の条件が適用される部分があります。
+LGPL 対象ライブラリは互換性のある変更版と差し替えて利用できます。
+利用者自身の使用のための変更と、その変更をデバッグするためのリバースエンジニアリングを認めます。
+LGPL 2.1 の原文を以下に掲載します。
+
+直接読み込む共有ライブラリ
+libX11.so.6
+libXrandr.so.2
+libXtst.so.6
+libc.so.6
+libgdk_pixbuf-2.0.so.0
+libgio-2.0.so.0
+libglib-2.0.so.0
+libgobject-2.0.so.0
+libgstapp-1.0.so.0
+libgstreamer-1.0.so.0
+libgstvideo-1.0.so.0
+libgtk-4.so.1
+libjavascriptcoregtk-6.0.so.1
+libsecret-1.so.0
+libsoup-3.0.so.0
+libwayland-client.so.0
+libwebkitgtk-6.0.so.4
+libxkbcommon.so.0

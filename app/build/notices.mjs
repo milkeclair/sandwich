@@ -12,6 +12,10 @@ function add(name,dir){
 }
 const root=execFileSync('go',['env','GOROOT'],{encoding:'utf8'}).trim()
 add('Go runtime',root)
+const linux=readFileSync('build/licenses/linux.txt','utf8')
+const lgpl=readFileSync('build/licenses/LGPL-2.1.txt','utf8')
+if(!linux.trim()||!lgpl.trim())throw Error('Linux のライセンス通知が空です')
+modules.set('Linux',linux+'\n'+lgpl)
 for(const name of ['virtual','wlr']){
   const source=readFileSync('internal/device/input/virtual/'+name+'.inc','utf8')
   const notice=source.match(/\/\*\n \* Copyright[\s\S]*?\*\//)

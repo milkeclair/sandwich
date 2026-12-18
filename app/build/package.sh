@@ -36,6 +36,10 @@ darwin)
 linux)
     root="$(mktemp -d)"
     build "$root/AppRun"
+    export LC_ALL=C
+    readelf -d "$root/AppRun" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | sort > "$root/needed"
+    grep '^lib.*\.so\.' build/licenses/linux.txt | diff -u - "$root/needed"
+    rm "$root/needed"
     chmod 0755 "$root"
     ln -s sandwich.svg "$root/.DirIcon"
     cp "$dest/THIRD_PARTY_NOTICES.txt" build/sandwich.{desktop,svg} "$root/"
