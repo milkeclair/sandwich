@@ -655,7 +655,7 @@ export function startApp(token, platform) {
         })
         showPartner(session)
         statusText(
-          window.sandwichAndroid ? '遠隔操作中 · 通知から共有停止' : '遠隔操作中 · F12 で切断',
+          window.sandwichAndroid ? '遠隔操作中 · 「切断」で共有停止' : '遠隔操作中 · F12 で切断',
         )
         $('#identity').textContent = ''
         break
