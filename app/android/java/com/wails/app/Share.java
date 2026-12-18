@@ -18,6 +18,7 @@ import java.nio.ByteBuffer;
 public final class Share extends Service {
     private static native boolean prepare(int w, int h);
     private static native boolean started();
+    private static native boolean refresh();
     private static native int rate();
     private int fps;
     private static native boolean frame(byte[] data, long nanos);
@@ -102,9 +103,16 @@ public final class Share extends Service {
             return;
         }
         int requested = rate();
-        if (started() && fps != requested) {
-            try { startVideo(requested); }
-            catch (Exception e) { finish(); return; }
+        if (started()) {
+            try {
+                if (fps != requested) {
+                    startVideo(requested);
+                } else if (refresh()) {
+                    Bundle params = new Bundle();
+                    params.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+                    encoder.setParameters(params);
+                }
+            } catch (Exception e) { finish(); return; }
         }
         String event = poll();
         if (!event.isEmpty() && !Gestures.dispatch(event,width,height)) { finish(); return; }

@@ -19,13 +19,14 @@ const queueLimit = 8
 
 // Stream は1回の画面共有でのみ有効なVP8の受け渡し先です。
 type Stream struct {
-	mu      sync.Mutex
-	display capture.Display
-	started bool
-	fps     int
-	ready   chan struct{}
-	done    chan struct{}
-	frames  []packet
+	mu        sync.Mutex
+	display   capture.Display
+	started   bool
+	requested bool
+	fps       int
+	ready     chan struct{}
+	done      chan struct{}
+	frames    []packet
 }
 
 // Prepare はOSの同意後に寸法だけを登録します。
@@ -50,6 +51,7 @@ func (s *Stream) Stop() {
 		close(s.done)
 	}
 	s.started = false
+	s.requested = false
 	s.frames = nil
 	s.done = nil
 	s.ready = nil
@@ -146,4 +148,22 @@ func (s *Stream) Rate() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.fps
+}
+
+// RequestKeyframe は共有中の更新要求をまとめる。
+func (s *Stream) RequestKeyframe() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.started {
+		s.requested = true
+	}
+}
+
+// TakeRequest は映像サービスが未処理の要求を一度だけ取得する。
+func (s *Stream) TakeRequest() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	requested := s.requested
+	s.requested = false
+	return requested
 }

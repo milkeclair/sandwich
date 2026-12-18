@@ -64,3 +64,39 @@ func TestDeltaFirst(t *testing.T) {
 		}
 	})
 }
+
+func TestRequestBeforeStart(t *testing.T) {
+	stream := prepared(t)
+	defer stream.Stop()
+	stream.RequestKeyframe()
+	if stream.TakeRequest() {
+		t.Fatal("開始前の更新要求を受理した")
+	}
+}
+
+func TestPendingRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stream := prepared(t)
+		defer stream.Stop()
+		go stream.Start(t.Context())
+		synctest.Wait()
+		stream.RequestKeyframe()
+		stream.RequestKeyframe()
+		if !stream.TakeRequest() || stream.TakeRequest() {
+			t.Fatal("更新要求が1回にまとまっていない")
+		}
+	})
+}
+
+func TestClearRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stream := prepared(t)
+		go stream.Start(t.Context())
+		synctest.Wait()
+		stream.RequestKeyframe()
+		stream.Stop()
+		if stream.TakeRequest() {
+			t.Fatal("停止後に更新要求が残っている")
+		}
+	})
+}

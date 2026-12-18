@@ -10,12 +10,16 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 )
 
-type mobile struct{}
+type mobile struct{ refresh bool }
 
-func newSource() (source, string) { return mobile{}, "VP8" }
-func (mobile) reset()             {}
-func (mobile) snapshot(d capture.Display, fps int) ([]byte, time.Duration) {
+func newSource() (source, string) { return &mobile{}, "VP8" }
+func (m *mobile) reset()          { m.refresh = true }
+func (m *mobile) snapshot(d capture.Display, fps int) ([]byte, time.Duration) {
 	platform.Projection.SetRate(fps)
+	if m.refresh {
+		platform.Projection.RequestKeyframe()
+		m.refresh = false
+	}
 	return platform.Projection.Next(d)
 }
 
