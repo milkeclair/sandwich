@@ -217,6 +217,18 @@ describe('仲介先からの切断通知', () => {
     expect(screen.getByText('相手が切断しました。')).toBeTruthy()
   })
 
+  it('承認待ちで操作側が取り消すと受信を再開する', async () => {
+    const host = await listening()
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('60秒以内に応答してください。')
+    host.event('close', 'ended')
+    host.challenge()
+    host.reply(host.pending[1], false, 'fresh')
+    await Promise.resolve()
+    host.event('message', '{"type":"ready"}')
+    expect(screen.getByText(/受付中 · まだ画面は送信していません/)).toBeTruthy()
+  })
+
   it('受付中の経路が見つからない場合は受信側の案内を表示する', async () => {
     const host = await listening()
     host.event('close', 'unavailable')

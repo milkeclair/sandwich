@@ -140,8 +140,11 @@ export function startApp(token, platform) {
   }
   let sound
   let opening
+  let cancelled
   async function connect(role, target, resume) {
     if (current || opening || home.inert) return
+    const previous = cancelled
+    cancelled = undefined
     const attempt = Symbol()
     opening = attempt
     if (role === 'viewer' && !resume) sound = playback($('#sound'))
@@ -149,7 +152,7 @@ export function startApp(token, platform) {
     $('#end').hidden = false
     statusText('端末鍵を確認中です。OSの許可画面が表示された場合は確認してください。')
     try {
-      const { self } = await request('list')
+      const { self, devices } = await request('list')
       if (opening !== attempt) return
       if (target === self.id) return finish('この端末自身には接続できません。')
       if (resume) {
@@ -157,7 +160,11 @@ export function startApp(token, platform) {
         if (opening !== attempt) return
         if (!known) return finish('登録が解除されたため再接続を中止しました。')
       }
-      start(role, target ?? self.id, resume)
+      // 取り消した要求は再送しない。利用者が同じ登録先を選び直したときだけ受付再開を待つ。
+      const restarting = previous && previous.id === target && performance.now() < previous.until
+      const saved =
+        restarting && devices.find((item) => item.id === target && item.key === previous.key)
+      start(role, target ?? self.id, saved ? { device: saved, attempt: 0 } : resume)
     } catch {
       if (opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
     } finally {
@@ -310,6 +317,18 @@ export function startApp(token, platform) {
       }
       if (resume && !session.device && ['unavailable', 'failed', 'busy'].includes(e.reason))
         return retry(session)
+      if (
+        role === 'host' &&
+        !resume &&
+        session.pending &&
+        !session.token &&
+        ['ended', 'timeout'].includes(e.reason)
+      ) {
+        // 仲介先は承認待ちの取り消しでも両端のWebSocketを閉じる。古い許可要求は引き継がない。
+        finish('受付を再開しています…')
+        start('host', id)
+        return
+      }
       const reasons = {
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',
@@ -382,6 +401,7 @@ export function startApp(token, platform) {
             break
           case 'request': {
             if (role !== 'host') throw Error()
+            session.pending = true
             const { known, automatic } = await request('known', msg.device)
             if (current !== session) return
             session.remote = msg.nonce
@@ -652,8 +672,16 @@ export function startApp(token, platform) {
 
     statusText('端末間の通信を確立しています…')
   }
-  $('#reject').onclick = () => current.ws.send('{"type":"reject"}')
-  $('#end').onclick = () => finish('切断しました。')
+  $('#reject').onclick = () => {
+    current.pending = false
+    current.ws.send('{"type":"reject"}')
+  }
+  $('#end').onclick = () => {
+    if (current?.role === 'viewer' && current.device && !current.peer) {
+      cancelled = { ...current.device, until: performance.now() + 15000 }
+    }
+    finish('切断しました。')
+  }
   $('#leave').onclick = $('#end').onclick
   $('#stats').onclick = () => {
     const session = current
