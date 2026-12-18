@@ -1,9 +1,5 @@
 name: Windows codec
-on:
-  push:
-    paths:
-      - 'app/internal/media/**'
-      - '.github/workflows/codec.yml'
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:

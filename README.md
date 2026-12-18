@@ -30,7 +30,7 @@ Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、A
 
 ## 接続方式
 
-操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows GDI または macOS ScreenCaptureKit で選択中の画面だけを取得し、WindowsはMedia Foundation、macOSはVideoToolboxで H.264 に圧縮します。操作側はモニターごとの WebRTC 映像トラックから選択した画面だけを表示します。目標は毎秒20枚です。Mac側でハードウェア圧縮が利用できない場合は接続を終了します。Linux はシステムの GStreamer（gst-plugins-good の vp8enc）を使い、X11 と Wayland で VP8 映像を送ります。Android は MediaCodec の VP8 エンコーダーで映像トラックを送ります。接続先の応答を検証してから画面を取得します。Android の符号化時間は未取得です。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
+操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows GDI または macOS ScreenCaptureKit で選択中の画面だけを取得し、WindowsはMedia Foundation、macOSはVideoToolboxで H.264 に圧縮します。操作側はモニターごとの WebRTC 映像トラックから選択した画面だけを表示します。Mac側でハードウェア圧縮が利用できない場合は接続を終了します。Linux はシステムの GStreamer（gst-plugins-good の vp8enc）を使い、X11 と Wayland で VP8 映像を送ります。Android は MediaCodec の VP8 エンコーダーで映像トラックを送ります。接続先の応答を検証してから画面を取得します。Android の符号化時間は未取得です。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
 
 ## 検証とビルド
 
@@ -71,6 +71,19 @@ go test -p 1 -tags integration ./internal/security/keystore
 非公開 Actions の Android ジョブで試験用 APK を生成します。汎用版は初回に HTTPS の仲介先を入力します。専用版はビルドで指定された URL を使用します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
 
 遠隔からのタップとスワイプは端末全体に影響します。信頼できる相手だけを許可し、使用後は共有を停止してください。通知の「共有停止」、ロック、画面回転、ユーザー補助の無効化で共有を終了する設計です。Android 13 以降では、フォーカス中の入力欄に英数字、矢印、編集キー、Shift・Ctrl を送信できます。キーを受け付けないアプリや、入力欄のない画面、Android 12 以前は対象外です。Android の共有は端末の主画面のみです。実機での動作は未確認です。
+
+## GitHub Actions と配布
+
+通常の push と PR ではローカルの pre-push で検査します。積み上げた変更をまとめて確認するときは、全変更を含む先端のブランチを選びます。
+
+| 目的 | 手動で実行するワークフロー |
+| --- | --- |
+| デスクトップ1環境の検査とビルド | desktop の target で Linux（既定）、Windows、macOS から選択 |
+| Android のビルド | Android |
+| Windows の映像処理の統合テスト | Windows codec |
+| 仲介処理とデスクトップ3環境、Android の一括検査 | desktop の all |
+
+手動実行には対象のワークフローが既定ブランチに必要です。手動実行ではリリースを作成しません。main に取り込んだコミットに `v` で始まるタグを付けて push すると、desktop が一括検査とビルドを行い、配布物を照合してリリースの下書きを作成します。
 
 ## push 前の検査
 
