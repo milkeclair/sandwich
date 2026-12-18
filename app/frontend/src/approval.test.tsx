@@ -114,3 +114,98 @@ describe('接続要求の保留中', () => {
     expect(operations).toEqual(['reject'])
   })
 })
+
+async function listening(platform = 'windows') {
+  const sent: string[] = []
+  const pending: number[] = []
+  let ID = ''
+  function reply(seq: number, failed: boolean, signature: string) {
+    window.deviceReply?.({
+      seq,
+      failed,
+      self,
+      devices: [],
+      known: false,
+      automatic: false,
+      signature,
+    })
+  }
+  function postMessage(raw: string) {
+    if (raw.startsWith('sandwich:devices:')) {
+      const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
+      if (action === 'sign') pending.push(seq)
+      else reply(seq, false, '')
+    }
+    if (raw.startsWith('sandwich:signal:')) {
+      const command = JSON.parse(raw.slice('sandwich:signal:'.length))
+      if (command.Action === 'connect') ID = command.ID
+      if (command.Action === 'send') sent.push(JSON.parse(command.Data).signature)
+      if (command.Action === 'close') sent.push('close')
+    }
+  }
+  if (platform === 'android') vi.stubGlobal('sandwichAndroid', { postMessage })
+  else vi.stubGlobal('chrome', { webview: { postMessage } })
+  const { container } = render(<App />)
+  const viewport = container.querySelector('canvas')?.parentElement
+  if (!viewport) throw Error('操作画面がありません')
+  viewport.scrollTo = vi.fn()
+  startApp('', platform)
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('接続中…')
+  const event = (Kind: string, Data = '') => window.signalReply?.({ ID, Kind, Data })
+  function challenge() {
+    event('open')
+    event('message', JSON.stringify({ type: 'challenge', nonce: crypto.randomUUID() }))
+  }
+  challenge()
+  reply(pending[0], false, 'first')
+  await Promise.resolve()
+  event('message', '{"type":"ready"}')
+  return { sent, pending, reply, event, challenge }
+}
+
+async function reconnect() {
+  const host = await listening()
+  host.event('retry', '1')
+  host.challenge()
+  host.event('retry', '2')
+  host.challenge()
+  return host
+}
+
+describe('受付の再接続', () => {
+  it('前回の署名が遅れて届いても最新の署名だけを送る', async () => {
+    const { sent, pending, reply } = await reconnect()
+    reply(pending[1], false, 'stale')
+    reply(pending[2], false, 'latest')
+    await Promise.resolve()
+    expect(sent).toEqual(['first', 'latest'])
+  })
+
+  it('前回の署名に失敗しても新しい接続を切断しない', async () => {
+    const { sent, pending, reply } = await reconnect()
+    reply(pending[1], true, '')
+    reply(pending[2], false, 'latest')
+    await Promise.resolve()
+    expect(sent).toEqual(['first', 'latest'])
+  })
+
+  it('現在の署名に失敗した場合は接続を終了する', async () => {
+    const { sent, pending, reply } = await reconnect()
+    reply(pending[2], true, '')
+    await Promise.resolve()
+    expect(sent).toEqual(['first', 'close'])
+  })
+
+  it('Androidで本人確認から戻ったときに切断済みの署名依頼を再開しない', async () => {
+    const { event, challenge, pending } = await listening('android')
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    event('retry', '1')
+    event('login')
+    challenge()
+    event('retry', '2')
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(pending).toHaveLength(1)
+  })
+})
