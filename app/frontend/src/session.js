@@ -1,4 +1,5 @@
 import { version } from '../../../signaling/src/release'
+import { playback } from './audio.mjs'
 import { record } from './Diagnostics'
 import { devices } from './devices'
 import { keyCode } from './keyboard.mjs'
@@ -137,11 +138,13 @@ export function startApp(token, platform) {
         : '認証情報を削除できません。',
     )
   }
+  let sound
   let opening
   async function connect(role, target) {
     if (current || opening || home.inert) return
     const attempt = Symbol()
     opening = attempt
+    if (role === 'viewer') sound = playback($('#sound'))
     $('#home').hidden = true
     $('#end').hidden = false
     statusText('端末鍵を確認中です。OSの許可画面が表示された場合は確認してください。')
@@ -180,6 +183,8 @@ export function startApp(token, platform) {
     }
   }
   function finish(text) {
+    sound?.close()
+    sound = undefined
     opening = undefined
     $('#remote').textContent = ''
     $('#partner').hidden = true
@@ -485,6 +490,9 @@ export function startApp(token, platform) {
     session.peer = linuxViewer(sdp, {
       post: (raw) => bridge.postMessage(raw),
       sign: (answer) => describe(session, 'answer', answer),
+      audio: (packet) => {
+        if (session === current) sound?.play(packet)
+      },
       open: (channel) => receive(session, channel),
       end: (message) => {
         if (current === session) finish(message)
@@ -526,7 +534,13 @@ export function startApp(token, platform) {
     }
     peer.ondatachannel = (e) => {
       if (e.channel.label === 'desktop' && !session.channel) receive(session, e.channel)
-      else e.channel.close()
+      else if (e.channel.label === 'audio' && !session.audio && session === current) {
+        session.audio = e.channel
+        e.channel.binaryType = 'arraybuffer'
+        e.channel.onmessage = ({ data }) => {
+          if (session === current) sound?.play(data)
+        }
+      } else e.channel.close()
     }
     session.timer = setTimeout(() => {
       if (current === session)

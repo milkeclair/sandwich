@@ -24,6 +24,7 @@ public final class Share extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread worker = new HandlerThread("capture");
     private MediaProjection projection;
+    private Playback playback;
     private ImageReader reader;
     private int density;
     private VirtualDisplay display;
@@ -37,6 +38,7 @@ public final class Share extends Service {
     private synchronized void finish() {
         if (!running) return;
         running = false;
+        if (playback != null) playback.stop();
         halt();
         main.removeCallbacksAndMessages(null);
         if (display != null) display.release();
@@ -62,7 +64,8 @@ public final class Share extends Service {
             NotificationManager manager = getSystemService(NotificationManager.class);
             manager.createNotificationChannel(new NotificationChannel("sharing","画面共有",NotificationManager.IMPORTANCE_DEFAULT));
             PendingIntent end = PendingIntent.getService(this,0,new Intent(this,Share.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
-            startForeground(1,new Notification.Builder(this,"sharing").setContentTitle("sandwich 画面共有中")
+            startForeground(1,new Notification.Builder(this,"sharing").setContentTitle(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ? "sandwich 画面と再生音を共有中" : "sandwich 画面共有中")
                 .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null,"共有停止",end).build()).build());
             Intent result = intent.getParcelableExtra("permission");
@@ -107,6 +110,10 @@ public final class Share extends Service {
 
     private synchronized void startVideo() {
         if (!running) return;
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            playback = new Playback(projection);
+            new Thread(playback,"playback").start();
+        }
         worker.start();
         reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
         reader.setOnImageAvailableListener(this::publish, new Handler(worker.getLooper()));

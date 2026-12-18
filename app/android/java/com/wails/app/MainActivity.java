@@ -81,7 +81,7 @@ public final class MainActivity extends Activity {
                         !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
                     requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 52);
                 } else {
-                    requestScreen();
+                    requestAudio();
                 }
             } else if (id.equals(session)) {
                 if ("stop".equals(kind)) end("共有を終了しました。");
@@ -92,13 +92,22 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
-        if (request != 52) return;
+        if (request != 52 && request != 53) return;
         // 権限ダイアログの表示中に相手が切断することがある。
         if (pending == null) {
             asking = false;
             return;
         }
-        requestScreen();
+        if (request == 52) requestAudio();
+        else requestScreen();
+    }
+
+    private void requestAudio() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 53);
+        } else {
+            requestScreen();
+        }
     }
 
     private void requestScreen() {

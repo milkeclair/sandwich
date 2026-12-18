@@ -22,6 +22,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/media/audio"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -90,4 +91,14 @@ func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass) C.jstring {
 func Java_com_wails_app_Share_halt(env *C.JNIEnv, cls C.jclass) {
 	platform.Projection.Stop()
 	input.Halt()
+}
+
+//export Java_com_wails_app_Playback_publish
+func Java_com_wails_app_Playback_publish(env *C.JNIEnv, cls C.jclass, samples C.jobject) {
+	if C.capacity(env, samples) != audio.Size {
+		return
+	}
+	if data := C.pixels(env, samples); data != nil {
+		audio.Publish(*(*audio.Packet)(data))
+	}
 }
