@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process'
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 
 const modules=new Map()
@@ -37,6 +38,21 @@ const lock=JSON.parse(readFileSync('frontend/package-lock.json','utf8'))
 for(const [path,pkg] of Object.entries(lock.packages)){
   if(path&&!pkg.dev)add(path.replace('node_modules/','')+'@'+pkg.version,join('frontend',path))
 }
-const output=Array.from(modules).sort(([a],[b])=>a.localeCompare(b)).map(([name,text])=>name+'\n'+text).join('\n\n')
-writeFileSync(process.argv[2],output)
-console.log(modules.size+' 件のライセンス通知を生成しました')
+const entries=Array.from(modules).sort(([a],[b])=>a.localeCompare(b))
+const hashes=Object.fromEntries(entries.map(([name,text])=>[
+  name,createHash('sha256').update(text).digest('hex'),
+]))
+const target=process.argv[2]
+if(target==='--list'){
+  console.log(JSON.stringify(hashes,null,2))
+}else{
+  const baseline=JSON.parse(readFileSync('build/licenses/hashes.json','utf8'))
+  const names=new Set([...Object.keys(baseline),...Object.keys(hashes)])
+  const changed=[...names].filter(name=>baseline[name]!==hashes[name])
+  if(changed.length)throw Error('ライセンス通知の差分を確認してください '+changed.join(', '))
+  if(target!=='--check'){
+    const output=entries.map(([name,text])=>name+'\n'+text).join('\n\n')
+    writeFileSync(target,output)
+    console.log(modules.size+' 件のライセンス通知を生成しました')
+  }
+}

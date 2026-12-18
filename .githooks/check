@@ -10,6 +10,7 @@ npm --prefix app/frontend run build
 (
   cd app
   go mod verify
+  node build/notices.mjs --check
   golangci-lint run -j 1 ./...
   go test -count=1 -p 1 ./...
 )
