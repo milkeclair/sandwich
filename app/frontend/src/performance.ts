@@ -1,6 +1,11 @@
 function format(value: number | undefined, unit: string) {
-  return value === undefined ? '未取得' : value.toFixed(1) + unit
+  return value === undefined || !Number.isFinite(value) ? '未取得' : value.toFixed(1) + unit
 }
+function bitrate(bytes: number, previous: number, elapsed: number) {
+  if (!Number.isFinite(bytes) || !Number.isFinite(previous) || bytes < previous) return undefined
+  return ((bytes - previous) * 8) / elapsed
+}
+
 export class Metrics {
   track?: string
   codec: string
@@ -12,9 +17,9 @@ export class Metrics {
   decoded = 0
   decode = 0
   encode?: number
-  previous?: { time: number; rx: number; tx: number }
+  previous?: { id: string; time: number; rx: number; tx: number }
   start = performance.now()
-  async read(peer: RTCPeerConnection) {
+  async read(peer: Pick<RTCPeerConnection, 'getStats'>) {
     const now = performance.now()
     const fps = (this.frames * 1000) / (now - this.start)
     const loss = this.received ? 100 * (1 - this.frames / this.received) : undefined
@@ -27,23 +32,27 @@ export class Metrics {
     let jitter: number | undefined
     let lost: number | undefined
     const reports = await peer.getStats()
+    let selected: string | undefined
     for (const item of reports.values()) {
+      if (item.type === 'transport' && item.selectedCandidatePairId)
+        selected = item.selectedCandidatePairId
       if (!this.track || item.type !== 'inbound-rtp' || item.trackIdentifier !== this.track)
         continue
       if (Number.isFinite(item.jitter)) jitter = item.jitter * 1000
       if (Number.isFinite(item.packetsLost)) lost = item.packetsLost
     }
+    const last = this.previous
+    this.previous = undefined
     for (const report of reports.values()) {
-      if (report.type !== 'candidate-pair' || !report.nominated || report.state !== 'succeeded')
-        continue
-      rtt =
-        report.currentRoundTripTime === undefined ? undefined : report.currentRoundTripTime * 1000
-      const last = this.previous
-      if (last && now > last.time) {
-        rx = ((report.bytesReceived - last.rx) * 8) / (now - last.time)
-        tx = ((report.bytesSent - last.tx) * 8) / (now - last.time)
+      if (report.type !== 'candidate-pair' || report.state !== 'succeeded') continue
+      // ブラウザでは経路変更後も以前の候補にnominatedが残り得る。Pionからは選択済みの候補だけが届く。
+      if (selected ? report.id !== selected : !report.nominated) continue
+      if (Number.isFinite(report.currentRoundTripTime)) rtt = report.currentRoundTripTime * 1000
+      if (last && last.id === report.id && now > last.time) {
+        rx = bitrate(report.bytesReceived, last.rx, now - last.time)
+        tx = bitrate(report.bytesSent, last.tx, now - last.time)
       }
-      this.previous = { rx: report.bytesReceived, tx: report.bytesSent, time: now }
+      this.previous = { id: report.id, rx: report.bytesReceived, tx: report.bytesSent, time: now }
       break
     }
     return [
