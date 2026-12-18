@@ -105,7 +105,9 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
         },
         error() {
           if (!closed && decoder === instance)
-            receiver.end('Linuxで映像を復号できません。GStreamerのデコーダーを確認してください。')
+            receiver.end(
+              'Linuxで映像を復号できません。GStreamerのvp9parseとvp9decを確認してください。',
+            )
         },
       })
       instance.ondequeue = acknowledge

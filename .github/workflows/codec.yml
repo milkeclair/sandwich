@@ -14,9 +14,7 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
-      - run: bash build/vp9.sh
-        shell: bash
-        working-directory: app
+      - uses: ./app/build
       - run: go test -v -p 1 -count=1 -tags integration ./internal/media/...
         working-directory: app
         env:
