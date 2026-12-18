@@ -56,6 +56,22 @@ export function verifyPolicy(policies, { emails, name }) {
   }
 }
 
+function matchesHost(domain, host) {
+  const labels = domain.split('.')
+  const pattern = host.split('/')[0].toLowerCase().split('.')
+  if (labels.length !== pattern.length) return false
+  return pattern.every((part, index) => {
+    const label = labels[index]
+    const [prefix, suffix] = part.split('*')
+    if (suffix === undefined) return label === part
+    return (
+      label.length >= prefix.length + suffix.length &&
+      label.startsWith(prefix) &&
+      label.endsWith(suffix)
+    )
+  })
+}
+
 export function inspect({ domain, name }, { records, domains, scripts, apps }) {
   const route = domains.find((item) => item.hostname === domain)
   const worker = scripts.find((item) => item.id === name)
@@ -81,8 +97,7 @@ export function inspect({ domain, name }, { records, domains, scripts, apps }) {
     for (const host of hosts) {
       if (!host) continue
       if (host === domain && item === app) continue
-      const base = host.split('/')[0]
-      if (base === domain || (base.startsWith('*.') && domain.endsWith(base.slice(1)))) {
+      if (matchesHost(domain, host)) {
         throw Error('既存の Access 設定とホスト名が重複します')
       }
     }

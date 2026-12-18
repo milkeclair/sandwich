@@ -65,3 +65,24 @@ test('別の許可リストを自動上書きしない', () => {
 test('追加のバイパスポリシーがある場合は停止する', () => {
   assert.throws(() => verifyPolicy([...app.policies, { decision: 'bypass' }], config), /許可条件/)
 })
+test('サブドメインの末尾にワイルドカードがある個別パスを検出する', () => {
+  const apps = [{ domain: 'de*.example.org/admin' }]
+  assert.throws(() => inspect(config, { ...empty, apps }), /重複/)
+})
+test('先頭のワイルドカードは空文字にも一致する', () => {
+  const apps = [{ self_hosted_domains: ['*desk.example.org'] }]
+  assert.throws(() => inspect(config, { ...empty, apps }), /重複/)
+})
+test('公開先のサブドメインの途中にあるワイルドカードを検出する', () => {
+  const apps = [{ destinations: [{ uri: 'd*k.example.org' }] }]
+  assert.throws(() => inspect(config, { ...empty, apps }), /重複/)
+})
+test('ワイルドカードを複数の階層にまたがって適用しない', () => {
+  const nested = settings({ ...env, SANDWICH_DOMAIN: 'desk.dev.example.org' })
+  const apps = [{ domain: '*.example.org' }]
+  assert.equal(inspect(nested, { ...empty, apps }), undefined)
+})
+test('ワイルドカード前後の固定文字列は重ねて照合しない', () => {
+  const apps = [{ domain: 'des*sk.example.org' }]
+  assert.equal(inspect(config, { ...empty, apps }), undefined)
+})
