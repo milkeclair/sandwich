@@ -59,44 +59,74 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   let stats: Map<string, unknown> = new Map()
   let screen = 0
   let mime = ''
+  let pending = 0
+  let latest: VideoFrame | undefined
+  let animation = 0
+  function acknowledge() {
+    // 復号器が実際に取り出した分だけ、Go 側に次の映像を要求する。
+    const queued = decoder?.decodeQueueSize ?? 0
+    while (pending > queued) {
+      pending--
+      post('painted')
+    }
+  }
+  function reset() {
+    cancelAnimationFrame(animation)
+    animation = 0
+    latest?.close()
+    latest = undefined
+    if (decoder && decoder.state !== 'closed') decoder.close()
+    decoder = undefined
+    frames = new Frames()
+    acknowledge()
+  }
+  function paint() {
+    animation = 0
+    const frame = latest
+    latest = undefined
+    if (!frame) return
+    try {
+      const received = frames.draw(frame.timestamp)
+      if (received)
+        receiver.draw(
+          frame,
+          screen,
+          generation,
+          performance.now() - frame.timestamp / 1000,
+          received,
+        )
+    } finally {
+      frame.close()
+    }
+  }
   function decode(msg: Reply) {
     if (msg.screen !== screen || msg.codec !== mime || !generation) return
     const data = Uint8Array.from(atob(msg.value), (v) => v.charCodeAt(0))
     const key = keyframe(data, mime)
     if (!decoder) {
       if (!key) return
-      const serial = generation
-      const selected = screen
       const instance: VideoDecoder = new VideoDecoder({
         output(frame) {
-          try {
-            if (!closed && decoder === instance) {
-              const received = frames.draw(frame.timestamp)
-              if (received)
-                receiver.draw(
-                  frame,
-                  selected,
-                  serial,
-                  performance.now() - frame.timestamp / 1000,
-                  received,
-                )
-            }
-          } finally {
+          if (closed || decoder !== instance) {
             frame.close()
+            return
           }
+          latest?.close()
+          latest = frame
+          if (!animation) animation = requestAnimationFrame(paint)
         },
         error() {
           if (!closed && decoder === instance)
             receiver.end('Linuxで映像を復号できません。GStreamerのデコーダーを確認してください。')
         },
       })
+      instance.ondequeue = acknowledge
       decoder = instance
       instance.configure({
         codec: mime === 'video/VP8' ? 'vp8' : 'avc1.42E01F',
         optimizeForLatency: true,
       })
     }
-    if (decoder.decodeQueueSize > 8) throw Error()
 
     decoder.decode(
       new EncodedVideoChunk({
@@ -125,9 +155,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
     if (generation === meta.generation) {
       if (screen !== meta.screen || mime !== codec) throw Error()
     } else {
-      decoder?.close()
-      decoder = undefined
-      frames = new Frames()
+      reset()
       generation = meta.generation
       screen = meta.screen
       mime = codec
@@ -151,8 +179,9 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
           header(msg.value)
           break
         case 'frame':
+          pending++
           decode(msg)
-          post('painted')
+          acknowledge()
           break
         case 'stats':
           stats = new Map([['pair', JSON.parse(msg.value)]])
@@ -172,7 +201,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       closed = true
       channel.readyState = 'closed'
       delete window.viewerReply
-      if (decoder && decoder.state !== 'closed') decoder.close()
+      reset()
     },
     async getStats() {
       post('stats')
