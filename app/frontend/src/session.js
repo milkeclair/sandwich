@@ -319,14 +319,13 @@ export function startApp(token, platform) {
         return retry(session)
       if (
         role === 'host' &&
-        !resume &&
         session.pending &&
         !session.token &&
         ['ended', 'timeout'].includes(e.reason)
       ) {
         // 仲介先は承認待ちの取り消しでも両端のWebSocketを閉じる。古い許可要求は引き継がない。
         finish('受付を再開しています…')
-        start('host', id)
+        start('host', id, resume)
         return
       }
       const reasons = {
