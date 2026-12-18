@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/pion/interceptor"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -13,7 +14,21 @@ const (
 
 // New はTURNを使わずに直接接続を試みます。
 func New() (*webrtc.PeerConnection, error) {
-	return webrtc.NewPeerConnection(webrtc.Configuration{ICEServers: []webrtc.ICEServer{{URLs: []string{"stun:stun.cloudflare.com:3478"}}}})
+	engine := &webrtc.MediaEngine{}
+	if err := engine.RegisterDefaultCodecs(); err != nil {
+		return nil, err
+	}
+	registry := &interceptor.Registry{}
+	if err := webrtc.RegisterDefaultInterceptors(engine, registry); err != nil {
+		return nil, err
+	}
+	delay := webrtc.RTPHeaderExtensionCapability{URI: delayURI}
+	if err := engine.RegisterHeaderExtension(delay, webrtc.RTPCodecTypeVideo); err != nil {
+		return nil, err
+	}
+	registry.Add(delayFactory{})
+	api := webrtc.NewAPI(webrtc.WithMediaEngine(engine), webrtc.WithInterceptorRegistry(registry))
+	return api.NewPeerConnection(webrtc.Configuration{ICEServers: []webrtc.ICEServer{{URLs: []string{"stun:stun.cloudflare.com:3478"}}}})
 }
 
 // Offer はICE候補をまとめて送るため収集を待ちます。
