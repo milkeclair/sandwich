@@ -91,7 +91,18 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
     if (msg.screen !== screen || msg.codec !== mime || !generation) return
     const data = Uint8Array.from(atob(msg.value), (v) => v.charCodeAt(0))
     const { key, description } =
-      mime === 'video/VP8' ? { key: (data[0] & 1) === 0, description: undefined } : inspect(data)
+      mime === 'video/H264'
+        ? inspect(data)
+        : {
+            key:
+              mime === 'video/VP9'
+                ? (data[0] & 0xfc) === 0x80 &&
+                  data[1] === 0x49 &&
+                  data[2] === 0x83 &&
+                  data[3] === 0x42
+                : (data[0] & 1) === 0,
+            description: undefined,
+          }
     if (!decoder) {
       if (!key || (mime === 'video/H264' && !description)) return
       const instance: VideoDecoder = new VideoDecoder({
@@ -112,7 +123,8 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       instance.ondequeue = acknowledge
       decoder = instance
       instance.configure({
-        codec: mime === 'video/VP8' ? 'vp8' : 'avc1.42E01F',
+        codec:
+          mime === 'video/VP9' ? 'vp09.00.41.08' : mime === 'video/VP8' ? 'vp8' : 'avc1.42E01F',
         description,
         optimizeForLatency: true,
       })
@@ -137,11 +149,11 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       !Number.isInteger(meta.screen) ||
       meta.screen < 0 ||
       meta.screen >= meta.count ||
-      !['H.264', 'VP8'].includes(meta.codec)
+      !['H.264', 'VP8', 'VP9'].includes(meta.codec)
     )
       throw Error()
     if (meta.generation < generation) return
-    const codec = meta.codec === 'VP8' ? 'video/VP8' : 'video/H264'
+    const codec = meta.codec === 'H.264' ? 'video/H264' : 'video/' + meta.codec
     if (generation === meta.generation) {
       if (screen !== meta.screen || mime !== codec) throw Error()
     } else {

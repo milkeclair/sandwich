@@ -34,6 +34,8 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	var decoder rtp.Depacketizer
 	mime := track.Codec().MimeType
 	switch mime {
+	case webrtc.MimeTypeVP9:
+		decoder = &codecs.VP9Packet{}
 	case webrtc.MimeTypeVP8:
 		decoder = &codecs.VP8Packet{}
 	case webrtc.MimeTypeH264:
@@ -80,16 +82,15 @@ func (call *stream) frame(ctx context.Context, index int, mime string, data []by
 
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
 func newBuilder(decoder rtp.Depacketizer) *assembler {
-	_, avc := decoder.(*codecs.H264Packet)
 	return &assembler{
 		SampleBuilder: samplebuilder.New(maxLate, decoder, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
-		avc:           avc,
+		decoder:       decoder,
 	}
 }
 
 type assembler struct {
 	*samplebuilder.SampleBuilder
-	avc       bool
+	decoder   rtp.Depacketizer
 	delivered bool
 	expected  uint16
 	lost      bool
