@@ -75,3 +75,44 @@ describe('通信統計', () => {
     expect(await metrics.read(source)).toContain('送信 0.0 kbps')
   })
 })
+
+describe('直接描画の統計', () => {
+  const video = {
+    type: 'inbound-rtp',
+    id: 'R01',
+    trackIdentifier: 'video',
+    framesDecoded: 60,
+    totalDecodeTime: 0.12,
+  }
+
+  it('最初の取得時は計測前の復号時間を表示しない', async () => {
+    const metrics = new Metrics('VP9')
+    metrics.track = 'video'
+    expect(await metrics.read(peer(video))).toContain('復号 未取得')
+  })
+
+  it('直近の復号時間を同じ期間に復号した枚数で割る', async () => {
+    const metrics = new Metrics('VP9')
+    metrics.track = 'video'
+    await metrics.read(peer(video))
+    const next = { ...video, framesDecoded: 90, totalDecodeTime: 0.21 }
+    expect(await metrics.read(peer(next))).toContain('復号 3.0 ms')
+  })
+
+  it('復号後に描画できなかった枚数の割合を表示する', async () => {
+    const metrics = new Metrics('VP9')
+    metrics.track = 'video'
+    await metrics.read(peer(video))
+    metrics.frames = 27
+    expect(await metrics.read(peer({ ...video, framesDecoded: 90 }))).toContain('描画落ち 10.0%')
+  })
+
+  it('切り替え前のモニターの値を差し引かない', async () => {
+    const metrics = new Metrics('VP9')
+    metrics.track = 'video'
+    await metrics.read(peer(video))
+    metrics.track = 'second'
+    const next = { ...video, id: 'R02', trackIdentifier: 'second', framesDecoded: 90 }
+    expect(await metrics.read(peer(next))).toContain('描画落ち 未取得')
+  })
+})

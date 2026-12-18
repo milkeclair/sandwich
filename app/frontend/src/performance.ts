@@ -18,12 +18,14 @@ export class Metrics {
   decode = 0
   encode?: number
   previous?: { id: string; time: number; rx: number; tx: number }
+  private inbound?: { id: string; frames: number; seconds: number }
   start = performance.now()
   async read(peer: Pick<RTCPeerConnection, 'getStats'>) {
     const now = performance.now()
     const fps = (this.frames * 1000) / (now - this.start)
-    const loss = this.received ? 100 * (1 - this.frames / this.received) : undefined
-    const decode = this.decoded ? this.decode / this.decoded : undefined
+    const drawn = this.frames
+    let loss = this.received ? 100 * (1 - this.frames / this.received) : undefined
+    let decode = this.decoded ? this.decode / this.decoded : undefined
     this.start = now
     this.frames = this.received = this.decode = this.decoded = 0
     let rtt: number | undefined
@@ -31,6 +33,8 @@ export class Metrics {
     let tx: number | undefined
     let jitter: number | undefined
     let lost: number | undefined
+    const previous = this.inbound
+    this.inbound = undefined
     const reports = await peer.getStats()
     let selected: string | undefined
     for (const item of reports.values()) {
@@ -38,6 +42,18 @@ export class Metrics {
         selected = item.selectedCandidatePairId
       if (!this.track || item.type !== 'inbound-rtp' || item.trackIdentifier !== this.track)
         continue
+      // 直接描画には動画要素のフレーム単位の復号時間がない。
+      if (Number.isFinite(item.framesDecoded)) {
+        this.inbound = { id: item.id, frames: item.framesDecoded, seconds: item.totalDecodeTime }
+        if (previous && previous.id === item.id) {
+          const frames = item.framesDecoded - previous.frames
+          const seconds = item.totalDecodeTime - previous.seconds
+          if (frames > 0) {
+            loss ??= Math.max(0, 100 * (1 - drawn / frames))
+            if (seconds >= 0) decode ??= (seconds * 1000) / frames
+          }
+        }
+      }
       if (Number.isFinite(item.jitter)) jitter = item.jitter * 1000
       if (Number.isFinite(item.packetsLost)) lost = item.packetsLost
     }
