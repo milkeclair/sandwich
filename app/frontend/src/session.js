@@ -274,8 +274,8 @@ export function startApp(token, platform) {
     }
     ws.onclose = (e) => {
       if (current !== session) return
-      // 操作開始後の生存確認は端末間の通信で行う。仲介先からの応答だけで操作を終了しない。
-      if (session.active && (e.reason === 'failed' || e.reason === 'unavailable')) {
+      // 仲介側は片方のWebSocketが途切れただけでも相手へ ended を送る。操作開始後の切断は直接通信で検出する。
+      if (session.active && ['failed', 'unavailable', 'ended'].includes(e.reason)) {
         statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
         return
       }
