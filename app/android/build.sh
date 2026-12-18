@@ -10,7 +10,10 @@ cp -R "$template"/{build.gradle,settings.gradle,gradle,gradle.properties,gradlew
 cp android/build.gradle "$root/app/"
 chmod -R u+w "$root"
 export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-cc="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
+# Apple Silicon でも NDK のホスト名は darwin-x86_64。
+host=$(go env GOHOSTOS)
+export ANDROID_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$host-x86_64/bin"
+cc="$ANDROID_BIN/aarch64-linux-android29-clang"
 test -x "$cc"
 bash build/vp9.sh android
 test -f "$ANDROID_HOME/platforms/android-36/android.jar"

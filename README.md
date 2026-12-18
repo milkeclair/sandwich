@@ -73,7 +73,15 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 ## Android（arm64、Android 10以降、試験実装）
 
-非公開 Actions の Android ジョブで試験用 APK を生成します。汎用版は初回に HTTPS の仲介先を入力します。専用版はビルドで指定された URL を使用します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
+非公開 Actions の Android ジョブ、または macOS・Linux x64 のローカル環境で試験用 APK を生成できます。ローカルでは Go、Node.js、Git、make、JDK 21 と Android SDK（API 36、Build-Tools 36.0.0、NDK Side by side）を用意します。Mac では Command Line Tools も必要です。`JAVA_HOME` を JDK のホーム、`ANDROID_HOME` を SDK のルート（Mac の例は `$HOME/Library/Android/sdk`）に設定し、リポジトリのルートで実行します。
+
+```sh
+cd app
+(cd frontend && npm ci && npm run build)
+bash android/build.sh
+```
+
+出力先は `app/android/out/app/build/outputs/apk/debug/app-debug.apk` です。汎用版は初回に HTTPS の仲介先を入力します。専用版はビルドで指定された URL を使用します。操作側でバックグラウンドに移動すると切断します。受信側は、Android のユーザー補助で sandwich を本人が有効にし、接続のたびに OS から要求される全画面共有を許可する必要があります。自動許可した相手でもこの OS の確認は残ります。
 
 遠隔からのタップとスワイプは端末全体に影響します。信頼できる相手だけを許可し、使用後は共有を停止してください。通知の「共有停止」、ロック、画面回転、ユーザー補助の無効化で共有を終了する設計です。Android 13 以降では、フォーカス中の入力欄に英数字、矢印、編集キー、Shift・Ctrl を送信できます。キーを受け付けないアプリや、入力欄のない画面、Android 12 以前は対象外です。Android の共有は端末の主画面のみです。実機での動作は未確認です。
 
