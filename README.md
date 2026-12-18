@@ -51,7 +51,7 @@ CGO_ENABLED=1 go build -tags production -ldflags "-H windowsgui -X main.endpoint
 
 ## Linux（Omarchy・Hyprland）
 
-Linux の操作側は Go の Pion で WebRTC を処理し、WebKitGTK の WebCodecs で映像を復号します。VideoDecoder と GStreamer の VP9 デコーダー（gst-plugins-good の vp9dec）が必要です。
+Linux の操作側は Go の Pion で WebRTC を処理し、WebKitGTK の WebCodecs で映像を復号します。VideoDecoder に加え、OS 側に GStreamer の VP9 パーサーとデコーダーが必要です。Omarchy では `gst-plugins-bad-libs`（`vp9parse`）と `gst-plugins-good`（`vp9dec`）をインストールしてください。各部品は `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認できます。
 
 ビルドには libvpx と libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11（Wails が使用）、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の ScreenCast、PipeWire が必要です。Hyprland 以外では RemoteDesktop も必要です。許可画面で選択したモニター間を操作側から切り替えられます。複数画面を許可できるかはポータルに依存します。切り替え後は選択した画面の入力欄をクリックしてください。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
 
