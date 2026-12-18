@@ -71,3 +71,27 @@ test('オファーに先行した操作側の応答を拒否する', { timeout: 
   const [, reason] = await closed
   assert.equal(reason.toString(), 'invalid')
 })
+
+async function sendInvalid(t, file) {
+  const data = await readFile(new URL('../../protocol/fixtures/' + file, import.meta.url), 'utf8')
+  const host = await register(t, 'host')
+  const request = once(host.ws, 'message')
+  const viewer = await register(t, 'viewer', host.id)
+  await request
+  const closed = once(viewer.ws, 'close')
+  host.ws.send(data)
+  const [, reason] = await closed
+  return reason.toString()
+}
+
+test('種別のないオファーを拒否する', { timeout: 10000 }, async (t) => {
+  assert.equal(await sendInvalid(t, 'missing.json'), 'invalid')
+})
+
+test('種別が数値のオファーを拒否する', { timeout: 10000 }, async (t) => {
+  assert.equal(await sendInvalid(t, 'number.json'), 'invalid')
+})
+
+test('未定義の種別のオファーを拒否する', { timeout: 10000 }, async (t) => {
+  assert.equal(await sendInvalid(t, 'unknown.json'), 'invalid')
+})
