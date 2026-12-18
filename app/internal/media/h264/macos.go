@@ -50,15 +50,16 @@ static VTCompressionSessionRef startEncoder(int w,int h,int fps){
     CFRelease(options);
     if(err || !s)return NULL;
     int interval=fps, rate=6000000;
-    CFNumberRef seconds=CFNumberCreate(NULL,kCFNumberIntType,&interval);
+    CFNumberRef frameRate=CFNumberCreate(NULL,kCFNumberIntType,&interval);
     CFNumberRef bitrate=CFNumberCreate(NULL,kCFNumberIntType,&rate);
     err=VTSessionSetProperty(s,kVTCompressionPropertyKey_RealTime,kCFBooleanTrue)
       || VTSessionSetProperty(s,kVTCompressionPropertyKey_AllowFrameReordering,kCFBooleanFalse)
       || VTSessionSetProperty(s,kVTCompressionPropertyKey_ProfileLevel,kVTProfileLevel_H264_Baseline_AutoLevel)
-      || VTSessionSetProperty(s,kVTCompressionPropertyKey_MaxKeyFrameInterval,seconds)
+      || VTSessionSetProperty(s,kVTCompressionPropertyKey_MaxKeyFrameInterval,frameRate)
+      || VTSessionSetProperty(s,kVTCompressionPropertyKey_ExpectedFrameRate,frameRate)
       || VTSessionSetProperty(s,kVTCompressionPropertyKey_AverageBitRate,bitrate)
       || VTCompressionSessionPrepareToEncodeFrames(s);
-    CFRelease(seconds);
+    CFRelease(frameRate);
     CFRelease(bitrate);
     if(err){VTCompressionSessionInvalidate(s);CFRelease(s);return NULL;}
     return s;
