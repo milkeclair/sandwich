@@ -56,17 +56,17 @@ func TestMissingMarker(t *testing.T) {
 }
 
 func TestLostVP9(t *testing.T) {
-	b := newBuilder(&codecs.VP9Packet{})
+	builder := newBuilder(&codecs.VP9Packet{})
 	key := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
-	b.Push(packet(1, 0, append([]byte{0x0c}, key...)...))
-	b.Push(packet(2, 18000, 0x4c, 0x86))
-	b.Pop()
-	b.Pop()
-	b.Push(packet(4, 24000, 0x4c, 0x86))
-	b.Push(packet(5, 27000, 0x4c, 0x88))
-	b.Push(packet(6, 30000, append([]byte{0x0c}, key...)...))
-	b.Push(packet(7, 33000, 0x4c, 0x86))
-	frame := b.Pop()
+	builder.Push(packet(1, 0, append([]byte{0x0c}, key...)...))
+	builder.Push(packet(2, 18000, 0x4c, 0x86))
+	builder.Pop()
+	builder.Pop()
+	builder.Push(packet(4, 24000, 0x4c, 0x86))
+	builder.Push(packet(5, 27000, 0x4c, 0x88))
+	builder.Push(packet(6, 30000, append([]byte{0x0c}, key...)...))
+	builder.Push(packet(7, 33000, 0x4c, 0x86))
+	frame := builder.Pop()
 	if frame == nil || !bytes.Equal(frame.Data, key) {
 		t.Fatal("欠落後にVP9のキーフレームから再開できません")
 	}
