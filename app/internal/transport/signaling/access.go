@@ -105,3 +105,15 @@ func loginURL(target *url.URL, key, audience string) {
 	target.Path = "/cdn-cgi/access/cli"
 	target.RawQuery = query.Encode()
 }
+
+func loginRequired(res *http.Response) bool {
+	if res.StatusCode != http.StatusFound || res.Request == nil || res.Request.URL == nil {
+		return false
+	}
+	dest, err := url.Parse(res.Header.Get("Location"))
+	if err != nil || dest.Scheme != "https" || dest.User != nil || dest.Port() != "" {
+		return false
+	}
+	return strings.HasSuffix(strings.ToLower(dest.Hostname()), ".cloudflareaccess.com") &&
+		dest.Path == token.AccessLoginWorkerPath+"/"+res.Request.URL.Hostname()
+}

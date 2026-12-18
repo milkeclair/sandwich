@@ -54,19 +54,50 @@ func TestRestart(t *testing.T) {
 	}
 }
 
-func TestRevoked(t *testing.T) {
+func TestForbidden(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }))
 	t.Cleanup(srv.Close)
 	store := &memory{ticket}
 	events := attempt(t, srv, store)
-	if next(t, events).Kind != "login" || next(t, events).Kind != "close" || store.value != "" {
-		t.Fatal("再認証は一回で停止し拒否された証明を削除する")
+	if next(t, events).Data != "denied" || store.value != ticket {
+		t.Fatal("403で再認証または削除が発生")
 	}
 }
 
 func TestExpiration(t *testing.T) {
-	if !expired("header.eyJleHAiOjF9.signature") {
-		t.Fatal("期限切れ")
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	const past = "header.eyJleHAiOjF9.signature"
+	store := &memory{past}
+	if next(t, attempt(t, srv, store)).Data != "unavailable" || store.value != past {
+		t.Fatal("端末の時計で期限を判定した")
+	}
+}
+
+func TestAccessLogin(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Cookie") == "CF_Authorization="+ticket {
+			http.NotFound(w, r)
+			return
+		}
+		http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1?test=1", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	store := &memory{"previous"}
+	events := attempt(t, srv, store)
+	if next(t, events).Kind != "login" || next(t, events).Data != "unavailable" || store.value != ticket {
+		t.Fatal("Accessの要求に従って本人確認を更新できない")
+	}
+}
+
+func TestOtherRedirect(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://team.cloudflareaccess.com.example.org/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	store := &memory{ticket}
+	if next(t, attempt(t, srv, store)).Data != "denied" || store.value != ticket {
+		t.Fatal("別ドメインへの転送で認証を変更した")
 	}
 }
 
@@ -78,5 +109,30 @@ func TestLogout(t *testing.T) {
 	}
 	if store.value != "" {
 		t.Fatal("ログアウト後に認証情報が残存")
+	}
+}
+
+func TestInterruptedLogin(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	store := &memory{ticket}
+	app := WithVault(srv.URL+"/", store)
+	t.Cleanup(app.Close)
+	app.transport = srv.Client().Transport
+	app.login = func(context.Context, string, func(string) error) (string, error) {
+		return "", context.Canceled
+	}
+	events := make(chan event, 4)
+	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/123456789"}`, nil, func(raw string) {
+		var msg event
+		if err := json.Unmarshal([]byte(raw), &msg); err != nil {
+			t.Error(err)
+		}
+		events <- msg
+	})
+	if next(t, events).Kind != "login" || next(t, events).Kind != "close" || store.value != ticket {
+		t.Fatal("本人確認の中断で保存済みの認証を失った")
 	}
 }

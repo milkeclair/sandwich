@@ -188,7 +188,7 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 		kind, data, err := socket.Read(attempt)
 		if err != nil {
 			var end websocket.CloseError
-			if errors.As(err, &end) && end.Reason != "" {
+			if errors.As(err, &end) && end.Reason != "" && end.Reason != "login" {
 				return end.Reason
 			}
 			return "failed"
@@ -235,10 +235,10 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 				reason = "limited"
 			}
 		}
-		if res != nil && (res.StatusCode == 401 || res.StatusCode == 403 || res.StatusCode/100 == 3) {
-			reason = "login"
-			if c.save("") != nil {
-				reason = "storage"
+		if res != nil && (res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden || res.StatusCode/100 == 3) {
+			reason = "denied"
+			if loginRequired(res) {
+				reason = "login"
 			}
 		}
 	}

@@ -92,7 +92,7 @@ func TestRedirect(t *testing.T) {
 	for {
 		e := next(t, events)
 		if e.Kind == "close" {
-			if e.Data != "login" {
+			if e.Data != "denied" {
 				t.Fatal(e)
 			}
 			return
