@@ -37,3 +37,30 @@ func TestTruncated(t *testing.T) {
 		t.Fatal("不完全な画像を圧縮")
 	}
 }
+
+func TestKeyframe(t *testing.T) {
+	var encoder Encoder
+	defer encoder.Close()
+	frame := image.NewRGBA(image.Rect(0, 0, 641, 481))
+	if len(encoder.Encode(frame, 60)) == 0 {
+		t.Fatal("60fpsで開始できません")
+	}
+	encoder.RequestKeyframe()
+	packet := encoder.Encode(frame, 60)
+	if len(packet) < 10 || packet[0]&1 != 0 {
+		t.Fatal("復帰要求直後のキーフレームがありません")
+	}
+}
+
+func TestRateSwitch(t *testing.T) {
+	var encoder Encoder
+	defer encoder.Close()
+	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	if len(encoder.Encode(frame, 30)) == 0 {
+		t.Fatal("30fpsで開始できません")
+	}
+	packet := encoder.Encode(frame, 60)
+	if len(packet) < 10 || packet[0]&1 != 0 {
+		t.Fatal("60fpsへの切り替え後にキーフレームがありません")
+	}
+}

@@ -1,90 +1,97 @@
 //go:build linux && !android && cgo
 
-// Package vp8 はシステムのGStreamerで画面を圧縮する。
+// Package vp8 は Linux の画面を VP8 に圧縮します。
 package vp8
 
 /*
-#cgo pkg-config: gstreamer-app-1.0
-#include <gst/app/gstappsrc.h>
-#include <gst/app/gstappsink.h>
+#cgo LDFLAGS: -Wl,-Bstatic -lvpx -lyuv -Wl,-Bdynamic -lm
+#include <stdlib.h>
+#include <vpx/vp8cx.h>
+#include <vpx/vpx_encoder.h>
+#include <libyuv/convert.h>
 
-static GstElement *encoder(int w, int h, int fps) {
-    if (!gst_init_check(NULL, NULL, NULL)) return NULL;
-    gchar *desc = g_strdup_printf(
-        "appsrc name=raw format=time is-live=true ! "
-        "video/x-raw,format=RGBA,width=%d,height=%d,framerate=%d/1 ! "
-        "videoconvert ! video/x-raw,format=I420 ! "
-        "vp8enc deadline=1 cpu-used=8 threads=2 lag-in-frames=0 keyframe-max-dist=%d target-bitrate=4000000 ! "
-        "appsink name=encoded sync=false max-buffers=1", w, h, fps, fps);
-    GError *err = NULL;
-    GstElement *pipe = gst_parse_launch(desc, &err);
-    g_free(desc);
-    if (err || !pipe) {
-        if (err) g_error_free(err);
-        if (pipe) gst_object_unref(pipe);
-        return NULL;
-    }
-    if (gst_element_set_state(pipe, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
-        gst_element_set_state(pipe, GST_STATE_NULL);
-        gst_object_unref(pipe);
-        return NULL;
-    }
-    return pipe;
+typedef struct {
+    vpx_codec_ctx_t codec;
+    vpx_image_t image;
+    int64_t index;
+} Encoder;
+
+static void stop(Encoder *e) {
+    vpx_img_free(&e->image);
+    vpx_codec_destroy(&e->codec);
+    free(e);
 }
 
-static void stop(GstElement *pipe) {
-    gst_element_set_state(pipe, GST_STATE_NULL);
-    gst_object_unref(pipe);
+static Encoder *start(int w, int h, int fps) {
+    vpx_codec_enc_cfg_t cfg;
+    if (vpx_codec_enc_config_default(vpx_codec_vp8_cx(), &cfg, 0)) return NULL;
+    cfg.g_w = w;
+    cfg.g_h = h;
+    cfg.g_threads = 2;
+    cfg.g_timebase = (vpx_rational_t){1, fps};
+    cfg.g_lag_in_frames = 0;
+    cfg.kf_max_dist = fps;
+    cfg.rc_target_bitrate = 4000;
+    cfg.rc_min_quantizer = 4;
+    cfg.rc_max_quantizer = 63;
+    cfg.rc_undershoot_pct = 100;
+    cfg.rc_overshoot_pct = 100;
+    Encoder *e = calloc(1, sizeof(*e));
+    if (!e) return NULL;
+    if (vpx_codec_enc_init(&e->codec, vpx_codec_vp8_cx(), &cfg, 0)) {
+        free(e);
+        return NULL;
+    }
+    if (vpx_codec_control(&e->codec, VP8E_SET_CPUUSED, 8) ||
+        vpx_codec_control(&e->codec, VP8E_SET_STATIC_THRESHOLD, 1) ||
+        !vpx_img_alloc(&e->image, VPX_IMG_FMT_I420, w, h, 32)) {
+        stop(e);
+        return NULL;
+    }
+    return e;
 }
 
-static void *encode(GstElement *pipe, unsigned char *rgba, int stride, int w, int h, guint64 pts, int fps, gsize *size) {
-    GstBuffer *in = gst_buffer_new_allocate(NULL, (gsize)w*h*4, NULL);
-    if (!in) return NULL;
-    for (int y = 0; y < h; y++) {
-        if (gst_buffer_fill(in, y*w*4, rgba + (gsize)y*stride, w*4) != (gsize)w*4) {
-            gst_buffer_unref(in);
-            return NULL;
-        }
+static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int *length) {
+    vpx_image_t *img = &e->image;
+    // libyuv の ABGR はリトルエンディアンのメモリ上では RGBA 順になる。
+    if (ABGRToI420(rgba, stride, img->planes[0], img->stride[0],
+        img->planes[1], img->stride[1], img->planes[2], img->stride[2],
+        img->d_w, img->d_h)) return NULL;
+    if (vpx_codec_encode(&e->codec, img, e->index++, 1,
+        force ? VPX_EFLAG_FORCE_KF : 0, VPX_DL_REALTIME)) return NULL;
+    vpx_codec_iter_t it = NULL;
+    const vpx_codec_cx_pkt_t *pkt;
+    while ((pkt = vpx_codec_get_cx_data(&e->codec, &it))) {
+        if (pkt->kind != VPX_CODEC_CX_FRAME_PKT) continue;
+        if (!pkt->data.frame.sz || pkt->data.frame.sz > (1 << 24)) return NULL;
+        *length = pkt->data.frame.sz;
+        return pkt->data.frame.buf;
     }
-    GST_BUFFER_PTS(in) = pts;
-    GST_BUFFER_DURATION(in) = GST_SECOND / fps;
-    GstElement *src = gst_bin_get_by_name(GST_BIN(pipe), "raw");
-    GstFlowReturn result = gst_app_src_push_buffer(GST_APP_SRC(src), in);
-    gst_object_unref(src);
-    if (result != GST_FLOW_OK) return NULL;
-    GstElement *sink = gst_bin_get_by_name(GST_BIN(pipe), "encoded");
-    GstSample *sample = gst_app_sink_try_pull_sample(GST_APP_SINK(sink), GST_SECOND);
-    gst_object_unref(sink);
-    if (!sample) return NULL;
-    GstBuffer *out = gst_sample_get_buffer(sample);
-    gpointer data = NULL;
-    if (out && gst_buffer_get_size(out) <= (1 << 24))
-        gst_buffer_extract_dup(out, 0, gst_buffer_get_size(out), &data, size);
-    gst_sample_unref(sample);
-    return data;
+    return NULL;
 }
 */
 import "C"
 
 import (
 	"image"
-	"time"
 	"unsafe"
 )
 
 type Encoder struct {
-	fps  int
-	pipe *C.GstElement
-	size image.Point
-	pts  C.guint64
+	fps   int
+	codec *C.Encoder
+	size  image.Point
+	force C.int
 }
 
 func (e *Encoder) Close() {
-	if e.pipe != nil {
-		C.stop(e.pipe)
-		*e = Encoder{}
+	if e.codec != nil {
+		C.stop(e.codec)
 	}
+	*e = Encoder{}
 }
+
+func (e *Encoder) RequestKeyframe() { e.force = 1 }
 
 func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 	if frame == nil || (fps != 30 && fps != 60) {
@@ -97,20 +104,19 @@ func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 	}
 	if fps != e.fps || size != e.size {
 		e.Close()
-		e.pipe = C.encoder(C.int(w), C.int(h), C.int(fps))
-		if e.pipe == nil {
+		e.codec = C.start(C.int(w), C.int(h), C.int(fps))
+		if e.codec == nil {
 			return nil
 		}
 		e.fps = fps
 		e.size = size
 	}
-	var length C.gsize
-	data := C.encode(e.pipe, (*C.uchar)(unsafe.Pointer(&frame.Pix[0])), C.int(frame.Stride), C.int(w), C.int(h), e.pts, C.int(fps), &length)
+	var length C.int
+	data := C.encode(e.codec, (*C.uchar)(unsafe.Pointer(&frame.Pix[0])), C.int(frame.Stride), e.force, &length)
 	if data == nil {
 		e.Close()
 		return nil
 	}
-	defer C.g_free(C.gpointer(data))
-	e.pts += C.guint64(time.Second / time.Duration(fps))
-	return C.GoBytes(data, C.int(length))
+	e.force = 0
+	return C.GoBytes(data, length)
 }

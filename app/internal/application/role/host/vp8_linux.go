@@ -18,7 +18,7 @@ type vp8Source struct {
 
 func newSource() (source, string) { return &vp8Source{frame: platform.Frame}, "VP8" }
 func (s *vp8Source) reset()       { s.encoder.Close() }
-func (s *vp8Source) keyframe()    { s.reset() }
+func (s *vp8Source) keyframe()    { s.encoder.RequestKeyframe() }
 func (s *vp8Source) snapshot(m capture.Display, fps int) ([]byte, time.Duration) {
 	frame := s.frame(m)
 	start := time.Now()
