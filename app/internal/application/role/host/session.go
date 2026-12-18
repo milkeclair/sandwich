@@ -216,7 +216,10 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, conn *webr
 	apply(input.Event{Kind: "allow"})
 
 	if ctx.Err() != nil {
-		return "画面収録・操作権限と画面ロックを確認してください。"
+		if reason := gate.BlockReason(); reason != "" {
+			return reason
+		}
+		return end
 	}
 	view := selection{Layout: screens, Generation: 1}
 	notify("active", "")

@@ -59,6 +59,7 @@ type keyboard struct {
 	keys    map[string]bool
 	buttons map[string]bool
 	point   C.CGPoint
+	reason  string
 }
 
 const (
@@ -70,9 +71,24 @@ func newDevice() device {
 	return &keyboard{keys: make(map[string]bool), buttons: make(map[string]bool)}
 }
 
-func (*keyboard) safe() bool {
-	return bool(C.CGPreflightScreenCaptureAccess()) && C.AXIsProcessTrusted() != 0 && C.unlocked() != 0 && !bool(C.CGEventSourceKeyState(C.kCGEventSourceStateHIDSystemState, stopKey))
+func (k *keyboard) safe() bool {
+	switch {
+	case !bool(C.CGPreflightScreenCaptureAccess()):
+		k.reason = "このMacでシステム設定の「プライバシーとセキュリティ」から、sandwichの画面収録を許可してください。"
+	case C.AXIsProcessTrusted() == 0:
+		k.reason = "このMacでシステム設定の「プライバシーとセキュリティ」から、sandwichのアクセシビリティを許可してください。"
+	case C.unlocked() == 0:
+		k.reason = "このMacでログイン状態と画面ロックを確認してください。"
+	case bool(C.CGEventSourceKeyState(C.kCGEventSourceStateHIDSystemState, stopKey)):
+		k.reason = "F12で画面共有を中止しました。"
+	default:
+		k.reason = ""
+	}
+	return k.reason == ""
 }
+
+func (k *keyboard) blockReason() string { return k.reason }
+
 func (*keyboard) foreground() uint32 { return uint32(C.focusedDisplay()) }
 
 //nolint:mnd // macOS の仮想キーコードと Web の code の対応表。
