@@ -28,7 +28,7 @@ if [[ ! -f "$cache/lib/libyuv.a" ]]; then
       windows-amd64) build=x86_64-win64-gcc ;;
       android-arm64)
         build=arm64-android-gcc
-        bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+        bin="${ANDROID_BIN:?android/build.sh から実行してください}"
         export CC="$bin/aarch64-linux-android29-clang" CXX="$bin/aarch64-linux-android29-clang++"
         export AS="$CC" LD="$CC" AR="$bin/llvm-ar" NM="$bin/llvm-nm" STRIP="$bin/llvm-strip" RANLIB="$bin/llvm-ranlib"
         ;;
