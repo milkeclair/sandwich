@@ -88,3 +88,19 @@ func TestMovingSquare(t *testing.T) {
 		}
 	}
 }
+
+func TestColorSpace(t *testing.T) {
+	var encoder Encoder
+	defer encoder.Close()
+	frame := image.NewRGBA(image.Rect(0, 0, 640, 360))
+	packet := encoder.Encode(frame, 30)
+	var header vp9.Header
+	if err := header.Unmarshal(packet); err != nil {
+		t.Fatal(err)
+	}
+	const bt601 = 1
+	config := header.ColorConfig
+	if config == nil || config.ColorSpace != bt601 || config.ColorRange {
+		t.Fatalf("I420 の BT.601 限定レンジと異なる色設定です。%+v", config)
+	}
+}

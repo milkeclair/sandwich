@@ -56,6 +56,9 @@ static Encoder *start(int w, int h, int fps) {
     if (vpx_codec_control(&e->codec, VP8E_SET_CPUUSED, 8) ||
         vpx_codec_control(&e->codec, VP9E_SET_TILE_COLUMNS, 2) ||
         vpx_codec_control(&e->codec, VP9E_SET_ROW_MT, 1) ||
+        // 色空間を省略すると、受信側が変換時と異なる係数を使い緑が暗くなることがある。
+        vpx_codec_control(&e->codec, VP9E_SET_COLOR_SPACE, VPX_CS_BT_601) ||
+        vpx_codec_control(&e->codec, VP9E_SET_COLOR_RANGE, VPX_CR_STUDIO_RANGE) ||
         vpx_codec_control(&e->codec, VP9E_SET_TUNE_CONTENT, VP9E_CONTENT_SCREEN) ||
         !vpx_img_alloc(&e->image, VPX_IMG_FMT_I420, w, h, 32)) {
         stop(e);
