@@ -24,6 +24,8 @@ type Encoder struct {
 	size  image.Point
 }
 
+func (e *Encoder) RequestKeyframe() { e.Close() }
+
 func (e *Encoder) Close() {
 	if e.state != nil {
 		C.closeVideo(e.state)

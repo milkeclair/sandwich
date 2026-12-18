@@ -65,7 +65,7 @@ static VTCompressionSessionRef startEncoder(int w,int h,int fps){
     return s;
 }
 
-static CFMutableDataRef submit(VTCompressionSessionRef s, uint8_t *pixels,int w,int h,int stride,int64_t index, int fps){
+static CFMutableDataRef submit(VTCompressionSessionRef s, uint8_t *pixels,int w,int h,int stride,int64_t index, int fps, bool force){
     CVPixelBufferRef image=NULL;
     if(CVPixelBufferCreate(NULL,w,h,kCVPixelFormatType_32BGRA,NULL,&image))return NULL;
     if(CVPixelBufferLockBaseAddress(image,0)){CVPixelBufferRelease(image);return NULL;}
@@ -79,7 +79,14 @@ static CFMutableDataRef submit(VTCompressionSessionRef s, uint8_t *pixels,int w,
     }
     CVPixelBufferUnlockBaseAddress(image,0);
     CFMutableDataRef data=CFDataCreateMutable(NULL,0);
-    OSStatus err=VTCompressionSessionEncodeFrame(s,image,CMTimeMake(index,fps),CMTimeMake(1,fps),NULL,data,NULL);
+    CFDictionaryRef options=NULL;
+    if(force){
+        const void *keys[]={kVTEncodeFrameOptionKey_ForceKeyFrame};
+        const void *values[]={kCFBooleanTrue};
+        options=CFDictionaryCreate(NULL,keys,values,1,NULL,NULL);
+    }
+    OSStatus err=VTCompressionSessionEncodeFrame(s,image,CMTimeMake(index,fps),CMTimeMake(1,fps),options,data,NULL);
+    if(options)CFRelease(options);
     CVPixelBufferRelease(image);
     if(!err)err=VTCompressionSessionCompleteFrames(s,kCMTimeInvalid);
     if(err){VTCompressionSessionInvalidate(s);CFRelease(data);return NULL;}
@@ -99,14 +106,19 @@ type Encoder struct {
 	session C.VTCompressionSessionRef
 	size    image.Point
 	index   int64
+	force   bool
 }
 
 const (
 	pixelSize = 4
 )
 
+// RequestKeyframe は次の画像だけを独立して復号できるようにします。
+func (e *Encoder) RequestKeyframe() { e.force = true }
+
 // Close は画面切り替え時に以前の参照フレームを破棄します。
 func (e *Encoder) Close() {
+	e.force = false
 	if e.session != 0 {
 		C.VTCompressionSessionInvalidate(e.session)
 		C.CFRelease(C.CFTypeRef(e.session))
@@ -133,7 +145,8 @@ func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 		e.size = image.Pt(width, height)
 		e.index = 0
 	}
-	data := C.submit(e.session, (*C.uint8_t)(unsafe.Pointer(&frame.Pix[0])), C.int(width), C.int(height), C.int(frame.Stride), C.int64_t(e.index), C.int(fps))
+	data := C.submit(e.session, (*C.uint8_t)(unsafe.Pointer(&frame.Pix[0])), C.int(width), C.int(height), C.int(frame.Stride), C.int64_t(e.index), C.int(fps), C.bool(e.force))
+	e.force = false
 	e.index++
 	if data == 0 {
 		return nil

@@ -15,7 +15,28 @@ func TestVideo(t *testing.T) {
 	defer e.Close()
 	frame := image.NewRGBA(image.Rect(0, 0, 1920, 1080))
 	first := e.Encode(frame, 30)
-	reader, err := h264reader.NewReader(bytes.NewReader(first))
+	checkIDR(t, first)
+	next := e.Encode(frame, 30)
+	if len(next) == 0 {
+		t.Fatal("2枚目なし")
+	}
+	t.Log(len(first), len(next))
+}
+
+func TestRequestKeyframe(t *testing.T) {
+	var e Encoder
+	defer e.Close()
+	frame := image.NewRGBA(image.Rect(0, 0, 1920, 1080))
+	if len(e.Encode(frame, 60)) == 0 {
+		t.Fatal("60fpsの開始に失敗")
+	}
+	e.RequestKeyframe()
+	checkIDR(t, e.Encode(frame, 60))
+}
+
+func checkIDR(t *testing.T, data []byte) {
+	t.Helper()
+	reader, err := h264reader.NewReader(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,13 +58,8 @@ func TestVideo(t *testing.T) {
 		}
 	}
 	if !sps || !pps {
-		t.Fatal("最初のIDRにパラメータセットがない")
+		t.Fatal("IDRにパラメータセットがない")
 	}
-	next := e.Encode(frame, 30)
-	if len(next) == 0 {
-		t.Fatal("2枚目なし")
-	}
-	t.Log(len(first), len(next))
 }
 
 func TestRateSwitch(t *testing.T) {
