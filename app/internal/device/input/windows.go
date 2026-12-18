@@ -92,6 +92,9 @@ func lookup(code string) uint16 {
 
 func (k *keyboard) apply(e Event) bool {
 	switch e.Kind {
+	case "focus":
+		enumWindows.Call(focusWindow, uintptr(e.Monitor))
+		return true
 	case "key":
 		code := lookup(e.Code)
 		if code == 0 || (!e.Down && !k.keys[code]) {

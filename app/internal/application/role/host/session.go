@@ -239,11 +239,12 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 	}
 	if cmd.Kind == "select" {
 		apply(input.Event{Kind: "reset"})
-		if !view.change(cmd) {
+		if !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
 			return end
 		}
 		f.last = nil
 		f.video.reset()
+		apply(input.Event{Kind: "focus", Monitor: screens[view.Index].ID})
 		return ""
 	}
 	event, ok := view.event(cmd)

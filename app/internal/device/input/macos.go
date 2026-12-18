@@ -6,6 +6,8 @@ package input
 #cgo LDFLAGS: -framework ApplicationServices -framework CoreFoundation
 #include <ApplicationServices/ApplicationServices.h>
 
+void focusMonitor(uint32_t monitor);
+
 static int unlocked(void) {
  CFDictionaryRef session=CGSessionCopyCurrentDictionary();
  if(!session)return 0;
@@ -84,6 +86,9 @@ var macKeys = map[string]C.CGKeyCode{
 func (k *keyboard) apply(msg Event) bool {
 	var event C.CGEventRef
 	switch msg.Kind {
+	case "focus":
+		C.focusMonitor(C.uint32_t(msg.Monitor))
+		return true
 	case "key":
 		code, ok := macKeys[msg.Code]
 		if !ok || (!msg.Down && !k.keys[msg.Code]) {

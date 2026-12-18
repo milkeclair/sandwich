@@ -125,3 +125,22 @@ func TestUnknownFocus(t *testing.T) {
 		t.Fatal("入力先不明のキーが届いた")
 	}
 }
+
+func TestFocusDenied(t *testing.T) {
+	r := &recorder{}
+	g := Gate{driver: r}
+	g.process(Event{Kind: "focus", Monitor: 2})
+	g.process(Event{Kind: "key", Monitor: 2, Code: "KeyA", Down: true})
+	if len(r.events) != 1 || r.events[0].Kind != "focus" {
+		t.Fatal(r.events)
+	}
+}
+
+func TestKeepFocus(t *testing.T) {
+	r := &recorder{}
+	g := Gate{driver: r}
+	g.process(Event{Kind: "focus", Monitor: 1})
+	if len(r.events) != 0 {
+		t.Fatal("入力先が同じ画面なら他のウィンドウを前に出さない")
+	}
+}
