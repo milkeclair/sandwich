@@ -135,6 +135,19 @@ public final class MainActivity extends Activity {
         });
         panel.addView(field);
         panel.addView(save);
+        Button licenses = new Button(this);
+        licenses.setText("ライセンス");
+        licenses.setOnClickListener(v -> {
+            String text;
+            try { text = asset("THIRD_PARTY_NOTICES.txt"); }
+            catch (Exception e) { text = "ライセンスを読み込めません。"; }
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("ライセンス")
+                .setMessage(text)
+                .setPositiveButton("閉じる", null)
+                .show();
+        });
+        panel.addView(licenses);
         setContentView(panel);
     }
 
