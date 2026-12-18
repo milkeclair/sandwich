@@ -29,6 +29,14 @@ export function Diagnostics({ className }: { className: string }) {
     .filter((row) => (!level || row.level === level) && row.text.includes(query))
     .map((row) => row.level + ' ' + row.text)
     .join('\n')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      report('コピーしました')
+    } catch {
+      report('コピーできません')
+    }
+  }
   function save() {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
@@ -55,16 +63,7 @@ export function Diagnostics({ className }: { className: string }) {
           <option>情報</option>
         </select>
         <input placeholder="ログを検索" onChange={(e) => search(e.target.value)} />
-        <button
-          type="button"
-          disabled={!text}
-          onClick={() =>
-            navigator.clipboard.writeText(text).then(
-              () => report('コピーしました'),
-              () => report('コピーできません'),
-            )
-          }
-        >
+        <button type="button" disabled={!text} onClick={copy}>
           コピー
         </button>
         <button type="button" disabled={!text} onClick={save}>
