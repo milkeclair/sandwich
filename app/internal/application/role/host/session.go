@@ -38,6 +38,7 @@ const (
 	signalBuffer   = 8
 	inputBuffer    = 128
 	connectTimeout = 30 * time.Second
+	stopTimeout    = 500 * time.Millisecond
 	maxBuffer      = 65536
 	chunkSize      = 16384
 )
@@ -137,7 +138,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	}
 	ctx, interrupt := context.WithCancelCause(ctx)
 	defer interrupt(nil)
-	opened, incoming := listen(conn, channel, interrupt)
+	opened, incoming, stopped := listen(conn, channel, interrupt)
 	if reason = negotiate(ctx, conn, opened, messages, notify); reason != "" {
 		return
 	}
@@ -148,14 +149,21 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	reason = serve(ctx, cancel, sessionID, conn, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
 	result = outcome(context.Cause(ctx), desk.gate.TimedOut())
-	notifyViewer(channel, result)
+	notifyViewer(channel.SendText, result, stopped)
 }
 
-func notifyViewer(channel *webrtc.DataChannel, result string) {
+func notifyViewer(send func(string) error, result string, stopped <-chan struct{}) {
 	if result == "lost" {
-		_ = channel.SendText(`{"lost":true}`)
-	} else {
-		_ = channel.SendText(`{"stop":true}`)
+		_ = send(`{"lost":true}`)
+		return
+	}
+	if send(`{"stop":true}`) != nil {
+		return
+	}
+	// 送信直後に接続を閉じると、相手が手動切断を通信断と判定して再接続する。
+	select {
+	case <-stopped:
+	case <-time.After(stopTimeout):
 	}
 }
 
@@ -351,8 +359,10 @@ func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, da
 	return true
 }
 
-func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel context.CancelCauseFunc) (<-chan struct{}, <-chan command) {
+func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel context.CancelCauseFunc) (<-chan struct{}, <-chan command, <-chan struct{}) {
 	opened := make(chan struct{})
+	stopped := make(chan struct{})
+	stop := sync.OnceFunc(func() { close(stopped) })
 	incoming := make(chan command, inputBuffer)
 	channel.OnOpen(func() { close(opened) })
 	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
@@ -362,7 +372,10 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 		}
 	})
 	channel.OnError(func(error) { cancel(io.ErrUnexpectedEOF) })
-	channel.OnClose(func() { cancel(io.ErrUnexpectedEOF) })
+	channel.OnClose(func() {
+		stop()
+		cancel(io.ErrUnexpectedEOF)
+	})
 	channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 		var cmd command
 		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
@@ -370,6 +383,7 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 			return
 		}
 		if cmd.Kind == "stop" {
+			stop()
 			cancel(nil)
 			return
 		}
@@ -379,7 +393,7 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 			cancel(nil)
 		}
 	})
-	return opened, incoming
+	return opened, incoming, stopped
 }
 
 func report(id string, reply func(string)) func(string, string) {
