@@ -250,6 +250,7 @@ export function startApp(token, platform) {
     ws.onretry = (seconds) => {
       if (current !== session) return
       session.nonce = identifier()
+      delete session.challenge
       $('#waiting').hidden = true
       statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
     }
@@ -278,6 +279,8 @@ export function startApp(token, platform) {
     }
     ws.onmessage = async (e) => {
       if (current !== session) return
+      // 再試行でも同じ session を使うため、署名待ちの間に通信が変わることがある。
+      const nonce = session.nonce
       try {
         const msg = JSON.parse(e.data)
         switch (msg.type) {
@@ -292,11 +295,11 @@ export function startApp(token, platform) {
             }
             session.login = false
             const signed = await request('sign', undefined, role + '/' + id + '/' + msg.nonce)
-            if (current === session)
+            if (current === session && nonce === session.nonce)
               ws.send(
                 JSON.stringify({
                   type: 'proof',
-                  nonce: session.nonce,
+                  nonce,
                   name: $('#nickname').value.trim(),
                   key: signed.self.key,
                   signature: signed.signature,
@@ -364,7 +367,7 @@ export function startApp(token, platform) {
             break
         }
       } catch {
-        if (current === session) finish('接続処理に失敗しました。')
+        if (current === session && nonce === session.nonce) finish('接続処理に失敗しました。')
       }
     }
   }
