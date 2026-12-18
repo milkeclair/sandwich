@@ -217,6 +217,8 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, conn *webr
 
 	if ctx.Err() != nil {
 		if reason := gate.BlockReason(); reason != "" {
+			// 後片付けの間に操作側が仲介接続を閉じると、最後の通知が届く前に画面が戻る。
+			notify("blocked", reason)
 			return reason
 		}
 		return end

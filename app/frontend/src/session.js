@@ -17,6 +17,7 @@ export function parseID(value) {
 }
 
 export function closeMessage(session, message) {
+  if (session.role === 'host' && session.blockReason) return session.blockReason
   if (session.role === 'viewer' && session.channel && !session.active)
     return '画面が表示される前に接続が終了しました。接続先で画面共有の権限とロック状態を確認してください。'
   return message
@@ -748,6 +749,9 @@ export function startApp(token, platform) {
     const session = current
     if (!session?.token || session.token !== reply.id) return
     switch (reply.kind) {
+      case 'blocked':
+        session.blockReason = reply.value
+        break
       case 'offer':
         describe(session, 'offer', reply.value).catch(() => {
           if (current === session) finish('接続情報に署名できません。')
