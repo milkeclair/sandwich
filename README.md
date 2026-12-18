@@ -74,6 +74,8 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 ## push 前の検査
 
-初回はリポジトリのルートで `git config --local core.hooksPath .githooks` を実行します。Go 1.27.5、CGO 用コンパイラと OS の開発ライブラリ、golangci-lint 2.16.0、Node.js 22.19 以降、npm、actionlint、Bash が必要です。新規クローンにはフックの有効化設定は引き継がれません。
+初回はリポジトリのルートで `git config --local core.hooksPath .githooks` を実行します。Go 1.27.5、CGO 用コンパイラと OS の開発ライブラリ、golangci-lint 2.16.0、Node.js 26 LTS、npm、actionlint、Bash が必要です。新規クローンにはフックの有効化設定は引き継がれません。
+
+画面の操作テストは `app/frontend` で `npm ci` の後に `npm test` で実行できます。Vitest と Testing Library で入力エラー、承認ボタンの表示、診断ログの初期状態を確認します。`npm run build` でも同じテストを実行します。
 
 送信する各コミットの先端を一時領域に展開し、Actions とシェル、Biome、TypeScript、Go の整形と静的解析、テスト、ローカル Worker を順番に検査します。SQL は整形しません。作業中のファイルは変更しません。依存関係の初回取得には通信が必要です。失敗時は送信を中止します。手動で実行する場合は `bash .githooks/pre-push <<< "HEAD $(git rev-parse HEAD) HEAD 0"` を使います。
