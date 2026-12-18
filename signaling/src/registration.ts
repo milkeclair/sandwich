@@ -84,7 +84,7 @@ export class Registration {
     )
     if (!(await crypto.subtle.verify('Ed25519', key, decode(m.signature), input))) throw Error()
     const hash = await crypto.subtle.digest('SHA-256', bytes)
-    const id = String(100000000 + (new DataView(hash).getUint32(0) % 900000000))
+    const id = deviceID(hash)
     if (s.expires <= Date.now() || state(ws).stage !== 'challenge' || this.get(s.role) !== ws)
       throw Error()
     s.session = m.nonce
@@ -172,4 +172,12 @@ export class Registration {
       if (s.expires && s.expires <= Date.now()) this.end(ws, 'timeout')
     }
   }
+}
+
+function deviceID(hash: ArrayBuffer) {
+  const alphabet = 'ABCDEFGHJKMNPQRT'
+  const letters = Array.from(new Uint8Array(hash, 0, 6), (b) => alphabet[b >> 4] + alphabet[b & 15])
+  return [letters.slice(0, 2), letters.slice(2, 4), letters.slice(4)]
+    .map((part) => part.join(''))
+    .join('-')
 }

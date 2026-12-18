@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { once } from 'node:events'
 import { test } from 'node:test'
+import { formatID } from './device-id.js'
 import WebSocket from 'ws'
 
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT)
@@ -9,7 +10,7 @@ function device() {
   const {publicKey, privateKey}=generateKeyPairSync('ed25519')
   const key=publicKey.export({format:'jwk'}).x
   const digest=createHash('sha256').update(Buffer.from(key,'base64url')).digest()
-  return {key,privateKey,id:String(100000000+digest.readUInt32BE(0)%900000000)}
+  return {key,privateKey,id:formatID(digest)}
 }
 async function connect(t,owner) {
   const ws=new WebSocket(origin.replace('http:','ws:')+'/v2/host/'+owner.id,{origin})

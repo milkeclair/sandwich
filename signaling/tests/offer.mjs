@@ -3,6 +3,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { formatID } from './device-id.js'
 import WebSocket from 'ws'
 
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT)
@@ -11,7 +12,7 @@ async function register(t, role, target) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const key = publicKey.export({ format: 'jwk' }).x
   const hash = createHash('sha256').update(Buffer.from(key, 'base64url')).digest()
-  const id = String(100000000 + (hash.readUInt32BE(0) % 900000000))
+  const id = formatID(hash)
   const route = role + '/' + (target ?? id)
   const ws = new WebSocket(origin.replace('http:', 'ws:') + '/v2/' + route, { origin })
   t.after(() => ws.terminate())

@@ -28,7 +28,10 @@ export default {
         },
       })
     }
-    const paired = /^\/v2\/(host|viewer)\/([1-9]\d{8})$/.exec(url.pathname)
+    const paired =
+      /^\/v2\/(host|viewer)\/([ABCDEFGHJKMNPQRT]{4}(?:-[ABCDEFGHJKMNPQRT]{4}){2})$/.exec(
+        url.pathname,
+      )
     if (
       paired &&
       request.headers.get('Origin') === url.origin &&
