@@ -18,6 +18,8 @@ import java.nio.ByteBuffer;
 public final class Share extends Service {
     private static native boolean prepare(int w, int h);
     private static native boolean started();
+    private static native int rate();
+    private int fps;
     private static native boolean frame(byte[] data, long nanos);
     private static native String poll();
     private static native void halt();
@@ -99,22 +101,32 @@ public final class Share extends Service {
             finish();
             return;
         }
-        if (encoder == null && started()) {
-            try { startVideo(); }
+        int requested = rate();
+        if (started() && fps != requested) {
+            try { startVideo(requested); }
             catch (Exception e) { finish(); return; }
         }
         String event = poll();
         if (!event.isEmpty() && !Gestures.dispatch(event,width,height)) { finish(); return; }
-        main.postDelayed(this::tick,32);
+        main.postDelayed(this::tick,8);
     }
 
-    private void startVideo() throws java.io.IOException {
-        worker.start();
+    private synchronized void startVideo(int requested) throws java.io.IOException {
+        if (encoder == null) {
+            worker.start();
+        } else {
+            display.setSurface(null);
+            encoder.release();
+            encoder = null;
+            surface.release();
+            surface = null;
+        }
+        fps = requested;
         MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_VP8, width, height);
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         format.setInteger(MediaFormat.KEY_BIT_RATE, 4000000);
-        format.setInteger(MediaFormat.KEY_FRAME_RATE, 20);
-        format.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, 20f);
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+        format.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, (float)fps);
         format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
         format.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 200000L);
         encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_VP8);
@@ -122,7 +134,7 @@ public final class Share extends Service {
             @Override public void onInputBufferAvailable(MediaCodec codec, int index) {}
             @Override public void onOutputFormatChanged(MediaCodec codec, MediaFormat format) {}
             @Override public void onError(MediaCodec codec, MediaCodec.CodecException error) {
-                main.post(Share.this::finish);
+                main.post(() -> { if (codec == encoder) finish(); });
             }
             @Override public void onOutputBufferAvailable(MediaCodec codec, int index, MediaCodec.BufferInfo info) {
                 publish(codec, index, info);
@@ -131,13 +143,18 @@ public final class Share extends Service {
         encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         surface = encoder.createInputSurface();
         encoder.start();
+        // 同じ共有許可でVirtualDisplayを作り直せないため、出力先だけを交換する。
+        if (display != null) {
+            display.setSurface(surface);
+            return;
+        }
         display = projection.createVirtualDisplay("sandwich", width, height, density,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, main);
         if (display == null) throw new IllegalStateException();
     }
 
     private synchronized void publish(MediaCodec codec, int index, MediaCodec.BufferInfo info) {
-        if (!running) return;
+        if (!running || codec != encoder) return;
         try {
             if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                 main.post(this::finish);

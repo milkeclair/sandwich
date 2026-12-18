@@ -62,6 +62,11 @@ func Java_com_wails_app_Share_prepare(env *C.JNIEnv, cls C.jclass, w, h C.jint) 
 	return 0
 }
 
+//export Java_com_wails_app_Share_rate
+func Java_com_wails_app_Share_rate(env *C.JNIEnv, cls C.jclass) C.jint {
+	return C.jint(platform.Projection.Rate())
+}
+
 //export Java_com_wails_app_Share_started
 func Java_com_wails_app_Share_started(env *C.JNIEnv, cls C.jclass) C.jboolean {
 	if platform.Projection.Started() {

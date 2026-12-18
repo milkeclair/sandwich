@@ -22,6 +22,7 @@ type Stream struct {
 	mu      sync.Mutex
 	display capture.Display
 	started bool
+	fps     int
 	ready   chan struct{}
 	done    chan struct{}
 	frames  []packet
@@ -34,6 +35,7 @@ func (s *Stream) Prepare(width, height int) bool {
 	if s.done != nil || width <= 0 || height <= 0 || width > 8192 || height > 8192 {
 		return false
 	}
+	s.fps = 30
 	s.display = capture.Display{ID: 1, Bounds: image.Rect(0, 0, width, height)}
 	s.ready = make(chan struct{})
 	s.done = make(chan struct{})
@@ -128,4 +130,20 @@ func (s *Stream) Next(d capture.Display) ([]byte, time.Duration) {
 	s.frames[0] = packet{}
 	s.frames = s.frames[1:]
 	return next.data, next.elapsed
+}
+
+// SetRate は共有中の圧縮レートを指定する。
+func (s *Stream) SetRate(fps int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.started && (fps == 30 || fps == 60) {
+		s.fps = fps
+	}
+}
+
+// Rate はAndroidの映像サービスが使用するフレームレートを返す。
+func (s *Stream) Rate() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.fps
 }
