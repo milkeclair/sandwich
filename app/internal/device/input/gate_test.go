@@ -144,3 +144,21 @@ func TestKeepFocus(t *testing.T) {
 		t.Fatal("入力先が同じ画面なら他のウィンドウを前に出さない")
 	}
 }
+
+func TestTimeout(t *testing.T) {
+	g := active(&recorder{})
+	g.deadline = time.Now().Add(-time.Second)
+	g.Receive(press, ignore)
+	if !g.TimedOut() {
+		t.Fatal("通信断を検出できなかった")
+	}
+}
+
+func TestLockedTimeout(t *testing.T) {
+	g := active(&blocked{})
+	g.deadline = time.Now().Add(-time.Second)
+	g.Receive(press, ignore)
+	if g.TimedOut() {
+		t.Fatal("ロック中に再接続を要求した")
+	}
+}
