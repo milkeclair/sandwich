@@ -12,7 +12,7 @@ import (
 )
 
 type pipe struct {
-	*vp8Source
+	*vp9Source
 	*portal.Session
 }
 
@@ -31,7 +31,7 @@ func (d *desktop) open(ctx context.Context) string {
 	}
 	d.close = s.Close
 	d.screens = s.Screens
-	d.video = pipe{&vp8Source{frame: s.Frame}, s}
+	d.video = pipe{&vp9Source{frame: s.Frame}, s}
 	return ""
 }
 

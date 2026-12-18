@@ -2,12 +2,11 @@ package com.wails.app;
 
 import android.app.*;
 import android.content.Intent;
-import android.media.MediaCodec;
-import android.media.MediaCodecInfo;
-import android.media.MediaFormat;
+import android.media.Image;
+import android.media.ImageReader;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
-import android.view.Surface;
+import android.graphics.PixelFormat;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.*;
@@ -18,18 +17,14 @@ import java.nio.ByteBuffer;
 public final class Share extends Service {
     private static native boolean prepare(int w, int h);
     private static native boolean started();
-    private static native boolean refresh();
-    private static native int rate();
-    private int fps;
-    private static native boolean frame(byte[] data, long nanos);
+    private static native boolean frame(ByteBuffer data, int stride);
     private static native String poll();
     private static native void halt();
     private static Share current;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread worker = new HandlerThread("capture");
     private MediaProjection projection;
-    private MediaCodec encoder;
-    private Surface surface;
+    private ImageReader reader;
     private int density;
     private VirtualDisplay display;
     private volatile boolean running;
@@ -46,8 +41,7 @@ public final class Share extends Service {
         main.removeCallbacksAndMessages(null);
         if (display != null) display.release();
         if (projection != null) projection.stop();
-        if (encoder != null) encoder.release();
-        if (surface != null) surface.release();
+        if (reader != null) reader.close();
         worker.quitSafely();
         current = null;
         stopForeground(STOP_FOREGROUND_REMOVE);
@@ -102,79 +96,34 @@ public final class Share extends Service {
             finish();
             return;
         }
-        int requested = rate();
-        if (started()) {
-            try {
-                if (fps != requested) {
-                    startVideo(requested);
-                } else if (refresh()) {
-                    Bundle params = new Bundle();
-                    params.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
-                    encoder.setParameters(params);
-                }
-            } catch (Exception e) { finish(); return; }
+        if (started() && reader == null) {
+            try { startVideo(); }
+            catch (RuntimeException error) { finish(); return; }
         }
         String event = poll();
         if (!event.isEmpty() && !Gestures.dispatch(event,width,height)) { finish(); return; }
         main.postDelayed(this::tick,8);
     }
 
-    private synchronized void startVideo(int requested) throws java.io.IOException {
-        if (encoder == null) {
-            worker.start();
-        } else {
-            display.setSurface(null);
-            encoder.release();
-            encoder = null;
-            surface.release();
-            surface = null;
-        }
-        fps = requested;
-        MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_VP8, width, height);
-        format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-        format.setInteger(MediaFormat.KEY_BIT_RATE, 4000000);
-        format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
-        format.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, (float)fps);
-        format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-        format.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 200000L);
-        encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_VP8);
-        encoder.setCallback(new MediaCodec.Callback() {
-            @Override public void onInputBufferAvailable(MediaCodec codec, int index) {}
-            @Override public void onOutputFormatChanged(MediaCodec codec, MediaFormat format) {}
-            @Override public void onError(MediaCodec codec, MediaCodec.CodecException error) {
-                main.post(() -> { if (codec == encoder) finish(); });
-            }
-            @Override public void onOutputBufferAvailable(MediaCodec codec, int index, MediaCodec.BufferInfo info) {
-                publish(codec, index, info);
-            }
-        }, new Handler(worker.getLooper()));
-        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-        surface = encoder.createInputSurface();
-        encoder.start();
-        // 同じ共有許可でVirtualDisplayを作り直せないため、出力先だけを交換する。
-        if (display != null) {
-            display.setSurface(surface);
-            return;
-        }
+    private synchronized void startVideo() {
+        if (!running) return;
+        worker.start();
+        reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
+        reader.setOnImageAvailableListener(this::publish, new Handler(worker.getLooper()));
         display = projection.createVirtualDisplay("sandwich", width, height, density,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, main);
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.getSurface(), null, main);
         if (display == null) throw new IllegalStateException();
     }
 
-    private synchronized void publish(MediaCodec codec, int index, MediaCodec.BufferInfo info) {
-        if (!running || codec != encoder) return;
-        try {
-            if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+    private synchronized void publish(ImageReader source) {
+        if (!running || reader != source) return;
+        try (Image image = source.acquireLatestImage()) {
+            if (image == null) return;
+            Image.Plane plane = image.getPlanes()[0];
+            if (image.getWidth() != width || image.getHeight() != height ||
+                plane.getPixelStride() != 4 || !frame(plane.getBuffer().slice(), plane.getRowStride())) {
                 main.post(this::finish);
-            } else if (info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                ByteBuffer buffer = codec.getOutputBuffer(index);
-                if (buffer == null || info.size > (1 << 24)) throw new IllegalStateException();
-                byte[] data = new byte[info.size];
-                buffer.get(data);
-                // Surface入力の時刻は端末によって基準が異なるため、圧縮時間には使えない。
-                if (!frame(data, -1)) main.post(this::finish);
             }
-            codec.releaseOutputBuffer(index, false);
         } catch (RuntimeException error) { main.post(this::finish); }
     }
 }
