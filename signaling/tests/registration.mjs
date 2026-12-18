@@ -43,7 +43,7 @@ test('署名確認前の接続情報を受け付けない',async t=>{
 test('端末署名のない旧経路を受け付けない',async()=>{
  const ws=new WebSocket(origin.replace('http:','ws:')+'/host/123456789',{origin})
  const [,res]=await once(ws,'unexpected-response')
- res.resume()
+ res.destroy()
  assert.equal(res.statusCode,404)
 })
 test('端末名の制御文字を拒否する',async t=>{

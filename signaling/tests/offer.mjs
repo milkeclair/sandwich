@@ -56,7 +56,7 @@ test('承認を待つ間は別の操作側を受け付けない', { timeout: 100
   await request
   const other = new WebSocket(origin.replace('http:', 'ws:') + '/v2/viewer/' + host.id, { origin })
   const [, response] = await once(other, 'unexpected-response')
-  response.resume()
+  response.destroy()
   assert.equal(response.statusCode, 409)
 })
 
