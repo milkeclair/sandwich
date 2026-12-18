@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { startApp } from './session.js'
@@ -211,6 +211,16 @@ describe('受付の再接続', () => {
 })
 
 describe('仲介先からの切断通知', () => {
+  it('承認期限切れを診断ログのエラーに表示する', async () => {
+    const host = await listening()
+    fireEvent.click(screen.getByText('診断ログ'))
+    const recording = screen.getByLabelText('この起動中に記録')
+    fireEvent.click(recording)
+    act(() => host.event('close', 'timeout'))
+    fireEvent.click(recording)
+    fireEvent.change(screen.getByLabelText('レベル'), { target: { value: 'エラー' } })
+    expect(screen.getByText(/^エラー .* 承認の期限が切れました。$/)).toBeTruthy()
+  })
   it('操作開始前の終了通知では待機を終了する', async () => {
     const host = await listening()
     host.event('close', 'ended')
