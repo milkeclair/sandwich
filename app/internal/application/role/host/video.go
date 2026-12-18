@@ -14,6 +14,7 @@ import (
 type source interface {
 	snapshot(capture.Display, int) ([]byte, time.Duration)
 	reset()
+	keyframe()
 }
 type video struct {
 	source
@@ -74,14 +75,14 @@ func feedback(sender *webrtc.RTPSender, requested *atomic.Bool) {
 	}
 }
 
-// 受信スレッドでエンコーダーを閉じると、処理中の画像と競合する。
+// 受信スレッドでエンコーダーを操作すると、処理中の画像と競合する。
 func (v *video) refresh(index int) {
 	const interval = 500 * time.Millisecond
 	if len(v.requests) == 0 || !v.requests[index].Swap(false) || time.Since(v.refreshed) < interval {
 		return
 	}
 	v.refreshed = time.Now()
-	v.reset()
+	v.keyframe()
 }
 
 func (v *video) write(index int, data []byte) error {

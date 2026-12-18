@@ -9,18 +9,18 @@ import (
 
 type refreshSource struct {
 	source
-	resets int
+	requests int
 }
 
-func (s *refreshSource) reset() { s.resets++ }
+func (s *refreshSource) keyframe() { s.requests++ }
 
 func TestOtherMonitor(t *testing.T) {
 	screen := new(refreshSource)
 	video := video{source: screen, requests: make([]atomic.Bool, 2)}
 	video.requests[1].Store(true)
 	video.refresh(0)
-	if screen.resets != 0 {
-		t.Fatal("表示対象以外の要求で映像が初期化された")
+	if screen.requests != 0 {
+		t.Fatal("表示対象以外の要求で映像が更新された")
 	}
 }
 
@@ -33,8 +33,8 @@ func TestRefreshBurst(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 		video.requests[0].Store(true)
 		video.refresh(0)
-		if screen.resets != 1 {
-			t.Fatalf("連続要求に対する更新回数 = %d", screen.resets)
+		if screen.requests != 1 {
+			t.Fatalf("連続要求に対する更新回数 = %d", screen.requests)
 		}
 	})
 }
@@ -48,7 +48,7 @@ func TestRefreshRetry(t *testing.T) {
 		time.Sleep(500 * time.Millisecond)
 		video.requests[0].Store(true)
 		video.refresh(0)
-		if screen.resets != 2 {
+		if screen.requests != 2 {
 			t.Fatal("再送要求に応答しなかった")
 		}
 	})

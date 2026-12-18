@@ -14,6 +14,7 @@ type mobile struct{ refresh bool }
 
 func newSource() (source, string) { return &mobile{}, "VP8" }
 func (m *mobile) reset()          { m.refresh = true }
+func (m *mobile) keyframe()       { m.reset() }
 func (m *mobile) snapshot(d capture.Display, fps int) ([]byte, time.Duration) {
 	platform.Projection.SetRate(fps)
 	if m.refresh {
