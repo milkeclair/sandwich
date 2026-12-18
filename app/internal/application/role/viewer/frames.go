@@ -1,6 +1,7 @@
 package viewer
 
 import (
+	"context"
 	"encoding/base64"
 	"strconv"
 	"strings"
@@ -21,7 +22,7 @@ const (
 	maxPending = 8
 )
 
-func (call *stream) read(track *webrtc.TrackRemote) {
+func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	name, ok := strings.CutPrefix(track.StreamID(), "desktop-")
 	index, err := strconv.Atoi(name)
 	if !ok || err != nil || index < 0 || index >= maxScreens {
@@ -47,7 +48,7 @@ func (call *stream) read(track *webrtc.TrackRemote) {
 		}
 		builder.Push(pkt)
 		for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
-			if !call.frame(index, mime, sample.Data) {
+			if !call.frame(ctx, index, mime, sample.Data) {
 				call.end()
 				return
 			}
@@ -55,8 +56,11 @@ func (call *stream) read(track *webrtc.TrackRemote) {
 	}
 }
 
-func (call *stream) frame(index int, mime string, data []byte) bool {
-	if len(data) == 0 || len(data) > maxFrame || call.queued.Add(1) > maxPending {
+func (call *stream) frame(ctx context.Context, index int, mime string, data []byte) bool {
+	if len(data) == 0 || len(data) > maxFrame {
+		return false
+	}
+	if !call.reserve(ctx) {
 		return false
 	}
 	call.emit(event{Kind: "frame", Screen: index, Codec: mime, Value: base64.StdEncoding.EncodeToString(data)})
@@ -66,4 +70,26 @@ func (call *stream) frame(index int, mime string, data []byte) bool {
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
 func newBuilder(decoder rtp.Depacketizer) *samplebuilder.SampleBuilder {
 	return samplebuilder.New(maxLate, decoder, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay))
+}
+
+// 復号前の差分フレームを捨てると、次のキーフレームまで画面が崩れる。
+func (call *stream) reserve(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	select {
+	case call.queued <- struct{}{}:
+		return true
+	default:
+	}
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+	select {
+	case call.queued <- struct{}{}:
+		return ctx.Err() == nil
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return false
+	}
 }

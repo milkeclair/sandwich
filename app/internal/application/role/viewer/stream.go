@@ -20,7 +20,7 @@ type stream struct {
 	cancel  context.CancelFunc
 	reply   func(string)
 	channel atomic.Pointer[webrtc.DataChannel]
-	queued  atomic.Int32
+	queued  chan struct{}
 }
 
 type event struct {
@@ -80,8 +80,9 @@ func (v *Session) Handle(raw string, reply func(string)) {
 			call.end()
 		}
 	case "painted":
-		if call.queued.Load() > 0 {
-			call.queued.Add(-1)
+		select {
+		case <-call.queued:
+		default:
 		}
 	case "stats":
 		go call.stats()
@@ -98,7 +99,7 @@ func (v *Session) start(cmd event, reply func(string)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	call.cancel = cancel
 	v.active = call
-	call.listen()
+	call.listen(ctx)
 	go func() {
 		if call.answer(ctx, cmd.Value) != nil && ctx.Err() == nil {
 			call.end()
@@ -132,14 +133,15 @@ func (call *stream) answer(ctx context.Context, sdp string) error {
 	return nil
 }
 
-func (call *stream) listen() {
+func (call *stream) listen(ctx context.Context) {
+	call.queued = make(chan struct{}, maxPending)
 	call.peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		switch state {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
 			call.end()
 		}
 	})
-	call.peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) { call.read(track) })
+	call.peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) { call.read(ctx, track) })
 	call.peer.OnDataChannel(func(channel *webrtc.DataChannel) {
 		if channel.Label() != "desktop" || !call.channel.CompareAndSwap(nil, channel) {
 			call.end()
