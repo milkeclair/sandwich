@@ -11,11 +11,47 @@ func TestOffer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	viewer := pendingViewer(t)
+	if !viewer.Receive(offer) {
+		t.Fatal("仲介されたオファーを受理できない")
+	}
+}
+
+func pendingViewer(t *testing.T) *Exchange {
+	t.Helper()
 	viewer := New(false)
 	if !viewer.Receive([]byte(`{"type":"challenge"}`)) || !viewer.Send(`{"type":"proof"}`) || !viewer.Receive([]byte(`{"type":"owner"}`)) {
 		t.Fatal("相手の確認に失敗")
 	}
-	if !viewer.Receive(offer) {
-		t.Fatal("仲介されたオファーを受理できない")
+	return viewer
+}
+
+func TestMissingType(t *testing.T) {
+	data, err := os.ReadFile("../../../../protocol/fixtures/missing.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pendingViewer(t).Receive(data) {
+		t.Fatal("種別のないメッセージを受理した")
+	}
+}
+
+func TestNumericType(t *testing.T) {
+	data, err := os.ReadFile("../../../../protocol/fixtures/number.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pendingViewer(t).Receive(data) {
+		t.Fatal("数値の種別を受理した")
+	}
+}
+
+func TestUnknownType(t *testing.T) {
+	data, err := os.ReadFile("../../../../protocol/fixtures/unknown.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pendingViewer(t).Receive(data) {
+		t.Fatal("未定義の種別を受理した")
 	}
 }

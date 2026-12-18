@@ -28,6 +28,7 @@ jobs:
         run: |
           npm ci
           npm run check
+          npm test
           npm run build
           node_modules/.bin/wrangler dev -c local.json --ip 127.0.0.1 --port "$PORT" --inspector-port 0 &
           pid=$!
