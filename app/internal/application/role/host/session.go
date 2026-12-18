@@ -93,14 +93,18 @@ func (s *Session) Receive(raw string, reply func(string)) {
 	}
 }
 
+func (s *Session) finish(cancel context.CancelFunc) {
+	cancel()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cancel = nil
+}
+
 func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, messages <-chan message, reply func(string)) {
 	notify := report(sessionID, reply)
 	result, reason := "end", "接続を終了しました。"
 	defer func() {
-		cancel()
-		s.mu.Lock()
-		s.cancel = nil
-		s.mu.Unlock()
+		s.finish(cancel)
 		notify(result, reason)
 	}()
 	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
@@ -144,6 +148,10 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	reason = serve(ctx, cancel, sessionID, conn, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
 	result = outcome(context.Cause(ctx), desk.gate.TimedOut())
+	notifyViewer(channel, result)
+}
+
+func notifyViewer(channel *webrtc.DataChannel, result string) {
 	if result == "lost" {
 		_ = channel.SendText(`{"lost":true}`)
 	} else {
