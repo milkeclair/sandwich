@@ -21,7 +21,7 @@ type Receiver = {
     elapsed: number,
     received: number,
   ) => void
-  end: (message: string, lost?: boolean) => void
+  end: (message: string, kind?: 'lost' | 'end') => void
 }
 type Channel = {
   readyState: string
@@ -177,10 +177,10 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
           if (msg.request === request) finishStats?.(new Map([['pair', JSON.parse(msg.value)]]))
           break
         case 'lost':
-          receiver.end('端末間の通信が途切れました。', true)
+          receiver.end('端末間の通信が途切れました。', msg.kind)
           break
         case 'end':
-          receiver.end(msg.value)
+          receiver.end(msg.value, msg.kind)
           break
       }
     } catch {
