@@ -4,7 +4,7 @@ import { devices } from './devices'
 import { keyCode } from './keyboard.mjs'
 import { monitorIndex, playMonitor } from './monitor.mjs'
 import { Metrics } from './performance'
-import { cancelMove, queueMove } from './pointer.mjs'
+import { cancelMove, queueMove, released } from './pointer.mjs'
 import { identifier, connect as signal } from './signaling'
 import { linuxViewer } from './viewer'
 export function startApp(token, platform) {
@@ -757,7 +757,10 @@ export function startApp(token, platform) {
     }
   }
   function transmit(kind, props = {}) {
-    if (kind === 'reset' && current) cancelMove(current)
+    if (kind === 'reset' && current) {
+      cancelMove(current)
+      current.drag = undefined
+    }
     if (!current?.enabled || current.role !== 'viewer' || current.channel.readyState !== 'open')
       return
     if (current.channel.bufferedAmount > 65536) return finish('操作が遅延したため切断しました。')
@@ -778,7 +781,6 @@ export function startApp(token, platform) {
     if (e.target === document.body && current?.enabled && current.role === 'viewer') video.focus()
     if (!controlling()) return
     e.preventDefault()
-    if (e.metaKey || e.altKey) return
     const code = keyCode(e)
     if (code) transmit('key', { code, down: e.type === 'keydown' })
   }
@@ -798,30 +800,46 @@ export function startApp(token, platform) {
   video.onpointermove = (e) => {
     if (!controlling()) return
     const session = current
+    if (session.drag && session.drag.id !== e.pointerId) return
+    if (released(session.drag, e)) return endDrag(e)
     queueMove(session, e, (latest) => {
       if (current === session && controlling()) move(latest)
     })
   }
   video.onpointerdown = (e) => {
-    if (!current?.enabled || current.role !== 'viewer' || ![0, 2].includes(e.button)) return
+    if (
+      !current?.enabled ||
+      current.role !== 'viewer' ||
+      current.drag ||
+      ![0, 2].includes(e.button)
+    )
+      return
     e.preventDefault()
     video.focus()
     cancelMove(current)
-    if (!move(e)) return
+    if (!move(e) || !controlling()) return
     video.setPointerCapture(e.pointerId)
-    transmit('button', { ...current.position, code: e.button === 2 ? 'right' : 'left', down: true })
+    const code = e.button === 2 ? 'right' : 'left'
+    current.drag = { id: e.pointerId, code }
+    transmit('button', { ...current.position, code, down: true })
   }
-  video.onpointerup = (e) => {
-    if (!controlling() || ![0, 2].includes(e.button)) return
+  function endDrag(e) {
+    if (!controlling() || current.drag?.id !== e.pointerId) return
+    const { code } = current.drag
+    current.drag = undefined
     // 短いスワイプは描画予約より先に終わるため、指を離した位置をここで確定する。
     cancelMove(current)
     move(e)
     if (!controlling()) return
     transmit('button', {
       ...current.position,
-      code: e.button === 2 ? 'right' : 'left',
+      code,
       down: false,
     })
+  }
+  video.onpointerup = endDrag
+  video.onlostpointercapture = (e) => {
+    if (current?.drag?.id === e.pointerId) transmit('reset')
   }
   video.onpointercancel = () => transmit('reset')
   video.oncontextmenu = (e) => {
