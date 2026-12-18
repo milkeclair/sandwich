@@ -78,7 +78,7 @@ func feedback(sender *webrtc.RTPSender, requested *atomic.Bool) {
 // 受信スレッドでエンコーダーを操作すると、処理中の画像と競合する。
 func (v *video) refresh(index int) {
 	const interval = 500 * time.Millisecond
-	if len(v.requests) == 0 || !v.requests[index].Swap(false) || time.Since(v.refreshed) < interval {
+	if len(v.requests) == 0 || time.Since(v.refreshed) < interval || !v.requests[index].Swap(false) {
 		return
 	}
 	v.refreshed = time.Now()

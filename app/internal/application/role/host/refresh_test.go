@@ -53,3 +53,20 @@ func TestRefreshRetry(t *testing.T) {
 		}
 	})
 }
+
+func TestPendingRefresh(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		screen := new(refreshSource)
+		video := video{source: screen, requests: make([]atomic.Bool, 1)}
+		video.requests[0].Store(true)
+		video.refresh(0)
+		time.Sleep(480 * time.Millisecond)
+		video.requests[0].Store(true)
+		video.refresh(0)
+		time.Sleep(20 * time.Millisecond)
+		video.refresh(0)
+		if screen.requests != 2 {
+			t.Fatal("間隔制限中に届いた映像の復旧要求が失われた")
+		}
+	})
+}
