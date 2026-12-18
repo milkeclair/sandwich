@@ -109,8 +109,13 @@ func (g *Gate) process(msg Event) bool {
 	case "reset":
 		g.driver.release()
 		return true
+	case "focus":
+		if msg.Monitor != 0 && g.driver.foreground() != msg.Monitor {
+			return g.driver.apply(msg)
+		}
+		return true
 	case "key":
-		// 映像を切り替えてもWindowsの入力先は前の画面に残ることがある。
+		// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
 		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
 			g.driver.release()
 			return true

@@ -6,6 +6,8 @@ package input
 #cgo LDFLAGS: -framework ApplicationServices -framework CoreFoundation
 #include <ApplicationServices/ApplicationServices.h>
 
+void focusMonitor(uint32_t monitor);
+
 static int unlocked(void) {
  CFDictionaryRef session=CGSessionCopyCurrentDictionary();
  if(!session)return 0;
@@ -84,6 +86,9 @@ var macKeys = map[string]C.CGKeyCode{
 func (k *keyboard) apply(msg Event) bool {
 	var event C.CGEventRef
 	switch msg.Kind {
+	case "focus":
+		C.focusMonitor(C.uint32_t(msg.Monitor))
+		return true
 	case "key":
 		code, ok := macKeys[msg.Code]
 		if !ok || (!msg.Down && !k.keys[msg.Code]) {
@@ -127,14 +132,7 @@ func (k *keyboard) apply(msg Event) bool {
 		return false
 	}
 	defer C.CFRelease(C.CFTypeRef(event))
-	var flags C.CGEventFlags
-	if k.keys["ShiftLeft"] || k.keys["ShiftRight"] {
-		flags |= C.kCGEventFlagMaskShift
-	}
-	if k.keys["ControlLeft"] || k.keys["ControlRight"] {
-		flags |= C.kCGEventFlagMaskControl
-	}
-	C.CGEventSetFlags(event, flags)
+	C.CGEventSetFlags(event, k.modifiers())
 	C.CGEventPost(C.kCGHIDEventTap, event)
 	return true
 }
@@ -152,4 +150,15 @@ func (k *keyboard) release() {
 	}
 	clear(k.keys)
 	clear(k.buttons)
+}
+
+func (k *keyboard) modifiers() C.CGEventFlags {
+	var flags C.CGEventFlags
+	if k.keys["ShiftLeft"] || k.keys["ShiftRight"] {
+		flags |= C.kCGEventFlagMaskShift
+	}
+	if k.keys["ControlLeft"] || k.keys["ControlRight"] {
+		flags |= C.kCGEventFlagMaskControl
+	}
+	return flags
 }

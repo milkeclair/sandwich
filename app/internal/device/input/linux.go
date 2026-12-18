@@ -148,6 +148,14 @@ func (d *wayland) apply(e Event) bool {
 		state = 1
 	}
 	switch e.Kind {
+	case "focus":
+		d.focus = 0
+		if d.native != nil {
+			if name, ok := d.session.Output(e.Monitor); ok && focusOutput(name) {
+				d.focus = e.Monitor
+			}
+		}
+		return true
 	case "move":
 		d.pointer = e.Monitor
 		if d.native != nil {

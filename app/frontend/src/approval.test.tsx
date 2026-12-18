@@ -211,6 +211,12 @@ describe('受付の再接続', () => {
 })
 
 describe('仲介先からの切断通知', () => {
+  it('操作開始前の終了通知では待機を終了する', async () => {
+    const host = await listening()
+    host.event('close', 'ended')
+    expect(screen.getByText('相手が切断しました。')).toBeTruthy()
+  })
+
   it('受付中の経路が見つからない場合は受信側の案内を表示する', async () => {
     const host = await listening()
     host.event('close', 'unavailable')

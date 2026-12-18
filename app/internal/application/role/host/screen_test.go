@@ -60,3 +60,9 @@ func TestPointerTarget(t *testing.T) {
 		t.Fatal(event)
 	}
 }
+
+func TestRemoteFocus(t *testing.T) {
+	if _, ok := displays().event(command{Kind: "focus"}); ok {
+		t.Fatal("遠隔から直接フォーカスを指定できた")
+	}
+}
