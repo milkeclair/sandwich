@@ -15,6 +15,7 @@ declare global {
   }
 }
 export function devices(bridge: Bridge) {
+  let writing: Promise<Response> | undefined
   let sequence = 0
   const pending = new Map<number, (reply: Response | null) => void>()
   window.deviceReply = (reply) => {
@@ -34,24 +35,31 @@ export function devices(bridge: Bridge) {
     device?: Device,
     challenge?: string,
     description?: { type: string; local: string; remote: string; sdp: string; signature?: string },
-  ) =>
-    new Promise<Response>((resolve, reject) => {
-      const seq = ++sequence
-      const expire = setTimeout(
-        () => {
+  ) => {
+    const send = () =>
+      new Promise<Response>((resolve, reject) => {
+        const seq = ++sequence
+        const expire = setTimeout(
+          () => {
+            pending.delete(seq)
+            reject(Error())
+          },
+          action === 'list' ? 180000 : 20000,
+        )
+        pending.set(seq, (reply) => {
+          clearTimeout(expire)
           pending.delete(seq)
-          reject(Error())
-        },
-        action === 'list' ? 180000 : 20000,
-      )
-      pending.set(seq, (reply) => {
-        clearTimeout(expire)
-        pending.delete(seq)
-        if (!reply || reply.failed) reject(Error())
-        else resolve(reply)
+          if (!reply || reply.failed) reject(Error())
+          else resolve(reply)
+        })
+        bridge.postMessage(
+          'sandwich:devices:' + JSON.stringify({ action, seq, device, challenge, description }),
+        )
       })
-      bridge.postMessage(
-        'sandwich:devices:' + JSON.stringify({ action, seq, device, challenge, description }),
-      )
-    })
+
+    if (action === 'sign' || action === 'seal' || action === 'verify') return send()
+    const result = writing ? writing.then(send, send) : send()
+    if (action !== 'known' && action !== 'list') writing = result
+    return result
+  }
 }
