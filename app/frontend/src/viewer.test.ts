@@ -6,25 +6,50 @@ function connect() {
   const post = vi.fn()
   const draw = vi.fn()
   const audio = vi.fn()
+  const end = vi.fn()
   const viewer = linuxViewer('offer', {
     post,
     sign: vi.fn(),
     open: vi.fn(),
     audio,
     draw,
-    end: vi.fn(),
+    end,
   })
   function request() {
     const message = post.mock.lastCall?.[0]
     return JSON.parse(message.slice('sandwich:viewer:'.length))
   }
-  return { viewer, request, draw, audio }
+  return { viewer, request, draw, audio, end }
 }
 
 afterEach(() => {
   delete window.viewerReply
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+describe('Linuxの接続終了', () => {
+  it('相手が終了したときは共有開始前かどうかを判定できるようにする', () => {
+    const { viewer, request, end } = connect()
+    const value = '相手が切断しました。'
+    window.viewerReply?.({ ...request(), kind: 'end', value })
+    viewer.close()
+    expect(end).toHaveBeenCalledWith(value, 'end')
+  })
+
+  it('通信断のときは再接続の対象として通知する', () => {
+    const { viewer, request, end } = connect()
+    window.viewerReply?.({ ...request(), kind: 'lost' })
+    viewer.close()
+    expect(end).toHaveBeenCalledWith('端末間の通信が途切れました。', 'lost')
+  })
+
+  it('壊れた映像情報は受信エラーとして伝える', () => {
+    const { viewer, request, end } = connect()
+    window.viewerReply?.({ ...request(), kind: 'header', value: '{}' })
+    viewer.close()
+    expect(end).toHaveBeenCalledWith('Linuxの映像受信に失敗しました。')
+  })
 })
 
 describe('Linuxの通信統計', () => {

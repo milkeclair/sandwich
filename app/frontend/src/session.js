@@ -564,9 +564,10 @@ export function startApp(token, platform) {
         if (session === current) sound?.play(packet)
       },
       open: (channel) => receive(session, channel),
-      end: (message, lost) => {
+      end: (message, kind) => {
         if (current !== session) return
-        if (lost) retry(session)
+        if (kind === 'lost') retry(session)
+        else if (kind === 'end') finish(closeMessage(session, message))
         else finish(message)
       },
       draw(frame, index, generation, elapsed, received) {
