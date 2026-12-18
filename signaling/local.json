@@ -21,7 +21,7 @@
     }
   ],
   "vars": {
-    "EMAIL": "test@example.com"
+    "EMAIL": "first@example.com,test@example.com"
   },
   "access": {
     "dev": {
