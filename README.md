@@ -67,6 +67,8 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 ## 仲介先
 
+[自分の Cloudflare に仲介サーバーを配備する手順](signaling/README.md)では、GitHub のフォークに3項目を登録して手動で配備できます。
+
 汎用デスクトップ版は接続先のビルド指定を省略できます。初回設定で信頼する HTTPS または WSS のホスト名を指定します。手動指定は OS のユーザー設定フォルダ内の sandwich/endpoint に保存し、ビルド時の指定に優先します。認証情報やパスを含む URL は指定できません。
 
 ## Android（arm64、Android 10以降、試験実装）

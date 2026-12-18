@@ -1,0 +1,37 @@
+# 仲介サーバーを自分の Cloudflare で動かす
+
+GitHub のフォークから手動で配備できます。利用者の端末には同じ版の汎用アプリを入れます。Cloudflare のトークンは配備時だけ使います。
+
+## 1. Cloudflare を準備する
+
+- Cloudflare で管理している有効なゾーンに、例として `desk.example.org` のような未使用のサブドメインを決めます。DNS レコードは空けておきます。
+- 同じアカウントで Zero Trust の初期設定を済ませ、[メールのワンタイム PIN](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)など、使うログイン方法を有効にします。
+- [API トークンを作成](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)します。対象アカウントで Workers Scripts の編集と Access: Apps and Policies の編集、対象ゾーンで Zone と DNS の読み取りを許可します。対象を配備先に限定してください。
+
+## 2. GitHub に3項目を登録する
+
+フォークの Settings → Secrets and variables → Actions を開きます。変数やシークレットの値をコードにコミットする必要はありません。
+
+| 登録先 | 名前 | 値の例 |
+| --- | --- | --- |
+| Variables | `SANDWICH_DOMAIN` | `desk.example.org`（ホスト名のみ） |
+| Secrets | `SANDWICH_EMAILS` | `alice@example.org,bob@example.org`（1件でも可） |
+| Secrets | `CLOUDFLARE_API_TOKEN` | 作成した API トークン |
+
+許可メールは Access と Worker の両方に登録されます。GitHub 上では Secret ですが、Cloudflare の管理権限がある人は確認できます。ドメインは実行ログに表示されます。
+
+## 3. 確認して配備する
+
+1. フォークの Actions を有効にし、「セルフホスト」→ Run workflow で既定ブランチと `check` を選びます。設定と既存の DNS・Worker・Access を読み取り、競合があれば停止します。書き込み権限の有無は実際の配備時に判明します。
+2. 結果を確認したら同じ画面で `deploy` を選びます。初回はホスト名専用の Access アプリ（セッション24時間）、Worker、Durable Object の設定、カスタムドメインを作成します。通常の push での自動配備はありません。
+3. DNS と証明書の反映後、標準ブラウザで `https://desk.example.org/` を開きます。許可したメールでログインし、`sandwich` とだけ表示されれば仲介先の入口に到達しています。
+4. 両方のアプリで同じ HTTPS の仲介先を設定します。ホストで「受信を開始」を押し、操作側でホストの9桁のIDを入力します。初回は接続要求をホストで確認してください。
+
+[Cloudflare Access の仕様](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)により、Worker 単位の保護は WebSocket 接続を拒否します。この手順ではホスト名単位で保護します。ローカル試験用の `local.json` は架空の本人情報を含むため配備しないでください。
+
+## 更新・停止
+
+- 更新はフォークの変更を確認後、同じホスト名で `check` と `deploy` を実行します。Worker 名はホスト名から決まり、同じ配備先で再利用します。
+- 許可メールを変更するときは、Zero Trust の対象アプリの Allow ポリシーと GitHub の `SANDWICH_EMAILS` を同じ内容にして再配備します。既存ポリシーの自動上書きは行いません。進行中の端末間接続はホストで終了してください。
+- 競合や複数ページの警告が出たら、対象アカウント・ホスト名・既存設定を確認します。配備が途中で失敗すると、作成済みのリソースが残る場合があります。Worker だけ作成されてドメインが未設定の場合は、作成された Worker と Access を照合してから Cloudflare で同じカスタムドメインを関連付け、再度 `check` します。
+- 運用を終了するときは端末の受信を止め、対象のカスタムドメイン、Worker、不要になった Durable Object と Access アプリを確認して削除し、配備用トークンを失効させます。
