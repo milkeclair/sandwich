@@ -142,7 +142,7 @@ func (call *stream) listen(ctx context.Context) {
 	call.peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		switch state {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
-			call.end()
+			call.emit(event{Kind: "lost"})
 		}
 	})
 	call.peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) { call.read(ctx, track) })
@@ -164,6 +164,10 @@ func (call *stream) listen(ctx context.Context) {
 		channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 			if !msg.IsString || len(msg.Data) > maxControl {
 				call.end()
+				return
+			}
+			if string(msg.Data) == `{"lost":true}` {
+				call.emit(event{Kind: "lost"})
 				return
 			}
 			call.emit(event{Kind: "header", Value: string(msg.Data)})

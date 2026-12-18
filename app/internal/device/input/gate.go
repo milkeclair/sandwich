@@ -32,6 +32,7 @@ type Gate struct {
 	next     int
 	deadline time.Time
 	stopped  bool
+	expired  bool
 	reply    func(string)
 }
 
@@ -57,6 +58,7 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 	g.mu.Lock()
 	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
 		if g.driver.safe() {
+			g.expired = false
 			g.active = msg.ID
 			g.next = 1
 			g.queue = make(map[int]Event)
@@ -73,7 +75,9 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 		g.mu.Unlock()
 		return
 	}
-	if msg.Kind == "stop" || !g.driver.safe() || time.Now().After(g.deadline) || !g.ordered(msg) {
+	safe := g.driver.safe()
+	g.expired = msg.Kind != "stop" && safe && time.Now().After(g.deadline)
+	if msg.Kind == "stop" || g.expired || !safe || !g.ordered(msg) {
 		g.close()
 		g.mu.Unlock()
 		respond(reply, msg.ID, false)
@@ -136,7 +140,9 @@ func (g *Gate) watch(session string) {
 			g.mu.Unlock()
 			return
 		}
-		if !g.driver.safe() || time.Now().After(g.deadline) {
+		safe := g.driver.safe()
+		g.expired = safe && time.Now().After(g.deadline)
+		if !safe || g.expired {
 			reply := g.reply
 			g.close()
 			g.mu.Unlock()
@@ -145,6 +151,13 @@ func (g *Gate) watch(session string) {
 		}
 		g.mu.Unlock()
 	}
+}
+
+// TimedOut は操作側の生存通知が期限内に届かなかった場合だけ真を返す。
+func (g *Gate) TimedOut() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.expired
 }
 
 func (g *Gate) close() {

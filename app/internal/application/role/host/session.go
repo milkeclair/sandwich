@@ -93,13 +93,13 @@ func (s *Session) Receive(raw string, reply func(string)) {
 
 func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, messages <-chan message, reply func(string)) {
 	notify := report(sessionID, reply)
-	reason := "接続を終了しました。"
+	result, reason := "end", "接続を終了しました。"
 	defer func() {
 		cancel()
 		s.mu.Lock()
 		s.cancel = nil
 		s.mu.Unlock()
-		notify("end", reason)
+		notify(result, reason)
 	}()
 	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
 	if failure := desk.open(ctx); failure != "" {
@@ -138,6 +138,16 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		return
 	}
 	reason = serve(ctx, cancel, sessionID, conn, channel, incoming, screens, notify, video, desk)
+	result = outcome(conn.ConnectionState(), desk.gate, channel)
+}
+
+func outcome(state webrtc.PeerConnectionState, gate *input.Gate, channel *webrtc.DataChannel) string {
+	if !gate.TimedOut() && state != webrtc.PeerConnectionStateDisconnected && state != webrtc.PeerConnectionStateFailed {
+		return "end"
+	}
+	// 片方向の通信だけが止まった場合、操作側からは通常の切断と区別できない。
+	_ = channel.SendText(`{"lost":true}`)
+	return "lost"
 }
 
 func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message, notify func(string, string)) string {
