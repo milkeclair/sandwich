@@ -1,0 +1,50 @@
+import { exports } from 'cloudflare:workers'
+import { describe, expect, it } from 'vitest'
+
+declare global {
+  namespace Cloudflare {
+    interface GlobalProps {
+      mainModule: typeof import('./index')
+      durableNamespaces: 'Room'
+    }
+  }
+}
+
+const origin = 'https://sandwich.example'
+const headers = { Origin: origin, Upgrade: 'websocket', 'X-Verified-Email': 'test@example.com' }
+
+describe('仲介先の振り分け', () => {
+  it('Accessの本人情報がなければメールヘッダーだけで接続を許可しない', async () => {
+    const response = await exports.default.fetch(`${origin}/v2/host/123456789`, { headers })
+
+    expect(response.status).toBe(403)
+  })
+
+  it('待機中のホストがいない部屋は操作側に404を返す', async () => {
+    const room = exports.Room.getByName('v2:987654321')
+
+    const response = await room.fetch(`${origin}/v2/viewer/987654321`, { headers })
+
+    expect(response.status).toBe(404)
+  })
+
+  it('ホストが切断すると同じ部屋で再び受付を開始できる', async () => {
+    const room = exports.Room.getByName('v2:123456789')
+    const url = `${origin}/v2/host/123456789`
+    const first = await room.fetch(url, { headers })
+    const socket = first.webSocket
+    if (!socket) throw Error('ホストの受付に失敗')
+    socket.accept()
+    const closed = new Promise<void>((resolve) => {
+      socket.addEventListener('close', () => resolve(), { once: true })
+    })
+
+    socket.close(1000)
+    await closed
+    const next = await room.fetch(url, { headers })
+    next.webSocket?.accept()
+    next.webSocket?.close(1000)
+
+    expect(next.status).toBe(101)
+  })
+})
