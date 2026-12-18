@@ -1,4 +1,5 @@
 {
+  "Sandwich": "18f6bfa71694988b29b6f585ad4bf2be604e739c27ff992cb07e7c15264bfa66",
   "androidx.webkit:webkit:1.18.0": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
   "github.com/cloudflare/cloudflared@v0.0.0-20261216191746-95a2e917c062": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
   "github.com/coder/websocket@v1.8.16": "cc0975a5f6305145bdd7b41ce9479632fdac3870e6ac4281f28017f18c767c4e",

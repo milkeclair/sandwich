@@ -3,6 +3,8 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 
+const license=readFileSync(new URL('../../LICENSE',import.meta.url),'utf8')
+if(!license.startsWith('MIT License\n'))throw Error('Sandwich のライセンスを確認してください')
 const modules=new Map()
 function add(name,dir){
   const files=readdirSync(dir).filter(f=>/^(license(\.(txt|md))?|notice(\.txt)?)$/i.test(f))
@@ -45,6 +47,7 @@ for(const [path,pkg] of Object.entries(lock.packages)){
   if(path&&!pkg.dev)add(path.replace('node_modules/','')+'@'+pkg.version,join('frontend',path))
 }
 const entries=Array.from(modules).sort(([a],[b])=>a.localeCompare(b))
+entries.unshift(['Sandwich',license])
 const hashes=Object.fromEntries(entries.map(([name,text])=>[
   name,createHash('sha256').update(text).digest('hex'),
 ]))
