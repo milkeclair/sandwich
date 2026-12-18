@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cancelMove, queueMove } from './pointer.mjs'
+import { cancelMove, queueMove, released } from './pointer.mjs'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -34,5 +34,24 @@ describe('ポインターの移動', () => {
     session.generation++
     vi.advanceTimersToNextFrame()
     expect(send).not.toHaveBeenCalled()
+  })
+})
+
+describe('ドラッグの終了', () => {
+  it('右ボタンが残っていても左ボタンの解放を検出する', () => {
+    const drag = { id: 1, code: 'left' }
+    expect(released(drag, { pointerId: 1, buttons: 2 })).toBe(true)
+  })
+  it('左ボタンが残っていても右ボタンの解放を検出する', () => {
+    const drag = { id: 1, code: 'right' }
+    expect(released(drag, { pointerId: 1, buttons: 1 })).toBe(true)
+  })
+  it('右ボタンを追加で押しても左ドラッグを継続する', () => {
+    const drag = { id: 1, code: 'left' }
+    expect(released(drag, { pointerId: 1, buttons: 3 })).toBe(false)
+  })
+  it('別の指を離してもドラッグを継続する', () => {
+    const drag = { id: 1, code: 'left' }
+    expect(released(drag, { pointerId: 2, buttons: 0 })).toBe(false)
   })
 })
