@@ -1,13 +1,14 @@
 import {execFileSync} from 'node:child_process'
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {join} from 'node:path'
+import {dirname,join,relative,sep} from 'node:path'
 
 const license=readFileSync(new URL('../../LICENSE',import.meta.url),'utf8')
 if(!license.startsWith('MIT License\n'))throw Error('Sandwich のライセンスを確認してください')
 const modules=new Map()
-function add(name,dir){
-  const files=readdirSync(dir).filter(f=>/^(license(\.(txt|md))?|notice(\.txt)?)$/i.test(f))
+function add(name,dir,required=true){
+  const files=readdirSync(dir).filter(f=>/^(licen[cs]e(\.(txt|md))?|notice(\.txt)?|copying)$/i.test(f))
+  if(!required&&!files.length)return
   if(!files.length)throw Error(name+' のライセンス文がありません')
   const texts=files.sort().map(file=>readFileSync(join(dir,file),'utf8'))
   if(texts.some(text=>!text.trim()))throw Error(name+' のライセンス文が空です')
@@ -31,15 +32,22 @@ for(const name of ['virtual','wlr']){
   if(!notice)throw Error('Waylandのライセンス文がありません')
   modules.set('Wayland '+name,notice[0])
 }
+const visited=new Set()
 for(const target of ['darwin/arm64','windows/amd64','linux/amd64','android/arm64']){
   const [GOOS,GOARCH]=target.split('/')
   const list=execFileSync('go',['list','-deps','-tags','production','-f',
-    '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{"\\t"}}{{.Dir}}{{end}}{{end}}','.'],
+    '{{$dir := .Dir}}{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{"\\t"}}{{.Dir}}{{"\\t"}}{{$dir}}{{end}}{{end}}','.'],
     {encoding:'utf8',env:{...process.env,GOOS,GOARCH,CGO_ENABLED:'1'}})
   for(const entry of new Set(list.trim().split('\n'))){
     if(!entry)continue
-    const [name,path]=entry.split('\t')
-    add(name,path.trim())
+    const [name,base,folder]=entry.split('\t')
+    if(!modules.has(name))add(name,base)
+    // モジュールの中に、別の条件で配布されるコードが含まれることがある。
+    for(let dir=folder.trim();dir!==base&&!visited.has(dir);dir=dirname(dir)){
+      if(dirname(dir)===dir)throw Error(name+' のモジュール境界を確認してください')
+      visited.add(dir)
+      add(name+'/'+relative(base,dir).split(sep).join('/'),dir,false)
+    }
   }
 }
 const lock=JSON.parse(readFileSync('frontend/package-lock.json','utf8'))
