@@ -140,11 +140,11 @@ export function startApp(token, platform) {
   }
   let sound
   let opening
-  async function connect(role, target) {
+  async function connect(role, target, resume) {
     if (current || opening || home.inert) return
     const attempt = Symbol()
     opening = attempt
-    if (role === 'viewer') sound = playback($('#sound'))
+    if (role === 'viewer' && !resume) sound = playback($('#sound'))
     $('#home').hidden = true
     $('#end').hidden = false
     statusText('端末鍵を確認中です。OSの許可画面が表示された場合は確認してください。')
@@ -152,7 +152,12 @@ export function startApp(token, platform) {
       const { self } = await request('list')
       if (opening !== attempt) return
       if (target === self.id) return finish('この端末自身には接続できません。')
-      start(role, target ?? self.id)
+      if (resume) {
+        const { known } = await request('known', resume.device)
+        if (opening !== attempt) return
+        if (!known) return finish('登録が解除されたため再接続を中止しました。')
+      }
+      start(role, target ?? self.id, resume)
     } catch {
       if (opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
     } finally {
@@ -182,9 +187,32 @@ export function startApp(token, platform) {
       if (!current) statusText('登録を解除できません。')
     }
   }
-  function finish(text) {
-    sound?.close()
-    sound = undefined
+  let pendingRetry
+  function retry(session) {
+    if (current !== session) return
+    const { role, device } = session
+    const attempt = session.active ? 0 : session.resume?.attempt
+    if ((!device && !session.resume) || attempt === undefined || attempt >= 3)
+      return finish('通信が途切れたため終了しました。')
+    const remote = session.resume?.device ?? device
+    const seconds = 2 ** attempt
+    finish(`通信が途切れました。${seconds}秒後に再接続します（${attempt + 1}/3）。`, true)
+    $('#home').hidden = true
+    $('#end').hidden = false
+    pendingRetry = setTimeout(() => {
+      pendingRetry = undefined
+      connect(role, role === 'viewer' ? remote.id : undefined, {
+        device: remote,
+        attempt: attempt + 1,
+      })
+    }, seconds * 1000)
+  }
+  function finish(text, reconnecting = false) {
+    clearTimeout(pendingRetry)
+    if (!reconnecting) {
+      sound?.close()
+      sound = undefined
+    }
     opening = undefined
     $('#remote').textContent = ''
     $('#partner').hidden = true
@@ -199,7 +227,8 @@ export function startApp(token, platform) {
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
       if (session.token) native(session, 'stop')
       clearTimeout(session.timer)
-      if (session.channel?.readyState === 'open') {
+      clearTimeout(session.wait)
+      if (!reconnecting && session.channel?.readyState === 'open') {
         try {
           session.channel.send('{"kind":"stop"}')
         } catch {}
@@ -250,13 +279,13 @@ export function startApp(token, platform) {
       remote: session.remote,
     })
   }
-  function start(role, id) {
+  function start(role, id, resume) {
     if (current) return
     const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
       session.login = true
       statusText('標準ブラウザで本人確認を完了してください。')
     })
-    const session = { ws, role, nonce: identifier() }
+    const session = { ws, role, resume, nonce: identifier() }
     current = session
     $('#home').hidden = true
     $('#end').hidden = false
@@ -279,6 +308,8 @@ export function startApp(token, platform) {
         statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
         return
       }
+      if (resume && !session.device && ['unavailable', 'failed', 'busy'].includes(e.reason))
+        return retry(session)
       const reasons = {
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',
@@ -301,6 +332,11 @@ export function startApp(token, platform) {
       const nonce = session.nonce
       try {
         const msg = JSON.parse(e.data)
+        if (resume && (msg.type === 'request' || msg.type === 'owner')) {
+          if (msg.device.id !== resume.device.id || msg.device.key !== resume.device.key)
+            return finish('直前の端末と一致しないため再接続を中止しました。')
+          clearTimeout(session.wait)
+        }
         switch (msg.type) {
           case 'challenge': {
             updates.textContent =
@@ -337,7 +373,12 @@ export function startApp(token, platform) {
           case 'ready':
             $('#waiting').hidden = false
             $('#number').textContent = id
-            statusText('受付中 · まだ画面は送信していません')
+            if (resume) {
+              statusText('直前の端末からの再接続を待っています。')
+              session.wait = setTimeout(() => {
+                if (current === session) finish('再接続の待機時間を過ぎました。')
+              }, 15000)
+            } else statusText('受付中 · まだ画面は送信していません')
             break
           case 'request': {
             if (role !== 'host') throw Error()
@@ -498,8 +539,10 @@ export function startApp(token, platform) {
         if (session === current) sound?.play(packet)
       },
       open: (channel) => receive(session, channel),
-      end: (message) => {
-        if (current === session) finish(message)
+      end: (message, lost) => {
+        if (current !== session) return
+        if (lost) retry(session)
+        else finish(message)
       },
       draw(frame, index, generation, elapsed, received) {
         if (
@@ -555,6 +598,8 @@ export function startApp(token, platform) {
       if (peer.connectionState === 'connected') {
         if (!session.enabled) statusText('操作の準備中…')
       }
+      if (session.active && ['failed', 'disconnected'].includes(peer.connectionState))
+        return retry(session)
       if (['failed', 'disconnected', 'closed'].includes(peer.connectionState))
         finish(
           session.active
@@ -685,6 +730,9 @@ export function startApp(token, platform) {
         )
         $('#identity').textContent = ''
         break
+      case 'lost':
+        retry(session)
+        break
       case 'end':
         finish(reply.value)
         break
@@ -738,6 +786,7 @@ export function startApp(token, platform) {
       try {
         if (typeof e.data === 'string') {
           header = JSON.parse(e.data)
+          if (header.lost === true) return retry(session)
           if (header.video === 1) {
             if (
               !Number.isInteger(header.count) ||
