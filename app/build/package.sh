@@ -12,6 +12,7 @@ elif [[ -n "${SIGNALING_URL:-}" || "${EDITION:-generic}" != generic ]]; then
     exit 1
 fi
 node build/notices.mjs "$dest/THIRD_PARTY_NOTICES.txt"
+cmp ui/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"
 build() {
     go build -p 1 -trimpath -tags production -ldflags "$flags" -o "$1" .
 }

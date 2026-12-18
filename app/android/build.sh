@@ -31,12 +31,14 @@ fi
 printf '%s' "${SIGNALING_URL:-}" > "$dest/assets/endpoint"
 cp ui/screen.{html,css,js} "$dest/assets/"
 node build/notices.mjs "$dest/assets/THIRD_PARTY_NOTICES.txt"
+cmp ui/THIRD_PARTY_NOTICES.txt "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cp -R android/java/. "$dest/java/"
 cp -R android/res "$dest/"
 cp android/AndroidManifest.xml "$dest/"
 cd "$root"
 bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
+unzip -p "$apk" assets/screen.html | cmp - "$dest/assets/screen.html"
 unzip -p "$apk" assets/THIRD_PARTY_NOTICES.txt | cmp - "$dest/assets/THIRD_PARTY_NOTICES.txt"
 webkit=$(unzip -p "$apk" META-INF/androidx.webkit_webkit.version)
 grep -Fxq "androidx.webkit:webkit:$webkit" "$dest/assets/THIRD_PARTY_NOTICES.txt"

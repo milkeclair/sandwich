@@ -128,7 +128,8 @@ jobs:
           mkdir release
           cp out/desktop-Windows/sandwich.exe out/desktop-Linux/sandwich.AppImage out/desktop-macOS/sandwich.dmg release/
           cp out/sandwich-android-arm64/app-debug.apk release/sandwich.apk
-          cp out/desktop-Linux/THIRD_PARTY_NOTICES.txt release/
-          for file in out/desktop-*/THIRD_PARTY_NOTICES.txt; do cmp "$file" release/THIRD_PARTY_NOTICES.txt; done
+          notices=out/desktop-Linux/THIRD_PARTY_NOTICES.txt
+          for file in out/desktop-*/THIRD_PARTY_NOTICES.txt; do cmp "$file" "$notices"; done
+          unzip -p release/sandwich.apk assets/THIRD_PARTY_NOTICES.txt | cmp - "$notices"
           (cd release && sha256sum * > SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes release/*
