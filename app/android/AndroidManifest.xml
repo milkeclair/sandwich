@@ -2,6 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="sandwich" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <service android:name=".Share" android:foregroundServiceType="mediaProjection" android:exported="false"/>
         <service android:name=".Gestures" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">

@@ -37,6 +37,7 @@ cp android/AndroidManifest.xml "$dest/"
 cd "$root"
 bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
+"$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$apk" | grep -F "name='android.permission.POST_NOTIFICATIONS'"
 unzip -p "$apk" assets/screen.html | cmp - "$dest/assets/screen.html"
 unzip -p "$apk" assets/THIRD_PARTY_NOTICES.txt | cmp - "$dest/assets/THIRD_PARTY_NOTICES.txt"
 webkit=$(unzip -p "$apk" META-INF/androidx.webkit_webkit.version)

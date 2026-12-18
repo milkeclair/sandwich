@@ -75,16 +75,38 @@ public final class MainActivity extends Activity {
                 }
                 pending = body;
                 asking = true;
-                MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
-                Intent consent = android.os.Build.VERSION.SDK_INT >= 34
-                    ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
-                    : manager.createScreenCaptureIntent();
-                startActivityForResult(consent, 51);
+                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                        !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 52);
+                } else {
+                    requestScreen();
+                }
             } else if (id.equals(session)) {
                 if ("stop".equals(kind)) end("共有を終了しました。");
                 else if ("answer".equals(kind) && pending == null) bridge.receive(body);
             }
         } catch (JSONException e) { end("接続要求が不正です。"); }
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request != 52) return;
+        // 権限ダイアログの表示中に相手が切断することがある。
+        if (pending == null) {
+            asking = false;
+            return;
+        }
+        requestScreen();
+    }
+
+    private void requestScreen() {
+        MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
+        Intent consent = android.os.Build.VERSION.SDK_INT >= 34
+            ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+            : manager.createScreenCaptureIntent();
+        startActivityForResult(consent, 51);
     }
 
     @Override protected void onActivityResult(int request,int code,Intent data) {
