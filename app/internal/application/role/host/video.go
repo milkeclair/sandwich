@@ -2,9 +2,11 @@ package host
 
 import (
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
+	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
@@ -15,10 +17,12 @@ type source interface {
 }
 type video struct {
 	source
-	codec    string
-	tracks   []*webrtc.TrackLocalStaticSample
-	interval time.Duration
-	fps      int
+	codec     string
+	tracks    []*webrtc.TrackLocalStaticSample
+	requests  []atomic.Bool
+	refreshed time.Time
+	interval  time.Duration
+	fps       int
 }
 
 const (
@@ -35,13 +39,14 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 		return senderVideo, nil
 	}
 	senderVideo.setRate(normalFPS)
+	senderVideo.requests = make([]atomic.Bool, count)
 	capability := webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: videoClock, SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"}
 	if codec == "VP8" {
 		capability = webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: videoClock}
 	}
 	// 遅れて届く切替前の映像を識別するため、モニターごとにトラックを分ける。
-	for i := 0; i < count; i++ {
-		track, err := webrtc.NewTrackLocalStaticSample(capability, "screen-"+strconv.Itoa(i), "desktop-"+strconv.Itoa(i))
+	for index := range count {
+		track, err := webrtc.NewTrackLocalStaticSample(capability, "screen-"+strconv.Itoa(index), "desktop-"+strconv.Itoa(index))
 		if err != nil {
 			return nil, err
 		}
@@ -50,17 +55,33 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 			return nil, err
 		}
 		senderVideo.tracks = append(senderVideo.tracks, track)
-		go drain(sender)
+		go feedback(sender, &senderVideo.requests[index])
 	}
 	return senderVideo, nil
 }
 
-func drain(sender *webrtc.RTPSender) {
+func feedback(sender *webrtc.RTPSender, requested *atomic.Bool) {
 	for {
-		if _, _, err := sender.ReadRTCP(); err != nil {
+		reports, _, err := sender.ReadRTCP()
+		if err != nil {
 			return
 		}
+		for _, report := range reports {
+			if _, ok := report.(*rtcp.PictureLossIndication); ok {
+				requested.Store(true)
+			}
+		}
 	}
+}
+
+// 受信スレッドでエンコーダーを閉じると、処理中の画像と競合する。
+func (v *video) refresh(index int) {
+	const interval = 500 * time.Millisecond
+	if len(v.requests) == 0 || !v.requests[index].Swap(false) || time.Since(v.refreshed) < interval {
+		return
+	}
+	v.refreshed = time.Now()
+	v.reset()
 }
 
 func (v *video) write(index int, data []byte) error {

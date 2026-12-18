@@ -268,6 +268,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	if channel.BufferedAmount() > maxBuffer {
 		return ""
 	}
+	f.video.refresh(view.Index)
 	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps)
 	if ctx.Err() != nil {
 		return end
