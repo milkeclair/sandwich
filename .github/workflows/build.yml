@@ -85,11 +85,12 @@ jobs:
           npm run build
       - name: Goの検査とビルド
         run: |
+          bash build/vp9.sh
           go mod download
           go test -count=1 -p 1 ./...
           go vet -p 1 ./...
+          go test -p 1 -tags integration ./internal/media/vp9
           if [[ "$RUNNER_OS" == Linux ]]; then
-            go test -p 1 -tags integration ./internal/media/vp8
             bash build/pipewire.sh
             dbus-run-session -- go test -p 1 -tags integration ./internal/device/portal
             dbus-run-session -- go test -p 1 -tags integration ./internal/application/role/host

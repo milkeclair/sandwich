@@ -32,24 +32,26 @@ Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、A
 
 ## 接続方式
 
-操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows GDI または macOS ScreenCaptureKit で選択中の画面だけを取得し、WindowsはMedia Foundation、macOSはVideoToolboxで H.264 に圧縮します。操作側はモニターごとの WebRTC 映像トラックから選択した画面だけを表示します。Mac側でハードウェア圧縮が利用できない場合は接続を終了します。Linux は Wayland で許可した画面を PipeWire で取得し、libyuv で色変換して libvpx で VP8 に圧縮します。Android は MediaCodec の VP8 エンコーダーで映像トラックを送ります。接続先の応答を検証してから画面を取得します。Android の符号化時間は未取得です。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
+操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows は GDI、macOS は ScreenCaptureKit、Linux は Wayland の ScreenCast と PipeWire、Android は MediaProjection と ImageReader で画面を取得します。接続先の応答を検証してから、共有する画面を libyuv で色変換し libvpx で VP9 Profile 0 に圧縮します。操作側には VP9 を受信できる WebRTC 環境が必要です。選択したモニターの映像トラックだけを表示します。旧方式の端末と接続する場合は両端の更新が必要です。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
 
 ## 検証とビルド
 
 signaling で Node 24 を使い npm ci、npm run check、npm run build を順番に実行します。local.json はテスト用の架空の本人情報を使うため外部公開しないでください。
 
-Windows向けはMinGW互換のCコンパイラが必要です。app で信頼する HTTPS 配備先のルート URL（末尾の / を含む）を指定します。
+Windows x64 は MinGW の GCC・G++ と NASM、macOS は Command Line Tools が必要です。Intel Mac では NASM も使用します。Git、Bash と make を用意してください。初回に build/vp9.sh が libvpx v1.17.0 のコミットを照合して、同梱の libyuv と一緒にビルドします。成果物は Go のビルドキャッシュ配下で再利用します。app で信頼する HTTPS 配備先のルート URL（末尾の / を含む）を指定します。
 
 ```sh
 (cd frontend && npm ci && npm run build)
+bash build/vp9.sh
 go test -p 1 ./...
 go build -tags production -ldflags "-X main.endpoint=$ENDPOINT" -o sandwich .
-GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -tags production -ldflags "-H windowsgui -X main.endpoint=$ENDPOINT" -o sandwich.exe .
+# Windows x64 では次のコマンドを使用
+CGO_ENABLED=1 go build -tags production -ldflags "-H windowsgui -X main.endpoint=$ENDPOINT" -o sandwich.exe .
 ```
 
 ## Linux（Omarchy・Hyprland）
 
-Linux の操作側は Go の Pion で WebRTC を処理し、WebKitGTK の WebCodecs で映像を復号します。VideoDecoder と接続先のコーデックに対応する GStreamer デコーダー（VP8 は gst-plugins-good、H.264 は OpenH264 または gst-libav など）が必要です。低遅延で表示するには h264parse と openh264dec を推奨します。Linux 版は GStreamer の優先度で OpenH264 を libav より上に設定します。起動時に GST_PLUGIN_FEATURE_RANK が指定されていれば、その設定を使います。
+Linux の操作側は Go の Pion で WebRTC を処理し、WebKitGTK の WebCodecs で映像を復号します。VideoDecoder と GStreamer の VP9 デコーダー（gst-plugins-good の vp9dec）が必要です。
 
 ビルドには libvpx と libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11（Wails が使用）、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の ScreenCast、PipeWire が必要です。Hyprland 以外では RemoteDesktop も必要です。許可画面で選択したモニター間を操作側から切り替えられます。複数画面を許可できるかはポータルに依存します。切り替え後は選択した画面の入力欄をクリックしてください。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
 
@@ -61,7 +63,7 @@ Linux の受信は Wayland 専用です。XWayland で動くウィンドウも�
 
 ```sh
 bash build/pipewire.sh
-go test -p 1 -tags integration ./internal/media/vp8
+go test -p 1 -tags integration ./internal/media/vp9
 go test -p 1 -tags integration ./internal/security/keystore
 ```
 

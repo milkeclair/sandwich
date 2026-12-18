@@ -5,28 +5,17 @@ import (
 	"context"
 	"image"
 	"sync"
-	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-type packet struct {
-	data    []byte
-	elapsed time.Duration
-}
-
-const queueLimit = 8
-
-// Stream は1回の画面共有でのみ有効なVP8の受け渡し先です。
+// Stream は現在の共有セッションに限り最新の画像を保持する。
 type Stream struct {
-	mu        sync.Mutex
-	display   capture.Display
-	started   bool
-	requested bool
-	fps       int
-	ready     chan struct{}
-	done      chan struct{}
-	frames    []packet
+	mu               sync.Mutex
+	display          capture.Display
+	started, updated bool
+	ready, done      chan struct{}
+	latest, reading  *image.RGBA
 }
 
 // Prepare はOSの同意後に寸法だけを登録します。
@@ -36,7 +25,7 @@ func (s *Stream) Prepare(width, height int) bool {
 	if s.done != nil || width <= 0 || height <= 0 || width > 8192 || height > 8192 {
 		return false
 	}
-	s.fps = 30
+
 	s.display = capture.Display{ID: 1, Bounds: image.Rect(0, 0, width, height)}
 	s.ready = make(chan struct{})
 	s.done = make(chan struct{})
@@ -50,9 +39,8 @@ func (s *Stream) Stop() {
 	if s.done != nil {
 		close(s.done)
 	}
-	s.started = false
-	s.requested = false
-	s.frames = nil
+	s.started, s.updated = false, false
+	s.latest, s.reading = nil, nil
 	s.done = nil
 	s.ready = nil
 }
@@ -96,74 +84,40 @@ func (s *Stream) Start(ctx context.Context) bool {
 	}
 }
 
-// Publish は送信順に並べられない場合にfalseを返します。
-func (s *Stream) Publish(data []byte, elapsed time.Duration) bool {
+// Publish は Image.close の前に行末の余白を除いて画素をコピーする。
+func (s *Stream) Publish(data []byte, stride int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.started || len(data) == 0 {
+	bounds := s.display.Bounds
+	const pixelBytes = 4
+	width, height := bounds.Dx()*pixelBytes, bounds.Dy()
+	if !s.started || stride < width || stride > 1<<26 || int64(stride)*int64(height-1)+int64(width) > int64(len(data)) {
 		return false
 	}
-	// 参照画像を捨てると後続の差分を復号できない。遅延が蓄積したら送信を終了する。
-	if len(s.frames) >= queueLimit {
-		return false
+	if s.latest == nil {
+		s.latest = image.NewRGBA(bounds)
 	}
+	for y := range height {
+		copy(s.latest.Pix[y*width:(y+1)*width], data[y*stride:y*stride+width])
+	}
+	s.updated = true
 	if s.ready != nil {
-		if data[0]&1 != 0 {
-			return false
-		}
 		close(s.ready)
 		s.ready = nil
 	}
-	s.frames = append(s.frames, packet{data, elapsed})
 	return true
 }
 
-// Next は未着時に空スライス、共有終了時にnilを返します。
-func (s *Stream) Next(d capture.Display) ([]byte, time.Duration) {
+// Frame の返す画像は送信側が次の画像を要求するまで書き換えない。
+func (s *Stream) Frame(d capture.Display) *image.RGBA {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.started || s.display != d {
-		return nil, 0
+		return nil
 	}
-	if len(s.frames) == 0 {
-		return []byte{}, 0
+	if s.updated {
+		s.updated = false
+		s.reading, s.latest = s.latest, s.reading
 	}
-	next := s.frames[0]
-	s.frames[0] = packet{}
-	s.frames = s.frames[1:]
-	return next.data, next.elapsed
-}
-
-// SetRate は共有中の圧縮レートを指定する。
-func (s *Stream) SetRate(fps int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.started && (fps == 30 || fps == 60) {
-		s.fps = fps
-	}
-}
-
-// Rate はAndroidの映像サービスが使用するフレームレートを返す。
-func (s *Stream) Rate() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.fps
-}
-
-// RequestKeyframe は共有中の更新要求をまとめる。
-func (s *Stream) RequestKeyframe() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.started {
-		s.requested = true
-	}
-}
-
-// TakeRequest は映像サービスが未処理の要求を一度だけ取得する。
-func (s *Stream) TakeRequest() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	requested := s.requested
-	s.requested = false
-	return requested
+	return s.reading
 }

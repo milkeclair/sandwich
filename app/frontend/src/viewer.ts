@@ -1,4 +1,3 @@
-import { inspect } from './avc.mjs'
 import { Frames } from './frames.mjs'
 import { identifier } from './signaling'
 
@@ -52,7 +51,6 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   let request = 0
   let finishStats: ((report: Map<string, unknown>) => void) | undefined
   let screen = 0
-  let mime = ''
   let pending = 0
   let latest: { frame: VideoFrame; elapsed: number } | undefined
   let animation = 0
@@ -88,23 +86,13 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
     }
   }
   function decode(msg: Reply) {
-    if (msg.screen !== screen || msg.codec !== mime || !generation) return
+    if (msg.screen !== screen || msg.codec !== 'video/VP9' || !generation) return
     const data = Uint8Array.from(atob(msg.value), (v) => v.charCodeAt(0))
-    const { key, description } =
-      mime === 'video/H264'
-        ? inspect(data)
-        : {
-            key:
-              mime === 'video/VP9'
-                ? (data[0] & 0xfc) === 0x80 &&
-                  data[1] === 0x49 &&
-                  data[2] === 0x83 &&
-                  data[3] === 0x42
-                : (data[0] & 1) === 0,
-            description: undefined,
-          }
+    // Profile 0 で既存フレームの再表示を除き、同期コードまで確認する。
+    const key =
+      (data[0] & 0xfc) === 0x80 && data[1] === 0x49 && data[2] === 0x83 && data[3] === 0x42
     if (!decoder) {
-      if (!key || (mime === 'video/H264' && !description)) return
+      if (!key) return
       const instance: VideoDecoder = new VideoDecoder({
         output(frame) {
           if (closed || decoder !== instance) {
@@ -122,12 +110,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       })
       instance.ondequeue = acknowledge
       decoder = instance
-      instance.configure({
-        codec:
-          mime === 'video/VP9' ? 'vp09.00.41.08' : mime === 'video/VP8' ? 'vp8' : 'avc1.42E01F',
-        description,
-        optimizeForLatency: true,
-      })
+      instance.configure({ codec: 'vp09.00.41.08', optimizeForLatency: true })
     }
 
     decoder.decode(
@@ -149,18 +132,16 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       !Number.isInteger(meta.screen) ||
       meta.screen < 0 ||
       meta.screen >= meta.count ||
-      !['H.264', 'VP8', 'VP9'].includes(meta.codec)
+      meta.codec !== 'VP9'
     )
       throw Error()
     if (meta.generation < generation) return
-    const codec = meta.codec === 'H.264' ? 'video/H264' : 'video/' + meta.codec
     if (generation === meta.generation) {
-      if (screen !== meta.screen || mime !== codec) throw Error()
+      if (screen !== meta.screen) throw Error()
     } else {
       reset()
       generation = meta.generation
       screen = meta.screen
-      mime = codec
     }
     channel.onmessage?.({ data: raw })
   }

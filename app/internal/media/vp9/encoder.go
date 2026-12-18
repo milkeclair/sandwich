@@ -1,10 +1,19 @@
-//go:build linux && !android && cgo
+//go:build cgo && (windows || linux || (darwin && !ios))
 
-// Package vp8 は Linux の画面を VP8 に圧縮します。
-package vp8
+// Package vp9 は各端末の画面を WebRTC 用の Profile 0 映像に圧縮します。
+package vp9
 
 /*
-#cgo LDFLAGS: -Wl,-Bstatic -lvpx -lyuv -Wl,-Bdynamic -lm
+#cgo linux,!android LDFLAGS: -Wl,-Bstatic -lvpx -lyuv -Wl,-Bdynamic -lm
+#cgo darwin,arm64 CFLAGS: -I${SRCDIR}/native/darwin-arm64/include
+#cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/native/darwin-arm64/lib -lvpx -lyuv -lm
+#cgo darwin,amd64 CFLAGS: -I${SRCDIR}/native/darwin-amd64/include
+#cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/native/darwin-amd64/lib -lvpx -lyuv -lm
+#cgo windows,amd64 CFLAGS: -I${SRCDIR}/native/windows-amd64/include
+#cgo windows,amd64 LDFLAGS: -static -L${SRCDIR}/native/windows-amd64/lib -lvpx -lyuv -lm
+#cgo android,arm64 CFLAGS: -I${SRCDIR}/native/android-arm64/include
+#cgo android,arm64 LDFLAGS: -L${SRCDIR}/native/android-arm64/lib -lvpx -lyuv -lm
+
 #include <stdlib.h>
 #include <vpx/vp8cx.h>
 #include <vpx/vpx_encoder.h>
@@ -24,13 +33,15 @@ static void stop(Encoder *e) {
 
 static Encoder *start(int w, int h, int fps) {
     vpx_codec_enc_cfg_t cfg;
-    if (vpx_codec_enc_config_default(vpx_codec_vp8_cx(), &cfg, 0)) return NULL;
+    if (vpx_codec_enc_config_default(vpx_codec_vp9_cx(), &cfg, 0)) return NULL;
     cfg.g_w = w;
     cfg.g_h = h;
-    cfg.g_threads = 2;
+    cfg.g_threads = 4;
+    // CBR では小さな移動が数フレーム続けて省略され、操作前の位置が残る。
+    cfg.rc_end_usage = VPX_VBR;
     cfg.g_timebase = (vpx_rational_t){1, fps};
     cfg.g_lag_in_frames = 0;
-    cfg.kf_max_dist = fps;
+    cfg.kf_max_dist = 5 * fps;
     cfg.rc_target_bitrate = 4000;
     cfg.rc_min_quantizer = 4;
     cfg.rc_max_quantizer = 63;
@@ -38,12 +49,14 @@ static Encoder *start(int w, int h, int fps) {
     cfg.rc_overshoot_pct = 100;
     Encoder *e = calloc(1, sizeof(*e));
     if (!e) return NULL;
-    if (vpx_codec_enc_init(&e->codec, vpx_codec_vp8_cx(), &cfg, 0)) {
+    if (vpx_codec_enc_init(&e->codec, vpx_codec_vp9_cx(), &cfg, 0)) {
         free(e);
         return NULL;
     }
     if (vpx_codec_control(&e->codec, VP8E_SET_CPUUSED, 8) ||
-        vpx_codec_control(&e->codec, VP8E_SET_STATIC_THRESHOLD, 1) ||
+        vpx_codec_control(&e->codec, VP9E_SET_TILE_COLUMNS, 2) ||
+        vpx_codec_control(&e->codec, VP9E_SET_ROW_MT, 1) ||
+        vpx_codec_control(&e->codec, VP9E_SET_TUNE_CONTENT, VP9E_CONTENT_SCREEN) ||
         !vpx_img_alloc(&e->image, VPX_IMG_FMT_I420, w, h, 32)) {
         stop(e);
         return NULL;
@@ -77,6 +90,7 @@ import (
 	"unsafe"
 )
 
+// Encoder は同一画面の差分を保持するため、同じ送信ループから使用する。
 type Encoder struct {
 	fps   int
 	codec *C.Encoder
@@ -84,6 +98,7 @@ type Encoder struct {
 	force C.int
 }
 
+// Close は切り替え前の画面を次の差分に使わないよう参照画像を破棄する。
 func (e *Encoder) Close() {
 	if e.codec != nil {
 		C.stop(e.codec)
@@ -91,20 +106,23 @@ func (e *Encoder) Close() {
 	*e = Encoder{}
 }
 
+// RequestKeyframe は欠落から復帰するため次の画像を独立して復号可能にする。
 func (e *Encoder) RequestKeyframe() { e.force = 1 }
 
+// Encode は寸法またはフレームレートの変更時にキーフレームから再開する。
 func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 	if frame == nil || (fps != 30 && fps != 60) {
 		return nil
 	}
 	size := frame.Bounds().Size()
-	w, h := size.X, size.Y
-	if w < 1 || h < 1 || w > 8192 || h > 8192 || frame.Stride < 4*w || frame.Stride > 1<<26 || int64(frame.Stride)*int64(h-1)+int64(4*w) > int64(len(frame.Pix)) {
+	const pixelBytes = 4
+	width, height := size.X, size.Y
+	if width < 1 || height < 1 || width > 8192 || height > 8192 || frame.Stride < pixelBytes*width || frame.Stride > 1<<26 || int64(frame.Stride)*int64(height-1)+int64(pixelBytes*width) > int64(len(frame.Pix)) {
 		return nil
 	}
 	if fps != e.fps || size != e.size {
 		e.Close()
-		e.codec = C.start(C.int(w), C.int(h), C.int(fps))
+		e.codec = C.start(C.int(width), C.int(height), C.int(fps))
 		if e.codec == nil {
 			return nil
 		}

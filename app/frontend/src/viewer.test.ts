@@ -94,10 +94,10 @@ it('Linuxの復号時間に次の描画までの待ち時間を含めない', ()
     },
   )
   const { viewer, request, draw } = connect()
-  const msg = { id: request().id, screen: 0, codec: 'video/VP8' }
-  const value = JSON.stringify({ video: 1, generation: 1, count: 1, screen: 0, codec: 'VP8' })
+  const msg = { id: request().id, screen: 0, codec: 'video/VP9' }
+  const value = JSON.stringify({ video: 1, generation: 1, count: 1, screen: 0, codec: 'VP9' })
   window.viewerReply?.({ ...msg, kind: 'header', value })
-  const frame = { ...msg, kind: 'frame', value: 'AA==' }
+  const frame = { ...msg, kind: 'frame', value: 'gkmDQgAn8BZwAA==' }
   window.viewerReply?.(frame)
   vi.advanceTimersByTime(3)
   window.viewerReply?.(frame)

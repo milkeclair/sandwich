@@ -11,3 +11,4 @@ node_modules/
 /app/ui/screen.html
 /app/ui/setup.html
 /app/ui/THIRD_PARTY_NOTICES.txt
+/app/internal/media/vp9/native/

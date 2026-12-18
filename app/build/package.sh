@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+bash build/vp9.sh
 dest="${1:?出力先が必要です}"
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)

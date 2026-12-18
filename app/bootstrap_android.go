@@ -4,11 +4,8 @@ package main
 #include <jni.h>
 #include <stdlib.h>
 static jstring text(JNIEnv *e,const char *v){return (*e)->NewStringUTF(e,v);}
-static int length(JNIEnv *e,jbyteArray in){return (*e)->GetArrayLength(e,in);}
-static int copyFrame(JNIEnv *e,jbyteArray in,void *out,int n){
- (*e)->GetByteArrayRegion(e,in,0,n,out);
- return !(*e)->ExceptionCheck(e);
-}
+static void *pixels(JNIEnv *env, jobject data){return (*env)->GetDirectBufferAddress(env,data);}
+static jlong capacity(JNIEnv *env, jobject data){return (*env)->GetDirectBufferCapacity(env,data);}
 static const char *chars(JNIEnv *e,jstring s){return (*e)->GetStringUTFChars(e,s,NULL);}
 static void release(JNIEnv *e,jstring s,const char *p){(*e)->ReleaseStringUTFChars(e,s,p);}
 static int copySeed(JNIEnv *e,jbyteArray in,void *out){
@@ -21,7 +18,6 @@ import "C"
 
 import (
 	"os"
-	"time"
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
@@ -62,19 +58,6 @@ func Java_com_wails_app_Share_prepare(env *C.JNIEnv, cls C.jclass, w, h C.jint) 
 	return 0
 }
 
-//export Java_com_wails_app_Share_rate
-func Java_com_wails_app_Share_rate(env *C.JNIEnv, cls C.jclass) C.jint {
-	return C.jint(platform.Projection.Rate())
-}
-
-//export Java_com_wails_app_Share_refresh
-func Java_com_wails_app_Share_refresh(env *C.JNIEnv, cls C.jclass) C.jboolean {
-	if platform.Projection.TakeRequest() {
-		return 1
-	}
-	return 0
-}
-
 //export Java_com_wails_app_Share_started
 func Java_com_wails_app_Share_started(env *C.JNIEnv, cls C.jclass) C.jboolean {
 	if platform.Projection.Started() {
@@ -84,16 +67,13 @@ func Java_com_wails_app_Share_started(env *C.JNIEnv, cls C.jclass) C.jboolean {
 }
 
 //export Java_com_wails_app_Share_frame
-func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, data C.jbyteArray, elapsed C.jlong) C.jboolean {
-	n := int(C.length(env, data))
-	if n < 1 || n > 1<<24 {
+func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, data C.jobject, stride C.jint) C.jboolean {
+	n := C.capacity(env, data)
+	ptr := C.pixels(env, data)
+	if n <= 0 || n > 1<<29 || ptr == nil {
 		return 0
 	}
-	buf := make([]byte, n)
-	if C.copyFrame(env, data, unsafe.Pointer(&buf[0]), C.int(n)) == 0 {
-		return 0
-	}
-	if !platform.Projection.Publish(buf, time.Duration(elapsed)*time.Microsecond) {
+	if !platform.Projection.Publish(unsafe.Slice((*byte)(ptr), int(n)), int(stride)) {
 		return 0
 	}
 	return 1

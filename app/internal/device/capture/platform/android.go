@@ -3,6 +3,8 @@
 package platform
 
 import (
+	"image"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/projection"
 )
@@ -10,3 +12,5 @@ import (
 var Projection projection.Stream
 
 func Screens() capture.Layout { return Projection.Screens() }
+
+func Frame(d capture.Display) *image.RGBA { return Projection.Frame(d) }

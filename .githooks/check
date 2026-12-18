@@ -9,6 +9,7 @@ app/frontend/node_modules/.bin/biome check --diagnostic-level=error app/frontend
 npm --prefix app/frontend run build
 (
   cd app
+  bash build/vp9.sh
   go mod verify
   node build/notices.mjs --check
   golangci-lint run -j 1 ./...

@@ -12,7 +12,7 @@ import (
 
 func TestPictureLoss(t *testing.T) {
 	left := loop(t)
-	track, err := webrtc.NewTrackLocalStaticRTP(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: videoClock}, "screen-0", "desktop-0")
+	track, err := webrtc.NewTrackLocalStaticRTP(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: videoClock}, "screen-0", "desktop-0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,16 +21,16 @@ func TestPictureLoss(t *testing.T) {
 		t.Fatal(err)
 	}
 	connectTrack(t, left)
-	if err = track.WriteRTP(packet(1, 0, 0x10, 0)); err != nil {
+	if err = track.WriteRTP(packet(1, 0, 0x0c, 0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if err = track.WriteRTP(packet(2, 18000, 0x10, 1)); err != nil {
+	if err = track.WriteRTP(packet(2, 18000, 0x4c, 0x86)); err != nil {
 		t.Fatal(err)
 	}
-	if err = track.WriteRTP(packet(4, 24000, 0x10, 3)); err != nil {
+	if err = track.WriteRTP(packet(4, 24000, 0x4c, 0x86)); err != nil {
 		t.Fatal(err)
 	}
-	if err = track.WriteRTP(packet(5, 27000, 0x10, 5)); err != nil {
+	if err = track.WriteRTP(packet(5, 27000, 0x4c, 0x86)); err != nil {
 		t.Fatal(err)
 	}
 	if err = sender.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {

@@ -11,6 +11,7 @@ chmod -R u+w "$root"
 export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 cc="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
 test -x "$cc"
+bash build/vp9.sh android
 test -f "$ANDROID_HOME/platforms/android-36/android.jar"
 dest="$root/app/src/main"
 mkdir -p "$dest/jniLibs/arm64-v8a"

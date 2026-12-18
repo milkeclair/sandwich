@@ -7,16 +7,16 @@ import (
 
 func prepared(t *testing.T) *Stream {
 	t.Helper()
-	s := new(Stream)
-	if !s.Prepare(1280, 800) {
+	stream := new(Stream)
+	if !stream.Prepare(1, 2) {
 		t.Fatal("画面の登録に失敗")
 	}
-	return s
+	return stream
 }
 
 func TestBeforeStart(t *testing.T) {
 	stream := prepared(t)
-	if stream.Publish([]byte{0}, 0) {
+	if stream.Publish(make([]byte, 8), 4) {
 		t.Fatal("接続前に映像を受理")
 	}
 }
@@ -34,69 +34,72 @@ func TestRevoked(t *testing.T) {
 	})
 }
 
-func TestFrameOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		stream := prepared(t)
-		done := make(chan bool, 1)
-		go func() { done <- stream.Start(t.Context()) }()
-		synctest.Wait()
-		if !stream.Publish([]byte{0}, 0) || !<-done {
-			t.Fatal("最初の映像を取得できなかった")
-		}
-		d := stream.Screens()[0]
-		if packet, _ := stream.Next(d); len(packet) != 1 {
-			t.Fatal("最初の映像が消えた")
-		}
-		if packet, _ := stream.Next(d); packet == nil || len(packet) != 0 {
-			t.Fatal("同じ映像を再送")
-		}
-	})
-}
-
-func TestDeltaFirst(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		stream := prepared(t)
-		defer stream.Stop()
-		go stream.Start(t.Context())
-		synctest.Wait()
-		if stream.Publish([]byte{1}, 0) {
-			t.Fatal("差分から再生開始")
-		}
-	})
-}
-
-func TestRequestBeforeStart(t *testing.T) {
+func active(t *testing.T) *Stream {
+	t.Helper()
 	stream := prepared(t)
-	defer stream.Stop()
-	stream.RequestKeyframe()
-	if stream.TakeRequest() {
-		t.Fatal("開始前の更新要求を受理した")
+	done := make(chan bool, 1)
+	go func() { done <- stream.Start(t.Context()) }()
+	synctest.Wait()
+	if !stream.Publish([]byte{1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8}, 8) || !<-done {
+		t.Fatal("画面共有を開始できない")
 	}
+	return stream
 }
 
-func TestPendingRequest(t *testing.T) {
+func TestStride(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		stream := prepared(t)
+		stream := active(t)
 		defer stream.Stop()
-		go stream.Start(t.Context())
-		synctest.Wait()
-		stream.RequestKeyframe()
-		stream.RequestKeyframe()
-		if !stream.TakeRequest() || stream.TakeRequest() {
-			t.Fatal("更新要求が1回にまとまっていない")
+		if stream.Frame(stream.Screens()[0]).Pix[4] != 5 {
+			t.Fatal("行末の余白が混入")
 		}
 	})
 }
 
-func TestClearRequest(t *testing.T) {
+func TestLatest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		stream := prepared(t)
-		go stream.Start(t.Context())
-		synctest.Wait()
-		stream.RequestKeyframe()
+		stream := active(t)
+		defer stream.Stop()
+		d := stream.Screens()[0]
+		stream.Frame(d)
+		stream.Publish([]byte{9, 0, 0, 0, 0, 0, 0, 0}, 4)
+		stream.Publish([]byte{10, 0, 0, 0, 0, 0, 0, 0}, 4)
+		stream.Frame(d)
+		if stream.Frame(d).Pix[0] != 10 {
+			t.Fatal("静止中に古い画面が再表示された")
+		}
+	})
+}
+
+func TestReading(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stream := active(t)
+		defer stream.Stop()
+		frame := stream.Frame(stream.Screens()[0])
+		stream.Publish(make([]byte, 8), 4)
+		if frame.Pix[0] != 1 {
+			t.Fatal("圧縮中の画面を書き換えた")
+		}
+	})
+}
+
+func TestShortBuffer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stream := active(t)
+		defer stream.Stop()
+		if stream.Publish(make([]byte, 7), 4) {
+			t.Fatal("不完全な画像を受理")
+		}
+	})
+}
+
+func TestStoppedFrame(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stream := active(t)
+		d := stream.Screens()[0]
 		stream.Stop()
-		if stream.TakeRequest() {
-			t.Fatal("停止後に更新要求が残っている")
+		if stream.Frame(d) != nil {
+			t.Fatal("共有停止後に画像を返した")
 		}
 	})
 }
