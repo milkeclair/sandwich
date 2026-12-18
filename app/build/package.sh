@@ -38,7 +38,15 @@ linux)
     build "$root/AppRun"
     export LC_ALL=C
     readelf -d "$root/AppRun" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | sort > "$root/needed"
-    grep '^lib.*\.so\.' build/licenses/linux.txt | diff -u - "$root/needed"
+    case "$(go env GOARCH)" in
+        amd64) loader=ld-linux-x86-64.so.2 ;;
+        arm64) loader=ld-linux-aarch64.so.1 ;;
+        *) exit 1 ;;
+    esac
+    {
+        if grep -Fxq "$loader" "$root/needed"; then echo "$loader"; fi
+        grep '^lib.*\.so\.' build/licenses/linux.txt
+    } | diff -u - "$root/needed"
     rm "$root/needed"
     chmod 0755 "$root"
     ln -s sandwich.svg "$root/.DirIcon"

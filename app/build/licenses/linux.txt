@@ -4,7 +4,9 @@ Sandwich は以下の共有ライブラリを Linux 環境から動的に読み�
 これらのライブラリ本体は AppImage に含まれません。各ライブラリの著作権表示、
 ソースと個別のライセンスは、ご利用のディストリビューションのパッケージを参照してください。
 
-画面の取得には GStreamer を使用します。プラグインには個別の条件が適用されます。
+画面の取得には PipeWire（MIT）を、WebKitGTK での映像再生には GStreamer を使用します。
+https://github.com/PipeWire/pipewire/blob/master/LICENSE
+プラグインには個別の条件が適用されます。
 https://gstreamer.freedesktop.org/documentation/frequently-asked-questions/licensing.html
 
 GStreamer、GTK、GLib、libsecret などには GNU Lesser General Public License
@@ -12,6 +14,8 @@ GStreamer、GTK、GLib、libsecret などには GNU Lesser General Public Licens
 LGPL 対象ライブラリは互換性のある変更版と差し替えて利用できます。
 利用者自身の使用のための変更と、その変更をデバッグするためのリバースエンジニアリングを認めます。
 LGPL 2.1 の原文を以下に掲載します。
+
+システムの動的ローダーは x86-64 では ld-linux-x86-64.so.2、ARM64 では ld-linux-aarch64.so.1 です。
 
 直接読み込む共有ライブラリ
 libX11.so.6
@@ -22,12 +26,10 @@ libgdk_pixbuf-2.0.so.0
 libgio-2.0.so.0
 libglib-2.0.so.0
 libgobject-2.0.so.0
-libgstapp-1.0.so.0
-libgstreamer-1.0.so.0
-libgstvideo-1.0.so.0
 libgtk-4.so.1
 libjavascriptcoregtk-6.0.so.1
 libm.so.6
+libpipewire-0.3.so.0
 libsecret-1.so.0
 libsoup-3.0.so.0
 libwayland-client.so.0

@@ -49,7 +49,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -tags production -ldflags "-H w
 
 Linux の操作側は Go の Pion で WebRTC を処理し、WebKitGTK の WebCodecs で映像を復号します。VideoDecoder と接続先のコーデックに対応する GStreamer デコーダー（VP8 は gst-plugins-good、H.264 は OpenH264 または gst-libav など）が必要です。低遅延で表示するには h264parse と openh264dec を推奨します。Linux 版は GStreamer の優先度で OpenH264 を libav より上に設定します。起動時に GST_PLUGIN_FEATURE_RANK が指定されていれば、その設定を使います。
 
-ビルドには libvpx と libyuv の静的ライブラリ、GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の ScreenCast、GStreamer、PipeWire が必要です。Hyprland 以外では RemoteDesktop も必要です。許可画面で選択したモニター間を操作側から切り替えられます。複数画面を許可できるかはポータルに依存します。切り替え後は選択した画面の入力欄をクリックしてください。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
+ビルドには libvpx と libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の ScreenCast、PipeWire が必要です。Hyprland 以外では RemoteDesktop も必要です。許可画面で選択したモニター間を操作側から切り替えられます。複数画面を許可できるかはポータルに依存します。切り替え後は選択した画面の入力欄をクリックしてください。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
 
 Hyprland では、受信側で共有するモニター全体を選びます。Sandwich は最初のフレームを受け取ってから、仮想キーボード v1 と仮想ポインター v2 を使います。キー入力はフォーカス中のアプリに届きます。共有の停止、ログインセッションのロック通知、切断で入力を終了します。画面が複数ある場合は共有元の出力名が必要です。仮想キーボードの配列は US です。ビルドには wayland-client と xkbcommon の開発パッケージも必要です。
 
@@ -58,6 +58,7 @@ Hyprland では、受信側で共有するモニター全体を選びます。Sa
 仮想画面の検証は隔離した Xvfb とテスト専用キーリングで行います。普段使うキーリングにテスト鍵を作らないよう、通常の go test から分離しています。
 
 ```sh
+bash build/pipewire.sh
 XDG_SESSION_TYPE=x11 xvfb-run -a go test -p 1 -tags integration ./internal/device/capture/platform ./internal/device/input
 go test -p 1 -tags integration ./internal/security/keystore
 ```
