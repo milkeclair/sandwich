@@ -455,7 +455,8 @@ export function startApp(token, platform) {
           video.width = frame.displayWidth
           video.height = frame.displayHeight
         }
-        video.getContext('2d').drawImage(frame, 0, 0)
+        // WebKitGTK の仮想画面では既定の描画経路で復号後の待ちが増える。
+        video.getContext('2d', { willReadFrequently: true }).drawImage(frame, 0, 0)
         if (session.metrics) {
           session.metrics.frames++
           session.metrics.received += received
