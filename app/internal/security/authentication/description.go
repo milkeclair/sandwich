@@ -26,6 +26,9 @@ func (desc Description) payload(origin, from, to string) ([]byte, error) {
 
 // Seal は宛先を限定し、別の登録相手への転送を防ぎます。
 func (desc Description) Seal(origin string, key ed25519.PrivateKey, peer pairing.Device) (string, error) {
+	if _, err := peer.PublicKey(); err != nil {
+		return "", err
+	}
 	payload, err := desc.payload(origin, Identity(key).Key, peer.Key)
 	if err != nil {
 		return "", err
@@ -35,8 +38,8 @@ func (desc Description) Seal(origin string, key ed25519.PrivateKey, peer pairing
 
 // Verify は受信者の視点で乱数の順序を戻し、登録相手の鍵で検証します。
 func (desc Description) Verify(origin string, self, peer pairing.Device) error {
-	key, err := base64.RawURLEncoding.Strict().DecodeString(peer.Key)
-	if err != nil || len(key) != ed25519.PublicKeySize {
+	key, err := peer.PublicKey()
+	if err != nil {
 		return pairing.ErrKey
 	}
 	signature, err := base64.RawURLEncoding.Strict().DecodeString(desc.Signature)
