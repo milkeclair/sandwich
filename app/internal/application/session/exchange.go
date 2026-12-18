@@ -22,10 +22,10 @@ const (
 
 // Exchange は一つの接続要求だけに使用します。送受信を直列化します。
 type Exchange struct {
-	mu    sync.Mutex
-	host  bool
-	phase phase
-	delay time.Duration
+	mu      sync.Mutex
+	host    bool
+	phase   phase
+	retries int
 }
 
 // New は接続を開始する側と受ける側を区別します。
@@ -42,7 +42,7 @@ func (x *Exchange) Receive(data []byte) bool {
 		if !x.host || !x.advance(proved, waiting) {
 			return false
 		}
-		x.delay = 0
+		x.retries = 0
 		return true
 	case "request":
 		return x.host && x.advance(waiting, pending)
@@ -89,17 +89,21 @@ func (x *Exchange) advance(from, to phase) bool {
 	return true
 }
 
-const maxDelay = 30 * time.Second
+const maxRetries = 3
 
 // Retry は受付開始後の通信断だけを再試行します。
 func (x *Exchange) Retry() time.Duration {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	// 承認要求が届いた後に以前の待機状態を復元すると、別の相手の要求と混同する。
-	if x.phase != waiting && (x.delay == 0 || x.phase > proved) {
+	if x.phase != waiting && (x.retries == 0 || x.phase > proved) {
 		return 0
 	}
-	x.delay = min(maxDelay, max(time.Second, x.delay+x.delay))
+	if x.retries >= maxRetries {
+		return 0
+	}
+	delay := time.Second << x.retries
+	x.retries++
 	x.phase = initial
-	return x.delay
+	return delay
 }

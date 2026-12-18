@@ -63,3 +63,35 @@ func TestDuplicate(t *testing.T) {
 		t.Fatal("相手の差し替えを許可")
 	}
 }
+
+func TestThirdRetry(t *testing.T) {
+	flow := listening(t)
+	flow.Retry()
+	flow.Retry()
+	if delay := flow.Retry(); delay != 4*time.Second {
+		t.Fatal(delay)
+	}
+}
+
+func TestRetryLimit(t *testing.T) {
+	flow := listening(t)
+	flow.Retry()
+	flow.Retry()
+	flow.Retry()
+	if delay := flow.Retry(); delay != 0 {
+		t.Fatalf("4回目の再試行が予約された: %v", delay)
+	}
+}
+
+func TestRetryReset(t *testing.T) {
+	flow := listening(t)
+	flow.Retry()
+	flow.Retry()
+	flow.Retry()
+	if !flow.Receive([]byte(`{"type":"challenge"}`)) || !flow.Send(`{"type":"proof"}`) || !flow.Receive([]byte(`{"type":"ready"}`)) {
+		t.Fatal("受付を再開できない")
+	}
+	if delay := flow.Retry(); delay != time.Second {
+		t.Fatal(delay)
+	}
+}
