@@ -1,9 +1,6 @@
 package viewer
 
 import (
-	"encoding/binary"
-
-	"github.com/pion/rtp/codecs"
 	"github.com/pion/rtp/codecs/vp9"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
@@ -27,7 +24,7 @@ func (a *assembler) Pop() *media.Sample {
 			a.lost = true
 			continue
 		}
-		if a.lost && !a.keyframe(sample.Data) {
+		if a.lost && !keyframe(sample.Data) {
 			continue
 		}
 		a.lost = false
@@ -35,29 +32,7 @@ func (a *assembler) Pop() *media.Sample {
 	}
 }
 
-func (a *assembler) keyframe(data []byte) bool {
-	switch a.decoder.(type) {
-	case *codecs.VP9Packet:
-		var h vp9.Header
-		return h.Unmarshal(data) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame
-	case *codecs.VP8Packet:
-		return len(data) > 0 && data[0]&1 == 0
-	}
-	const (
-		prefix   = 4
-		typeMask = 31
-		idr      = 5
-	)
-	for len(data) >= prefix {
-		size := int(binary.BigEndian.Uint32(data))
-		data = data[prefix:]
-		if size <= 0 || size > len(data) {
-			return false
-		}
-		if data[0]&typeMask == idr {
-			return true
-		}
-		data = data[size:]
-	}
-	return false
+func keyframe(data []byte) bool {
+	var h vp9.Header
+	return h.Unmarshal(data) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame
 }

@@ -31,20 +31,12 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 		call.end()
 		return
 	}
-	var decoder rtp.Depacketizer
 	mime := track.Codec().MimeType
-	switch mime {
-	case webrtc.MimeTypeVP9:
-		decoder = &codecs.VP9Packet{}
-	case webrtc.MimeTypeVP8:
-		decoder = &codecs.VP8Packet{}
-	case webrtc.MimeTypeH264:
-		decoder = &codecs.H264Packet{IsAVC: true}
-	default:
+	if mime != webrtc.MimeTypeVP9 {
 		call.end()
 		return
 	}
-	builder := newBuilder(decoder)
+	builder := newBuilder()
 	var requested time.Time
 	for {
 		pkt, _, err := track.ReadRTP()
@@ -81,16 +73,15 @@ func (call *stream) frame(ctx context.Context, index int, mime string, data []by
 }
 
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
-func newBuilder(decoder rtp.Depacketizer) *assembler {
+func newBuilder() *assembler {
 	return &assembler{
-		SampleBuilder: samplebuilder.New(maxLate, decoder, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
-		decoder:       decoder,
+		SampleBuilder: samplebuilder.New(maxLate, &codecs.VP9Packet{}, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
 	}
 }
 
 type assembler struct {
 	*samplebuilder.SampleBuilder
-	decoder   rtp.Depacketizer
+
 	delivered bool
 	expected  uint16
 	lost      bool
