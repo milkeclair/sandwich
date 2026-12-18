@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+tools="$(git rev-parse --path-format=absolute --git-common-dir)/sandwich-tools"
+if [[ -d "$tools/bin" ]]; then
+  export PATH="$tools/bin:$tools/go/bin:$PATH"
+  export npm_config_cache="$tools/npm"
+  if [[ -d "$tools/go" ]]; then
+    export GOPATH="$tools/gopath" GOCACHE="$tools/cache" GOLANGCI_LINT_CACHE="$tools/lint"
+  fi
+fi
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+while read -r ref sha remote old; do
+  [[ "$sha" =~ ^0+$ ]] && continue
+  commit=$(git rev-parse --verify "$sha^{commit}")
+  dest="$tmp/$commit"
+  [[ -d "$dest" ]] && continue
+  echo "pre-push: $remote $commit" >&2
+  mkdir "$dest"
+  git archive "$commit" | tar -xf - -C "$dest"
+  (
+    unset $(git rev-parse --local-env-vars)
+    cd "$dest"
+    bash .githooks/check
+  ) </dev/null
+done

@@ -1,0 +1,211 @@
+// Package main は sandwich の操作画面を起動します。
+package main
+
+import (
+	"crypto/rand"
+	_ "embed"
+	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+
+	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+var (
+	endpoint string
+	releases = "https://github.com/milkeclair/sandwich/releases"
+)
+
+//go:embed ui/screen.html
+var screen string
+
+//go:embed ui/screen.css
+var styles string
+
+//go:embed ui/screen.js
+var script string
+
+const (
+	mainWidth   = 1050
+	mainHeight  = 780
+	setupWidth  = 560
+	setupHeight = 440
+)
+
+func windowOptions(token string) application.WebviewWindowOptions {
+	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
+	init := "<script>" + script + ";sandwichUI.local('" + token + "','" + runtime.GOOS + "')</script>"
+	return application.WebviewWindowOptions{Title: "sandwich", Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
+}
+
+// 送信元URLを取得できないWebViewでも、同梱HTMLにだけ渡した値を照合する。
+func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
+	if platform == "android" {
+		return strings.HasPrefix(msg, "sandwich:")
+	}
+	if token == "" || !strings.HasPrefix(msg, "sandwich:"+token+":") {
+		return false
+	}
+	if origin != nil {
+		if origin.TopOrigin != "" && origin.TopOrigin != origin.Origin {
+			return false
+		}
+		if platform == "darwin" && !origin.IsMainFrame {
+			return false
+		}
+		if strings.HasPrefix(origin.Origin, "https:") || strings.HasPrefix(origin.Origin, "http:") {
+			return false
+		}
+	}
+	return platform == "windows" || platform == "darwin" || platform == "linux"
+}
+
+func main() {
+	// libavのフレーム並列復号では、描画までに後続の画像を数枚待つ。
+	if runtime.GOOS == "linux" {
+		if _, custom := os.LookupEnv("GST_PLUGIN_FEATURE_RANK"); !custom {
+			if err := os.Setenv("GST_PLUGIN_FEATURE_RANK", "openh264dec:256,avdec_h264:255"); err != nil {
+				log.Fatal(err)
+			}
+		}
+	}
+	token := ""
+	if runtime.GOOS != "android" {
+		token = rand.Text()
+	}
+	root, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	file := filepath.Join(root, "sandwich", "endpoint")
+	if runtime.GOOS != "android" {
+		endpoint = configured(file, endpoint)
+	}
+	state := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
+	app := application.New(application.Options{
+		Name:              "sandwich",
+		Mac:               application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		OnShutdown:        state.shutdown,
+		RawMessageHandler: state.receive,
+	})
+	state.app = app
+	if endpoint == "" {
+		app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
+	} else {
+		state.devices = wailsapi.NewDevices(endpoint)
+		state.signals = signaling.WithVault(endpoint, state.devices)
+		app.Window.NewWithOptions(windowOptions(token))
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+type runtimeState struct {
+	lock               sync.Mutex
+	session            host.Session
+	viewer             viewer.Session
+	devices            *wailsapi.Devices
+	signals            *signaling.Client
+	app                *application.App
+	token, file, setup string
+}
+
+func (state *runtimeState) shutdown() {
+	state.session.Stop()
+	state.lock.Lock()
+	defer state.lock.Unlock()
+	state.viewer.Close()
+	if state.signals != nil {
+		state.signals.Close()
+	}
+	if state.devices != nil {
+		state.devices.Close()
+	}
+}
+
+func (state *runtimeState) receive(win application.Window, msg string, origin *application.OriginInfo) {
+	state.lock.Lock()
+	defer state.lock.Unlock()
+	if endpoint == "" {
+		state.configure(win, msg)
+		return
+	}
+	if !allowed(origin, runtime.GOOS, state.token, msg) {
+		return
+	}
+	if state.token != "" {
+		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
+		state.viewer.Handle(raw, func(data string) { win.ExecJS("window.viewerReply?.(" + data + ")") })
+		return
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
+		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
+		return
+	}
+	if msg == "sandwich:logout" {
+		success := state.signals.Logout() == nil
+		if success {
+			win.ExecJS("window.logoutReply?.(true)")
+		} else {
+			win.ExecJS("window.logoutReply?.(false)")
+		}
+		return
+	}
+	if msg == "sandwich:releases" {
+		if err := state.app.Browser.OpenURL(releases); err != nil {
+			win.ExecJS("document.getElementById('status').textContent='標準ブラウザを開けません。'")
+		}
+		return
+	}
+	if msg == "sandwich:minimise" {
+		win.Minimise()
+		return
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
+		win.ExecJS("window.deviceReply?.(" + state.devices.Handle(raw, state.session.Busy()) + ")")
+		return
+	}
+	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
+		win.ExecJS("window.sandwichReply?.(" + reply + ")")
+	})
+}
+
+func browser(app *application.App, win application.Window) func(string) error {
+	open := app.Browser.OpenURL
+	if runtime.GOOS == "android" {
+		open = func(url string) error {
+			data, _ := json.Marshal(url)
+			win.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(data) + ")")
+			return nil
+		}
+	}
+	return open
+}
+
+func (state *runtimeState) configure(win application.Window, msg string) {
+	raw, ok := strings.CutPrefix(msg, state.setup)
+	if !ok {
+		return
+	}
+	next := address(raw)
+	if next == "" || save(state.file, next) != nil {
+		win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
+		return
+	}
+	endpoint = next
+	state.devices = wailsapi.NewDevices(endpoint)
+	state.signals = signaling.WithVault(endpoint, state.devices)
+	state.app.Window.NewWithOptions(windowOptions(state.token))
+	win.Close()
+}

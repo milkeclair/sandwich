@@ -1,0 +1,832 @@
+import { version } from '../../../signaling/src/release'
+import { record } from './Diagnostics'
+import { devices } from './devices'
+import { keyCode } from './keyboard.mjs'
+import { monitorIndex, playMonitor } from './monitor.mjs'
+import { Metrics } from './performance'
+import { cancelMove, queueMove } from './pointer.mjs'
+import { identifier, connect as signal } from './signaling'
+import { linuxViewer } from './viewer'
+export function startApp(token, platform) {
+  const $ = (s) => document.querySelector(s)
+  const video = $('canvas')
+  const monitor = $('#monitor')
+  const fps = $('#fps')
+  const zoom = $('#zoom')
+  function scale() {
+    const fit = zoom.value === '100'
+    video.style.setProperty('--zoom', fit ? '' : zoom.value + '%')
+    video.style.setProperty('--limit', fit ? '' : 'none')
+    video.parentElement.scrollTo(0, 0)
+  }
+  zoom.onchange = () => {
+    transmit('reset')
+    scale()
+    video.focus({ preventScroll: true })
+  }
+  const handler =
+    window.sandwichAndroid ?? window.chrome?.webview ?? window.webkit?.messageHandlers?.external
+  const bridge = handler && {
+    postMessage(raw) {
+      const message =
+        token && raw.startsWith('sandwich:') ? `sandwich:${token}:${raw.slice(9)}` : raw
+      handler.postMessage(message)
+    },
+  }
+  const updates = $('#updates')
+  updates.textContent = version + ' · 更新を確認'
+  updates.onclick = () => bridge.postMessage('sandwich:releases')
+  $('#minimise').hidden = !bridge
+  $('#minimise').onclick = (e) => {
+    if (!e.isTrusted) return
+    transmit('reset')
+    bridge.postMessage('sandwich:minimise')
+  }
+  // 同梱HTMLではランタイムの準備完了を通知しないとGoからの応答が保留される。
+  bridge?.postMessage('wails:runtime:ready')
+  $('#receive').hidden = !bridge
+  const request = devices(bridge)
+  let current
+  const home = $('#home')
+  async function change(action, device) {
+    home.inert = true
+    try {
+      await request(action, device)
+    } finally {
+      home.inert = false
+    }
+  }
+  async function list() {
+    const { self, devices } = await request('list')
+    if (current) return
+    $('#self').textContent = 'この端末 ' + self.id
+    const peers = $('#peers')
+    peers.replaceChildren()
+    if (!devices.length) peers.textContent = '登録済みの端末はありません。'
+    for (const device of devices) {
+      const row = document.createElement('article')
+      const join = document.createElement('button')
+      join.textContent = device.id
+      join.onclick = () => connect('viewer', device.id)
+      const label = document.createElement('small')
+      label.textContent = device.key
+      const remove = document.createElement('button')
+      remove.textContent = '登録解除'
+      remove.onclick = async () => {
+        if (current) return
+        try {
+          await change('revoke', device)
+          await list()
+        } catch {
+          statusText('登録を解除できません。')
+        }
+      }
+      const mode = document.createElement('select')
+      mode.size = 2
+      mode.setAttribute('aria-label', device.id + ' からの遠隔操作')
+      mode.add(new Option('毎回確認', 'confirm'))
+      mode.add(new Option('受信中は自動許可', 'auto'))
+      mode.value = device.automatic ? 'auto' : 'confirm'
+      mode.onchange = async (e) => {
+        if (!e.isTrusted || current) return
+        mode.disabled = true
+        try {
+          await change(mode.value, device)
+          device.automatic = mode.value === 'auto'
+          statusText(
+            device.automatic
+              ? '受信中、この端末は確認なしで画面を表示・操作できます。'
+              : '次回から毎回確認します。',
+          )
+        } catch {
+          mode.value = device.automatic ? 'auto' : 'confirm'
+          statusText('承認設定を変更できません。')
+        } finally {
+          mode.disabled = false
+        }
+      }
+      row.append(join, label, mode, remove)
+      peers.append(row)
+    }
+  }
+  $('#devices').onclick = async () => {
+    try {
+      await list()
+      if (!current && !opening) statusText('登録情報を読み込みました。')
+    } catch {
+      if (!current && !opening) statusText('端末鍵か登録情報を読み込めません。')
+    }
+  }
+  $('#logout').onclick = (event) => {
+    if (!event.isTrusted || current || opening) return
+    bridge.postMessage('sandwich:logout')
+  }
+  window.logoutReply = (ok) => {
+    if (current || opening) return
+    statusText(
+      ok
+        ? 'このアプリの認証情報を削除しました。ブラウザのログイン状態は維持されます。'
+        : '認証情報を削除できません。',
+    )
+  }
+  let opening
+  async function connect(role, target) {
+    if (current || opening || home.inert) return
+    const attempt = Symbol()
+    opening = attempt
+    $('#home').hidden = true
+    $('#end').hidden = false
+    statusText('端末鍵を確認中です。OSの許可画面が表示された場合は確認してください。')
+    try {
+      const { self } = await request('list')
+      if (opening !== attempt) return
+      if (target === self.id) return finish('この端末自身には接続できません。')
+      start(role, target ?? self.id)
+    } catch {
+      if (opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
+    } finally {
+      if (opening === attempt) opening = undefined
+    }
+  }
+  function statusText(text) {
+    record(text)
+    $('#status').textContent = text
+  }
+  function showPartner(session) {
+    $('#remote').textContent = [session.email, session.device.id, '画面共有・遠隔操作']
+      .filter(Boolean)
+      .join(' · ')
+    $('#partner').hidden = false
+  }
+  $('#revoke').onclick = revoke
+  $('#forget').onclick = revoke
+  async function revoke() {
+    const device = current?.device
+    if (!device) return
+    finish('登録を解除中です。')
+    try {
+      await change('revoke', device)
+      if (!current) statusText('登録を解除しました。')
+    } catch {
+      if (!current) statusText('登録を解除できません。')
+    }
+  }
+  function finish(text) {
+    opening = undefined
+    $('#remote').textContent = ''
+    $('#partner').hidden = true
+    const session = current
+    current = null
+    if (session) {
+      cancelMove(session)
+      clearInterval(session.pulse)
+      clearInterval(session.stats)
+      $('#metrics').hidden = true
+      $('#metrics').textContent = ''
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+      if (session.token) native(session, 'stop')
+      clearTimeout(session.timer)
+      if (session.channel?.readyState === 'open') {
+        try {
+          session.channel.send('{"kind":"stop"}')
+        } catch {}
+      }
+      for (const player of session.players?.values() ?? []) {
+        player.pause()
+        player.srcObject = null
+      }
+      session.peer?.close()
+      session.ws.close()
+    }
+    $('#rate').hidden = true
+    fps.value = '30'
+    zoom.value = '100'
+    scale()
+    video.width = 0
+    monitor.replaceChildren()
+    video.hidden =
+      $('#end').hidden =
+      $('#waiting').hidden =
+      $('#prompt').hidden =
+      $('#tools').hidden =
+        true
+    $('#home').hidden = false
+    $('#copy').textContent = 'コピー'
+    $('#number').textContent = ''
+    $('#identity').textContent = ''
+    $('#peers').replaceChildren()
+    $('#size').textContent = ''
+    statusText(text)
+  }
+  async function describe(session, type, sdp) {
+    const { signature } = await request('seal', session.device, undefined, {
+      type,
+      sdp,
+      local: session.nonce,
+      remote: session.remote,
+    })
+    if (current === session) session.ws.send(JSON.stringify({ type, sdp, signature }))
+  }
+  async function verify(session, msg) {
+    await request('verify', session.device, undefined, {
+      type: msg.type,
+      sdp: msg.sdp,
+      signature: msg.signature,
+      local: session.nonce,
+      remote: session.remote,
+    })
+  }
+  function start(role, id) {
+    if (current) return
+    const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
+      session.login = true
+      statusText('標準ブラウザで本人確認を完了してください。')
+    })
+    const session = { ws, role, nonce: identifier() }
+    current = session
+    $('#home').hidden = true
+    $('#end').hidden = false
+    statusText('接続中…')
+    ws.onretry = (seconds) => {
+      if (current !== session) return
+      session.nonce = identifier()
+      $('#waiting').hidden = true
+      statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
+    }
+    ws.onopen = () => {
+      if (!document.hidden) session.login = false
+      if (current === session && role === 'viewer') statusText('承認を待っています…')
+    }
+    ws.onclose = (e) => {
+      if (current !== session) return
+      if (e.reason === 'failed' && session.active) {
+        statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
+        return
+      }
+      const reasons = {
+        storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
+        busy: '接続先は現在使用中です。',
+        unavailable: '接続先を確認できません。',
+        limited: '接続回数の上限に達しました。しばらく待ってから再試行してください。',
+        denied: '仲介先へのアクセスが拒否されました。接続先とアクセス設定を確認してください。',
+        login: '本人確認を完了できませんでした。もう一度お試しください。',
+        timeout: '承認の期限が切れました。',
+        rejected: '接続が拒否されました。',
+        ended: '相手が切断しました。',
+      }
+      finish(reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。')
+    }
+    ws.onmessage = async (e) => {
+      if (current !== session) return
+      try {
+        const msg = JSON.parse(e.data)
+        switch (msg.type) {
+          case 'challenge': {
+            updates.textContent =
+              typeof msg.version === 'string' && msg.version !== version
+                ? '仲介先とバージョンが異なります · 更新を確認'
+                : version + ' · 更新を確認'
+            if (window.sandwichAndroid && session.login && document.hidden) {
+              session.challenge = e
+              return
+            }
+            session.login = false
+            const signed = await request('sign', undefined, role + '/' + id + '/' + msg.nonce)
+            if (current === session)
+              ws.send(
+                JSON.stringify({
+                  type: 'proof',
+                  nonce: session.nonce,
+                  name: $('#nickname').value.trim(),
+                  key: signed.self.key,
+                  signature: signed.signature,
+                }),
+              )
+            break
+          }
+          case 'owner':
+            if (role !== 'viewer' || msg.device.id !== id) throw Error()
+            session.owner = request('known', msg.device)
+            session.owner.catch(() => {
+              if (current === session) finish('登録済みの端末鍵が一致しません。')
+            })
+            session.remote = msg.nonce
+            session.device = msg.device
+            break
+          case 'ready':
+            $('#waiting').hidden = false
+            $('#number').textContent = id.match(/.../g).join(' ')
+            statusText('受付中 · まだ画面は送信していません')
+            break
+          case 'request': {
+            if (role !== 'host') throw Error()
+            const { known, automatic } = await request('known', msg.device)
+            if (current !== session) return
+            session.remote = msg.nonce
+            session.device = msg.device
+            session.email = msg.email
+            $('#identity').textContent = [
+              msg.email,
+              msg.name ? '申告名 ' + msg.name : '',
+              msg.device.id,
+              msg.device.key,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            $('#forget').hidden = !known
+            $('#share').textContent = known ? '接続を許可' : '許可して登録'
+            $('#waiting').hidden = true
+            if (known && automatic) {
+              approve(session)
+              break
+            }
+            $('#prompt').hidden = false
+            statusText('60秒以内に応答してください。')
+            break
+          }
+          case 'offer':
+            if (!session.owner) throw Error()
+            await session.owner
+            await verify(session, msg)
+            if (current !== session) return
+            if (platform === 'linux') {
+              prepareLinux(session, msg.sdp)
+              break
+            }
+            prepare(session)
+            await session.peer.setRemoteDescription(msg)
+            await send(session)
+            break
+          case 'answer':
+            if (!session.token) throw Error()
+            await verify(session, msg)
+            if (current === session) native(session, 'answer', { sdp: msg.sdp })
+            break
+        }
+      } catch {
+        if (current === session) finish('接続処理に失敗しました。')
+      }
+    }
+  }
+  function activate(session, screen, count) {
+    if (session.enabled) return
+    if (!monitor.options.length) {
+      for (let i = 0; i < count; i++) monitor.add(new Option(String(i + 1), String(i)))
+    }
+    monitor.value = String(screen)
+    monitor.disabled = false
+    fps.disabled = false
+    if (!session.registered) {
+      session.registered = true
+      showPartner(session)
+      request('register', session.device).catch(() => {
+        if (session === current) finish('端末を登録できません。')
+      })
+    }
+    session.active = true
+    session.enabled = true
+    if (!$('#metrics').hidden) updateStats(session)
+    clearTimeout(session.timer)
+    video.hidden = $('#tools').hidden = false
+    $('#size').textContent = video.width + ' × ' + video.height
+    statusText('操作中')
+    video.focus()
+  }
+  function watch(session, event) {
+    const index = monitorIndex(event)
+    if (index === null || session.players.has(index))
+      return finish('映像トラックを確認できません。')
+    const { track } = event
+    const player = document.createElement('video')
+    player.playsInline = true
+    player.muted = true
+    player.srcObject = new MediaStream([track])
+    session.players.set(index, player)
+    let previous
+    const draw = (_, meta) => {
+      if (session !== current) return
+      player.requestVideoFrameCallback(draw)
+      const header = session.header
+      if (
+        !header ||
+        session.screen !== index ||
+        header.screen !== index ||
+        header.generation !== session.generation
+      )
+        return
+      if (!player.videoWidth || !player.videoHeight) return
+      if (video.width !== player.videoWidth || video.height !== player.videoHeight) {
+        video.width = player.videoWidth
+        video.height = player.videoHeight
+      }
+      video.getContext('2d').drawImage(player, 0, 0)
+      if (session.metrics) {
+        const m = session.metrics
+        m.frames++
+        m.track = track.id
+        m.received += previous === undefined ? 1 : Math.max(1, meta.presentedFrames - previous)
+        m.encode = header.encode < 0 ? undefined : header.encode / 1000
+        if (Number.isFinite(meta.processingDuration)) {
+          m.decoded++
+          m.decode += meta.processingDuration * 1000
+        }
+      }
+      previous = meta.presentedFrames
+      activate(session, index, header.count)
+    }
+    player.requestVideoFrameCallback(draw)
+    play(session)
+  }
+  function play(session) {
+    playMonitor(session, () => {
+      if (current === session) finish('映像を再生できません。')
+    })
+  }
+  function prepareLinux(session, sdp) {
+    statusText('端末間の通信を確立しています…')
+    session.timer = setTimeout(() => {
+      if (current === session)
+        finish('Linuxで映像を開始できません。通信とGStreamerの構成を確認してください。')
+    }, 25000)
+    session.peer = linuxViewer(sdp, {
+      post: (raw) => bridge.postMessage(raw),
+      sign: (answer) => describe(session, 'answer', answer),
+      open: (channel) => receive(session, channel),
+      end: (message) => {
+        if (current === session) finish(message)
+      },
+      draw(frame, index, generation, elapsed, received) {
+        if (
+          session !== current ||
+          session.generation !== generation ||
+          session.screen !== index ||
+          session.header?.generation !== generation
+        )
+          return
+        if (video.width !== frame.displayWidth || video.height !== frame.displayHeight) {
+          video.width = frame.displayWidth
+          video.height = frame.displayHeight
+        }
+        // WebKitGTK の仮想画面では既定の描画経路で復号後の待ちが増える。
+        video.getContext('2d', { willReadFrequently: true }).drawImage(frame, 0, 0)
+        if (session.metrics) {
+          session.metrics.frames++
+          session.metrics.received += received
+          session.metrics.decoded++
+          session.metrics.decode += elapsed
+          session.metrics.encode =
+            session.header.encode < 0 ? undefined : session.header.encode / 1000
+        }
+        activate(session, index, session.header.count)
+      },
+    })
+  }
+  function prepare(session) {
+    statusText('端末間の通信を確立しています…')
+    const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
+    session.peer = peer
+    session.players = new Map()
+    peer.ontrack = (e) => {
+      if (session === current) watch(session, e)
+    }
+    peer.ondatachannel = (e) => {
+      if (e.channel.label === 'desktop' && !session.channel) receive(session, e.channel)
+      else e.channel.close()
+    }
+    session.timer = setTimeout(() => {
+      if (current === session)
+        finish('操作を開始できません。両端末のアプリと通信状態を確認してください。')
+    }, 25000)
+    peer.onconnectionstatechange = () => {
+      if (session !== current) return
+      if (peer.connectionState === 'connected') {
+        if (!session.enabled) statusText('操作の準備中…')
+      }
+      if (['failed', 'disconnected', 'closed'].includes(peer.connectionState))
+        finish(
+          session.active
+            ? '通信が途切れたため終了しました。'
+            : '端末間の直接通信を確立できません。',
+        )
+    }
+  }
+  async function send(session) {
+    const peer = session.peer
+    await peer.setLocalDescription()
+    if (peer.iceGatheringState !== 'complete')
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 5000)
+        peer.onicegatheringstatechange = () => {
+          if (peer.iceGatheringState === 'complete') {
+            clearTimeout(timer)
+            resolve()
+          }
+        }
+      })
+    if (session === current) await describe(session, 'answer', peer.localDescription.sdp)
+  }
+  $('#host').onclick = () => {
+    connect('host')
+  }
+  $('#join').onclick = () => {
+    const id = $('#code').value.replace(/\s/g, '')
+    if (!/^\d{9}$/.test(id)) return statusText('9桁の端末 ID を入力してください。')
+    connect('viewer', id)
+  }
+  $('#copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($('#number').textContent)
+      $('#copy').textContent = 'コピー済み'
+    } catch {
+      statusText('表示された番号を手動でコピーしてください。')
+    }
+  }
+  $('#share').onclick = (e) => {
+    if (!e.isTrusted || !bridge || current?.role !== 'host' || current.token || !current.device)
+      return
+    approve(current)
+  }
+  function approve(session) {
+    if (session !== current || session.role !== 'host' || session.token || !session.device) return
+    $('#prompt').hidden = true
+    session.token = identifier()
+    native(session, 'allow')
+
+    statusText('端末間の通信を確立しています…')
+  }
+  $('#reject').onclick = () => current.ws.send('{"type":"reject"}')
+  $('#end').onclick = () => finish('切断しました。')
+  $('#leave').onclick = $('#end').onclick
+  $('#stats').onclick = () => {
+    const session = current
+    if (!session?.enabled) return
+    const output = $('#metrics')
+    output.hidden = !output.hidden
+    updateStats(session)
+    video.focus()
+  }
+  function updateStats(session) {
+    clearInterval(session.stats)
+    const output = $('#metrics')
+    output.textContent = ''
+    session.metrics = undefined
+    if (session.enabled && !output.hidden) {
+      const metrics = new Metrics(
+        session.header?.codec === 'VP8' ? 'VP8' : session.header ? 'H.264' : 'JPEG',
+      )
+      session.metrics = metrics
+      output.textContent = '計測中…'
+      let reading = false
+      session.stats = setInterval(async () => {
+        if (reading) return
+        reading = true
+        const text = await metrics.read(session.peer).catch(() => '未取得')
+        reading = false
+        if (session === current && session.metrics === metrics) output.textContent = text
+      }, 1000)
+    }
+  }
+  $('#full').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await $('#stage').requestFullscreen()
+    } catch {
+      statusText('全画面表示に対応していません。')
+    }
+    video.focus()
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!window.sandwichAndroid || !current) return
+    if (current.login) {
+      if (!document.hidden && current.challenge) {
+        const challenge = current.challenge
+        delete current.challenge
+        current.ws.onmessage(challenge)
+      }
+      return
+    }
+    if (document.hidden && current.role === 'viewer') {
+      transmit('reset')
+      finish('バックグラウンドに移動したため切断しました。')
+    }
+  })
+  window.addEventListener('pagehide', () => finish('接続を終了しました。'))
+  function native(session, kind, props = {}) {
+    bridge.postMessage('sandwich:' + JSON.stringify({ ...props, kind, id: session.token }))
+  }
+  window.sandwichReply = (reply) => {
+    const session = current
+    if (!session?.token || session.token !== reply.id) return
+    switch (reply.kind) {
+      case 'offer':
+        describe(session, 'offer', reply.value).catch(() => {
+          if (current === session) finish('接続情報に署名できません。')
+        })
+        break
+      case 'active':
+        session.active = true
+        request('register', session.device).catch(() => {
+          if (session === current) finish('端末を登録できません。')
+        })
+        showPartner(session)
+        statusText(
+          window.sandwichAndroid ? '遠隔操作中 · 通知から共有停止' : '遠隔操作中 · F12 で切断',
+        )
+        $('#identity').textContent = ''
+        break
+      case 'end':
+        finish(reply.value)
+        break
+    }
+  }
+  fps.onchange = () => {
+    transmit('rate', { fps: Number(fps.value) })
+    video.focus({ preventScroll: true })
+  }
+  monitor.onchange = () => {
+    const session = current
+    if (!session?.enabled) return
+    const screen = Number(monitor.value)
+    video.parentElement.scrollTo(0, 0)
+    transmit('reset')
+    transmit('select', { screen })
+    if (session !== current) return
+    session.enabled = false
+    updateStats(session)
+    $('#size').textContent = ''
+    monitor.disabled = true
+    fps.disabled = true
+    session.generation++
+    session.screen = screen
+    statusText('モニターを切り替えています…')
+    session.timer = setTimeout(() => {
+      if (session === current) finish('切り替えがタイムアウトしました。')
+    }, 10000)
+  }
+  function receive(session, channel) {
+    if (!session.device) return finish('接続相手を確認できません。')
+
+    session.channel = channel
+    // ホスト自身のタイマーでは相手の離脱を検出できない。
+    session.pulse = setInterval(() => {
+      if (current === session && channel.readyState === 'open') channel.send('{"kind":"alive"}')
+    }, 900)
+    session.generation = 1
+    session.screen = 0
+    channel.binaryType = 'arraybuffer'
+    channel.onclose = () => {
+      if (current === session) finish('操作経路が切断されました。')
+    }
+    let header,
+      data,
+      offset,
+      serial = 0,
+      painted = 0
+    channel.onmessage = async (e) => {
+      if (current !== session) return
+      try {
+        if (typeof e.data === 'string') {
+          header = JSON.parse(e.data)
+          if (header.video === 1) {
+            if (
+              !Number.isInteger(header.count) ||
+              header.count < 1 ||
+              header.count > 64 ||
+              !Number.isFinite(header.encode)
+            )
+              throw Error()
+            if (
+              header.generation === session.generation &&
+              (header.fps === 30 || header.fps === 60)
+            ) {
+              fps.value = String(header.fps)
+              $('#rate').hidden = false
+            }
+            session.header = header
+            play(session)
+            return
+          }
+          if (
+            !Number.isInteger(header.size) ||
+            header.size < 1 ||
+            header.size > 16777216 ||
+            !Number.isInteger(header.count) ||
+            header.count < 1 ||
+            header.count > 64
+          )
+            throw Error()
+          data = new Uint8Array(header.size)
+          offset = 0
+          return
+        }
+        data.set(new Uint8Array(e.data), offset)
+        offset += e.data.byteLength
+        if (offset !== data.length) return
+        const { generation, screen, count } = header
+        if (session.generation !== generation || session.screen !== screen) return
+        const number = ++serial
+        const started = performance.now()
+        const encoding = header.encode
+        const bitmap = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }))
+        try {
+          if (current !== session || session.generation !== generation || number <= painted) return
+          if (session.metrics) {
+            const metrics = session.metrics
+            metrics.received += number - painted
+            metrics.frames++
+            metrics.decoded++
+            metrics.decode += performance.now() - started
+            if (Number.isFinite(encoding)) metrics.encode = encoding / 1000
+          }
+          painted = number
+          if (video.width !== bitmap.width || video.height !== bitmap.height) {
+            video.width = bitmap.width
+            video.height = bitmap.height
+          }
+          video.getContext('2d').drawImage(bitmap, 0, 0)
+          activate(session, screen, count)
+        } finally {
+          bitmap.close()
+        }
+      } catch {
+        if (current === session) finish('画面の受信に失敗しました。')
+      }
+    }
+  }
+  function transmit(kind, props = {}) {
+    if (kind === 'reset' && current) cancelMove(current)
+    if (!current?.enabled || current.role !== 'viewer' || current.channel.readyState !== 'open')
+      return
+    if (current.channel.bufferedAmount > 65536) return finish('操作が遅延したため切断しました。')
+    current.channel.send(JSON.stringify({ kind, generation: current.generation, ...props }))
+  }
+  function controlling() {
+    return current?.enabled && current.role === 'viewer' && document.activeElement === video
+  }
+  video.onblur = () => transmit('reset')
+  window.addEventListener('blur', () => transmit('reset'))
+  window.addEventListener('focus', () => {
+    if (current?.enabled && current.role === 'viewer') video.focus()
+  })
+  document.addEventListener('keydown', keyboard)
+  document.addEventListener('keyup', keyboard)
+  function keyboard(e) {
+    if (!document.hasFocus() || document.hidden) return
+    if (e.target === document.body && current?.enabled && current.role === 'viewer') video.focus()
+    if (!controlling()) return
+    e.preventDefault()
+    if (e.metaKey || e.altKey) return
+    const code = keyCode(e)
+    if (code) transmit('key', { code, down: e.type === 'keydown' })
+  }
+  function move(e) {
+    const rect = video.getBoundingClientRect()
+    const scale = Math.min(rect.width / video.width, rect.height / video.height)
+    if (!Number.isFinite(scale) || !scale) return false
+    const width = video.width * scale,
+      height = video.height * scale
+    const x = (e.clientX - rect.left - (rect.width - width) / 2) / width
+    const y = (e.clientY - rect.top - (rect.height - height) / 2) / height
+    if (x < 0 || x > 1 || y < 0 || y > 1) return false
+    current.position = { x: Math.round(x * 65535), y: Math.round(y * 65535) }
+    transmit('move', current.position)
+    return true
+  }
+  video.onpointermove = (e) => {
+    if (!controlling()) return
+    const session = current
+    queueMove(session, e, (latest) => {
+      if (current === session && controlling()) move(latest)
+    })
+  }
+  video.onpointerdown = (e) => {
+    if (!current?.enabled || current.role !== 'viewer' || ![0, 2].includes(e.button)) return
+    e.preventDefault()
+    video.focus()
+    cancelMove(current)
+    if (!move(e)) return
+    video.setPointerCapture(e.pointerId)
+    transmit('button', { ...current.position, code: e.button === 2 ? 'right' : 'left', down: true })
+  }
+  video.onpointerup = (e) => {
+    if (!controlling() || ![0, 2].includes(e.button)) return
+    // 短いスワイプは描画予約より先に終わるため、指を離した位置をここで確定する。
+    cancelMove(current)
+    move(e)
+    if (!controlling()) return
+    transmit('button', {
+      ...current.position,
+      code: e.button === 2 ? 'right' : 'left',
+      down: false,
+    })
+  }
+  video.onpointercancel = () => transmit('reset')
+  video.oncontextmenu = (e) => {
+    if (controlling()) e.preventDefault()
+  }
+  video.onwheel = (e) => {
+    if (!controlling()) return
+    e.preventDefault()
+    transmit('wheel', { y: e.deltaY > 0 ? -120 : 120 })
+  }
+}

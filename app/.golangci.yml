@@ -1,0 +1,21 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - rowserrcheck
+    - funlen
+    - gocyclo
+    - gocognit
+    - nestif
+    - mnd
+    - varnamelen
+    - dupl
+    - unconvert
+    - unparam
+    - revive
+formatters:
+  enable:
+    - goimports
+    - gofumpt

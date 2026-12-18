@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dest="${1:?出力先が必要です}"
+mkdir -p "$dest"
+dest=$(cd "$dest" && pwd)
+flags="-s -w"
+if [[ "${EDITION:-generic}" == private ]]; then
+    [[ "${SIGNALING_URL:-}" =~ ^https://[a-z0-9.-]+/$ ]] || exit 1
+    [[ "${RELEASES_URL:-}" =~ ^https://github.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/releases$ ]] || exit 1
+    flags="$flags -X main.endpoint=$SIGNALING_URL -X main.releases=$RELEASES_URL"
+elif [[ -n "${SIGNALING_URL:-}" || "${EDITION:-generic}" != generic ]]; then
+    exit 1
+fi
+node build/notices.mjs "$dest/THIRD_PARTY_NOTICES.txt"
+cmp ui/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"
+build() {
+    go build -p 1 -trimpath -tags production -ldflags "$flags" -o "$1" .
+}
+case "$(go env GOOS)" in
+windows)
+    flags="$flags -H windowsgui"
+    build "$dest/sandwich.exe"
+    ;;
+darwin)
+    root="$(mktemp -d)"
+    app="$root/sandwich.app"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    build "$app/Contents/MacOS/sandwich"
+    cp "$dest/THIRD_PARTY_NOTICES.txt" "$app/Contents/Resources/"
+    cp build/Info.plist "$app/Contents/"
+    plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$app/Contents/Info.plist"
+    codesign --force --sign - "$app"
+    codesign --verify --strict "$app"
+    hdiutil create -quiet -volname sandwich -srcfolder "$root" -format UDZO "$dest/sandwich.dmg"
+    hdiutil verify "$dest/sandwich.dmg"
+    ;;
+linux)
+    root="$(mktemp -d)"
+    build "$root/AppRun"
+    export LC_ALL=C
+    readelf -d "$root/AppRun" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | sort > "$root/needed"
+    case "$(go env GOARCH)" in
+        amd64) loader=ld-linux-x86-64.so.2 ;;
+        arm64) loader=ld-linux-aarch64.so.1 ;;
+        *) exit 1 ;;
+    esac
+    {
+        if grep -Fxq "$loader" "$root/needed"; then echo "$loader"; fi
+        grep '^lib.*\.so\.' build/licenses/linux.txt
+    } | diff -u - "$root/needed"
+    rm "$root/needed"
+    chmod 0755 "$root"
+    ln -s sandwich.svg "$root/.DirIcon"
+    cp "$dest/THIRD_PARTY_NOTICES.txt" build/sandwich.{desktop,svg} "$root/"
+    tool=$(mktemp)
+    curl -fsSL https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$tool"
+    echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  $tool" | sha256sum -c -
+    chmod +x "$tool"
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work" "$root" "$tool"' EXIT
+    bash build/runtime.sh "$work"
+    cp -R "$work/sources" "$root/"
+    ARCH=x86_64 "$tool" --appimage-extract-and-run --runtime-file "$work/runtime" "$root" "$dest/sandwich.AppImage"
+    cd "$work"
+    "$dest/sandwich.AppImage" --appimage-extract
+    diff -r sources squashfs-root/sources
+    cmp squashfs-root/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"
+    ;;
+*) exit 1 ;;
+esac

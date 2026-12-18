@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export GOMAXPROCS=2 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
+actionlint .github/workflows/*.yml
+for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
+npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
+npm ci --prefix signaling --no-audit --no-fund --prefer-offline
+app/frontend/node_modules/.bin/biome check --diagnostic-level=error app/frontend/src signaling/src
+npm --prefix app/frontend run build
+(
+  cd app
+  go mod verify
+  node build/notices.mjs --check
+  golangci-lint run -j 1 ./...
+  go test -count=1 -p 1 ./...
+)
+cd signaling
+npm run check
+npm test
+npm run build
+node_modules/.bin/wrangler dev -c local.json --ip 127.0.0.1 --port 0 --inspector-port 0 > worker.log 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
+for ((i=0;i<60;i++)); do
+  PORT=$(sed -n 's@.*Ready on http://127\.0\.0\.1:\([0-9]*\).*@\1@p' worker.log | head -1)
+  if [[ -n "$PORT" ]]; then
+    PORT="$PORT" node --test --test-concurrency=1 tests/*.mjs
+    exit 0
+  fi
+  kill -0 "$pid" 2>/dev/null || break
+  sleep 1
+done
+cat worker.log >&2
+exit 1

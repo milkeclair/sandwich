@@ -20,15 +20,6 @@
       ]
     }
   ],
-  "rules": [
-    {
-      "type": "Text",
-      "globs": [
-        "**/*.html"
-      ],
-      "fallthrough": true
-    }
-  ],
   "vars": {
     "EMAIL": "test@example.com"
   },
@@ -39,5 +30,15 @@
         "email": "test@example.com"
       }
     }
-  }
+  },
+  "ratelimits": [
+    {
+      "name": "ATTEMPTS",
+      "namespace_id": "482971",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ]
 }

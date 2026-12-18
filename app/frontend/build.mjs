@@ -1,0 +1,27 @@
+import {basename} from 'node:path'
+import {build} from 'esbuild'
+import {execFileSync} from 'node:child_process'
+import {mkdir,copyFile,readFile,writeFile} from 'node:fs/promises'
+const {outputFiles} = await build({
+  entryPoints:['src/main.tsx'],bundle:true,minify:true,write:false,
+  outfile:'screen.js',globalName:'sandwichUI',format:'iife',define:{'process.env.NODE_ENV':'"production"'}
+})
+await mkdir('../ui',{recursive:true})
+for(const file of outputFiles) {
+  await writeFile('../ui/'+basename(file.path),file.contents)
+}
+
+// go list が go:embed の入力を確認するため、先に両画面を配置する。
+const pages = ['screen.html','setup.html']
+for (const page of pages) await copyFile(page,'../ui/'+page)
+execFileSync(process.execPath,['build/notices.mjs','ui/THIRD_PARTY_NOTICES.txt'],{cwd:'..',stdio:'inherit'})
+const text = await readFile('../ui/THIRD_PARTY_NOTICES.txt','utf8')
+const escaped = text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const licenses = `<details style="max-width:800px;margin:1rem auto;padding:0 3%">
+<summary style="cursor:pointer">ライセンス</summary>
+<pre tabindex="0" style="max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere">${escaped}</pre>
+</details>`
+for (const page of pages) {
+  const template = await readFile(page,'utf8')
+  await writeFile('../ui/'+page,template.replace('</html>',()=>licenses+'</html>'))
+}

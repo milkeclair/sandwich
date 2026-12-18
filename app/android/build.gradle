@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'com.wails.app'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.milkeclair.sandwich'
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    packaging {
+        jniLibs {
+            keepDebugSymbols += ['*/arm64-v8a/libwails.so']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.18.0'
+}

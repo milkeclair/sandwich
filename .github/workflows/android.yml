@@ -1,0 +1,33 @@
+name: Android
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 'lts/*'
+      - run: npm ci && npm run build
+        working-directory: app/frontend
+      - run: bash android/build.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: sandwich-android-arm64
+          path: app/android/out/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7

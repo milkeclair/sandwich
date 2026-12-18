@@ -1,0 +1,158 @@
+package input
+
+import (
+	"encoding/json"
+	"sync"
+	"time"
+)
+
+// Event は同じ接続内で順序付けられた操作です。
+type Event struct {
+	Kind    string
+	Monitor uint32
+	ID      string
+	Seq     int
+	X, Y    int
+	Code    string
+	Down    bool
+}
+type device interface {
+	safe() bool
+	foreground() uint32
+	apply(Event) bool
+	release()
+}
+
+// Gate は承認済み接続の入力を処理し、通信が途切れると押下を解除します。
+type Gate struct {
+	mu       sync.Mutex
+	driver   device
+	queue    map[int]Event
+	active   string
+	next     int
+	deadline time.Time
+	stopped  bool
+	reply    func(string)
+}
+
+const (
+	inputTimeout  = 4 * time.Second
+	watchInterval = 80 * time.Millisecond
+)
+
+// New はホストの入力権限を確認する前の状態で作成します。
+func New() *Gate { return &Gate{driver: newDevice()} }
+
+func respond(reply func(string), id string, ok bool) {
+	data, _ := json.Marshal(map[string]any{"id": id, "enabled": ok})
+	reply(string(data))
+}
+
+// Receive は許可中の接続に属する入力だけを順番に反映します。
+func (g *Gate) Receive(raw string, reply func(string)) {
+	var msg Event
+	if len(raw) > 512 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
+		return
+	}
+	g.mu.Lock()
+	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
+		if g.driver.safe() {
+			g.active = msg.ID
+			g.next = 1
+			g.queue = make(map[int]Event)
+			g.reply = reply
+			g.deadline = time.Now().Add(inputTimeout)
+			go g.watch(msg.ID)
+		}
+		enabled := g.active == msg.ID
+		g.mu.Unlock()
+		respond(reply, msg.ID, enabled)
+		return
+	}
+	if g.active != msg.ID {
+		g.mu.Unlock()
+		return
+	}
+	if msg.Kind == "stop" || !g.driver.safe() || time.Now().After(g.deadline) || !g.ordered(msg) {
+		g.close()
+		g.mu.Unlock()
+		respond(reply, msg.ID, false)
+		return
+	}
+	g.mu.Unlock()
+}
+
+// Wails は受信ごとに goroutine を起動するため、到着順に実行すると解放が押下に先行し得る。
+func (g *Gate) ordered(e Event) bool {
+	if e.Seq < g.next || e.Seq-g.next >= 32 {
+		return false
+	}
+	g.queue[e.Seq] = e
+	for {
+		item, ok := g.queue[g.next]
+		if !ok {
+			return true
+		}
+		delete(g.queue, g.next)
+		g.next++
+		if !g.process(item) {
+			return false
+		}
+	}
+}
+
+func (g *Gate) process(msg Event) bool {
+	switch msg.Kind {
+	case "alive":
+		g.deadline = time.Now().Add(inputTimeout)
+		return true
+	case "reset":
+		g.driver.release()
+		return true
+	case "key":
+		// 映像を切り替えてもWindowsの入力先は前の画面に残ることがある。
+		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
+			g.driver.release()
+			return true
+		}
+		return g.driver.apply(msg)
+	case "move", "button", "wheel":
+		return g.driver.apply(msg)
+	}
+	return false
+}
+
+func (g *Gate) watch(session string) {
+	ticker := time.NewTicker(watchInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		g.mu.Lock()
+		if g.active != session {
+			g.mu.Unlock()
+			return
+		}
+		if !g.driver.safe() || time.Now().After(g.deadline) {
+			reply := g.reply
+			g.close()
+			g.mu.Unlock()
+			respond(reply, session, false)
+			return
+		}
+		g.mu.Unlock()
+	}
+}
+
+func (g *Gate) close() {
+	g.driver.release()
+	g.active = ""
+	g.queue = nil
+	g.reply = nil
+}
+
+// Stop は押下状態を解放し、以後の要求を拒否します。
+func (g *Gate) Stop() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.stopped = true
+	g.close()
+}

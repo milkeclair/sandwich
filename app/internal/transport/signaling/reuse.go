@@ -1,0 +1,39 @@
+package signaling
+
+// Vault は端末ごとに認証情報を保護する。
+type Vault interface {
+	Read() (string, error)
+	Write(string) error
+}
+
+// WithVault はアプリ再起動後の本人確認に同じ端末の証明を使う。
+func WithVault(origin string, store Vault) *Client {
+	c := New(origin)
+	c.store = store
+	return c
+}
+
+func (c *Client) restore() (string, error) {
+	if c.store == nil {
+		return c.credential, nil
+	}
+	return c.store.Read()
+}
+
+func (c *Client) save(key string) error {
+	if c.store != nil {
+		return c.store.Write(key)
+	}
+	c.credential = key
+	return nil
+}
+
+// Logout はこの端末の保存分だけを削除する。
+func (c *Client) Logout() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.active != nil {
+		return ErrAccess
+	}
+	return c.save("")
+}

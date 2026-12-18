@@ -1,0 +1,54 @@
+import { strict as assert } from 'node:assert'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
+import { once } from 'node:events'
+import { test } from 'node:test'
+import WebSocket from 'ws'
+
+const origin = 'http://127.0.0.1:' + Number(process.env.PORT)
+function device() {
+  const {publicKey, privateKey}=generateKeyPairSync('ed25519')
+  const key=publicKey.export({format:'jwk'}).x
+  const digest=createHash('sha256').update(Buffer.from(key,'base64url')).digest()
+  return {key,privateKey,id:String(100000000+digest.readUInt32BE(0)%900000000)}
+}
+async function connect(t,owner) {
+  const ws=new WebSocket(origin.replace('http:','ws:')+'/v2/host/'+owner.id,{origin})
+  t.after(()=>ws.terminate())
+  const [message]=await once(ws,'message')
+  const {nonce}=JSON.parse(message)
+  const input=Buffer.from('sandwich/v2/'+origin+'/host/'+owner.id+'/'+nonce)
+  const signature=sign(null,input,owner.privateKey).toString('base64url')
+  return {ws,proof:JSON.stringify({type:'proof',nonce:crypto.randomUUID(),key:owner.key,signature})}
+}
+test('署名が正しい所有者だけが待機できる',async t=>{
+ const {ws,proof}=await connect(t,device())
+ ws.send(proof)
+ const [msg]=await once(ws,'message')
+ assert.equal(JSON.parse(msg).type,'ready')
+})
+test('異なる要求の署名を拒否する',async t=>{
+ const first=await connect(t,device())
+ const second=await connect(t,device())
+ second.ws.send(first.proof)
+ const [,reason]=await once(second.ws,'close')
+ assert.equal(reason.toString(),'invalid')
+})
+test('署名確認前の接続情報を受け付けない',async t=>{
+ const {ws}=await connect(t,device())
+ ws.send(JSON.stringify({type:'offer',sdp:'test'}))
+ const [,reason]=await once(ws,'close')
+ assert.equal(reason.toString(),'invalid')
+})
+
+test('端末署名のない旧経路を受け付けない',async()=>{
+ const ws=new WebSocket(origin.replace('http:','ws:')+'/host/123456789',{origin})
+ const [,res]=await once(ws,'unexpected-response')
+ res.destroy()
+ assert.equal(res.statusCode,404)
+})
+test('端末名の制御文字を拒否する',async t=>{
+ const {ws,proof}=await connect(t,device())
+ ws.send(JSON.stringify({...JSON.parse(proof),name:'invalid\nname'}))
+ const [,reason]=await once(ws,'close')
+ assert.equal(reason.toString(),'invalid')
+})
