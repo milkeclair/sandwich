@@ -10,6 +10,11 @@ esac
 commit=6df3ec34557879fff673706f4a1d9fbd0f3a6f0e
 dest="$PWD/internal/media/vp9/native/$target-$arch"
 cache="${VP9_CACHE:-$(go env GOCACHE)/sandwich}/$target-$arch-$commit-v1"
+if [[ "$target" == darwin ]]; then
+    MACOSX_DEPLOYMENT_TARGET=$(plutil -extract LSMinimumSystemVersion raw build/Info.plist)
+    export MACOSX_DEPLOYMENT_TARGET
+    cache="$cache-$MACOSX_DEPLOYMENT_TARGET"
+fi
 if [[ ! -f "$cache/lib/libyuv.a" ]]; then
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' EXIT
