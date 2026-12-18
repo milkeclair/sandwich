@@ -778,7 +778,6 @@ export function startApp(token, platform) {
     if (e.target === document.body && current?.enabled && current.role === 'viewer') video.focus()
     if (!controlling()) return
     e.preventDefault()
-    if (e.metaKey || e.altKey) return
     const code = keyCode(e)
     if (code) transmit('key', { code, down: e.type === 'keydown' })
   }

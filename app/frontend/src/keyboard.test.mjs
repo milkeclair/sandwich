@@ -33,3 +33,19 @@ test('記号を変換しない', () => {
 test('全角文字を変換しない', () => {
   assert.equal(keyCode({ code: '', key: '５' }), '')
 })
+
+test('Altを押したままShiftを離したときも解放を伝える', () => {
+  assert.equal(keyCode({ type: 'keyup', code: 'ShiftLeft', altKey: true }), 'ShiftLeft')
+})
+
+test('Metaを押したままControlを離したときも解放を伝える', () => {
+  assert.equal(keyCode({ type: 'keyup', code: 'ControlLeft', metaKey: true }), 'ControlLeft')
+})
+
+test('Altと同時に押したキーの押下は送らない', () => {
+  assert.equal(keyCode({ type: 'keydown', code: 'KeyA', altKey: true }), '')
+})
+
+test('Metaとのショートカットは英数字への変換前に除外する', () => {
+  assert.equal(keyCode({ type: 'keydown', code: '', key: 's', metaKey: true }), '')
+})
