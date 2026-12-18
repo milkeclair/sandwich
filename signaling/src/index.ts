@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { allowed } from './access'
 import { Registration } from './registration'
 
 interface Env {
@@ -10,7 +11,7 @@ interface Env {
 export default {
   async fetch(request, env, ctx) {
     const identity = await ctx.access?.getIdentity()
-    if (!env.EMAIL || identity?.email !== env.EMAIL) {
+    if (!identity?.email || !allowed(env.EMAIL, identity.email)) {
       return new Response('Forbidden', { status: 403 })
     }
     const url = new URL(request.url)
