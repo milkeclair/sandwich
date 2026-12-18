@@ -19,8 +19,6 @@ LGPL 2.1 の原文を以下に掲載します。
 
 直接読み込む共有ライブラリ
 libX11.so.6
-libXrandr.so.2
-libXtst.so.6
 libc.so.6
 libgdk_pixbuf-2.0.so.0
 libgio-2.0.so.0

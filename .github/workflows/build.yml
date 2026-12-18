@@ -76,7 +76,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libvpx-dev libyuv-dev libxtst-dev libxrandr-dev libpipewire-0.3-dev pipewire-bin gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good xvfb xauth
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libvpx-dev libyuv-dev libwayland-dev libxkbcommon-dev libx11-dev libpipewire-0.3-dev pipewire-bin gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good
       - name: 画面の検査とビルド
         working-directory: app/frontend
         run: |
@@ -89,7 +89,7 @@ jobs:
           go test -count=1 -p 1 ./...
           go vet -p 1 ./...
           if [[ "$RUNNER_OS" == Linux ]]; then
-            XDG_SESSION_TYPE=x11 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" go test -p 1 -tags integration ./internal/media/vp8 ./internal/device/capture/platform ./internal/device/input
+            go test -p 1 -tags integration ./internal/media/vp8
             bash build/pipewire.sh
             dbus-run-session -- go test -p 1 -tags integration ./internal/device/portal
             dbus-run-session -- go test -p 1 -tags integration ./internal/application/role/host
