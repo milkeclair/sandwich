@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"path/filepath"
 
+	migrationset "github.com/milkeclair/sandwich/app/internal/db/migrations"
+
 	// database/sql に sqlite3 ドライバーを登録する。
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/pressly/goose/v3"
@@ -40,7 +42,7 @@ func migrate(ctx context.Context, conn *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, files)
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, files, goose.WithGoMigrations(migrationset.LetterID()))
 	if err != nil {
 		return err
 	}

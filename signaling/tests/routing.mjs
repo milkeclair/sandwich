@@ -12,7 +12,7 @@ test('仲介先のルートはアプリの識別名だけを返す', async () =>
 })
 
 test('別のオリジンからのWebSocket接続を受け付けない', { timeout: 5000 }, async (t) => {
-  const request = get(origin + '/v2/host/123456789', {
+  const request = get(origin + '/v2/host/ABCD-EFGH-JKMN', {
     headers: {
       Connection: 'Upgrade',
       Upgrade: 'websocket',

@@ -15,22 +15,22 @@ const headers = { Origin: origin, Upgrade: 'websocket', 'X-Verified-Email': 'tes
 
 describe('仲介先の振り分け', () => {
   it('Accessの本人情報がなければメールヘッダーだけで接続を許可しない', async () => {
-    const response = await exports.default.fetch(`${origin}/v2/host/123456789`, { headers })
+    const response = await exports.default.fetch(`${origin}/v2/host/ABCD-EFGH-JKMN`, { headers })
 
     expect(response.status).toBe(403)
   })
 
   it('待機中のホストがいない部屋は操作側に404を返す', async () => {
-    const room = exports.Room.getByName('v2:987654321')
+    const room = exports.Room.getByName('v2:PQRT-ABCD-EFGH')
 
-    const response = await room.fetch(`${origin}/v2/viewer/987654321`, { headers })
+    const response = await room.fetch(`${origin}/v2/viewer/PQRT-ABCD-EFGH`, { headers })
 
     expect(response.status).toBe(404)
   })
 
   it('ホストが切断すると同じ部屋で再び受付を開始できる', async () => {
-    const room = exports.Room.getByName('v2:123456789')
-    const url = `${origin}/v2/host/123456789`
+    const room = exports.Room.getByName('v2:ABCD-EFGH-JKMN')
+    const url = `${origin}/v2/host/ABCD-EFGH-JKMN`
     const first = await room.fetch(url, { headers })
     const socket = first.webSocket
     if (!socket) throw Error('ホストの受付に失敗')

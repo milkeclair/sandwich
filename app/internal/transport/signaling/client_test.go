@@ -13,7 +13,7 @@ import (
 )
 
 func TestRoute(t *testing.T) {
-	if route.MatchString("/v2/host/123456789?redirect=evil") {
+	if route.MatchString("/v2/host/ABCD-EFGH-JKMN?redirect=evil") {
 		t.Fatal("クエリ付きの経路を受理")
 	}
 }
@@ -33,7 +33,7 @@ func connect(t *testing.T, h http.HandlerFunc) <-chan event {
 	c.transport = srv.Client().Transport
 	c.login = func(context.Context, string, func(string) error) (string, error) { return "mock-secret", nil }
 	events := make(chan event, 8)
-	c.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/123456789"}`, nil, func(raw string) {
+	c.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, nil, func(raw string) {
 		var e event
 		if strings.Contains(raw, "mock-secret") || json.Unmarshal([]byte(raw), &e) != nil {
 			t.Error("不正なイベント")
@@ -117,7 +117,7 @@ func TestOfflineReuse(t *testing.T) {
 		}
 		events <- e
 	}
-	const request = `{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/123456789"}`
+	const request = `{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/ABCD-EFGH-JKMN"}`
 	client.Handle(request, nil, reply)
 	if next(t, events).Kind != "login" || next(t, events).Data != "unavailable" {
 		t.Fatal("初回の認証か接続先の確認に失敗")

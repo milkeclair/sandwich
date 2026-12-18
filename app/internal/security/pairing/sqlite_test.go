@@ -22,7 +22,7 @@ func open(t *testing.T, path string) Store {
 	return Store{conn}
 }
 
-var sample = Device{"670307039", "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}
+var sample = Device{"CBTR-DBQT-MBFE", "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}
 
 func TestRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "端末.db")
@@ -110,7 +110,7 @@ func TestForgotten(t *testing.T) {
 func TestUnknownID(t *testing.T) {
 	store := open(t, filepath.Join(t.TempDir(), "test.db"))
 	other := sample
-	other.ID = "987654321"
+	other.ID = "PQRT-ABCD-EFGH"
 	if _, err := store.Known(t.Context(), other); !errors.Is(err, ErrKey) {
 		t.Fatal("初回の照合で公開鍵と異なる端末IDを受理")
 	}
@@ -119,7 +119,7 @@ func TestUnknownID(t *testing.T) {
 func TestRegisterMismatch(t *testing.T) {
 	store := open(t, filepath.Join(t.TempDir(), "test.db"))
 	other := sample
-	other.ID = "987654321"
+	other.ID = "PQRT-ABCD-EFGH"
 	if err := store.Register(t.Context(), other); !errors.Is(err, ErrKey) {
 		t.Fatal("公開鍵と異なる端末IDを登録")
 	}

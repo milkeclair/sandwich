@@ -28,7 +28,7 @@ func TestApprovalMigration(t *testing.T) {
 	if _, err = provider.UpTo(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = conn.ExecContext(ctx, "INSERT INTO devices(id, public_key) VALUES('123456789', zeroblob(32))"); err != nil {
+	if _, err = conn.ExecContext(ctx, "INSERT INTO devices(id, public_key) VALUES('918123181', zeroblob(32))"); err != nil {
 		t.Fatal(err)
 	}
 	if err = conn.Close(); err != nil {
@@ -40,8 +40,40 @@ func TestApprovalMigration(t *testing.T) {
 	}
 	defer func() { _ = upgraded.Close() }()
 	var automatic bool
-	err = upgraded.QueryRowContext(ctx, "SELECT automatic FROM devices WHERE id='123456789' AND public_key=zeroblob(32)").Scan(&automatic)
+	err = upgraded.QueryRowContext(ctx, "SELECT automatic FROM devices WHERE id='GGGJ-HMMQ-TJGC' AND public_key=zeroblob(32)").Scan(&automatic)
 	if err != nil || automatic {
 		t.Fatal("移行時に登録が失われたか自動許可された", err)
+	}
+}
+
+func TestAutomaticMigration(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "devices.db")
+	conn, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	files, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.UpTo(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = conn.ExecContext(ctx, "INSERT INTO devices(id, public_key, automatic) VALUES('918123181',zeroblob(32),1)"); err != nil {
+		t.Fatal(err)
+	}
+	if err = migrate(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	var automatic bool
+	err = conn.QueryRowContext(ctx, "SELECT automatic FROM devices WHERE id='GGGJ-HMMQ-TJGC' AND public_key=zeroblob(32)").Scan(&automatic)
+	if err != nil || !automatic {
+		t.Fatal("移行時に自動許可が失われた", err)
 	}
 }

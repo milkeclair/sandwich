@@ -3,20 +3,38 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { App } from './App'
-import { startApp } from './session.js'
+import { parseID, startApp } from './session.js'
 
 afterEach(cleanup)
 
 describe('端末への接続', () => {
+  it('小文字の手入力を端末IDに整える', () => {
+    expect(parseID('abcdefghjkmn')).toBe('ABCD-EFGH-JKMN')
+  })
+
+  it('コピーした端末IDを受け付ける', () => {
+    expect(parseID(' CBTR-DBQT-MBFE ')).toBe('CBTR-DBQT-MBFE')
+  })
+
+  it('確認コードを接続先に使えない', () => {
+    expect(parseID('042 817 305')).toBeNull()
+  })
+
+  it('末尾の余分な文字を切り捨てない', () => {
+    expect(parseID('ABCD-EFGH-JKMNA')).toBeNull()
+  })
+
   it('端末IDの桁数が足りないときは入力方法を示す', async () => {
     const user = userEvent.setup()
     render(<App />)
     startApp('', 'linux')
 
-    await user.type(screen.getByRole('textbox', { name: '相手のPCを操作する' }), '123 456')
+    await user.type(screen.getByRole('textbox', { name: '相手のPCを操作する' }), 'ABCD-EFGH')
     await user.click(screen.getByRole('button', { name: '接続を要求' }))
 
-    expect(screen.getByRole('status').textContent).toBe('9桁の端末 ID を入力してください。')
+    expect(screen.getByRole('status').textContent).toBe(
+      '端末 ID を ABCD-EFGH-JKMN の形式で入力してください。',
+    )
   })
 
   it('着信前は操作を許可するボタンを表示しない', () => {

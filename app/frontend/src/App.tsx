@@ -46,9 +46,9 @@ export function App() {
             <input
               id="code"
               autoComplete="off"
-              inputMode="numeric"
-              maxLength={11}
-              placeholder="9桁の端末 ID"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="ABCD-EFGH-JKMN"
             />
           </div>
           <button type="button" id="join">

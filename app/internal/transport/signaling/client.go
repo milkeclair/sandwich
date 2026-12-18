@@ -13,6 +13,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/security/deviceid"
 )
 
 // Client は仲介先単位で接続と本人確認を扱います。
@@ -35,7 +36,7 @@ type (
 	event   struct{ ID, Kind, Data string }
 )
 
-var route = regexp.MustCompile(`^/v2/(host|viewer)/[1-9][0-9]{8}$`)
+var route = regexp.MustCompile(`^/v2/(host|viewer)/` + deviceid.Pattern + `$`)
 
 const (
 	queueSize    = 8

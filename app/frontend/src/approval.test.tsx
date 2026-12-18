@@ -5,11 +5,11 @@ import { App } from './App'
 import { startApp } from './session.js'
 
 const device = {
-  id: '123456789',
+  id: 'ABCD-EFGH-JKMN',
   key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
 }
 const self = {
-  id: '987654321',
+  id: 'PQRT-ABCD-EFGH',
   key: 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
 }
 
