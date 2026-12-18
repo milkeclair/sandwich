@@ -14,9 +14,10 @@ function update(next: Entry[]) {
   entries = next
   for (const fn of observers) fn()
 }
-export function record(message: string) {
+export function record(message: string, severity?: Entry['level']) {
   if (!enabled) return
-  const level = /失敗|できません|タイムアウト|権限|途切れ|拒否/.test(message) ? 'エラー' : '情報'
+  const level =
+    severity ?? (/失敗|できません|タイムアウト|権限|途切れ|拒否/.test(message) ? 'エラー' : '情報')
   const text = new Date().toLocaleTimeString() + ' ' + message.slice(0, 160)
   update([...entries.slice(-199), { level, text }])
 }
