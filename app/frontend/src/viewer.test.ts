@@ -4,23 +4,25 @@ import { linuxViewer } from './viewer'
 
 function connect() {
   const post = vi.fn()
+  const draw = vi.fn()
   const viewer = linuxViewer('offer', {
     post,
     sign: vi.fn(),
     open: vi.fn(),
-    draw: vi.fn(),
+    draw,
     end: vi.fn(),
   })
   function request() {
     const message = post.mock.lastCall?.[0]
     return JSON.parse(message.slice('sandwich:viewer:'.length))
   }
-  return { viewer, request }
+  return { viewer, request, draw }
 }
 
 afterEach(() => {
   delete window.viewerReply
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 describe('Linuxの通信統計', () => {
@@ -65,4 +67,41 @@ describe('Linuxの通信統計', () => {
     await viewer.getStats()
     expect(request().kind).toBe('stop')
   })
+})
+
+it('Linuxの復号時間に次の描画までの待ち時間を含めない', () => {
+  vi.useFakeTimers()
+  vi.stubGlobal(
+    'EncodedVideoChunk',
+    class {
+      readonly timestamp: number
+      constructor({ timestamp }: EncodedVideoChunkInit) {
+        this.timestamp = timestamp
+      }
+    },
+  )
+  vi.stubGlobal(
+    'VideoDecoder',
+    class {
+      constructor(
+        readonly callbacks: { output: (frame: Pick<VideoFrame, 'timestamp' | 'close'>) => void },
+      ) {}
+      configure() {}
+      decode({ timestamp }: EncodedVideoChunk) {
+        setTimeout(() => this.callbacks.output({ timestamp, close: vi.fn() }), 2)
+      }
+      close() {}
+    },
+  )
+  const { viewer, request, draw } = connect()
+  const msg = { id: request().id, screen: 0, codec: 'video/VP8' }
+  const value = JSON.stringify({ video: 1, generation: 1, count: 1, screen: 0, codec: 'VP8' })
+  window.viewerReply?.({ ...msg, kind: 'header', value })
+  const frame = { ...msg, kind: 'frame', value: 'AA==' }
+  window.viewerReply?.(frame)
+  vi.advanceTimersByTime(3)
+  window.viewerReply?.(frame)
+  vi.advanceTimersToNextFrame()
+  viewer.close()
+  expect(draw.mock.calls[1]?.[3]).toBe(2)
 })

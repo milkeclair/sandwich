@@ -54,7 +54,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   let screen = 0
   let mime = ''
   let pending = 0
-  let latest: VideoFrame | undefined
+  let latest: { frame: VideoFrame; elapsed: number } | undefined
   let animation = 0
   function acknowledge() {
     // 復号器が実際に取り出した分だけ、Go 側に次の映像を要求する。
@@ -67,7 +67,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   function reset() {
     cancelAnimationFrame(animation)
     animation = 0
-    latest?.close()
+    latest?.frame.close()
     latest = undefined
     if (decoder && decoder.state !== 'closed') decoder.close()
     decoder = undefined
@@ -76,20 +76,13 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   }
   function paint() {
     animation = 0
-    const frame = latest
+    if (!latest) return
+    const { frame, elapsed } = latest
     latest = undefined
-    if (!frame) return
     animation = requestAnimationFrame(paint)
     try {
       const received = frames.draw(frame.timestamp)
-      if (received)
-        receiver.draw(
-          frame,
-          screen,
-          generation,
-          performance.now() - frame.timestamp / 1000,
-          received,
-        )
+      if (received) receiver.draw(frame, screen, generation, elapsed, received)
     } finally {
       frame.close()
     }
@@ -107,8 +100,8 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
             frame.close()
             return
           }
-          latest?.close()
-          latest = frame
+          latest?.frame.close()
+          latest = { frame, elapsed: Math.max(0, performance.now() - frame.timestamp / 1000) }
           if (!animation) paint()
         },
         error() {
