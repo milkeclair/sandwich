@@ -37,7 +37,8 @@ static Encoder *start(int w, int h, int fps) {
     cfg.g_w = w;
     cfg.g_h = h;
     cfg.g_threads = 4;
-    cfg.rc_end_usage = VPX_CBR;
+    // CBR では小さな移動が数フレーム続けて省略され、操作前の位置が残る。
+    cfg.rc_end_usage = VPX_VBR;
     cfg.g_timebase = (vpx_rational_t){1, fps};
     cfg.g_lag_in_frames = 0;
     cfg.kf_max_dist = 5 * fps;
