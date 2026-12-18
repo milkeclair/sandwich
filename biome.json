@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "files": {
-    "includes": ["app/frontend/src/**", "signaling/src/**", "protocol/**", "!!protocol/generated"]
+    "includes": ["app/frontend/src/**", "signaling/src/**", "signaling/deploy/**", "protocol/**", "!!protocol/generated"]
   },
   "formatter": {
     "enabled": true,
