@@ -68,13 +68,13 @@ func TestResume(t *testing.T) {
 
 func TestRenewAfterResume(t *testing.T) {
 	var first sync.Once
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 		accepted := false
 		first.Do(func() { accepted = true })
 		if accepted {
-			interrupt(w, r)
+			interrupt(writer, req)
 		} else {
-			http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
+			http.Redirect(writer, req, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
 		}
 	}))
 	t.Cleanup(srv.Close)
