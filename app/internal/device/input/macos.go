@@ -132,14 +132,7 @@ func (k *keyboard) apply(msg Event) bool {
 		return false
 	}
 	defer C.CFRelease(C.CFTypeRef(event))
-	var flags C.CGEventFlags
-	if k.keys["ShiftLeft"] || k.keys["ShiftRight"] {
-		flags |= C.kCGEventFlagMaskShift
-	}
-	if k.keys["ControlLeft"] || k.keys["ControlRight"] {
-		flags |= C.kCGEventFlagMaskControl
-	}
-	C.CGEventSetFlags(event, flags)
+	C.CGEventSetFlags(event, k.modifiers())
 	C.CGEventPost(C.kCGHIDEventTap, event)
 	return true
 }
@@ -157,4 +150,15 @@ func (k *keyboard) release() {
 	}
 	clear(k.keys)
 	clear(k.buttons)
+}
+
+func (k *keyboard) modifiers() C.CGEventFlags {
+	var flags C.CGEventFlags
+	if k.keys["ShiftLeft"] || k.keys["ShiftRight"] {
+		flags |= C.kCGEventFlagMaskShift
+	}
+	if k.keys["ControlLeft"] || k.keys["ControlRight"] {
+		flags |= C.kCGEventFlagMaskControl
+	}
+	return flags
 }
