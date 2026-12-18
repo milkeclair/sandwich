@@ -326,17 +326,6 @@ export function startApp(token, platform) {
       }
       if (resume && !session.device && ['unavailable', 'failed', 'busy'].includes(e.reason))
         return retry(session)
-      if (
-        role === 'host' &&
-        session.pending &&
-        !session.token &&
-        ['ended', 'timeout'].includes(e.reason)
-      ) {
-        // 仲介先は承認待ちの取り消しでも両端のWebSocketを閉じる。古い許可要求は引き継がない。
-        finish('受付を再開しています…')
-        start('host', id, resume)
-        return
-      }
       const reasons = {
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',
@@ -350,6 +339,18 @@ export function startApp(token, platform) {
         timeout: '承認の期限が切れました。',
         rejected: '接続が拒否されました。',
         ended: closeMessage(session, '相手が切断しました。'),
+      }
+      if (
+        role === 'host' &&
+        session.pending &&
+        !session.token &&
+        ['ended', 'timeout'].includes(e.reason)
+      ) {
+        // 仲介先は承認待ちの取り消しでも両端のWebSocketを閉じる。古い許可要求は引き継がない。
+        if (e.reason === 'timeout') record(reasons.timeout, 'エラー')
+        finish('受付を再開しています…')
+        start('host', id, resume)
+        return
       }
       finish(
         reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
