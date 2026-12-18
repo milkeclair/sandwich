@@ -793,15 +793,17 @@ export function startApp(token, platform) {
     if (!session.device) return finish('接続相手を確認できません。')
 
     session.channel = channel
-    // ホスト自身のタイマーでは相手の離脱を検出できない。
-    session.pulse = setInterval(() => {
+    function pulse() {
       if (current === session && channel.readyState === 'open') channel.send('{"kind":"alive"}')
-    }, 900)
+    }
+    session.pulse = setInterval(pulse, 900)
     session.generation = 1
     session.screen = 0
     channel.binaryType = 'arraybuffer'
     channel.onclose = () => {
-      if (current === session) finish('操作経路が切断されました。')
+      if (current !== session) return
+      if (session.active) retry(session)
+      else finish('操作経路が切断されました。')
     }
     let header,
       data,
@@ -813,6 +815,7 @@ export function startApp(token, platform) {
       try {
         if (typeof e.data === 'string') {
           header = JSON.parse(e.data)
+          if (header.stop === true) return finish('相手が切断しました。')
           if (header.lost === true) return retry(session)
           if (header.video === 1) {
             if (
@@ -829,6 +832,8 @@ export function startApp(token, platform) {
               fps.value = String(header.fps)
               $('#rate').hidden = false
             }
+            // 最小化中はタイマーが遅れるため、ホストが約1秒ごとに送る映像情報にも応答する。
+            pulse()
             session.header = header
             play(session)
             return

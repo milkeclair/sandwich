@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"slices"
 	"sync"
 	"time"
@@ -91,14 +93,18 @@ func (s *Session) Receive(raw string, reply func(string)) {
 	}
 }
 
+func (s *Session) finish(cancel context.CancelFunc) {
+	cancel()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cancel = nil
+}
+
 func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, messages <-chan message, reply func(string)) {
 	notify := report(sessionID, reply)
 	result, reason := "end", "接続を終了しました。"
 	defer func() {
-		cancel()
-		s.mu.Lock()
-		s.cancel = nil
-		s.mu.Unlock()
+		s.finish(cancel)
 		notify(result, reason)
 	}()
 	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
@@ -129,7 +135,9 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	if err != nil {
 		return
 	}
-	opened, incoming := listen(conn, channel, cancel)
+	ctx, interrupt := context.WithCancelCause(ctx)
+	defer interrupt(nil)
+	opened, incoming := listen(conn, channel, interrupt)
 	if reason = negotiate(ctx, conn, opened, messages, notify); reason != "" {
 		return
 	}
@@ -138,16 +146,24 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		return
 	}
 	reason = serve(ctx, cancel, sessionID, conn, channel, incoming, screens, notify, video, desk)
-	result = outcome(conn.ConnectionState(), desk.gate, channel)
+	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
+	result = outcome(context.Cause(ctx), desk.gate.TimedOut())
+	notifyViewer(channel, result)
 }
 
-func outcome(state webrtc.PeerConnectionState, gate *input.Gate, channel *webrtc.DataChannel) string {
-	if !gate.TimedOut() && state != webrtc.PeerConnectionStateDisconnected && state != webrtc.PeerConnectionStateFailed {
-		return "end"
+func notifyViewer(channel *webrtc.DataChannel, result string) {
+	if result == "lost" {
+		_ = channel.SendText(`{"lost":true}`)
+	} else {
+		_ = channel.SendText(`{"stop":true}`)
 	}
-	// 片方向の通信だけが止まった場合、操作側からは通常の切断と区別できない。
-	_ = channel.SendText(`{"lost":true}`)
-	return "lost"
+}
+
+func outcome(cause error, expired bool) string {
+	if expired || errors.Is(cause, io.ErrUnexpectedEOF) {
+		return "lost"
+	}
+	return "end"
 }
 
 func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message, notify func(string, string)) string {
@@ -330,32 +346,32 @@ func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, da
 	return true
 }
 
-func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel context.CancelFunc) (<-chan struct{}, <-chan command) {
+func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel context.CancelCauseFunc) (<-chan struct{}, <-chan command) {
 	opened := make(chan struct{})
 	incoming := make(chan command, inputBuffer)
 	channel.OnOpen(func() { close(opened) })
 	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		switch state {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
-			cancel()
+			cancel(io.ErrUnexpectedEOF)
 		}
 	})
-	channel.OnError(func(error) { cancel() })
-	channel.OnClose(cancel)
+	channel.OnError(func(error) { cancel(io.ErrUnexpectedEOF) })
+	channel.OnClose(func() { cancel(io.ErrUnexpectedEOF) })
 	channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 		var cmd command
 		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
-			cancel()
+			cancel(nil)
 			return
 		}
 		if cmd.Kind == "stop" {
-			cancel()
+			cancel(nil)
 			return
 		}
 		select {
 		case incoming <- cmd:
 		default:
-			cancel()
+			cancel(nil)
 		}
 	})
 	return opened, incoming
