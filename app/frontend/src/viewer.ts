@@ -3,6 +3,7 @@ import { Frames } from './frames.mjs'
 import { identifier } from './signaling'
 
 type Reply = {
+  request?: number
   id: string
   kind: string
   screen: number
@@ -37,8 +38,8 @@ declare global {
 export function linuxViewer(sdp: string, receiver: Receiver) {
   const id = identifier()
   let closed = false
-  function post(kind: string, value = '') {
-    if (!closed) receiver.post('sandwich:viewer:' + JSON.stringify({ id, kind, value }))
+  function post(kind: string, value = '', request?: number) {
+    if (!closed) receiver.post('sandwich:viewer:' + JSON.stringify({ id, kind, value, request }))
   }
   const channel: Channel = {
     readyState: 'connecting',
@@ -48,7 +49,8 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   let decoder: VideoDecoder | undefined
   let frames = new Frames()
   let generation = 0
-  let stats: Map<string, unknown> = new Map()
+  let request = 0
+  let finishStats: ((report: Map<string, unknown>) => void) | undefined
   let screen = 0
   let mime = ''
   let pending = 0
@@ -179,7 +181,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
           acknowledge()
           break
         case 'stats':
-          stats = new Map([['pair', JSON.parse(msg.value)]])
+          if (msg.request === request) finishStats?.(new Map([['pair', JSON.parse(msg.value)]]))
           break
         case 'end':
           receiver.end(msg.value)
@@ -194,13 +196,23 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
     close() {
       post('stop')
       closed = true
+      finishStats?.(new Map())
       channel.readyState = 'closed'
       delete window.viewerReply
       reset()
     },
-    async getStats() {
-      post('stats')
-      return stats
+    getStats() {
+      finishStats?.(new Map())
+      return new Promise<Map<string, unknown>>((resolve) => {
+        if (closed) return resolve(new Map())
+        const timer = setTimeout(() => finishStats?.(new Map()), 1000)
+        finishStats = (report) => {
+          clearTimeout(timer)
+          finishStats = undefined
+          resolve(report)
+        }
+        post('stats', '', ++request)
+      })
     },
   }
 }

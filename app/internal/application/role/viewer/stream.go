@@ -24,11 +24,12 @@ type stream struct {
 }
 
 type event struct {
-	ID     string `json:"id"`
-	Kind   string `json:"kind"`
-	Value  string `json:"value"`
-	Screen int    `json:"screen"`
-	Codec  string `json:"codec,omitempty"`
+	Request uint64 `json:"request,omitempty"`
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Value   string `json:"value"`
+	Screen  int    `json:"screen"`
+	Codec   string `json:"codec,omitempty"`
 }
 
 const (
@@ -85,7 +86,7 @@ func (v *Session) Handle(raw string, reply func(string)) {
 		default:
 		}
 	case "stats":
-		go call.stats()
+		go call.stats(cmd.Request)
 	}
 }
 
@@ -164,16 +165,16 @@ func (call *stream) send(value string) bool {
 	return channel != nil && len(value) <= maxControl && channel.BufferedAmount() < maxMessage && channel.SendText(value) == nil
 }
 
-func (call *stream) stats() {
+func (call *stream) stats(request uint64) {
 	for _, entry := range call.peer.GetStats() {
 		pair, ok := entry.(webrtc.ICECandidatePairStats)
 		if ok && pair.Nominated && pair.State == webrtc.StatsICECandidatePairStateSucceeded {
 			raw, err := json.Marshal(pair)
 			if err == nil {
-				call.emit(event{Kind: "stats", Value: string(raw)})
+				call.emit(event{Kind: "stats", Request: request, Value: string(raw)})
 			}
 			return
 		}
 	}
-	call.emit(event{Kind: "stats", Value: "{}"})
+	call.emit(event{Kind: "stats", Request: request, Value: "{}"})
 }
