@@ -7,10 +7,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"errors"
-	"regexp"
 )
-
-var idPattern = regexp.MustCompile("^[1-9][0-9]{8}$")
 
 //go:embed queries/register.sql
 var register string
@@ -34,23 +31,9 @@ type (
 	}
 )
 
-// Device は表示用IDと照合用の公開鍵の組です。
-type Device struct {
-	ID  string `json:"id"`
-	Key string `json:"key"`
-}
-
-func (d Device) decode() ([]byte, error) {
-	key, err := base64.RawURLEncoding.Strict().DecodeString(d.Key)
-	if err != nil || len(key) != 32 || !idPattern.MatchString(d.ID) {
-		return nil, ErrKey
-	}
-	return key, nil
-}
-
 // Known は登録済みIDの鍵が変わった場合はエラーを返します。
 func (s Store) Known(ctx context.Context, device Device) (bool, error) {
-	key, err := device.decode()
+	key, err := device.PublicKey()
 	if err != nil {
 		return false, err
 	}
@@ -70,7 +53,7 @@ func (s Store) Known(ctx context.Context, device Device) (bool, error) {
 
 // Register は既存の鍵を上書きせずに相手を登録します。
 func (s Store) Register(ctx context.Context, device Device) error {
-	key, err := device.decode()
+	key, err := device.PublicKey()
 	if err != nil {
 		return err
 	}

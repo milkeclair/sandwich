@@ -56,3 +56,27 @@ func TestUnsigned(t *testing.T) {
 		t.Fatal("署名なし")
 	}
 }
+
+func TestChangedID(t *testing.T) {
+	desc, self, peer := signed(t)
+	if peer.ID[0] == '1' {
+		peer.ID = "2" + peer.ID[1:]
+	} else {
+		peer.ID = "1" + peer.ID[1:]
+	}
+	if desc.Verify("https://example.org/", self, peer) == nil {
+		t.Fatal("送信元の端末IDの変更を受理")
+	}
+}
+
+func TestWrongRecipient(t *testing.T) {
+	_, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	desc, _, peer := signed(t)
+	peer.ID = ""
+	if _, err := desc.Seal("https://example.org/", key, peer); err == nil {
+		t.Fatal("宛先のIDがない接続情報に署名")
+	}
+}
