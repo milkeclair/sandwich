@@ -50,8 +50,7 @@ linux)
     } | diff -u - "$root/needed"
     rm "$root/needed"
     chmod 0755 "$root"
-    ln -s sandwich.svg "$root/.DirIcon"
-    cp "$dest/THIRD_PARTY_NOTICES.txt" build/sandwich.{desktop,svg} "$root/"
+    cp "$dest/THIRD_PARTY_NOTICES.txt" build/sandwich.{desktop,png} "$root/"
     tool=$(mktemp)
     curl -fsSL https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$tool"
     echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  $tool" | sha256sum -c -
@@ -64,6 +63,7 @@ linux)
     cd "$work"
     "$dest/sandwich.AppImage" --appimage-extract
     diff -r sources squashfs-root/sources
+    cmp "$root/sandwich.png" squashfs-root/.DirIcon
     cmp squashfs-root/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"
     ;;
 *) exit 1 ;;
