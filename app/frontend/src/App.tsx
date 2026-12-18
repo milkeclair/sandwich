@@ -31,7 +31,7 @@ export function App() {
           <div>
             <h2>このPCへの接続</h2>
             <small>
-              許可後は相手が全画面を切り替えて操作できます。Macでは画面収録とアクセシビリティの許可が必要です。
+              許可後は相手が全画面を切り替えて操作でき、端末の再生音も共有されます。Macでは画面収録とアクセシビリティの許可が必要です。
             </small>
           </div>
           <button type="button" id="host">
@@ -86,7 +86,9 @@ export function App() {
         <div>
           <h2>遠隔操作の要求</h2>
           <p id="identity"></p>
-          <small>許可すると相手がすべてのモニターを切り替えて表示し、PC全体を操作できます。</small>
+          <small>
+            許可すると相手がすべてのモニターを切り替えて表示し、PC全体を操作できます。再生音も共有されます。
+          </small>
         </div>
         <button type="button" id="reject" className={styles.stop}>
           拒否
@@ -120,6 +122,9 @@ export function App() {
               <option value="200">200%</option>
             </select>
           </label>
+          <button type="button" id="sound" hidden>
+            消音
+          </button>
           <button type="button" id="full">
             全画面
           </button>

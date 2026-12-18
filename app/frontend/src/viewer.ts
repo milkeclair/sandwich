@@ -12,6 +12,7 @@ type Reply = {
 type Receiver = {
   post: (message: string) => void
   sign: (sdp: string) => Promise<void>
+  audio: (packet: ArrayBuffer) => void
   open: (channel: Channel) => void
   draw: (
     frame: VideoFrame,
@@ -159,6 +160,10 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
         case 'open':
           channel.readyState = 'open'
           receiver.open(channel)
+          break
+        case 'audio':
+          if (msg.value.length === 1280)
+            receiver.audio(Uint8Array.from(atob(msg.value), (c) => c.charCodeAt(0)).buffer)
           break
         case 'header':
           header(msg.value)

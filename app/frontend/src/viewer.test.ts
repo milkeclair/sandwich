@@ -5,10 +5,12 @@ import { linuxViewer } from './viewer'
 function connect() {
   const post = vi.fn()
   const draw = vi.fn()
+  const audio = vi.fn()
   const viewer = linuxViewer('offer', {
     post,
     sign: vi.fn(),
     open: vi.fn(),
+    audio,
     draw,
     end: vi.fn(),
   })
@@ -16,7 +18,7 @@ function connect() {
     const message = post.mock.lastCall?.[0]
     return JSON.parse(message.slice('sandwich:viewer:'.length))
   }
-  return { viewer, request, draw }
+  return { viewer, request, draw, audio }
 }
 
 afterEach(() => {
@@ -104,4 +106,25 @@ it('Linuxの復号時間に次の描画までの待ち時間を含めない', ()
   vi.advanceTimersToNextFrame()
   viewer.close()
   expect(draw.mock.calls[1]?.[3]).toBe(2)
+})
+
+describe('Linuxの再生音', () => {
+  it('10msの音声を元のバイト列で再生側に渡す', () => {
+    const { viewer, request, audio } = connect()
+    const bytes = new Uint8Array(960)
+    bytes[959] = 255
+    window.viewerReply?.({
+      ...request(),
+      kind: 'audio',
+      value: btoa(String.fromCharCode(...bytes)),
+    })
+    expect(audio).toHaveBeenCalledWith(bytes.buffer)
+    viewer.close()
+  })
+  it('短い音声パケットは破棄する', () => {
+    const { viewer, request, audio } = connect()
+    window.viewerReply?.({ ...request(), kind: 'audio', value: 'AAAA' })
+    expect(audio).not.toHaveBeenCalled()
+    viewer.close()
+  })
 })
