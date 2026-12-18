@@ -47,6 +47,15 @@ export function startApp(token, platform) {
   $('#receive').hidden = !bridge
   const request = devices(bridge)
   let current
+  const home = $('#home')
+  async function change(action, device) {
+    home.inert = true
+    try {
+      await request(action, device)
+    } finally {
+      home.inert = false
+    }
+  }
   async function list() {
     const { self, devices } = await request('list')
     if (current) return
@@ -66,7 +75,7 @@ export function startApp(token, platform) {
       remove.onclick = async () => {
         if (current) return
         try {
-          await request('revoke', device)
+          await change('revoke', device)
           await list()
         } catch {
           statusText('登録を解除できません。')
@@ -82,7 +91,7 @@ export function startApp(token, platform) {
         if (!e.isTrusted || current) return
         mode.disabled = true
         try {
-          await request(mode.value, device)
+          await change(mode.value, device)
           device.automatic = mode.value === 'auto'
           statusText(
             device.automatic
@@ -122,7 +131,7 @@ export function startApp(token, platform) {
   }
   let opening
   async function connect(role, target) {
-    if (current || opening) return
+    if (current || opening || home.inert) return
     const attempt = Symbol()
     opening = attempt
     $('#home').hidden = true
@@ -154,9 +163,9 @@ export function startApp(token, platform) {
   async function revoke() {
     const device = current?.device
     if (!device) return
-    finish('切断しました。')
+    finish('登録を解除中です。')
     try {
-      await request('revoke', device)
+      await change('revoke', device)
       if (!current) statusText('登録を解除しました。')
     } catch {
       if (!current) statusText('登録を解除できません。')

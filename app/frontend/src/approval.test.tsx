@@ -13,12 +13,13 @@ const self = {
   key: 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
 }
 
-async function incoming(known: boolean) {
+async function incoming(known: boolean, hold?: (seq: number) => void) {
   const operations: string[] = []
   function postMessage(raw: string) {
     if (raw.startsWith('sandwich:devices:')) {
       const { action, seq, device: target } = JSON.parse(raw.slice('sandwich:devices:'.length))
       if (action === 'revoke') operations.push('revoke ' + target.id + ' ' + target.key)
+      if (action === 'revoke' && hold) return hold(seq)
       window.deviceReply?.({
         seq,
         failed: false,
@@ -79,6 +80,29 @@ describe('接続要求の保留中', () => {
     fireEvent.click(screen.getByRole('button', { name: '要求を終了して登録解除' }))
     await screen.findByText('登録を解除しました。')
     expect(operations).toEqual(['close', 'revoke ' + device.id + ' ' + device.key])
+  })
+  it('解除の結果が届くまで新たな受信を開始しない', async () => {
+    let seq = 0
+    await incoming(true, (id) => {
+      seq = id
+    })
+    fireEvent.click(screen.getByRole('button', { name: '要求を終了して登録解除' }))
+    const receive = screen.getByRole('button', { name: '受信を開始' })
+    fireEvent.click(receive)
+    const hidden = receive.closest<HTMLElement>('#home')?.hidden
+    window.deviceReply?.({
+      seq,
+      failed: true,
+      self,
+      devices: [],
+      known: true,
+      automatic: false,
+      signature: '',
+    })
+    expect(hidden).toBe(false)
+    await screen.findByText('登録を解除できません。')
+    fireEvent.click(receive)
+    await screen.findByText('60秒以内に応答してください。')
   })
   it('未登録の相手には登録解除を表示しない', async () => {
     await incoming(false)
