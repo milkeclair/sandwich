@@ -68,8 +68,39 @@ func (call *stream) frame(ctx context.Context, index int, mime string, data []by
 }
 
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
-func newBuilder(decoder rtp.Depacketizer) *samplebuilder.SampleBuilder {
-	return samplebuilder.New(maxLate, decoder, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay))
+func newBuilder(decoder rtp.Depacketizer) *assembler {
+	return &assembler{SampleBuilder: samplebuilder.New(maxLate, decoder, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay))}
+}
+
+type assembler struct {
+	*samplebuilder.SampleBuilder
+	next    uint16
+	started bool
+	gap     uint32
+	waiting bool
+}
+
+func (a *assembler) Push(pkt *rtp.Packet) {
+	a.SampleBuilder.Push(pkt)
+	// 途中からの受信や欠落がある間は、遅着パケットを待つ余地を残す。
+	if !a.started || pkt.SequenceNumber != a.next {
+		a.started = true
+		a.waiting = true
+		a.gap = pkt.Timestamp
+	}
+	a.next = pkt.SequenceNumber + 1
+	if !pkt.Marker {
+		return
+	}
+	if a.waiting {
+		const window = videoClock * maxDelay / time.Second
+		if int32(pkt.Timestamp-a.gap) <= int32(window) {
+			return
+		}
+		a.waiting = false
+	}
+	// WebCodecsには受信時刻を渡すため、次の画像から再生時間を算出する必要がない。
+	a.Flush()
 }
 
 // 復号前の差分フレームを捨てると、次のキーフレームまで画面が崩れる。

@@ -70,3 +70,28 @@ func TestCancelDrawing(t *testing.T) {
 		}
 	})
 }
+
+func TestImmediateFrame(t *testing.T) {
+	builder := newBuilder(&codecs.VP8Packet{})
+	builder.Push(&rtp.Packet{Header: rtp.Header{SequenceNumber: 65535, Marker: true}, Payload: []byte{0x10, 1}})
+	builder.Push(&rtp.Packet{Header: rtp.Header{SequenceNumber: 0, Timestamp: 18000, Marker: true}, Payload: []byte{0x10, 2}})
+	builder.Pop()
+	frame := builder.Pop()
+	if frame == nil || !bytes.Equal(frame.Data, []byte{2}) {
+		t.Fatal("連番の周回後に次の画像を待っている")
+	}
+}
+
+func TestReorderedFrame(t *testing.T) {
+	builder := newBuilder(&codecs.VP8Packet{})
+	builder.Push(&rtp.Packet{Header: rtp.Header{SequenceNumber: 1, Marker: true}, Payload: []byte{0x10, 1}})
+	builder.Push(&rtp.Packet{Header: rtp.Header{SequenceNumber: 2, Timestamp: 18000}, Payload: []byte{0x10, 2}})
+	builder.Pop()
+	builder.Push(&rtp.Packet{Header: rtp.Header{SequenceNumber: 4, Timestamp: 18000, Marker: true}, Payload: []byte{0, 4}})
+	builder.Push(&rtp.Packet{Header: rtp.Header{SequenceNumber: 3, Timestamp: 18000}, Payload: []byte{0, 3}})
+	builder.Push(&rtp.Packet{Header: rtp.Header{SequenceNumber: 5, Timestamp: 21000, Marker: true}, Payload: []byte{0x10, 5}})
+	frame := builder.Pop()
+	if frame == nil || !bytes.Equal(frame.Data, []byte{2, 3, 4}) {
+		t.Fatal("遅れたパケットを復元できない")
+	}
+}
