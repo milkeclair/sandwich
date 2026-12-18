@@ -205,6 +205,13 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, channel *w
 			if ctx.Err() != nil {
 				return end
 			}
+			if cmd.Kind == "rate" {
+				if cmd.Generation == view.Generation && video.setRate(cmd.FPS) {
+					ticker.Reset(video.interval)
+					frames.last = nil
+				}
+				continue
+			}
 			if reason := frames.control(cmd, &view, desk, apply); reason != "" {
 				return reason
 			}
@@ -261,7 +268,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	if channel.BufferedAmount() > maxBuffer {
 		return ""
 	}
-	data, elapsed := f.video.snapshot(screens[view.Index])
+	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps)
 	if ctx.Err() != nil {
 		return end
 	}
@@ -273,7 +280,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	}
 	if len(f.video.tracks) > 0 {
 		if f.last == nil || time.Since(f.sent) >= time.Second {
-			meta, _ := json.Marshal(map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1})
+			meta, _ := json.Marshal(map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps})
 			if channel.SendText(string(meta)) != nil {
 				return end
 			}

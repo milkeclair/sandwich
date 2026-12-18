@@ -12,9 +12,12 @@ import (
 
 type mobile struct{}
 
-func newSource() (source, string)                                 { return mobile{}, "VP8" }
-func (mobile) reset()                                             {}
-func (mobile) snapshot(d capture.Display) ([]byte, time.Duration) { return platform.Projection.Next(d) }
+func newSource() (source, string) { return mobile{}, "VP8" }
+func (mobile) reset()             {}
+func (mobile) snapshot(d capture.Display, fps int) ([]byte, time.Duration) {
+	platform.Projection.SetRate(fps)
+	return platform.Projection.Next(d)
+}
 
 func (d *desktop) open(_ context.Context) string {
 	d.close = platform.Projection.Stop
