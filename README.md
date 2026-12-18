@@ -32,7 +32,7 @@ Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、A
 
 ## 接続方式
 
-操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows は GDI、macOS は ScreenCaptureKit、Linux は Wayland の ScreenCast と PipeWire、Android は MediaProjection と ImageReader で画面を取得します。接続先の応答を検証してから、共有する画面を libyuv で色変換し libvpx で VP9 Profile 0 に圧縮します。操作側には VP9 を受信できる WebRTC 環境が必要です。選択したモニターの映像トラックだけを表示します。旧方式の端末と接続する場合は両端の更新が必要です。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
+操作画面はアプリに同梱します。認証後のルートは識別用のテキストだけを返します。Worker と Durable Objects は接続要求とWebRTC接続情報を仲介します。Windows は GDI、macOS は ScreenCaptureKit、Linux は Wayland の ScreenCast と PipeWire、Android は MediaProjection と ImageReader で画面を取得します。接続先の応答を検証してから、共有する画面を libyuv で色変換し libvpx で VP9 Profile 0 に圧縮します。操作側には VP9 を受信できる WebRTC 環境が必要です。選択したモニターの映像トラックだけを表示します。WebView の画面側で MediaStreamTrackProcessor を使用できる場合は、動画要素の再生待ちを省き、最新のフレームを直接描画します。画面側にこの API がない WebView は動画要素で再生し、Linux では WebCodecs を使います。旧方式の端末と接続する場合は両端の更新が必要です。いずれも入力はDataChannelで直接送受信します。Cloudflare STUN を使い、TURN は使わないためネットワークによっては接続できません。
 
 ## 検証とビルド
 
