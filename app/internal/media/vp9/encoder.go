@@ -1,0 +1,134 @@
+//go:build cgo && (windows || linux || (darwin && !ios))
+
+// Package vp9 は各端末の画面を WebRTC 用の Profile 0 映像に圧縮します。
+package vp9
+
+/*
+#cgo linux,!android LDFLAGS: -Wl,-Bstatic -lvpx -lyuv -Wl,-Bdynamic -lm
+#cgo darwin,arm64 CFLAGS: -I${SRCDIR}/native/darwin-arm64/include
+#cgo darwin,arm64 LDFLAGS: -L${SRCDIR}/native/darwin-arm64/lib -lvpx -lyuv -lm
+#cgo darwin,amd64 CFLAGS: -I${SRCDIR}/native/darwin-amd64/include
+#cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/native/darwin-amd64/lib -lvpx -lyuv -lm
+#cgo windows,amd64 CFLAGS: -I${SRCDIR}/native/windows-amd64/include
+#cgo windows,amd64 LDFLAGS: -L${SRCDIR}/native/windows-amd64/lib -lvpx -lyuv -lm
+#cgo android,arm64 CFLAGS: -I${SRCDIR}/native/android-arm64/include
+#cgo android,arm64 LDFLAGS: -L${SRCDIR}/native/android-arm64/lib -lvpx -lyuv -lm
+
+#include <stdlib.h>
+#include <vpx/vp8cx.h>
+#include <vpx/vpx_encoder.h>
+#include <libyuv/convert.h>
+
+typedef struct {
+    vpx_codec_ctx_t codec;
+    vpx_image_t image;
+    int64_t index;
+} Encoder;
+
+static void stop(Encoder *e) {
+    vpx_img_free(&e->image);
+    vpx_codec_destroy(&e->codec);
+    free(e);
+}
+
+static Encoder *start(int w, int h, int fps) {
+    vpx_codec_enc_cfg_t cfg;
+    if (vpx_codec_enc_config_default(vpx_codec_vp9_cx(), &cfg, 0)) return NULL;
+    cfg.g_w = w;
+    cfg.g_h = h;
+    cfg.g_threads = 4;
+    cfg.rc_end_usage = VPX_CBR;
+    cfg.g_timebase = (vpx_rational_t){1, fps};
+    cfg.g_lag_in_frames = 0;
+    cfg.kf_max_dist = 5 * fps;
+    cfg.rc_target_bitrate = 4000;
+    cfg.rc_min_quantizer = 4;
+    cfg.rc_max_quantizer = 63;
+    cfg.rc_undershoot_pct = 100;
+    cfg.rc_overshoot_pct = 100;
+    Encoder *e = calloc(1, sizeof(*e));
+    if (!e) return NULL;
+    if (vpx_codec_enc_init(&e->codec, vpx_codec_vp9_cx(), &cfg, 0)) {
+        free(e);
+        return NULL;
+    }
+    if (vpx_codec_control(&e->codec, VP8E_SET_CPUUSED, 8) ||
+        vpx_codec_control(&e->codec, VP9E_SET_TILE_COLUMNS, 2) ||
+        vpx_codec_control(&e->codec, VP9E_SET_ROW_MT, 1) ||
+        vpx_codec_control(&e->codec, VP9E_SET_TUNE_CONTENT, VP9E_CONTENT_SCREEN) ||
+        !vpx_img_alloc(&e->image, VPX_IMG_FMT_I420, w, h, 32)) {
+        stop(e);
+        return NULL;
+    }
+    return e;
+}
+
+static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int *length) {
+    vpx_image_t *img = &e->image;
+    // libyuv の ABGR はリトルエンディアンのメモリ上では RGBA 順になる。
+    if (ABGRToI420(rgba, stride, img->planes[0], img->stride[0],
+        img->planes[1], img->stride[1], img->planes[2], img->stride[2],
+        img->d_w, img->d_h)) return NULL;
+    if (vpx_codec_encode(&e->codec, img, e->index++, 1,
+        force ? VPX_EFLAG_FORCE_KF : 0, VPX_DL_REALTIME)) return NULL;
+    vpx_codec_iter_t it = NULL;
+    const vpx_codec_cx_pkt_t *pkt;
+    while ((pkt = vpx_codec_get_cx_data(&e->codec, &it))) {
+        if (pkt->kind != VPX_CODEC_CX_FRAME_PKT) continue;
+        if (!pkt->data.frame.sz || pkt->data.frame.sz > (1 << 24)) return NULL;
+        *length = pkt->data.frame.sz;
+        return pkt->data.frame.buf;
+    }
+    return NULL;
+}
+*/
+import "C"
+
+import (
+	"image"
+	"unsafe"
+)
+
+type Encoder struct {
+	fps   int
+	codec *C.Encoder
+	size  image.Point
+	force C.int
+}
+
+func (e *Encoder) Close() {
+	if e.codec != nil {
+		C.stop(e.codec)
+	}
+	*e = Encoder{}
+}
+
+func (e *Encoder) RequestKeyframe() { e.force = 1 }
+
+func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
+	if frame == nil || (fps != 30 && fps != 60) {
+		return nil
+	}
+	size := frame.Bounds().Size()
+	w, h := size.X, size.Y
+	if w < 1 || h < 1 || w > 8192 || h > 8192 || frame.Stride < 4*w || frame.Stride > 1<<26 || int64(frame.Stride)*int64(h-1)+int64(4*w) > int64(len(frame.Pix)) {
+		return nil
+	}
+	if fps != e.fps || size != e.size {
+		e.Close()
+		e.codec = C.start(C.int(w), C.int(h), C.int(fps))
+		if e.codec == nil {
+			return nil
+		}
+		e.fps = fps
+		e.size = size
+	}
+	var length C.int
+	data := C.encode(e.codec, (*C.uchar)(unsafe.Pointer(&frame.Pix[0])), C.int(frame.Stride), e.force, &length)
+	if data == nil {
+		e.Close()
+		return nil
+	}
+	e.force = 0
+	return C.GoBytes(data, length)
+}
