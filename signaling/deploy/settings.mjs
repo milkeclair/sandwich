@@ -1,0 +1,106 @@
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
+
+export function settings(env) {
+  const domain = env.SANDWICH_DOMAIN?.trim().toLowerCase()
+  if (
+    !domain ||
+    domain.split('.').length < 3 ||
+    !z.hostname().safeParse(domain).success ||
+    !/^[a-z0-9.-]+$/.test(domain) ||
+    domain.endsWith('.')
+  ) {
+    throw Error('SANDWICH_DOMAIN に専用のサブドメインを指定してください')
+  }
+  const emails = (env.SANDWICH_EMAILS ?? '').split(',').map((value) => value.trim())
+  if (
+    !emails.every((email) => z.email().safeParse(email).success) ||
+    new Set(emails).size !== emails.length
+  ) {
+    throw Error('SANDWICH_EMAILS に重複のないメールをカンマ区切りで指定してください')
+  }
+  const suffix = createHash('sha256').update(domain).digest('hex').slice(0, 16)
+  return { domain, emails, name: 'sandwich-' + suffix }
+}
+
+export function application({ domain, name, emails }) {
+  return {
+    type: 'self_hosted',
+    name,
+    domain,
+    session_duration: '24h',
+    policies: [
+      {
+        name,
+        decision: 'allow',
+        precedence: 1,
+        include: emails.map((email) => ({ email: { email } })),
+      },
+    ],
+  }
+}
+
+export function verifyPolicy(policies, { emails, name }) {
+  const policy = policies[0]
+  const allowed = policy?.include?.map((rule) => rule.email?.email) ?? []
+  if (
+    policies.length !== 1 ||
+    policy.name !== name ||
+    policy.decision !== 'allow' ||
+    allowed.length !== emails.length ||
+    !emails.every((email) => allowed.includes(email)) ||
+    policy.exclude?.length ||
+    policy.require?.length
+  ) {
+    throw Error('Access の許可条件が一致しません。Access と SANDWICH_EMAILS を確認してください')
+  }
+}
+
+function matchesHost(domain, host) {
+  const labels = domain.split('.')
+  const pattern = host.split('/')[0].toLowerCase().split('.')
+  if (labels.length !== pattern.length) return false
+  return pattern.every((part, index) => {
+    const label = labels[index]
+    const [prefix, suffix] = part.split('*')
+    if (suffix === undefined) return label === part
+    return (
+      label.length >= prefix.length + suffix.length &&
+      label.startsWith(prefix) &&
+      label.endsWith(suffix)
+    )
+  })
+}
+
+export function inspect({ domain, name }, { records, domains, scripts, apps }) {
+  const route = domains.find((item) => item.hostname === domain)
+  const worker = scripts.find((item) => item.id === name)
+  const app = apps.find((item) => item.domain === domain)
+  if (route && (route.service !== name || route.environment !== 'production')) {
+    throw Error('別の Worker がこのホスト名を使用しています')
+  }
+  if (!route && records.length) throw Error('既存の DNS レコードがあります')
+  if (worker && !route) throw Error('同名の Worker があります。配備先を照合してください')
+  if (domains.some((item) => item.service === name && item.hostname !== domain)) {
+    throw Error('この Worker には別のドメインも設定されています')
+  }
+  if (app && (app.name !== name || app.type !== 'self_hosted')) {
+    throw Error('既存の Access アプリがあります')
+  }
+  if (route && (!app || !worker)) throw Error('配備済みの構成が一致しません')
+  for (const item of apps) {
+    const hosts = [
+      item.domain,
+      ...(item.self_hosted_domains ?? []),
+      ...(item.destinations ?? []).map((dest) => dest.uri),
+    ]
+    for (const host of hosts) {
+      if (!host) continue
+      if (host === domain && item === app) continue
+      if (matchesHost(domain, host)) {
+        throw Error('既存の Access 設定とホスト名が重複します')
+      }
+    }
+  }
+  return app
+}
