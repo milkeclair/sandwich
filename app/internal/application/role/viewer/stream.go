@@ -160,10 +160,14 @@ func (call *stream) listen(ctx context.Context) {
 			return
 		}
 		channel.OnOpen(func() { call.emit(event{Kind: "open"}) })
-		channel.OnClose(call.end)
+		channel.OnClose(func() { call.emit(event{Kind: "lost"}) })
 		channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 			if !msg.IsString || len(msg.Data) > maxControl {
 				call.end()
+				return
+			}
+			if string(msg.Data) == `{"stop":true}` {
+				call.emit(event{Kind: "end", Value: "相手が切断しました。"})
 				return
 			}
 			if string(msg.Data) == `{"lost":true}` {
