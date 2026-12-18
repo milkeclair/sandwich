@@ -15,7 +15,7 @@ func TestSwitch(t *testing.T) {
 	frame := image.NewRGBA(image.Rect(0, 0, 1280, 800))
 	check := func() {
 		t.Helper()
-		packet := encoder.Encode(frame)
+		packet := encoder.Encode(frame, 30)
 		if len(packet) < 10 || packet[0]&1 != 0 || !bytes.Equal(packet[3:6], []byte{0x9d, 1, 0x2a}) {
 			t.Fatal("VP8キーフレームなし")
 		}
@@ -33,7 +33,7 @@ func TestTruncated(t *testing.T) {
 	defer encoder.Close()
 	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	frame.Pix = frame.Pix[:32]
-	if encoder.Encode(frame) != nil {
+	if encoder.Encode(frame, 30) != nil {
 		t.Fatal("不完全な画像を圧縮")
 	}
 }

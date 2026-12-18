@@ -41,7 +41,7 @@ static void output(void *unused,void *ctx,OSStatus status,VTEncodeInfoFlags flag
     }
 }
 
-static VTCompressionSessionRef startEncoder(int w,int h){
+static VTCompressionSessionRef startEncoder(int w,int h,int fps){
     VTCompressionSessionRef s=NULL;
     const void *keys[]={kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder};
     const void *values[]={kCFBooleanTrue};
@@ -49,7 +49,7 @@ static VTCompressionSessionRef startEncoder(int w,int h){
     OSStatus err=VTCompressionSessionCreate(NULL,w,h,kCMVideoCodecType_H264,options,NULL,NULL,output,NULL,&s);
     CFRelease(options);
     if(err || !s)return NULL;
-    int interval=20, rate=6000000;
+    int interval=fps, rate=6000000;
     CFNumberRef seconds=CFNumberCreate(NULL,kCFNumberIntType,&interval);
     CFNumberRef bitrate=CFNumberCreate(NULL,kCFNumberIntType,&rate);
     err=VTSessionSetProperty(s,kVTCompressionPropertyKey_RealTime,kCFBooleanTrue)
@@ -64,7 +64,7 @@ static VTCompressionSessionRef startEncoder(int w,int h){
     return s;
 }
 
-static CFMutableDataRef submit(VTCompressionSessionRef s, uint8_t *pixels,int w,int h,int stride,int64_t index){
+static CFMutableDataRef submit(VTCompressionSessionRef s, uint8_t *pixels,int w,int h,int stride,int64_t index, int fps){
     CVPixelBufferRef image=NULL;
     if(CVPixelBufferCreate(NULL,w,h,kCVPixelFormatType_32BGRA,NULL,&image))return NULL;
     if(CVPixelBufferLockBaseAddress(image,0)){CVPixelBufferRelease(image);return NULL;}
@@ -78,7 +78,7 @@ static CFMutableDataRef submit(VTCompressionSessionRef s, uint8_t *pixels,int w,
     }
     CVPixelBufferUnlockBaseAddress(image,0);
     CFMutableDataRef data=CFDataCreateMutable(NULL,0);
-    OSStatus err=VTCompressionSessionEncodeFrame(s,image,CMTimeMake(index,20),CMTimeMake(1,20),NULL,data,NULL);
+    OSStatus err=VTCompressionSessionEncodeFrame(s,image,CMTimeMake(index,fps),CMTimeMake(1,fps),NULL,data,NULL);
     CVPixelBufferRelease(image);
     if(!err)err=VTCompressionSessionCompleteFrames(s,kCMTimeInvalid);
     if(err){VTCompressionSessionInvalidate(s);CFRelease(data);return NULL;}
@@ -94,6 +94,7 @@ import (
 
 // Encoder は同じ画面のフレーム間で圧縮状態を保持します。
 type Encoder struct {
+	fps     int
 	session C.VTCompressionSessionRef
 	size    image.Point
 	index   int64
@@ -113,24 +114,25 @@ func (e *Encoder) Close() {
 }
 
 // Encode は画面端を偶数ピクセルに揃えて符号化します。
-func (e *Encoder) Encode(frame *image.RGBA) []byte {
-	if frame == nil {
+func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
+	if frame == nil || (fps != 30 && fps != 60) {
 		return nil
 	}
 	width, height := frame.Rect.Dx()&^1, frame.Rect.Dy()&^1
 	if width < 2 || height < 2 || width > 8192 || height > 8192 || frame.Stride < 4*width || frame.Stride > 1<<26 || int64(frame.Stride)*int64(height-1)+int64(width*pixelSize) > int64(len(frame.Pix)) {
 		return nil
 	}
-	if e.session == 0 || e.size != image.Pt(width, height) {
+	if e.session == 0 || fps != e.fps || e.size != image.Pt(width, height) {
 		e.Close()
-		e.session = C.startEncoder(C.int(width), C.int(height))
+		e.session = C.startEncoder(C.int(width), C.int(height), C.int(fps))
 		if e.session == 0 {
 			return nil
 		}
+		e.fps = fps
 		e.size = image.Pt(width, height)
 		e.index = 0
 	}
-	data := C.submit(e.session, (*C.uint8_t)(unsafe.Pointer(&frame.Pix[0])), C.int(width), C.int(height), C.int(frame.Stride), C.int64_t(e.index))
+	data := C.submit(e.session, (*C.uint8_t)(unsafe.Pointer(&frame.Pix[0])), C.int(width), C.int(height), C.int(frame.Stride), C.int64_t(e.index), C.int(fps))
 	e.index++
 	if data == 0 {
 		return nil

@@ -10,17 +10,17 @@
 typedef struct State {
     IMFTransform *encoder;
     int width, height;
-    LONGLONG pts;
+    LONGLONG pts, duration;
     MFT_OUTPUT_STREAM_INFO info;
 } State;
 
 #define TRY(expr) do { if (FAILED(expr)) goto done; } while (0)
 
-static HRESULT videoType(IMFMediaType *t, int w,int h,BOOL out) {
+static HRESULT videoType(IMFMediaType *t, int w,int h,int fps,BOOL out) {
     TRY(IMFMediaType_SetGUID(t,&MF_MT_MAJOR_TYPE,&MFMediaType_Video));
     TRY(IMFMediaType_SetGUID(t,&MF_MT_SUBTYPE,out?&MFVideoFormat_H264:&MFVideoFormat_NV12));
     TRY(IMFMediaType_SetUINT64(t,&MF_MT_FRAME_SIZE,((UINT64)w<<32)|h));
-    TRY(IMFMediaType_SetUINT64(t,&MF_MT_FRAME_RATE,(20ULL<<32)|1));
+    TRY(IMFMediaType_SetUINT64(t,&MF_MT_FRAME_RATE,((UINT64)fps<<32)|1));
     TRY(IMFMediaType_SetUINT64(t,&MF_MT_PIXEL_ASPECT_RATIO,(1ULL<<32)|1));
     TRY(IMFMediaType_SetUINT32(t,&MF_MT_INTERLACE_MODE,MFVideoInterlace_Progressive));
     if(out){
@@ -39,12 +39,12 @@ void closeVideo(State *s){
     CoUninitialize();
     free(s);
 }
-State *openVideo(int w,int h){
+State *openVideo(int w,int h,int fps){
     if(FAILED(CoInitializeEx(NULL,COINIT_MULTITHREADED))) return NULL;
     if(FAILED(MFStartup(MF_VERSION,MFSTARTUP_LITE))){CoUninitialize();return NULL;}
     State *s=calloc(1,sizeof(State));
     if(!s){MFShutdown();CoUninitialize();return NULL;}
-    s->width=w; s->height=h;
+    s->width=w; s->height=h; s->duration=10000000/fps;
     IMFMediaType *in=NULL,*out=NULL;
     IMFAttributes *attrs=NULL;
     BOOL ok=FALSE;
@@ -53,10 +53,10 @@ State *openVideo(int w,int h){
     TRY(IMFTransform_GetAttributes(m,&attrs));
     TRY(IMFAttributes_SetUINT32(attrs,&MF_LOW_LATENCY,TRUE));
     TRY(MFCreateMediaType(&out));
-    TRY(videoType(out,w,h,TRUE));
+    TRY(videoType(out,w,h,fps,TRUE));
     TRY(IMFTransform_SetOutputType(m,0,out,0));
     TRY(MFCreateMediaType(&in));
-    TRY(videoType(in,w,h,FALSE));
+    TRY(videoType(in,w,h,fps,FALSE));
     TRY(IMFTransform_SetInputType(m,0,in,0));
     TRY(IMFTransform_GetOutputStreamInfo(m,0,&s->info));
     TRY(IMFTransform_ProcessMessage(m,MFT_MESSAGE_NOTIFY_BEGIN_STREAMING,0));
@@ -100,8 +100,8 @@ int submitFrame(State *s,uint8_t *pixels,int stride,uint8_t *data,int capacity){
     TRY(IMFMediaBuffer_SetCurrentLength(buf,size));
     TRY(IMFSample_AddBuffer(in,buf));
     TRY(IMFSample_SetSampleTime(in,s->pts));
-    TRY(IMFSample_SetSampleDuration(in,500000));
-    s->pts+=500000;
+    TRY(IMFSample_SetSampleDuration(in,s->duration));
+    s->pts+=s->duration;
     TRY(IMFTransform_ProcessInput(s->encoder,0,in,0));
     if(!(s->info.dwFlags&MFT_OUTPUT_STREAM_PROVIDES_SAMPLES)){
         TRY(MFCreateSample(&result.pSample));
