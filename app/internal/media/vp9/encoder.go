@@ -10,7 +10,7 @@ package vp9
 #cgo darwin,amd64 CFLAGS: -I${SRCDIR}/native/darwin-amd64/include
 #cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/native/darwin-amd64/lib -lvpx -lyuv -lm
 #cgo windows,amd64 CFLAGS: -I${SRCDIR}/native/windows-amd64/include
-#cgo windows,amd64 LDFLAGS: -L${SRCDIR}/native/windows-amd64/lib -lvpx -lyuv -lm
+#cgo windows,amd64 LDFLAGS: -static -L${SRCDIR}/native/windows-amd64/lib -lvpx -lyuv -lm
 #cgo android,arm64 CFLAGS: -I${SRCDIR}/native/android-arm64/include
 #cgo android,arm64 LDFLAGS: -L${SRCDIR}/native/android-arm64/lib -lvpx -lyuv -lm
 
