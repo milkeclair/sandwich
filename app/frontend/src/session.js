@@ -16,6 +16,12 @@ export function parseID(value) {
   return match ? match.slice(1).join('-') : null
 }
 
+export function closeMessage(session, message) {
+  if (session.role === 'viewer' && session.channel && !session.active)
+    return '画面が表示される前に接続が終了しました。接続先で画面共有の権限とロック状態を確認してください。'
+  return message
+}
+
 export function startApp(token, platform) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
@@ -200,7 +206,7 @@ export function startApp(token, platform) {
     const { role, device } = session
     const attempt = session.active ? 0 : session.resume?.attempt
     if ((!device && !session.resume) || attempt === undefined || attempt >= 3)
-      return finish('通信が途切れたため終了しました。')
+      return finish(closeMessage(session, '通信が途切れたため終了しました。'))
     const remote = session.resume?.device ?? device
     const seconds = 2 ** attempt
     finish(`通信が途切れました。${seconds}秒後に再接続します（${attempt + 1}/3）。`, true)
@@ -340,7 +346,7 @@ export function startApp(token, platform) {
         login: '本人確認を完了できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
         rejected: '接続が拒否されました。',
-        ended: '相手が切断しました。',
+        ended: closeMessage(session, '相手が切断しました。'),
       }
       finish(reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。')
     }
@@ -623,7 +629,7 @@ export function startApp(token, platform) {
         finish(
           session.active
             ? '通信が途切れたため終了しました。'
-            : '端末間の直接通信を確立できません。',
+            : closeMessage(session, '端末間の直接通信を確立できません。'),
         )
     }
   }
@@ -803,7 +809,7 @@ export function startApp(token, platform) {
     channel.onclose = () => {
       if (current !== session) return
       if (session.active) retry(session)
-      else finish('操作経路が切断されました。')
+      else finish(closeMessage(session, '操作経路が切断されました。'))
     }
     let header,
       data,
@@ -815,7 +821,7 @@ export function startApp(token, platform) {
       try {
         if (typeof e.data === 'string') {
           header = JSON.parse(e.data)
-          if (header.stop === true) return finish('相手が切断しました。')
+          if (header.stop === true) return finish(closeMessage(session, '相手が切断しました。'))
           if (header.lost === true) return retry(session)
           if (header.video === 1) {
             if (

@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { App } from './App'
-import { parseID, startApp } from './session.js'
+import { closeMessage, parseID, startApp } from './session.js'
 
 afterEach(cleanup)
 
@@ -52,6 +52,25 @@ describe('端末への接続', () => {
     expect(screen.getByRole('checkbox', { name: 'この起動中に記録' })).toHaveProperty(
       'checked',
       false,
+    )
+  })
+})
+
+describe('画面共有開始前の切断', () => {
+  it('操作経路の確立後は接続先での確認箇所を表示する', () => {
+    const session = { role: 'viewer', channel: {}, active: false }
+    expect(closeMessage(session, '相手が切断しました。')).toContain('画面共有の権限')
+  })
+
+  it('操作中の明示的な切断は元の理由を表示する', () => {
+    const session = { role: 'viewer', channel: {}, active: true }
+    expect(closeMessage(session, '相手が切断しました。')).toBe('相手が切断しました。')
+  })
+
+  it('操作経路が開く前は直接通信の失敗を表示する', () => {
+    const session = { role: 'viewer' }
+    expect(closeMessage(session, '端末間の直接通信を確立できません。')).toBe(
+      '端末間の直接通信を確立できません。',
     )
   })
 })
