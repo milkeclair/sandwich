@@ -93,8 +93,17 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 送信する各コミットの先端を一時領域に展開し、Actions とシェル、Biome、TypeScript、Go の整形と静的解析、テスト、ローカル Worker を順番に検査します。SQL は整形しません。作業中のファイルは変更しません。依存関係の初回取得には通信が必要です。失敗時は送信を中止します。手動で実行する場合は `bash .githooks/pre-push <<< "HEAD $(git rev-parse HEAD) HEAD 0"` を使います。
 
+### ライブラリの選定
+
+アプリ本体、画面、仲介サーバー、Android、OS 固有の実装、ビルドとテストのツールに共通の方針です。標準機能で十分な場合は依存を増やさず、必要な機能、保守状況、安全性、性能が同等なら MIT を優先し、BSD-2-Clause、BSD-3-Clause、ISC も採用します。
+
+- Apache-2.0 は原文、変更箇所の表示、上流の NOTICE の有無を確認します。Cloudflare Access の認証処理には cloudflared、Android の WebView でメッセージ送信元を限定するために AndroidX WebKit を使います。
+- LGPL はリンク方法、再配布の有無、差し替えやソース提供の条件を確認します。Linux では GStreamer などを OS から動的に読み込みます。GPL・AGPL の新規採用は原則避けます。
+- 直接依存と間接依存を確認し、アプリに組み込むもの、Worker に配備するもの、OS から読み込むもの、開発時にだけ使うものを区別します。ツールが生成物に加えるコードとアセットも確認します。
+- 映像方式の特許条件は、実装ライブラリの利用条件とは別に確認します。
+
 ### 配布時のライセンス通知
 
 各 OS 共通の `THIRD_PARTY_NOTICES.txt` に、Linux 版が動的に読み込む共有ライブラリと LGPL 2.1 の原文も収録します。Linux のパッケージ作成時に `readelf` で実行ファイルの直接の依存先を調べ、`app/build/licenses/linux.txt` と照合します。差分がある場合は依存先の変更理由と利用条件を確認してください。実行時に選択される GStreamer プラグインは、この照合の対象外です。
 
-pre-push と配布時に、Go・フロントエンドの依存名とバージョン、各通知原文の SHA-256 を `app/build/licenses/hashes.json` と照合します。追加、削除、原文の変更があれば停止します。`app` で `node build/notices.mjs --list` を実行すると現在の一覧を確認できます。差分のある依存元の LICENSE と NOTICE を読み、配布条件と必要な原文が揃っていることを確認してから一覧を更新してください。
+pre-push と配布時に、Go・フロントエンド・AndroidX WebKit の依存名とバージョン、各通知原文の SHA-256 を `app/build/licenses/hashes.json` と照合します。追加、削除、原文の変更があれば停止します。`app` で `node build/notices.mjs --list` を実行すると現在の一覧を確認できます。差分のある依存元の LICENSE と NOTICE を読み、配布条件と必要な原文が揃っていることを確認してから一覧を更新してください。
