@@ -9,7 +9,7 @@ import (
 )
 
 func packet(seq uint16, stamp uint32, data ...byte) *rtp.Packet {
-	return &rtp.Packet{Header: rtp.Header{SequenceNumber: seq, Timestamp: stamp, Marker: true}, Payload: data}
+	return &rtp.Packet{Header: rtp.Header{Version: 2, SequenceNumber: seq, Timestamp: stamp, Marker: true}, Payload: data}
 }
 
 func TestLostVP8(t *testing.T) {

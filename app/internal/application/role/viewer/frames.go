@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
 	"github.com/pion/webrtc/v4"
@@ -14,12 +15,13 @@ import (
 )
 
 const (
-	videoClock = 90000
-	maxScreens = 64
-	maxLate    = 16384
-	maxDelay   = 150 * time.Millisecond
-	maxFrame   = 1 << 24
-	maxPending = 8
+	videoClock      = 90000
+	maxScreens      = 64
+	maxLate         = 16384
+	maxDelay        = 150 * time.Millisecond
+	maxFrame        = 1 << 24
+	maxPending      = 8
+	refreshInterval = 500 * time.Millisecond
 )
 
 func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
@@ -41,6 +43,7 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 		return
 	}
 	builder := newBuilder(decoder)
+	var requested time.Time
 	for {
 		pkt, _, err := track.ReadRTP()
 		if err != nil {
@@ -49,6 +52,14 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 		builder.Push(pkt)
 		for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
 			if !call.frame(ctx, index, mime, sample.Data) {
+				call.end()
+				return
+			}
+		}
+		if builder.lost && time.Since(requested) >= refreshInterval {
+			requested = time.Now()
+			loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(track.SSRC())}
+			if err := call.peer.WriteRTCP([]rtcp.Packet{loss}); err != nil {
 				call.end()
 				return
 			}
