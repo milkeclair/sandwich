@@ -162,3 +162,25 @@ func TestLockedTimeout(t *testing.T) {
 		t.Fatal("ロック中に再接続を要求した")
 	}
 }
+
+type restricted struct{ blocked }
+
+func (*restricted) blockReason() string { return "画面収録" }
+
+func TestBlockReason(t *testing.T) {
+	gate := Gate{driver: &restricted{}}
+	defer gate.Stop()
+	gate.Receive(allow, ignore)
+	if got := gate.BlockReason(); got != "画面収録" {
+		t.Fatalf("共有を開始できない理由 = %q", got)
+	}
+}
+
+func TestCancelledStart(t *testing.T) {
+	gate := Gate{driver: &restricted{}}
+	gate.Stop()
+	gate.Receive(allow, ignore)
+	if got := gate.BlockReason(); got != "" {
+		t.Fatalf("開始前に終了したのに権限エラー = %q", got)
+	}
+}

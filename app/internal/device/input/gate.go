@@ -27,6 +27,7 @@ type device interface {
 type Gate struct {
 	mu       sync.Mutex
 	driver   device
+	blocked  string
 	queue    map[int]Event
 	active   string
 	next     int
@@ -57,6 +58,7 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 	}
 	g.mu.Lock()
 	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
+		g.blocked = ""
 		if g.driver.safe() {
 			g.expired = false
 			g.active = msg.ID
@@ -65,6 +67,11 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 			g.reply = reply
 			g.deadline = time.Now().Add(inputTimeout)
 			go g.watch(msg.ID)
+		} else {
+			g.blocked = "画面収録・操作権限と画面ロックを確認してください。"
+			if device, ok := g.driver.(interface{ blockReason() string }); ok {
+				g.blocked = device.blockReason()
+			}
 		}
 		enabled := g.active == msg.ID
 		g.mu.Unlock()
@@ -151,6 +158,13 @@ func (g *Gate) watch(session string) {
 		}
 		g.mu.Unlock()
 	}
+}
+
+// BlockReason は共有開始時の検査結果をホストの画面にだけ表示するために返します。
+func (g *Gate) BlockReason() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.blocked
 }
 
 // TimedOut は操作側の生存通知が期限内に届かなかった場合だけ真を返す。
