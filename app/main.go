@@ -69,6 +69,14 @@ func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
 }
 
 func main() {
+	// libavのフレーム並列復号では、描画までに後続の画像を数枚待つ。
+	if runtime.GOOS == "linux" {
+		if _, custom := os.LookupEnv("GST_PLUGIN_FEATURE_RANK"); !custom {
+			if err := os.Setenv("GST_PLUGIN_FEATURE_RANK", "openh264dec:256,avdec_h264:255"); err != nil {
+				log.Fatal(err)
+			}
+		}
+	}
 	token := ""
 	if runtime.GOOS != "android" {
 		token = rand.Text()

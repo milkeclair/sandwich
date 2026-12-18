@@ -47,7 +47,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -tags production -ldflags "-H w
 
 ## Linux（X11・Wayland 試験実装）
 
-Linux の操作側は Go の Pion で WebRTC を処理し、WebKitGTK の WebCodecs で映像を復号します。VideoDecoder と接続先のコーデックに対応する GStreamer デコーダー（VP8 は gst-plugins-good、H.264 は gst-libav など）が必要です。
+Linux の操作側は Go の Pion で WebRTC を処理し、WebKitGTK の WebCodecs で映像を復号します。VideoDecoder と接続先のコーデックに対応する GStreamer デコーダー（VP8 は gst-plugins-good、H.264 は OpenH264 または gst-libav など）が必要です。低遅延で表示するには h264parse と openh264dec を推奨します。Linux 版は GStreamer の優先度で OpenH264 を libav より上に設定します。起動時に GST_PLUGIN_FEATURE_RANK が指定されていれば、その設定を使います。
 
 GTK 4、WebKitGTK 6.0、libsecret、X11、XRandR 1.5、XTest、GdkPixbuf と各開発用パッケージが必要です。端末鍵は Secret Service に保存します。受信には systemd-logind の Active、LockedHint を確認できる環境が必要です。デスクトップ側がロックを通知することも確認してください。Wayland の受信には XDG Desktop Portal の ScreenCast、GStreamer、PipeWire が必要です。Hyprland 以外では RemoteDesktop も必要です。許可画面で選択したモニター間を操作側から切り替えられます。複数画面を許可できるかはポータルに依存します。切り替え後は選択した画面の入力欄をクリックしてください。キーボードはデスクトップ全体のフォーカスに従うため、共有画面以外での作業は避けてください。遠隔入力を提供しない環境では操作側のみ利用できます。Wayland ではポータルの共有停止またはアプリの切断を使用してください。
 
