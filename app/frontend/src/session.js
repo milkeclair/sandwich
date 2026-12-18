@@ -2,7 +2,7 @@ import { version } from '../../../signaling/src/release'
 import { record } from './Diagnostics'
 import { devices } from './devices'
 import { keyCode } from './keyboard.mjs'
-import { monitorIndex } from './monitor.mjs'
+import { monitorIndex, playMonitor } from './monitor.mjs'
 import { Metrics } from './performance'
 import { identifier, connect as signal } from './signaling'
 import { linuxViewer } from './viewer'
@@ -416,7 +416,10 @@ export function startApp(token, platform) {
       activate(session, index, header.count)
     }
     player.requestVideoFrameCallback(draw)
-    player.play().catch(() => {
+    play(session)
+  }
+  function play(session) {
+    playMonitor(session, () => {
       if (current === session) finish('映像を再生できません。')
     })
   }
@@ -658,6 +661,7 @@ export function startApp(token, platform) {
             )
               throw Error()
             session.header = header
+            play(session)
             return
           }
           if (
