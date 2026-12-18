@@ -41,7 +41,7 @@ func TestResume(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	link.cancel = cancel
-	go client.run(ctx, link, "/v2/host/123456789", client.credential, nil, func(raw string) {
+	go client.run(ctx, link, "/v2/host/ABCD-EFGH-JKMN", client.credential, nil, func(raw string) {
 		var msg event
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			msg.Kind = "invalid"
@@ -85,7 +85,7 @@ func TestRenewAfterResume(t *testing.T) {
 		return ticket, nil
 	}
 	events := make(chan event, 16)
-	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/123456789"}`, nil, func(raw string) {
+	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, nil, func(raw string) {
 		var msg event
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			msg.Kind = "invalid"

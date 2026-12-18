@@ -5,12 +5,13 @@ import (
 	"encoding/base64"
 	"regexp"
 
+	"github.com/milkeclair/sandwich/app/internal/security/deviceid"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-var challenge = regexp.MustCompile("^(host|viewer)/[1-9][0-9]{8}/[a-f0-9-]{36}$")
+var challenge = regexp.MustCompile("^(host|viewer)/" + deviceid.Pattern + "/[a-f0-9-]{36}$")
 
-// Identity は公開鍵から表示用の9桁を導出します。
+// Identity は公開鍵から端末IDを導出します。
 func Identity(key ed25519.PrivateKey) pairing.Device {
 	return pairing.FromKey(key.Public().(ed25519.PublicKey))
 }

@@ -2,19 +2,13 @@ package pairing
 
 import (
 	"crypto/ed25519"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/binary"
 	"regexp"
-	"strconv"
+
+	"github.com/milkeclair/sandwich/app/internal/security/deviceid"
 )
 
-var idPattern = regexp.MustCompile("^[1-9][0-9]{8}$")
-
-const (
-	firstID = 100000000
-	idCount = 900000000
-)
+var idPattern = regexp.MustCompile("^" + deviceid.Pattern + "$")
 
 // Device は表示用IDと照合用の公開鍵の組です。
 type Device struct {
@@ -32,9 +26,7 @@ func (d Device) decode() (ed25519.PublicKey, error) {
 
 // FromKey は仲介サーバーと同じ規則で端末IDを導出します。
 func FromKey(key ed25519.PublicKey) Device {
-	digest := sha256.Sum256(key)
-	id := firstID + binary.BigEndian.Uint32(digest[:4])%idCount
-	return Device{ID: strconv.Itoa(int(id)), Key: base64.RawURLEncoding.EncodeToString(key)}
+	return Device{ID: deviceid.FromKey(key), Key: base64.RawURLEncoding.EncodeToString(key)}
 }
 
 // PublicKey は初回でも仲介先が伝えたIDと鍵の対応を確認します。
