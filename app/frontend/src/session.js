@@ -574,9 +574,7 @@ export function startApp(token, platform) {
     output.textContent = ''
     session.metrics = undefined
     if (session.enabled && !output.hidden) {
-      const metrics = new Metrics(
-        session.header?.codec === 'VP8' ? 'VP8' : session.header ? 'H.264' : 'JPEG',
-      )
+      const metrics = new Metrics(session.header?.codec ?? 'JPEG')
       session.metrics = metrics
       output.textContent = '計測中…'
       let reading = false
