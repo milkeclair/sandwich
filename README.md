@@ -1,5 +1,7 @@
 # sandwich
 
+Sandwich は [MIT ライセンス](LICENSE) のソフトウェアです。各 OS のアプリと画面（`app/`）、シグナリングサーバー（`signaling/`）、通信仕様（`protocol/`）、テスト、ビルドスクリプトをこのリポジトリで管理します。外部ライブラリや取り込んだ第三者のコードには、それぞれのライセンスが適用されます。
+
 Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、Android の遠隔操作用試験版です。実機検証は完了していません。端末間で同じ版を使用してください。
 
 1. 初回の受信または接続時に開く標準ブラウザでCloudflare Accessの本人確認を行い、アプリに戻ります。有効な認証結果はアプリの再起動後も再利用します。
@@ -105,6 +107,6 @@ go test -p 1 -tags integration ./internal/security/keystore
 
 ### 配布時のライセンス通知
 
-各 OS 共通の `THIRD_PARTY_NOTICES.txt` に、Linux 版が動的に読み込む共有ライブラリと LGPL 2.1 の原文も収録します。Linux のパッケージ作成時に `readelf` で実行ファイルの直接の依存先を調べ、`app/build/licenses/linux.txt` と照合します。差分がある場合は依存先の変更理由と利用条件を確認してください。実行時に選択される GStreamer プラグインは、この照合の対象外です。
+各 OS 共通の `THIRD_PARTY_NOTICES.txt` の冒頭に Sandwich の MIT ライセンスを収録し、続けて外部ライブラリの通知を掲載します。Linux 版が動的に読み込む共有ライブラリと LGPL 2.1 の原文も収録します。Linux のパッケージ作成時に `readelf` で実行ファイルの直接の依存先を調べ、`app/build/licenses/linux.txt` と照合します。差分がある場合は依存先の変更理由と利用条件を確認してください。実行時に選択される GStreamer プラグインは、この照合の対象外です。
 
 pre-push と配布時に、Go・フロントエンド・AndroidX WebKit の依存名とバージョン、各通知原文の SHA-256 を `app/build/licenses/hashes.json` と照合します。追加、削除、原文の変更があれば停止します。`app` で `node build/notices.mjs --list` を実行すると現在の一覧を確認できます。差分のある依存元の LICENSE と NOTICE を読み、配布条件と必要な原文が揃っていることを確認してから一覧を更新してください。
