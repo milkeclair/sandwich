@@ -4,6 +4,7 @@ import { devices } from './devices'
 import { keyCode } from './keyboard.mjs'
 import { monitorIndex, playMonitor } from './monitor.mjs'
 import { Metrics } from './performance'
+import { cancelMove, queueMove } from './pointer.mjs'
 import { identifier, connect as signal } from './signaling'
 import { linuxViewer } from './viewer'
 export function startApp(token, platform) {
@@ -166,6 +167,7 @@ export function startApp(token, platform) {
     const session = current
     current = null
     if (session) {
+      cancelMove(session)
       clearInterval(session.pulse)
       clearInterval(session.stats)
       $('#metrics').hidden = true
@@ -728,6 +730,7 @@ export function startApp(token, platform) {
     }
   }
   function transmit(kind, props = {}) {
+    if (kind === 'reset' && current) cancelMove(current)
     if (!current?.enabled || current.role !== 'viewer' || current.channel.readyState !== 'open')
       return
     if (current.channel.bufferedAmount > 65536) return finish('操作が遅延したため切断しました。')
@@ -766,20 +769,17 @@ export function startApp(token, platform) {
     return true
   }
   video.onpointermove = (e) => {
-    if (!controlling() || current.frame) return
+    if (!controlling()) return
     const session = current
-    const generation = session.generation
-    session.frame = requestAnimationFrame(() => {
-      session.frame = 0
-      if (current === session && session.generation === generation && controlling()) move(e)
+    queueMove(session, e, (latest) => {
+      if (current === session && controlling()) move(latest)
     })
   }
   video.onpointerdown = (e) => {
     if (!current?.enabled || current.role !== 'viewer' || ![0, 2].includes(e.button)) return
     e.preventDefault()
     video.focus()
-    cancelAnimationFrame(current.frame)
-    current.frame = 0
+    cancelMove(current)
     if (!move(e)) return
     video.setPointerCapture(e.pointerId)
     transmit('button', { ...current.position, code: e.button === 2 ? 'right' : 'left', down: true })
@@ -787,8 +787,7 @@ export function startApp(token, platform) {
   video.onpointerup = (e) => {
     if (!controlling() || ![0, 2].includes(e.button)) return
     // 短いスワイプは描画予約より先に終わるため、指を離した位置をここで確定する。
-    cancelAnimationFrame(current.frame)
-    current.frame = 0
+    cancelMove(current)
     move(e)
     if (!controlling()) return
     transmit('button', {
