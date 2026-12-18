@@ -10,6 +10,7 @@ export function startApp(token, platform) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
   const monitor = $('#monitor')
+  const fps = $('#fps')
   const zoom = $('#zoom')
   function scale() {
     const fit = zoom.value === '100'
@@ -184,6 +185,8 @@ export function startApp(token, platform) {
       session.peer?.close()
       session.ws.close()
     }
+    $('#rate').hidden = true
+    fps.value = '30'
     zoom.value = '100'
     scale()
     video.width = 0
@@ -358,6 +361,7 @@ export function startApp(token, platform) {
     }
     monitor.value = String(screen)
     monitor.disabled = false
+    fps.disabled = false
     if (!session.registered) {
       session.registered = true
       showPartner(session)
@@ -611,6 +615,10 @@ export function startApp(token, platform) {
         break
     }
   }
+  fps.onchange = () => {
+    transmit('rate', { fps: Number(fps.value) })
+    video.focus({ preventScroll: true })
+  }
   monitor.onchange = () => {
     const session = current
     if (!session?.enabled) return
@@ -621,6 +629,7 @@ export function startApp(token, platform) {
     if (session !== current) return
     session.enabled = false
     monitor.disabled = true
+    fps.disabled = true
     session.generation++
     session.screen = screen
     statusText('モニターを切り替えています…')
@@ -660,6 +669,13 @@ export function startApp(token, platform) {
               !Number.isFinite(header.encode)
             )
               throw Error()
+            if (
+              header.generation === session.generation &&
+              (header.fps === 30 || header.fps === 60)
+            ) {
+              fps.value = String(header.fps)
+              $('#rate').hidden = false
+            }
             session.header = header
             play(session)
             return

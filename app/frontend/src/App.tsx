@@ -100,6 +100,13 @@ export function App() {
           <label>
             モニター <select id="monitor"></select>
           </label>
+          <label id="rate" hidden>
+            フレームレート
+            <select id="fps">
+              <option value="30">30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </label>
           <label>
             倍率
             <select id="zoom">
