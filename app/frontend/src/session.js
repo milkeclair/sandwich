@@ -373,6 +373,7 @@ export function startApp(token, platform) {
     }
     session.active = true
     session.enabled = true
+    if (!$('#metrics').hidden) updateStats(session)
     clearTimeout(session.timer)
     video.hidden = $('#tools').hidden = false
     $('#size').textContent = video.width + ' × ' + video.height
@@ -546,23 +547,31 @@ export function startApp(token, platform) {
   $('#stats').onclick = () => {
     const session = current
     if (!session?.enabled) return
-    clearInterval(session.stats)
     const output = $('#metrics')
     output.hidden = !output.hidden
+    updateStats(session)
+    video.focus()
+  }
+  function updateStats(session) {
+    clearInterval(session.stats)
+    const output = $('#metrics')
     output.textContent = ''
     session.metrics = undefined
-    if (!output.hidden) {
+    if (session.enabled && !output.hidden) {
       const metrics = new Metrics(
         session.header?.codec === 'VP8' ? 'VP8' : session.header ? 'H.264' : 'JPEG',
       )
       session.metrics = metrics
       output.textContent = '計測中…'
+      let reading = false
       session.stats = setInterval(async () => {
+        if (reading) return
+        reading = true
         const text = await metrics.read(session.peer).catch(() => '未取得')
+        reading = false
         if (session === current && session.metrics === metrics) output.textContent = text
       }, 1000)
     }
-    video.focus()
   }
   $('#full').onclick = async () => {
     try {
@@ -630,6 +639,8 @@ export function startApp(token, platform) {
     transmit('select', { screen })
     if (session !== current) return
     session.enabled = false
+    updateStats(session)
+    $('#size').textContent = ''
     monitor.disabled = true
     fps.disabled = true
     session.generation++
