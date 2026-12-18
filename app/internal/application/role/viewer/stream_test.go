@@ -29,6 +29,11 @@ func TestDesktop(t *testing.T) {
 	exchange(t, webrtc.MimeTypeVP8, frame, frame)
 }
 
+func TestVP9(t *testing.T) {
+	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
+	exchange(t, webrtc.MimeTypeVP9, frame, frame)
+}
+
 func TestAVC(t *testing.T) {
 	exchange(t, webrtc.MimeTypeH264, []byte{0, 0, 0, 1, 0x65, 1, 2}, []byte{0, 0, 0, 3, 0x65, 1, 2})
 }

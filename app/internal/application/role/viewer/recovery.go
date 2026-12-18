@@ -3,6 +3,8 @@ package viewer
 import (
 	"encoding/binary"
 
+	"github.com/pion/rtp/codecs"
+	"github.com/pion/rtp/codecs/vp9"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
@@ -34,7 +36,11 @@ func (a *assembler) Pop() *media.Sample {
 }
 
 func (a *assembler) keyframe(data []byte) bool {
-	if !a.avc {
+	switch a.decoder.(type) {
+	case *codecs.VP9Packet:
+		var h vp9.Header
+		return h.Unmarshal(data) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame
+	case *codecs.VP8Packet:
 		return len(data) > 0 && data[0]&1 == 0
 	}
 	const (
