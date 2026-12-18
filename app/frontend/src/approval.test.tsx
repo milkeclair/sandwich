@@ -216,6 +216,8 @@ describe('仲介先からの切断通知', () => {
     fireEvent.click(screen.getByText('診断ログ'))
     const recording = screen.getByLabelText('この起動中に記録')
     fireEvent.click(recording)
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('60秒以内に応答してください。')
     act(() => host.event('close', 'timeout'))
     fireEvent.click(recording)
     fireEvent.change(screen.getByLabelText('レベル'), { target: { value: 'エラー' } })
