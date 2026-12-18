@@ -77,6 +77,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
     const frame = latest
     latest = undefined
     if (!frame) return
+    animation = requestAnimationFrame(paint)
     try {
       const received = frames.draw(frame.timestamp)
       if (received)
@@ -106,7 +107,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
           }
           latest?.close()
           latest = frame
-          if (!animation) animation = requestAnimationFrame(paint)
+          if (!animation) paint()
         },
         error() {
           if (!closed && decoder === instance)
