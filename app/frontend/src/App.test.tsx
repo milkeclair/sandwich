@@ -57,6 +57,11 @@ describe('端末への接続', () => {
 })
 
 describe('画面共有開始前の切断', () => {
+  it('相手の終了通知が先に届いてもホストの権限エラーを表示する', () => {
+    const session = { role: 'host', blockReason: '画面収録を許可してください。' }
+    expect(closeMessage(session, '相手が切断しました。')).toBe(session.blockReason)
+  })
+
   it('操作経路の確立後は接続先での確認箇所を表示する', () => {
     const session = { role: 'viewer', channel: {}, active: false }
     expect(closeMessage(session, '相手が切断しました。')).toContain('画面共有の権限')
