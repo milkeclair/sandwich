@@ -18,7 +18,7 @@ type pipe struct {
 
 func (d *desktop) open(ctx context.Context) string {
 	if os.Getenv("WAYLAND_DISPLAY") == "" && os.Getenv("XDG_SESSION_TYPE") != "wayland" {
-		return ""
+		return noWayland
 	}
 	s, failure := portal.Open(ctx)
 	if s == nil {

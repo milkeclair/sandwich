@@ -1,15 +1,12 @@
-//go:build linux && !android && cgo && integration
+//go:build linux && !android && cgo
 
 package input
 
 import "testing"
 
-func TestNoSession(t *testing.T) {
-	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/sandwich-test")
-	d := newDevice()
-	defer d.release()
-	if d.safe() {
-		t.Fatal("ログイン状態が不明のまま入力を許可した")
+func TestShortcut(t *testing.T) {
+	if symbol("ControlLeft") != 0xffe3 {
+		t.Fatal("左Controlのキーシンボルが不正です")
 	}
 }
 

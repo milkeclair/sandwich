@@ -23,3 +23,12 @@ func TestVideoTracks(t *testing.T) {
 		t.Fatalf("モニター2台の映像トラック数 = %d", len(v.tracks))
 	}
 }
+
+func TestX11(t *testing.T) {
+	t.Setenv("XDG_SESSION_TYPE", "x11")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	var d desktop
+	if d.open(t.Context()) != noWayland {
+		t.Fatal("X11 で受信を開始しました")
+	}
+}
