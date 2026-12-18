@@ -3,10 +3,12 @@ package viewer
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"sync/atomic"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/media/audio"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/pion/webrtc/v4"
 )
@@ -19,6 +21,7 @@ type stream struct {
 	peer    *webrtc.PeerConnection
 	cancel  context.CancelFunc
 	reply   func(string)
+	sound   atomic.Bool
 	channel atomic.Pointer[webrtc.DataChannel]
 	queued  chan struct{}
 }
@@ -144,6 +147,14 @@ func (call *stream) listen(ctx context.Context) {
 	})
 	call.peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) { call.read(ctx, track) })
 	call.peer.OnDataChannel(func(channel *webrtc.DataChannel) {
+		if channel.Label() == "audio" && call.sound.CompareAndSwap(false, true) {
+			channel.OnMessage(func(msg webrtc.DataChannelMessage) {
+				if ctx.Err() == nil && !msg.IsString && len(msg.Data) == audio.Size {
+					call.emit(event{Kind: "audio", Value: base64.StdEncoding.EncodeToString(msg.Data)})
+				}
+			})
+			return
+		}
 		if channel.Label() != "desktop" || !call.channel.CompareAndSwap(nil, channel) {
 			call.end()
 			return

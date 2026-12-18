@@ -137,7 +137,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		reason = failure
 		return
 	}
-	reason = serve(ctx, cancel, sessionID, channel, incoming, screens, notify, video, desk)
+	reason = serve(ctx, cancel, sessionID, conn, channel, incoming, screens, notify, video, desk)
 }
 
 func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message, notify func(string, string)) string {
@@ -172,7 +172,7 @@ func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struc
 
 const end = "操作を終了しました。"
 
-func serve(ctx context.Context, cancel context.CancelFunc, id string, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
+func serve(ctx context.Context, cancel context.CancelFunc, id string, conn *webrtc.PeerConnection, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
 	gate := desk.gate
 	defer gate.Stop()
 	seq := 0
@@ -194,6 +194,8 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, channel *w
 	}
 	view := selection{Layout: screens, Generation: 1}
 	notify("active", "")
+	stopAudio := shareAudio(ctx, conn)
+	defer stopAudio()
 	ticker := time.NewTicker(video.interval)
 	defer ticker.Stop()
 	frames := output{video: video}
