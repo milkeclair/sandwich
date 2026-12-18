@@ -89,6 +89,7 @@ import (
 	"unsafe"
 )
 
+// Encoder は同一画面の差分を保持するため、同じ送信ループから使用する。
 type Encoder struct {
 	fps   int
 	codec *C.Encoder
@@ -96,6 +97,7 @@ type Encoder struct {
 	force C.int
 }
 
+// Close は切り替え前の画面を次の差分に使わないよう参照画像を破棄する。
 func (e *Encoder) Close() {
 	if e.codec != nil {
 		C.stop(e.codec)
@@ -103,20 +105,23 @@ func (e *Encoder) Close() {
 	*e = Encoder{}
 }
 
+// RequestKeyframe は欠落から復帰するため次の画像を独立して復号可能にする。
 func (e *Encoder) RequestKeyframe() { e.force = 1 }
 
+// Encode は寸法またはフレームレートの変更時にキーフレームから再開する。
 func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 	if frame == nil || (fps != 30 && fps != 60) {
 		return nil
 	}
 	size := frame.Bounds().Size()
-	w, h := size.X, size.Y
-	if w < 1 || h < 1 || w > 8192 || h > 8192 || frame.Stride < 4*w || frame.Stride > 1<<26 || int64(frame.Stride)*int64(h-1)+int64(4*w) > int64(len(frame.Pix)) {
+	const pixelBytes = 4
+	width, height := size.X, size.Y
+	if width < 1 || height < 1 || width > 8192 || height > 8192 || frame.Stride < pixelBytes*width || frame.Stride > 1<<26 || int64(frame.Stride)*int64(height-1)+int64(pixelBytes*width) > int64(len(frame.Pix)) {
 		return nil
 	}
 	if fps != e.fps || size != e.size {
 		e.Close()
-		e.codec = C.start(C.int(w), C.int(h), C.int(fps))
+		e.codec = C.start(C.int(width), C.int(height), C.int(fps))
 		if e.codec == nil {
 			return nil
 		}

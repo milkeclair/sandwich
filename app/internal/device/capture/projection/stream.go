@@ -89,7 +89,8 @@ func (s *Stream) Publish(data []byte, stride int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bounds := s.display.Bounds
-	width, height := bounds.Dx()*4, bounds.Dy()
+	const pixelBytes = 4
+	width, height := bounds.Dx()*pixelBytes, bounds.Dy()
 	if !s.started || stride < width || stride > 1<<26 || int64(stride)*int64(height-1)+int64(width) > int64(len(data)) {
 		return false
 	}

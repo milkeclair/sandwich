@@ -3,9 +3,10 @@
 package vp9
 
 import (
-	"github.com/pion/rtp/codecs/vp9"
 	"image"
 	"testing"
+
+	"github.com/pion/rtp/codecs/vp9"
 )
 
 func TestSwitch(t *testing.T) {
