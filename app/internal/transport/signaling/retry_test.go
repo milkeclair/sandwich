@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -63,4 +64,47 @@ func TestResume(t *testing.T) {
 	wait("message", `{"type":"challenge"}`)
 	link.out <- `{"type":"proof"}`
 	wait("message", `{"type":"ready"}`)
+}
+
+func TestRenewAfterResume(t *testing.T) {
+	var first sync.Once
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		accepted := false
+		first.Do(func() { accepted = true })
+		if accepted {
+			interrupt(w, r)
+		} else {
+			http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	client := New(srv.URL + "/")
+	t.Cleanup(client.Close)
+	client.transport = srv.Client().Transport
+	client.login = func(context.Context, string, func(string) error) (string, error) {
+		return ticket, nil
+	}
+	events := make(chan event, 16)
+	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/123456789"}`, nil, func(raw string) {
+		var msg event
+		if json.Unmarshal([]byte(raw), &msg) != nil {
+			msg.Kind = "invalid"
+		}
+		events <- msg
+	})
+	wait := func(kind string) {
+		t.Helper()
+		if msg := next(t, events); msg.Kind != kind {
+			t.Fatalf("受信 %v 期待 %s", msg, kind)
+		}
+	}
+	wait("login")
+	wait("open")
+	wait("message")
+	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"send","Data":"{\"type\":\"proof\"}"}`, nil, nil)
+	wait("message")
+	wait("retry")
+	wait("login")
+	// 更新直後にもログインを要求されたら、ブラウザを開き続けず終了する。
+	wait("close")
 }

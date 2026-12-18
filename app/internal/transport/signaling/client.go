@@ -118,7 +118,8 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 			return
 		}
 	}
-	reused := key != ""
+	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
+	canRenew := key != ""
 	for ctx.Err() == nil {
 		if key == "" {
 			notify("login", "")
@@ -138,35 +139,28 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 				return
 			}
 		}
-		reason = c.exchangeLoop(ctx, link, path, key, notify)
-		if reason != "login" || !reused {
-			return
-		}
-		reused = false
-		key = ""
-	}
-}
-
-func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key string, notify func(string, string)) string {
-	reason := "failed"
-	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
-	for ctx.Err() == nil {
 		reason = c.exchange(ctx, link, path, key, flow, notify)
+		if reason == "login" && canRenew {
+			key = ""
+			canRenew = false
+			continue
+		}
 		if reason != "failed" || ctx.Err() != nil {
-			return reason
+			return
 		}
 		delay := flow.Retry()
 		if delay == 0 {
-			return reason
+			return
 		}
+		// 受付が成立した後の再接続では、初回ログインで得た認証も更新対象になる。
+		canRenew = true
 		notify("retry", strconv.Itoa(int(delay/time.Second)))
 		select {
 		case <-ctx.Done():
-			return reason
+			return
 		case <-time.After(delay):
 		}
 	}
-	return reason
 }
 
 func (c *Client) exchange(ctx context.Context, link *connection, path, key string, flow *session.Exchange, notify func(string, string)) string {
