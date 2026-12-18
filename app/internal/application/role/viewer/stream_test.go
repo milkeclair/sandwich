@@ -25,14 +25,15 @@ func loop(t *testing.T) *webrtc.PeerConnection {
 }
 
 func TestDesktop(t *testing.T) {
-	exchange(t, webrtc.MimeTypeVP8, []byte{0, 1, 2})
+	frame := []byte{0, 1, 2}
+	exchange(t, webrtc.MimeTypeVP8, frame, frame)
 }
 
 func TestAVC(t *testing.T) {
-	exchange(t, webrtc.MimeTypeH264, []byte{0, 0, 0, 1, 0x65, 1, 2})
+	exchange(t, webrtc.MimeTypeH264, []byte{0, 0, 0, 1, 0x65, 1, 2}, []byte{0, 0, 0, 3, 0x65, 1, 2})
 }
 
-func exchange(t *testing.T, mime string, frame []byte) {
+func exchange(t *testing.T, mime string, frame, want []byte) {
 	t.Helper()
 	left := loop(t)
 	right := loop(t)
@@ -74,10 +75,10 @@ func exchange(t *testing.T, mime string, frame []byte) {
 	if err = call.answer(ctx, left.LocalDescription().SDP); err != nil {
 		t.Fatal(err)
 	}
-	verify(ctx, t, left, call, track, events, input, frame, mime)
+	verify(ctx, t, left, call, track, events, input, frame, want, mime)
 }
 
-func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call *stream, track *webrtc.TrackLocalStaticSample, events <-chan event, input <-chan string, frame []byte, mime string) {
+func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call *stream, track *webrtc.TrackLocalStaticSample, events <-chan event, input <-chan string, frame, want []byte, mime string) {
 	t.Helper()
 	for {
 		select {
@@ -90,7 +91,7 @@ func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call
 			case "open":
 				sendFrames(t, track, frame)
 			case "frame":
-				if msg.Screen != 1 || msg.Codec != mime || msg.Value != base64.StdEncoding.EncodeToString(frame) {
+				if msg.Screen != 1 || msg.Codec != mime || msg.Value != base64.StdEncoding.EncodeToString(want) {
 					t.Fatal("モニター別のRTP復元に失敗")
 				}
 				if !call.send("input") {

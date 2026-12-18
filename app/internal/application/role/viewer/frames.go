@@ -35,7 +35,7 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	case webrtc.MimeTypeVP8:
 		decoder = &codecs.VP8Packet{}
 	case webrtc.MimeTypeH264:
-		decoder = &codecs.H264Packet{}
+		decoder = &codecs.H264Packet{IsAVC: true}
 	default:
 		call.end()
 		return

@@ -1,3 +1,4 @@
+import { inspect } from './avc.mjs'
 import { Frames } from './frames.mjs'
 import { identifier } from './signaling'
 
@@ -31,15 +32,6 @@ declare global {
   interface Window {
     viewerReply?: (reply: Reply) => void
   }
-}
-
-function keyframe(data: Uint8Array, codec: string) {
-  if (codec === 'video/VP8') return (data[0] & 1) === 0
-  for (let i = 2; i + 1 < data.length; i++) {
-    if (data[i] === 1 && data[i - 1] === 0 && data[i - 2] === 0 && (data[i + 1] & 31) === 5)
-      return true
-  }
-  return false
 }
 
 export function linuxViewer(sdp: string, receiver: Receiver) {
@@ -102,9 +94,10 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   function decode(msg: Reply) {
     if (msg.screen !== screen || msg.codec !== mime || !generation) return
     const data = Uint8Array.from(atob(msg.value), (v) => v.charCodeAt(0))
-    const key = keyframe(data, mime)
+    const { key, description } =
+      mime === 'video/VP8' ? { key: (data[0] & 1) === 0, description: undefined } : inspect(data)
     if (!decoder) {
-      if (!key) return
+      if (!key || (mime === 'video/H264' && !description)) return
       const instance: VideoDecoder = new VideoDecoder({
         output(frame) {
           if (closed || decoder !== instance) {
@@ -124,6 +117,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
       decoder = instance
       instance.configure({
         codec: mime === 'video/VP8' ? 'vp8' : 'avc1.42E01F',
+        description,
         optimizeForLatency: true,
       })
     }
