@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { monitorIndex, playMonitor } from './monitor.mjs'
+import { monitorIndex, playMonitor, readFrames } from './monitor.mjs'
 
 test('WebKitがトラックIDを置き換えても4番目の画面を識別する', () => {
   const track = { kind: 'video', id: 'dcbce99a-67ff-4e9f-b53a-aa9e74bbd77a' }
@@ -48,4 +48,46 @@ test('同じ画面でも前の切替世代のヘッダーでは再生しない',
   }
   playMonitor(session, assert.fail)
   assert.equal(session.playing, undefined)
+})
+
+test('直接描画が終わったフレームを次の読み取り前に解放する', async () => {
+  const calls = []
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue({ close: () => calls.push('close') })
+      controller.enqueue({ close: () => calls.push('close') })
+      controller.close()
+    },
+  })
+  await readFrames(stream.getReader(), () => calls.push('draw'))
+  assert.deepEqual(calls, ['draw', 'close', 'draw', 'close'])
+})
+
+test('描画に失敗したフレームも解放する', async () => {
+  let closed = false
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue({
+        close: () => {
+          closed = true
+        },
+      })
+    },
+  })
+  await assert.rejects(
+    readFrames(stream.getReader(), () => {
+      throw Error('描画失敗')
+    }),
+    /描画失敗/,
+  )
+  assert.ok(closed)
+})
+
+test('切断すると待機中の読み取りを終了してロックを解放する', async () => {
+  const stream = new ReadableStream()
+  const reader = stream.getReader()
+  const finished = readFrames(reader, assert.fail)
+  await reader.cancel()
+  await finished
+  assert.equal(stream.locked, false)
 })

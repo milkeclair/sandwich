@@ -19,3 +19,20 @@ export function playMonitor(session, failed) {
     if (session.generation === generation && session.playing === player) failed()
   })
 }
+
+// 切替中に到着したフレームも解放し、古い映像を次回の選択時に持ち越さない。
+export async function readFrames(reader, draw) {
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      try {
+        draw(value)
+      } finally {
+        value.close()
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}

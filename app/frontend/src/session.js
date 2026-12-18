@@ -2,7 +2,7 @@ import { version } from '../../../signaling/src/release'
 import { record } from './Diagnostics'
 import { devices } from './devices'
 import { keyCode } from './keyboard.mjs'
-import { monitorIndex, playMonitor } from './monitor.mjs'
+import { monitorIndex, playMonitor, readFrames } from './monitor.mjs'
 import { Metrics } from './performance'
 import { cancelMove, queueMove, released } from './pointer.mjs'
 import { identifier, connect as signal } from './signaling'
@@ -191,6 +191,7 @@ export function startApp(token, platform) {
           session.channel.send('{"kind":"stop"}')
         } catch {}
       }
+      for (const reader of session.readers?.values() ?? []) reader.cancel().catch(() => {})
       for (const player of session.players?.values() ?? []) {
         player.pause()
         player.srcObject = null
@@ -397,18 +398,12 @@ export function startApp(token, platform) {
   }
   function watch(session, event) {
     const index = monitorIndex(event)
-    if (index === null || session.players.has(index))
+    if (index === null || session.players.has(index) || session.readers.has(index))
       return finish('映像トラックを確認できません。')
     const { track } = event
-    const player = document.createElement('video')
-    player.playsInline = true
-    player.muted = true
-    player.srcObject = new MediaStream([track])
-    session.players.set(index, player)
     let previous
-    const draw = (_, meta) => {
-      if (session !== current) return
-      player.requestVideoFrameCallback(draw)
+    const paint = (image, width, height, meta) => {
+      if (session !== current || !width || !height) return
       const header = session.header
       if (
         !header ||
@@ -417,25 +412,53 @@ export function startApp(token, platform) {
         header.generation !== session.generation
       )
         return
-      if (!player.videoWidth || !player.videoHeight) return
-      if (video.width !== player.videoWidth || video.height !== player.videoHeight) {
-        video.width = player.videoWidth
-        video.height = player.videoHeight
+      if (video.width !== width || video.height !== height) {
+        video.width = width
+        video.height = height
       }
-      video.getContext('2d').drawImage(player, 0, 0)
+      video.getContext('2d').drawImage(image, 0, 0)
       if (session.metrics) {
         const m = session.metrics
         m.frames++
         m.track = track.id
-        m.received += previous === undefined ? 1 : Math.max(1, meta.presentedFrames - previous)
         m.encode = header.encode < 0 ? undefined : header.encode / 1000
-        if (Number.isFinite(meta.processingDuration)) {
-          m.decoded++
-          m.decode += meta.processingDuration * 1000
+        if (meta) {
+          m.received += previous === undefined ? 1 : Math.max(1, meta.presentedFrames - previous)
+          if (Number.isFinite(meta.processingDuration)) {
+            m.decoded++
+            m.decode += meta.processingDuration * 1000
+          }
+          previous = meta.presentedFrames
         }
       }
-      previous = meta.presentedFrames
       activate(session, index, header.count)
+    }
+    if (typeof window.MediaStreamTrackProcessor === 'function') {
+      const failed = () => {
+        if (current === session) finish('映像の読み取りが終了しました。')
+      }
+      try {
+        const stream = new window.MediaStreamTrackProcessor({ track, maxBufferSize: 1 })
+        const reader = stream.readable.getReader()
+        session.readers.set(index, reader)
+        readFrames(reader, (frame) => paint(frame, frame.displayWidth, frame.displayHeight)).then(
+          failed,
+          failed,
+        )
+      } catch {
+        failed()
+      }
+      return
+    }
+    const player = document.createElement('video')
+    player.playsInline = true
+    player.muted = true
+    player.srcObject = new MediaStream([track])
+    session.players.set(index, player)
+    const draw = (_, meta) => {
+      if (session !== current) return
+      player.requestVideoFrameCallback(draw)
+      paint(player, player.videoWidth, player.videoHeight, meta)
     }
     player.requestVideoFrameCallback(draw)
     play(session)
@@ -489,6 +512,7 @@ export function startApp(token, platform) {
     const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
     session.peer = peer
     session.players = new Map()
+    session.readers = new Map()
     peer.ontrack = (e) => {
       if (session === current) watch(session, e)
     }
