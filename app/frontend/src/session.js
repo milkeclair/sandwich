@@ -178,8 +178,8 @@ export function startApp(token, platform) {
       if (opening === attempt) opening = undefined
     }
   }
-  function statusText(text) {
-    record(text)
+  function statusText(text, level) {
+    record(text, level)
     $('#status').textContent = text
   }
   function showPartner(session) {
@@ -210,7 +210,9 @@ export function startApp(token, platform) {
       return finish(closeMessage(session, '通信が途切れたため終了しました。'))
     const remote = session.resume?.device ?? device
     const seconds = 2 ** attempt
-    finish(`通信が途切れました。${seconds}秒後に再接続します（${attempt + 1}/3）。`, true)
+    finish(`通信が途切れました。${seconds}秒後に再接続します（${attempt + 1}/3）。`, {
+      reconnecting: true,
+    })
     $('#home').hidden = true
     $('#end').hidden = false
     pendingRetry = setTimeout(() => {
@@ -221,7 +223,7 @@ export function startApp(token, platform) {
       })
     }, seconds * 1000)
   }
-  function finish(text, reconnecting = false) {
+  function finish(text, { reconnecting = false, level } = {}) {
     clearTimeout(pendingRetry)
     if (!reconnecting) {
       sound?.close()
@@ -273,7 +275,7 @@ export function startApp(token, platform) {
     $('#identity').textContent = ''
     $('#peers').replaceChildren()
     $('#size').textContent = ''
-    statusText(text)
+    statusText(text, level)
   }
   async function describe(session, type, sdp) {
     const { signature } = await request('seal', session.device, undefined, {
@@ -349,7 +351,12 @@ export function startApp(token, platform) {
         rejected: '接続が拒否されました。',
         ended: closeMessage(session, '相手が切断しました。'),
       }
-      finish(reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。')
+      finish(
+        reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
+        {
+          level: e.reason === 'ended' ? undefined : 'エラー',
+        },
+      )
     }
     ws.onmessage = async (e) => {
       if (current !== session) return
