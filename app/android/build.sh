@@ -6,7 +6,7 @@ root="$PWD/android/out"
 template="$wails/internal/commands/build_assets/android"
 mkdir -p "$root/app/src/main"
 cp -R "$template"/{build.gradle,settings.gradle,gradle,gradle.properties,gradlew} "$root/"
-cp "$template/app/build.gradle" "$root/app/"
+cp android/build.gradle "$root/app/"
 chmod -R u+w "$root"
 export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 cc="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
@@ -34,9 +34,10 @@ node build/notices.mjs "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cp -R android/java/. "$dest/java/"
 cp -R android/res "$dest/"
 cp android/AndroidManifest.xml "$dest/"
-sed -i 's/minSdk = 21/minSdk = 29/;s/applicationId = "com.wails.app"/applicationId = "com.milkeclair.sandwich"/' "$root/app/build.gradle"
 cd "$root"
 bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
 unzip -p "$apk" assets/THIRD_PARTY_NOTICES.txt | cmp - "$dest/assets/THIRD_PARTY_NOTICES.txt"
+webkit=$(unzip -p "$apk" META-INF/androidx.webkit_webkit.version)
+grep -Fxq "androidx.webkit:webkit:$webkit" "$dest/assets/THIRD_PARTY_NOTICES.txt"
 unzip -p "$apk" assets/endpoint | cmp - "$dest/assets/endpoint"

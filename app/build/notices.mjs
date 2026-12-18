@@ -13,6 +13,12 @@ function add(name,dir){
 }
 const root=execFileSync('go',['env','GOROOT'],{encoding:'utf8'}).trim()
 add('Go runtime',root)
+const gradle=readFileSync('android/build.gradle','utf8')
+const android=gradle.match(/dependencies\s*\{\s*implementation 'androidx\.webkit:webkit:([\d.]+)'\s*\}/)
+if(!android)throw Error('Android の依存とライセンス通知を確認してください')
+const apache=readFileSync('build/licenses/Apache-2.0.txt','utf8')
+if(!apache.trim())throw Error('Apache License 2.0 の原文が空です')
+modules.set('androidx.webkit:webkit:'+android[1],apache)
 const linux=readFileSync('build/licenses/linux.txt','utf8')
 const lgpl=readFileSync('build/licenses/LGPL-2.1.txt','utf8')
 if(!linux.trim()||!lgpl.trim())throw Error('Linux のライセンス通知が空です')

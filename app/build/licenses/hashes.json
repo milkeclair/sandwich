@@ -1,4 +1,5 @@
 {
+  "androidx.webkit:webkit:1.18.0": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
   "github.com/cloudflare/cloudflared@v0.0.0-20261216191746-95a2e917c062": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
   "github.com/coder/websocket@v1.8.16": "cc0975a5f6305145bdd7b41ce9479632fdac3870e6ac4281f28017f18c767c4e",
   "github.com/coreos/go-oidc/v3@v3.17.0": "b93acc066c78c4e439b5d7179dff19c54c8be94aaa294fc1e496c9df6aa2d393",
