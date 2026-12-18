@@ -91,6 +91,9 @@ export function App() {
         <button type="button" id="reject" className={styles.stop}>
           拒否
         </button>
+        <button type="button" id="forget" hidden>
+          要求を終了して登録解除
+        </button>
         <button type="button" id="share">
           許可して登録
         </button>

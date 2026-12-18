@@ -149,7 +149,9 @@ export function startApp(token, platform) {
       .join(' · ')
     $('#partner').hidden = false
   }
-  $('#revoke').onclick = async () => {
+  $('#revoke').onclick = revoke
+  $('#forget').onclick = revoke
+  async function revoke() {
     const device = current?.device
     if (!device) return
     finish('切断しました。')
@@ -322,6 +324,7 @@ export function startApp(token, platform) {
             ]
               .filter(Boolean)
               .join(' · ')
+            $('#forget').hidden = !known
             $('#share').textContent = known ? '接続を許可' : '許可して登録'
             $('#waiting').hidden = true
             if (known && automatic) {
