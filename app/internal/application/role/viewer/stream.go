@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -17,13 +18,15 @@ import (
 type Session struct{ active *stream }
 
 type stream struct {
-	id      string
-	peer    *webrtc.PeerConnection
-	cancel  context.CancelFunc
-	reply   func(string)
-	sound   atomic.Bool
-	channel atomic.Pointer[webrtc.DataChannel]
-	queued  chan struct{}
+	id       string
+	peer     *webrtc.PeerConnection
+	cancel   context.CancelFunc
+	reply    func(string)
+	sound    atomic.Bool
+	channel  atomic.Pointer[webrtc.DataChannel]
+	queued   chan struct{}
+	stopping bool
+	stopped  chan struct{}
 }
 
 type event struct {
@@ -36,9 +39,10 @@ type event struct {
 }
 
 const (
-	idLength   = 36
-	maxMessage = 65536
-	maxControl = 2048
+	idLength    = 36
+	maxMessage  = 65536
+	maxControl  = 2048
+	stopTimeout = 500 * time.Millisecond
 )
 
 func (call *stream) emit(e event) {
@@ -58,7 +62,21 @@ func (v *Session) Close() {
 	if call := v.active; call != nil {
 		v.active = nil
 		call.cancel()
-		go func() { _ = call.peer.Close() }()
+		go func() {
+			call.waitStop()
+			_ = call.peer.Close()
+		}()
+	}
+}
+
+func (call *stream) waitStop() {
+	// 入力の送信直後に閉じるとホストが通信断と判定し、再接続を待ってしまう。
+	if !call.stopping {
+		return
+	}
+	select {
+	case <-call.stopped:
+	case <-time.After(stopTimeout):
 	}
 }
 
@@ -82,6 +100,8 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	case "input":
 		if !call.send(cmd.Value) {
 			call.end()
+		} else if cmd.Value == `{"kind":"stop"}` {
+			call.stopping = true
 		}
 	case "painted":
 		select {
@@ -139,6 +159,8 @@ func (call *stream) answer(ctx context.Context, sdp string) error {
 
 func (call *stream) listen(ctx context.Context) {
 	call.queued = make(chan struct{}, maxPending)
+	call.stopped = make(chan struct{})
+	stop := sync.OnceFunc(func() { close(call.stopped) })
 	call.peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		switch state {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
@@ -160,13 +182,17 @@ func (call *stream) listen(ctx context.Context) {
 			return
 		}
 		channel.OnOpen(func() { call.emit(event{Kind: "open"}) })
-		channel.OnClose(func() { call.emit(event{Kind: "lost"}) })
+		channel.OnClose(func() {
+			stop()
+			call.emit(event{Kind: "lost"})
+		})
 		channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 			if !msg.IsString || len(msg.Data) > maxControl {
 				call.end()
 				return
 			}
 			if string(msg.Data) == `{"stop":true}` {
+				stop()
 				call.emit(event{Kind: "end", Value: "相手が切断しました。"})
 				return
 			}
