@@ -69,15 +69,23 @@ func (call *stream) frame(ctx context.Context, index int, mime string, data []by
 
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
 func newBuilder(decoder rtp.Depacketizer) *assembler {
-	return &assembler{SampleBuilder: samplebuilder.New(maxLate, decoder, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay))}
+	_, avc := decoder.(*codecs.H264Packet)
+	return &assembler{
+		SampleBuilder: samplebuilder.New(maxLate, decoder, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
+		avc:           avc,
+	}
 }
 
 type assembler struct {
 	*samplebuilder.SampleBuilder
-	next    uint16
-	started bool
-	gap     uint32
-	waiting bool
+	avc       bool
+	delivered bool
+	expected  uint16
+	lost      bool
+	next      uint16
+	started   bool
+	gap       uint32
+	waiting   bool
 }
 
 func (a *assembler) Push(pkt *rtp.Packet) {
