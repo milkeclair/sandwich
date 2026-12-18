@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { devices } from './devices'
 
-const device = { id: '123456789', key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }
+const device = { id: 'ABCD-EFGH-JKMN', key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }
 function setup() {
   const sent: string[] = []
   const request = devices({

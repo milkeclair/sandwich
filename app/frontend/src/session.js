@@ -7,6 +7,14 @@ import { Metrics } from './performance'
 import { cancelMove, queueMove, released } from './pointer.mjs'
 import { identifier, connect as signal } from './signaling'
 import { linuxViewer } from './viewer'
+export function parseID(value) {
+  const text = value.trim().toUpperCase()
+  const match = /^([ABCDEFGHJKMNPQRT]{4})-?([ABCDEFGHJKMNPQRT]{4})-?([ABCDEFGHJKMNPQRT]{4})$/.exec(
+    text,
+  )
+  return match ? match.slice(1).join('-') : null
+}
+
 export function startApp(token, platform) {
   const $ = (s) => document.querySelector(s)
   const video = $('canvas')
@@ -318,7 +326,7 @@ export function startApp(token, platform) {
             break
           case 'ready':
             $('#waiting').hidden = false
-            $('#number').textContent = id.match(/.../g).join(' ')
+            $('#number').textContent = id
             statusText('受付中 · まだ画面は送信していません')
             break
           case 'request': {
@@ -532,8 +540,8 @@ export function startApp(token, platform) {
     connect('host')
   }
   $('#join').onclick = () => {
-    const id = $('#code').value.replace(/\s/g, '')
-    if (!/^\d{9}$/.test(id)) return statusText('9桁の端末 ID を入力してください。')
+    const id = parseID($('#code').value)
+    if (!id) return statusText('端末 ID を ABCD-EFGH-JKMN の形式で入力してください。')
     connect('viewer', id)
   }
   $('#copy').onclick = async () => {
