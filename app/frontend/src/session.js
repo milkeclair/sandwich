@@ -1,7 +1,7 @@
 import { version } from '../../../signaling/src/release'
 import { playback } from './audio.mjs'
 import { clipboard, copyText } from './clipboard'
-import { record } from './Diagnostics'
+import { logExport, record } from './Diagnostics'
 import { devices } from './devices'
 import { keyCode } from './keyboard.mjs'
 import { monitorIndex, playMonitor, readFrames } from './monitor.mjs'
@@ -54,6 +54,7 @@ export function startApp(token, platform) {
     if (token) bridge?.postMessage('sandwich:tray:' + mode)
   }
   clipboard(token ? bridge : undefined)
+  logExport(token ? bridge : undefined)
   const updates = $('#updates')
   updates.textContent = version + ' · 更新を確認'
   updates.onclick = () => bridge.postMessage('sandwich:releases')

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clipboard } from './clipboard'
-import { Diagnostics, record } from './Diagnostics'
+import { Diagnostics, logExport, record } from './Diagnostics'
 
 function log() {
   return document.querySelector('pre')?.textContent
@@ -17,6 +17,7 @@ afterEach(() => {
   fireEvent.click(screen.getByRole('button', { name: 'クリア' }))
   fireEvent.click(screen.getByRole('checkbox'))
   clipboard()
+  logExport()
   cleanup()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -97,6 +98,46 @@ describe('診断ログ', () => {
     act(() => record('受付中'))
     fireEvent.click(screen.getByRole('button', { name: 'コピー' }))
     await screen.findByText('コピーできません')
+  })
+  it('保存先を選ぶ間に届いた行を含めず、絞り込み結果だけを渡す', () => {
+    const postMessage = vi.fn()
+    logExport({ postMessage })
+    act(() => {
+      record('受付中')
+      record('接続失敗')
+    })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'エラー' } })
+    const displayed = log()
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    act(() => record('接続失敗'))
+    expect(postMessage).toHaveBeenCalledWith('sandwich:save:' + displayed)
+    expect(document.querySelector('small')?.textContent).toBe('')
+    act(() => window.saveReply?.('saved'))
+    expect(screen.getByText('保存しました')).toBeDefined()
+  })
+  it('保存を取り消すと成功を表示せずに再試行できる', () => {
+    const postMessage = vi.fn()
+    logExport({ postMessage })
+    act(() => record('接続中'))
+    const save = screen.getByRole('button', { name: '保存' })
+    fireEvent.click(save)
+    fireEvent.click(save)
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    act(() => window.saveReply?.('cancelled'))
+    expect(document.querySelector('small')?.textContent).toBe('')
+    fireEvent.click(save)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    act(() => window.saveReply?.('cancelled'))
+  })
+  it('書き込めなかった場合はコピーの通知を保存失敗に変える', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    logExport({ postMessage: vi.fn() })
+    act(() => record('接続中'))
+    fireEvent.click(screen.getByRole('button', { name: 'コピー' }))
+    await screen.findByText('コピーしました')
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    act(() => window.saveReply?.('failed'))
+    expect(document.querySelector('small')?.textContent).toBe('保存できません')
   })
   it('保存ボタンを押すと表示内容だけをファイルにする', async () => {
     vi.useFakeTimers()

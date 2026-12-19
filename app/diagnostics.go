@@ -1,0 +1,47 @@
+package main
+
+import (
+	"os"
+	"strings"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+func (state *runtimeState) handleOutput(win application.Window, msg string) bool {
+	if text, ok := strings.CutPrefix(msg, "sandwich:save:"); ok {
+		// 保存先を選んでいる間も、接続と切断のメッセージを処理する。
+		go state.saveLog(win, text)
+		return true
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:copy:"); ok {
+		if reply := copyReply(raw, state.app.Clipboard.SetText); reply != "" {
+			win.ExecJS(reply)
+		}
+		return true
+	}
+	return false
+}
+
+func (state *runtimeState) saveLog(win application.Window, text string) {
+	choose := state.app.Dialog.SaveFile().AttachToWindow(win).SetFilename("sandwich.log").PromptForSingleSelection
+	result := exportLog(text, choose)
+	win.ExecJS("window.saveReply?.('" + result + "')")
+}
+
+func exportLog(text string, choose func() (string, error)) string {
+	if text == "" || len(text) > 256*1024 || strings.ContainsRune(text, 0) {
+		return "failed"
+	}
+	path, err := choose()
+	if err != nil {
+		return "failed"
+	}
+	if path == "" {
+		return "cancelled"
+	}
+	const ownerOnly = 0o600
+	if os.WriteFile(path, []byte(text), ownerOnly) != nil {
+		return "failed"
+	}
+	return "saved"
+}

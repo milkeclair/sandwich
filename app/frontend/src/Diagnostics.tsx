@@ -2,6 +2,19 @@ import { useState, useSyncExternalStore } from 'react'
 
 import { copyText } from './clipboard'
 
+type Result = 'saved' | 'cancelled' | 'failed'
+declare global {
+  interface Window {
+    saveReply?: (result: Result) => void
+  }
+}
+
+type Bridge = { postMessage: (message: string) => void }
+let desktop: Bridge | undefined
+export function logExport(bridge?: Bridge) {
+  desktop = bridge
+}
+
 type Entry = { level: '情報' | 'エラー'; text: string }
 let enabled = false
 let entries: Entry[] = []
@@ -27,20 +40,41 @@ export function Diagnostics({ className }: { className: string }) {
   const items = useSyncExternalStore(subscribe, () => entries)
   const [level, filter] = useState('')
   const [query, search] = useState('')
+  const [busy, setBusy] = useState(false)
   const [notice, report] = useState('')
   const text = items
     .filter((row) => (!level || row.level === level) && row.text.includes(query))
     .map((row) => row.level + ' ' + row.text)
     .join('\n')
   async function copy() {
+    report('')
+    setBusy(true)
     try {
       await copyText(text)
       report('コピーしました')
     } catch {
       report('コピーできません')
+    } finally {
+      setBusy(false)
     }
   }
   function save() {
+    report('')
+    if (desktop) {
+      setBusy(true)
+      window.saveReply = (result) => {
+        delete window.saveReply
+        setBusy(false)
+        if (result === 'saved') report('保存しました')
+        else if (result === 'failed') report('保存できません')
+      }
+      try {
+        desktop.postMessage('sandwich:save:' + text)
+      } catch {
+        window.saveReply?.('failed')
+      }
+      return
+    }
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
     link.download = 'sandwich.log'
@@ -66,14 +100,15 @@ export function Diagnostics({ className }: { className: string }) {
           <option>情報</option>
         </select>
         <input placeholder="ログを検索" onChange={(e) => search(e.target.value)} />
-        <button type="button" disabled={!text} onClick={copy}>
+        <button type="button" disabled={!text || busy} onClick={copy}>
           コピー
         </button>
-        <button type="button" disabled={!text} onClick={save}>
+        <button type="button" disabled={!text || busy} onClick={save}>
           保存
         </button>
         <button
           type="button"
+          disabled={busy}
           onClick={() => {
             update([])
             report('')
@@ -81,7 +116,7 @@ export function Diagnostics({ className }: { className: string }) {
         >
           クリア
         </button>
-        <small>{notice}</small>
+        <small aria-live="polite">{notice}</small>
       </section>
       <pre>{text}</pre>
     </details>
