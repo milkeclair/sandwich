@@ -22,7 +22,14 @@ func (state *runtimeState) openWindow() {
 	if runtime.GOOS == "android" {
 		return
 	}
-	state.tray = attachTray(state.app, win)
+	display := attachTray(state.app, win)
+	state.tray = func(mode string) {
+		display(mode)
+		if runtime.GOOS == "darwin" {
+			// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
+			state.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
+		}
+	}
 }
 
 func attachTray(app *application.App, win *application.WebviewWindow) func(string) {
