@@ -72,6 +72,27 @@ export function App() {
           <small id="self"></small>
         </section>
         <div id="peers"></div>
+        <details id="settings">
+          <summary>仲介先の設定</summary>
+          <article>
+            <div>
+              <label htmlFor="endpoint">仲介先URL</label>
+              <input
+                id="endpoint"
+                type="url"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={512}
+              />
+              <small>
+                信頼するHTTPSの仲介先を指定してください。端末登録とログイン情報は仲介先ごとに保存されます。
+              </small>
+            </div>
+            <button type="button" id="saveEndpoint">
+              仲介先を保存
+            </button>
+          </article>
+        </details>
       </div>
       <article hidden id="waiting">
         <div>

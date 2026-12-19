@@ -141,3 +141,13 @@ select {
 :global(#stage):fullscreen :global(#leave) {
   display: block;
 }
+
+:global(#settings) {
+  margin-top: 16px;
+}
+:global(#settings) summary {
+  cursor: pointer;
+}
+:global(#endpoint) {
+  letter-spacing: normal;
+}

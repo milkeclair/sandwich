@@ -33,7 +33,11 @@ func address(value string) string {
 func configured(file, preset string) string {
 	raw, err := os.ReadFile(file)
 	if os.IsNotExist(err) {
-		return address(preset)
+		target := address(preset)
+		if target == "" || save(file, target) != nil {
+			return ""
+		}
+		return target
 	}
 	if err != nil {
 		return ""

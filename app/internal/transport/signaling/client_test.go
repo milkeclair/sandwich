@@ -127,3 +127,10 @@ func TestOfflineReuse(t *testing.T) {
 		t.Fatal("接続先が不在のために本人確認が再発")
 	}
 }
+
+func TestBusyDuringLogin(t *testing.T) {
+	client := Client{active: &connection{}}
+	if !client.Busy() {
+		t.Fatal("本人確認中に仲介先を変更できる")
+	}
+}

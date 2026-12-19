@@ -77,9 +77,11 @@ export function startApp(token, platform) {
       home.inert = false
     }
   }
+  let revision = 0
   async function list() {
+    const requested = revision
     const { self, devices } = await request('list')
-    if (current) return
+    if (current || requested !== revision) return
     $('#self').textContent = 'この端末 ' + self.id
     const peers = $('#peers')
     peers.replaceChildren()
@@ -153,6 +155,36 @@ export function startApp(token, platform) {
   let sound
   let opening
   let cancelled
+  const settings = $('#settings')
+  const endpoint = $('#endpoint')
+  let saving = false
+  settings.ontoggle = () => {
+    if (settings.open && !saving) bridge?.postMessage('sandwich:endpoint')
+  }
+  $('#saveEndpoint').onclick = (event) => {
+    if (!event.isTrusted || current || opening || pendingRetry || home.inert || !bridge) return
+    saving = true
+    home.inert = true
+    bridge.postMessage('sandwich:endpoint:' + endpoint.value.trim())
+  }
+  window.endpointReply = (url, saved) => {
+    if (saved === null) {
+      if (!saving) endpoint.value = url
+      return
+    }
+    if (!saving) return
+    saving = false
+    home.inert = false
+    if (!saved)
+      return statusText('保存できません。通信を終了し、HTTPSのホスト名を確認してください。')
+    revision++
+    cancelled = undefined
+    endpoint.value = url
+    $('#code').value = ''
+    $('#self').textContent = ''
+    $('#peers').replaceChildren()
+    statusText('仲介先を保存しました。')
+  }
   async function connect(role, target, resume) {
     if (current || opening || home.inert) return
     const previous = cancelled

@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
@@ -22,6 +23,7 @@ import (
 
 var (
 	endpoint string
+	mobile   atomic.Pointer[runtimeState]
 	releases = "https://github.com/milkeclair/sandwich/releases"
 )
 
@@ -96,8 +98,10 @@ func main() {
 			state.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 		}
 	} else {
-		state.devices = wailsapi.NewDevices(endpoint)
-		state.signals = signaling.WithVault(endpoint, state.devices)
+		state.useEndpoint(endpoint)
+		if runtime.GOOS == "android" {
+			mobile.Store(state)
+		}
 		state.openWindow()
 	}
 	if err := app.Run(); err != nil {
@@ -106,16 +110,16 @@ func main() {
 }
 
 type runtimeState struct {
-	lock               sync.Mutex
-	tray               func(string)
-	removeHook         func()
-	updates            updater
-	session            host.Session
-	viewer             viewer.Session
-	devices            *wailsapi.Devices
-	signals            *signaling.Client
-	app                *application.App
-	token, file, setup string
+	lock                       sync.Mutex
+	tray                       func(string)
+	removeHook                 func()
+	updates                    updater
+	session                    host.Session
+	viewer                     viewer.Session
+	devices                    *wailsapi.Devices
+	signals                    *signaling.Client
+	app                        *application.App
+	token, file, setup, origin string
 }
 
 func (state *runtimeState) shutdown() {
@@ -135,7 +139,7 @@ func (state *runtimeState) shutdown() {
 func (state *runtimeState) receive(win application.Window, msg string, origin *application.OriginInfo) {
 	state.lock.Lock()
 	defer state.lock.Unlock()
-	if endpoint == "" {
+	if state.origin == "" {
 		state.configure(win, msg)
 		return
 	}
@@ -145,7 +149,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	if state.token != "" {
 		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
 	}
-	if state.updates.handle(msg, win, state.app) {
+	if state.endpointMessage(msg, win) || state.updates.handle(msg, win, state.app) {
 		return
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
@@ -216,13 +220,57 @@ func (state *runtimeState) configure(win application.Window, msg string) {
 		win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
 		return
 	}
-	endpoint = next
-	state.devices = wailsapi.NewDevices(endpoint)
-	state.signals = signaling.WithVault(endpoint, state.devices)
+	state.useEndpoint(next)
 	state.openWindow()
 	if state.removeHook != nil {
 		state.removeHook()
 		state.removeHook = nil
 	}
 	win.Close()
+}
+
+func (state *runtimeState) useEndpoint(next string) {
+	if state.signals != nil {
+		state.signals.Close()
+		state.devices.Close()
+	}
+	state.origin = next
+	state.devices = wailsapi.NewDevices(next)
+	state.signals = signaling.WithVault(next, state.devices)
+}
+
+func (state *runtimeState) busy() bool {
+	return state.session.Busy() || state.signals.Busy()
+}
+
+func (state *runtimeState) changeEndpoint(raw string) bool {
+	next := address(raw)
+	if next == "" || state.busy() {
+		return false
+	}
+	if next == state.origin {
+		return true
+	}
+	if save(state.file, next) != nil {
+		return false
+	}
+	state.useEndpoint(next)
+	return true
+}
+
+func (state *runtimeState) endpointMessage(msg string, win application.Window) bool {
+	raw, edit := strings.CutPrefix(msg, "sandwich:endpoint:")
+	if !edit && msg != "sandwich:endpoint" {
+		return false
+	}
+	result := "null"
+	if edit {
+		result = "false"
+		if runtime.GOOS != "android" && state.changeEndpoint(raw) {
+			result = "true"
+		}
+	}
+	value, _ := json.Marshal(state.origin)
+	win.ExecJS("window.endpointReply?.(" + string(value) + "," + result + ")")
+	return true
 }
