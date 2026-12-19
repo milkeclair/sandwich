@@ -15,8 +15,15 @@ if (EDITION === 'private') {
   throw Error('専用の接続先を設定する場合は EDITION=private を指定してください。')
 }
 
-const { UPDATE_KEY, UPDATE_BUILD } = process.env
-if (UPDATE_KEY !== undefined || UPDATE_BUILD !== undefined) {
-  if (EDITION !== 'private' || !/^[0-9a-f]{64}$/.test(UPDATE_KEY)) throw Error('専用版の更新用公開鍵が必要です')
-  if (!/^[1-9]\d{0,9}$/.test(UPDATE_BUILD) || Number(UPDATE_BUILD)>2100000000) throw Error('更新用の版番号が必要です')
+const { UPDATE_URL, UPDATE_PUBLIC_KEY, UPDATE_BUILD } = process.env
+if (UPDATE_URL !== undefined || UPDATE_PUBLIC_KEY !== undefined || UPDATE_BUILD !== undefined) {
+  if (EDITION !== 'private') throw Error('自動更新は独自ビルド専用です')
+  const root = /^(https:\/\/[a-z0-9.-]+\/)(?:[a-zA-Z0-9_-]+\/)*$/.exec(UPDATE_URL)?.[1]
+  if (!root || !validEndpoint(root)) {
+    throw Error('UPDATE_URL に末尾が / の HTTPS 配布先を指定してください')
+  }
+  if (!/^[0-9a-f]{64}$/.test(UPDATE_PUBLIC_KEY)) throw Error('更新用の公開鍵が必要です')
+  if (!/^[1-9]\d{0,9}$/.test(UPDATE_BUILD) || Number(UPDATE_BUILD) > 2100000000) {
+    throw Error('更新用の版番号が必要です')
+  }
 }

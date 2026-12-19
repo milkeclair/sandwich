@@ -58,7 +58,7 @@ func TestPublishedIndex(t *testing.T) {
 func publish(t *testing.T, file, out, keyFile, public, version string) {
 	t.Helper()
 	cmd := exec.Command("node", "../../../build/publish.mjs", target(), file, out)
-	cmd.Env = append(os.Environ(), "UPDATE_BUILD="+version, "UPDATE_SIGNING_FILE="+keyFile, "UPDATE_KEY="+public)
+	cmd.Env = append(os.Environ(), "UPDATE_BUILD="+version, "UPDATE_SIGNING_FILE="+keyFile, "UPDATE_PUBLIC_KEY="+public)
 	if log, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%s %v", log, err)
 	}

@@ -11,5 +11,5 @@ func Configured() Feed {
 	if origin == "" || publicKey == "" || version == "" {
 		return Feed{}
 	}
-	return Feed{URL: origin + "updates/", Key: publicKey, Build: version}
+	return Feed{URL: origin, Key: publicKey, Build: version}
 }
