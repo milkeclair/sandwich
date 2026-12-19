@@ -162,6 +162,11 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
 		return
 	}
+	if text, ok := strings.CutPrefix(msg, "sandwich:save:"); ok && state.token != "" {
+		// 保存先を選んでいる間も、接続と切断のメッセージを処理する。
+		go state.saveLog(win, text)
+		return
+	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:copy:"); ok && state.token != "" {
 		if reply := copyReply(raw, state.app.Clipboard.SetText); reply != "" {
 			win.ExecJS(reply)
