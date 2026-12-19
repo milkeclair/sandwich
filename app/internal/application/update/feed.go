@@ -26,6 +26,8 @@ const (
 // Feed は専用版に固定した配布元と署名検証用の公開鍵を持ちます。
 type Feed struct {
 	URL, Key, Build string
+	accessOrigin    string
+	read            func() (string, error)
 }
 
 func target() string { return runtime.GOOS + "-" + runtime.GOARCH }
@@ -62,10 +64,45 @@ func (f Feed) verify(index string) (string, error) {
 	return parts[3], nil
 }
 
-func (f Feed) fetch(ctx context.Context, name string, dst io.Writer, limit int64) error {
+// WithAccess は初期の仲介先を使用中のときだけ認証の読み取りを許可します。
+func (f Feed) WithAccess(current string, read func() (string, error)) Feed {
+	f.read = nil
+	if f.accessOrigin != "" && f.accessOrigin == current {
+		f.read = read
+	}
+	return f
+}
+
+func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.URL+name, nil)
 	if err != nil || req.URL.Scheme != "https" || req.URL.User != nil {
-		return errInvalid
+		return nil, errInvalid
+	}
+	if f.accessOrigin == "" {
+		return req, nil
+	}
+	if f.read == nil || f.accessOrigin != "https://"+req.URL.Host+"/" || f.URL != f.accessOrigin+"updates/" {
+		return nil, errInvalid
+	}
+	if name != target()+".txt" && name != target()+".bin" {
+		return nil, errInvalid
+	}
+	value, err := f.read()
+	if err != nil || value == "" {
+		return nil, errFetch
+	}
+	cookie := &http.Cookie{Name: "CF_Authorization", Value: value}
+	if cookie.Valid() != nil {
+		return nil, errInvalid
+	}
+	req.AddCookie(cookie)
+	return req, nil
+}
+
+func (f Feed) fetch(ctx context.Context, name string, dst io.Writer, limit int64) error {
+	req, err := f.request(ctx, name)
+	if err != nil {
+		return err
 	}
 	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)

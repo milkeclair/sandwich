@@ -27,3 +27,9 @@ if (UPDATE_URL !== undefined || UPDATE_PUBLIC_KEY !== undefined || UPDATE_BUILD 
     throw Error('更新用の版番号が必要です')
   }
 }
+
+if (process.env.UPDATE_ACCESS !== undefined) {
+  if (process.env.UPDATE_ACCESS !== '1' || EDITION !== 'private' || UPDATE_URL !== DEFAULT_SIGNALING_URL + 'updates/') {
+    throw Error('UPDATE_ACCESS=1 は初期の仲介先と同じホストの /updates/ 専用です')
+  }
+}
