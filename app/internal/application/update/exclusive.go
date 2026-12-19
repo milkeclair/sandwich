@@ -22,3 +22,6 @@ func exclusive(current string) (func(), error) {
 	}
 	return release, nil
 }
+
+// Unix では実行中も旧版を削除できる。
+func afterExit(string) {}

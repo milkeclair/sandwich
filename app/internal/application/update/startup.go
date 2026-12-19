@@ -22,18 +22,20 @@ func Ready() (restarted, resume bool) {
 	_ = os.Unsetenv("SANDWICH_RESTART")
 	resume = os.Getenv("SANDWICH_RESUME") == "1"
 	_ = os.Unsetenv("SANDWICH_RESUME")
+	afterExit(os.Getenv("SANDWICH_STAGE"))
+	_ = os.Unsetenv("SANDWICH_STAGE")
 	_, err := os.Stdout.WriteString(readyLine + "\n")
 	return true, err == nil && resume
 }
 
-func launch(path string, resume bool) error {
+func launch(path, stage string, resume bool) error {
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = reader.Close() }()
 	cmd := exec.Command(path)
-	cmd.Env = append(os.Environ(), "SANDWICH_RESTART=1")
+	cmd.Env = append(os.Environ(), "SANDWICH_RESTART=1", "SANDWICH_STAGE="+stage)
 	if resume {
 		cmd.Env = append(cmd.Env, "SANDWICH_RESUME=1")
 	}

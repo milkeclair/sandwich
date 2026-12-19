@@ -89,7 +89,7 @@ func replace(current, next string, resume bool) (bool, error) {
 	if err := swap(current, next); err != nil {
 		return false, err
 	}
-	if err := launch(launcher(current), resume); err != nil {
+	if err := launch(launcher(current), filepath.Base(filepath.Dir(next)), resume); err != nil {
 		if rollback := swap(current, next); rollback != nil {
 			return false, errors.Join(err, rollback, os.Rename(next, filepath.Join(filepath.Dir(next), "previous")))
 		}
