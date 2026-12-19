@@ -47,3 +47,19 @@ GitHub のフォークから手動で配備できます。利用者の端末に�
 - 配信側は `workers_dev` と `preview_urls` を無効にし、カスタムドメインやルートを設定しません。アセットの直下には署名済みの更新情報と対応する配布物だけを配置します。
 - 仲介側が `/updates/linux-amd64.txt` を受けた場合、内部サービスには `/linux-amd64.txt` を新しいリクエストで取りに行きます。利用者の Cookie、メール、クエリ文字列を引き渡しません。
 - アプリ側では独自ビルドに限り `UPDATE_ACCESS=1` と同じホストの更新用パスを設定します。配信側でファイルが入れ替わっても、アプリ側は署名済み情報と内容の一致を検証してから適用します。
+
+配布用 Worker の設定例です。空の新しい作業ディレクトリを使い、`assets` には署名後の `.txt` と `.bin` だけを入れてください。署名鍵は別の環境で扱います。
+
+```json
+{
+  "name": "desk-files",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./assets" }
+}
+```
+
+配布用 Worker の名前が他の用途で使われていないことを確認し、この設定を `wrangler.json` として `wrangler deploy --config wrangler.json` で配備します。既存の HTTP ルートやカスタムドメインは使用しません。静的アセットの上限は[ファイルごとに25 MiB](https://developers.cloudflare.com/workers/platform/limits/)です。OSごとのファイル一式を同時に配備してください。
+
+仲介用の配備環境には `SANDWICH_UPDATES=desk-files` を設定し、以後の配備でも維持します。`node deploy/run.mjs check` で別の Worker として存在すること、カスタムドメインがないことを確認してから `node deploy/run.mjs deploy` で有効にします。設定を省略して仲介を再配備するとバインディングは外れます。配布用 Worker の公開ルート、workers.dev、プレビューの無効化は管理画面でも確認してください。
