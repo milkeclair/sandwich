@@ -6,7 +6,7 @@ import { startApp } from './session.js'
 
 declare global {
   interface Window {
-    scheduleUpdate?: (restore: boolean) => void
+    scheduleUpdate?: (restore: boolean, restarted?: boolean, access?: boolean) => void
     prepareUpdate?: () => void
     finishUpdate?: () => void
   }
@@ -123,4 +123,35 @@ it('Androidは待受中のインストールを見送る', async () => {
   await screen.findByText('受付中 · まだ画面は送信していません')
   window.prepareUpdate?.()
   expect(events.at(-1)).toBe('later')
+})
+
+it('認証付きの更新確認だけで起動時に鍵を開かない', () => {
+  const { events } = setup()
+  window.scheduleUpdate?.(false, false, true)
+  expect(events).not.toContain('check')
+})
+
+it('登録済み端末の読み込み後に初回の更新を確認する', async () => {
+  const { events } = setup()
+  window.scheduleUpdate?.(false, false, true)
+  fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
+  await screen.findByText('登録情報を読み込みました。')
+  expect(events.at(-1)).toBe('check')
+})
+
+it('受信開始によって鍵を読み込んだら受付中に更新を確認する', async () => {
+  const { events } = setup()
+  window.scheduleUpdate?.(false, false, true)
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  expect(events.at(-1)).toBe('check')
+})
+
+it('Androidの認証付き更新は待受停止まで待つ', async () => {
+  const { events } = setup('android')
+  window.scheduleUpdate?.(false, false, true)
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  fireEvent.click(screen.getByRole('button', { name: '切断' }))
+  expect(events.at(-1)).toBe('check')
 })
