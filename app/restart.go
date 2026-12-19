@@ -28,11 +28,13 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 	switch msg {
 	case "sandwich:ready":
 		restarted, resume := update.Ready()
-		if update.Configured().URL != "" {
+		if feed := update.Configured(); feed.URL != "" {
 			if resume {
 				win.ExecJS("window.scheduleUpdate?.(true)")
 			} else if restarted {
 				win.ExecJS("window.scheduleUpdate?.(false,true)")
+			} else if feed.RequiresAccess() {
+				win.ExecJS("window.scheduleUpdate?.(false,false,true)")
 			} else {
 				win.ExecJS("window.scheduleUpdate?.(false)")
 			}

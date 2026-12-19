@@ -14,3 +14,6 @@ func Configured() Feed {
 	}
 	return Feed{URL: origin, accessOrigin: accessOrigin, Key: publicKey, Build: version}
 }
+
+// RequiresAccess は端末鍵の読み込みまで初回確認を待つかを返します。
+func (f Feed) RequiresAccess() bool { return f.accessOrigin != "" }
