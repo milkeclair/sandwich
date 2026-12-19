@@ -155,3 +155,17 @@ it('Androidの認証付き更新は待受停止まで待つ', async () => {
   fireEvent.click(screen.getByRole('button', { name: '切断' }))
   expect(events.at(-1)).toBe('check')
 })
+
+it('Androidの待受中に延期した定期確認は停止時に一度だけ実行する', async () => {
+  const { events } = setup('android')
+  window.scheduleUpdate?.(false, true)
+  const timer = vi.mocked(window.setInterval).mock.calls.find(([, ms]) => ms === 21600000)?.[0]
+  if (typeof timer !== 'function') throw Error('更新タイマーがありません')
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  timer()
+  timer()
+  expect(events).not.toContain('check')
+  fireEvent.click(screen.getByRole('button', { name: '切断' }))
+  expect(events.filter((event) => event === 'check')).toHaveLength(1)
+})
