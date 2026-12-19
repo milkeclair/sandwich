@@ -116,7 +116,7 @@ export function Diagnostics({ className }: { className: string }) {
         >
           クリア
         </button>
-        <small role="status">{notice}</small>
+        <small aria-live="polite">{notice}</small>
       </section>
       <pre>{text}</pre>
     </details>
