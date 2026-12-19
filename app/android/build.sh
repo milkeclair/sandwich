@@ -35,12 +35,16 @@ cmp ui/THIRD_PARTY_NOTICES.txt "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cp -R android/java/. "$dest/java/"
 cp -R android/res "$dest/"
 cp android/AndroidManifest.xml "$dest/"
+tasks=(:app:assembleDebug)
+apks=(app/build/outputs/apk/debug/app-debug.apk)
 if [[ -n $update_flags ]]; then
-    cp android/updates.xml "$root/app/src/debug-manifest.xml"
+    cp android/updates.xml "$root/app/src/updates.xml"
+    tasks+=(:app:assembleRelease)
+    apks+=(app/build/outputs/apk/release/app-release-unsigned.apk)
 fi
 cd "$root"
-bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
-apk=app/build/outputs/apk/debug/app-debug.apk
+bash gradlew --no-daemon --max-workers=2 "${tasks[@]}"
+apk=${apks[0]}
 "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$apk" | grep -F "name='android.permission.POST_NOTIFICATIONS'"
 unzip -p "$apk" assets/screen.html | cmp - "$dest/assets/screen.html"
 unzip -p "$apk" assets/THIRD_PARTY_NOTICES.txt | cmp - "$dest/assets/THIRD_PARTY_NOTICES.txt"
@@ -48,11 +52,16 @@ webkit=$(unzip -p "$apk" META-INF/androidx.webkit_webkit.version)
 grep -Fxq "androidx.webkit:webkit:$webkit" "$dest/assets/THIRD_PARTY_NOTICES.txt"
 unzip -p "$apk" assets/endpoint | cmp - "$dest/assets/endpoint"
 
-permissions=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$apk")
-if [[ -n $update_flags ]]; then
-    grep -Fq "name='android.permission.REQUEST_INSTALL_PACKAGES'" <<< "$permissions"
-    grep -Fq "name='android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION'" <<< "$permissions"
-elif grep -Eq 'REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION' <<< "$permissions"; then
-    echo '自動更新を無効にしたAPKに更新用権限があります' >&2
-    exit 1
-fi
+aapt="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+for apk in "${apks[@]}"; do
+    echo "更新設定を検査中 $apk"
+    manifest=$("$aapt" dump xmltree --file AndroidManifest.xml "$apk")
+    if [[ -n $update_flags ]]; then
+        grep -Fq 'android.permission.REQUEST_INSTALL_PACKAGES' <<< "$manifest"
+        grep -Fq 'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION' <<< "$manifest"
+        grep -Fq 'com.wails.app.Updates$Result' <<< "$manifest"
+    elif grep -Eq 'REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION|Updates\$Result' <<< "$manifest"; then
+        echo '自動更新を無効にしたAPKに更新設定があります' >&2
+        exit 1
+    fi
+done

@@ -18,7 +18,8 @@ android {
     }
 
     if (System.getenv("UPDATE_KEY")) {
-        sourceSets.debug.manifest.srcFile 'src/debug-manifest.xml'
+        sourceSets.debug.manifest.srcFile 'src/updates.xml'
+        sourceSets.release.manifest.srcFile 'src/updates.xml'
     }
 
     compileOptions {
