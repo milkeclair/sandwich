@@ -1,0 +1,102 @@
+package host
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"sync"
+	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+	"github.com/pion/webrtc/v4"
+)
+
+func notifyViewer(send func(string) error, result string, stopped <-chan struct{}) {
+	if result == "lost" {
+		_ = send(`{"lost":true}`)
+		return
+	}
+	if send(`{"stop":true}`) != nil {
+		return
+	}
+	// 送信直後に接続を閉じると、相手が手動切断を通信断と判定して再接続する。
+	select {
+	case <-stopped:
+	case <-time.After(stopTimeout):
+	}
+}
+
+func outcome(cause error, expired bool) string {
+	if expired || errors.Is(cause, io.ErrUnexpectedEOF) {
+		return "lost"
+	}
+	return "end"
+}
+
+func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message, notify func(string, string)) string {
+	offer, err := peer.Offer(ctx, conn)
+	if err != nil || offer == nil {
+		return end
+	}
+	notify("offer", offer.SDP)
+	return await(ctx, conn, opened, messages)
+}
+
+func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message) string {
+	timeout := time.NewTimer(connectTimeout)
+	defer timeout.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return end
+		case <-timeout.C:
+			return "直接接続できません。"
+		case m := <-messages:
+			if m.Kind == "answer" {
+				if conn.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: m.SDP}) != nil {
+					return end
+				}
+			}
+		case <-opened:
+			return ""
+		}
+	}
+}
+
+func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel context.CancelCauseFunc) (<-chan struct{}, <-chan command, <-chan struct{}) {
+	opened := make(chan struct{})
+	stopped := make(chan struct{})
+	stop := sync.OnceFunc(func() { close(stopped) })
+	incoming := make(chan command, inputBuffer)
+	channel.OnOpen(func() { close(opened) })
+	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		switch state {
+		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
+			cancel(io.ErrUnexpectedEOF)
+		}
+	})
+	channel.OnError(func(error) { cancel(io.ErrUnexpectedEOF) })
+	channel.OnClose(func() {
+		stop()
+		cancel(io.ErrUnexpectedEOF)
+	})
+	channel.OnMessage(func(msg webrtc.DataChannelMessage) {
+		var cmd command
+		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
+			cancel(nil)
+			return
+		}
+		if cmd.Kind == "stop" {
+			stop()
+			cancel(nil)
+			return
+		}
+		select {
+		case incoming <- cmd:
+		default:
+			cancel(nil)
+		}
+	})
+	return opened, incoming, stopped
+}
