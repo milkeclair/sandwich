@@ -94,31 +94,31 @@ func (f Feed) check(ctx context.Context) (string, error) {
 }
 
 // Download は新しい版がある場合だけ空の専用ディレクトリに保存します。
-func (f Feed) Download(ctx context.Context, path string) (bool, error) {
+func (f Feed) Download(ctx context.Context, path string) (string, error) {
 	if f.URL == "" {
-		return false, nil
+		return "", nil
 	}
 	digest, err := f.check(ctx)
 	if err != nil || digest == "" {
-		return false, err
+		return "", err
 	}
 	ctx, cancel := context.WithTimeout(ctx, downloadLimit)
 	defer cancel()
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, privateFile)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	hash := sha256.New()
 	err = f.fetch(ctx, digest, io.MultiWriter(file, hash), maxSize)
 	closeErr := file.Close()
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	if closeErr != nil {
-		return false, closeErr
+		return "", closeErr
 	}
 	if hex.EncodeToString(hash.Sum(nil)) != digest {
-		return false, errInvalid
+		return "", errInvalid
 	}
-	return true, nil
+	return digest, nil
 }
