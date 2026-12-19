@@ -44,3 +44,11 @@ func TestPath(t *testing.T) {
 		t.Fatal("パス付きURLを許可")
 	}
 }
+
+func TestPersistPreset(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "endpoint")
+	configured(file, target)
+	if configured(file, "https://changed.example/") != target {
+		t.Fatal("更新時に仲介先が変わった")
+	}
+}

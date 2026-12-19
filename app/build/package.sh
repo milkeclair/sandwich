@@ -8,7 +8,7 @@ dest=$(cd "$dest" && pwd)
 source build/update.sh
 flags="-s -w $update_flags"
 if [[ "${EDITION:-generic}" == private ]]; then
-    flags="$flags -X main.endpoint=$SIGNALING_URL -X main.releases=$RELEASES_URL"
+    flags="$flags -X main.endpoint=$DEFAULT_SIGNALING_URL -X main.releases=$RELEASES_URL"
 fi
 node build/notices.mjs "$dest/THIRD_PARTY_NOTICES.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"

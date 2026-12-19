@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const script = fileURLToPath(new URL('edition.mjs', import.meta.url))
 const config = {
   EDITION: 'private',
-  SIGNALING_URL: 'https://desk-1.example.org/',
+  DEFAULT_SIGNALING_URL: 'https://desk-1.example.org/',
   RELEASES_URL: 'https://github.com/example/desk-app/releases',
 }
 
@@ -21,7 +21,7 @@ test('汎用版は設定不要', () => {
 })
 
 test('汎用版への仲介先の混入を拒否', () => {
-  assert.equal(check({ SIGNALING_URL: config.SIGNALING_URL }), 1)
+  assert.equal(check({ DEFAULT_SIGNALING_URL: config.DEFAULT_SIGNALING_URL }), 1)
 })
 
 test('専用版の仲介先と配布先を受理', () => {
@@ -29,24 +29,24 @@ test('専用版の仲介先と配布先を受理', () => {
 })
 
 test('専用版で仲介先が未設定なら拒否', () => {
-  assert.equal(check({ ...config, SIGNALING_URL: '' }), 1)
+  assert.equal(check({ ...config, DEFAULT_SIGNALING_URL: '' }), 1)
 })
 
 test('ルートだけのホスト名を拒否', () => {
-  assert.equal(check({ ...config, SIGNALING_URL: 'https://./' }), 1)
+  assert.equal(check({ ...config, DEFAULT_SIGNALING_URL: 'https://./' }), 1)
 })
 
 test('空のラベルを拒否', () => {
-  assert.equal(check({ ...config, SIGNALING_URL: 'https://desk..example.org/' }), 1)
+  assert.equal(check({ ...config, DEFAULT_SIGNALING_URL: 'https://desk..example.org/' }), 1)
 })
 
 test('ハイフンで終わるラベルを拒否', () => {
-  assert.equal(check({ ...config, SIGNALING_URL: 'https://desk-.example.org/' }), 1)
+  assert.equal(check({ ...config, DEFAULT_SIGNALING_URL: 'https://desk-.example.org/' }), 1)
 })
 
 test('64文字のラベルを拒否', () => {
   assert.equal(
-    check({ ...config, SIGNALING_URL: 'https://' + 'a'.repeat(64) + '.example.org/' }),
+    check({ ...config, DEFAULT_SIGNALING_URL: 'https://' + 'a'.repeat(64) + '.example.org/' }),
     1,
   )
 })
@@ -56,11 +56,11 @@ test('GitHub と異なるホストの配布先を拒否', () => {
 })
 
 test('無効なIPv4アドレスを拒否', () => {
-  assert.equal(check({ ...config, SIGNALING_URL: 'https://999.999.999.999/' }), 1)
+  assert.equal(check({ ...config, DEFAULT_SIGNALING_URL: 'https://999.999.999.999/' }), 1)
 })
 
 test('ホスト名が別のIPアドレス表記に変換される指定を拒否', () => {
-  assert.equal(check({ ...config, SIGNALING_URL: 'https://127.1/' }), 1)
+  assert.equal(check({ ...config, DEFAULT_SIGNALING_URL: 'https://127.1/' }), 1)
 })
 
 const updates = {

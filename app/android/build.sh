@@ -28,7 +28,7 @@ if [[ "${EDITION:-generic}" == private ]]; then
 else
     printf '%s' https://github.com/milkeclair/sandwich/releases > "$dest/assets/releases"
 fi
-printf '%s' "${SIGNALING_URL:-}" > "$dest/assets/endpoint"
+printf '%s' "${DEFAULT_SIGNALING_URL:-}" > "$dest/assets/endpoint"
 cp ui/screen.{html,css,js} "$dest/assets/"
 node build/notices.mjs "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$dest/assets/THIRD_PARTY_NOTICES.txt"
