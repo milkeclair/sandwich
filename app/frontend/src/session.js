@@ -279,6 +279,7 @@ export function startApp(token, platform) {
     if (session) {
       cancelMove(session)
       clearInterval(session.pulse)
+      delete window.sandwichPulse
       clearInterval(session.stats)
       $('#metrics').hidden = true
       $('#metrics').textContent = ''
@@ -873,6 +874,7 @@ export function startApp(token, platform) {
     function pulse() {
       if (current === session && channel.readyState === 'open') channel.send('{"kind":"alive"}')
     }
+    if (platform === 'darwin' && token) window.sandwichPulse = pulse
     session.pulse = setInterval(pulse, 900)
     session.generation = 1
     session.screen = 0
