@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { application, inspect, settings, verifyPolicy } from './settings.mjs'
+import { randomUUID } from 'node:crypto'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { application, bind, inspect, settings, verifyPolicy } from './settings.mjs'
 
 const config = settings(process.env)
 const { domain, emails, name } = config
@@ -48,6 +50,8 @@ const state = {
   apps: await api(apps + '?per_page=100'),
 }
 const existing = inspect(config, state)
+const template = JSON.parse(readFileSync('wrangler.json', 'utf8'))
+const worker = bind({ ...template, name }, process.env.SANDWICH_UPDATES, state)
 const bound = state.domains.some((item) => item.hostname === domain)
 const target = existing ?? (mode === 'deploy' ? await api(apps, application(config)) : null)
 if (target) verifyPolicy(await api(apps + '/' + target.id + '/policies'), config)
@@ -57,10 +61,13 @@ if (mode === 'check') {
   process.exit(0)
 }
 
+// Wrangler は設定ファイルの位置を基準に src を解決する。
+const filename = '.worker-' + randomUUID() + '.json'
+writeFileSync(filename, JSON.stringify(worker), { flag: 'wx', mode: 0o600 })
 try {
   execFileSync(
     './node_modules/.bin/wrangler',
-    ['deploy', '--config', 'wrangler.json', '--name', name, '--var', 'EMAIL:' + emails.join(',')],
+    ['deploy', '--config', filename, '--var', 'EMAIL:' + emails.join(',')],
     {
       stdio: 'inherit',
       env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: zone.account.id },
@@ -69,6 +76,8 @@ try {
 } catch {
   // execFileSync の例外には引数のメール一覧が含まれる。
   throw Error('Worker の配備に失敗しました。Wrangler の出力を確認してください')
+} finally {
+  rmSync(filename)
 }
 if (!bound) {
   if ((await api(dns)).length || (await api(domains)).some((item) => item.hostname === domain)) {
