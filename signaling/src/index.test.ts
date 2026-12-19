@@ -20,6 +20,11 @@ describe('仲介先の振り分け', () => {
     expect(response.status).toBe(403)
   })
 
+  it('更新情報にもAccessの本人確認が必要', async () => {
+    const response = await exports.default.fetch(origin + '/updates/windows-amd64.txt', { headers })
+    expect(response.status).toBe(403)
+  })
+
   it('待機中のホストがいない部屋は操作側に404を返す', async () => {
     const room = exports.Room.getByName('v2:PQRT-ABCD-EFGH')
 
