@@ -264,6 +264,28 @@ describe('仲介先からの切断通知', () => {
     fireEvent.change(screen.getByLabelText('レベル'), { target: { value: 'エラー' } })
     expect(screen.getByText(/^エラー .* 承認の期限が切れました。$/)).toBeTruthy()
   })
+  it('共有中の終了通知だけで停止方法の案内を消さない', async () => {
+    const host = await listening('windows', 'test', true)
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('端末間の通信を確立しています…')
+    host.native('active')
+    host.event('close', 'ended')
+    expect(screen.getByText('遠隔操作中 · F12 で切断')).toBeTruthy()
+  })
+
+  it('共有中の仲介終了を診断ログに情報として残す', async () => {
+    const host = await listening('windows', 'test', true)
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('端末間の通信を確立しています…')
+    host.native('active')
+    fireEvent.click(screen.getByText('診断ログ'))
+    const recording = screen.getByLabelText('この起動中に記録')
+    fireEvent.click(recording)
+    act(() => host.event('close', 'ended'))
+    fireEvent.click(recording)
+    expect(screen.getByText(/情報 .* 仲介用の通信が終了しました。/)).toBeTruthy()
+  })
+
   it('操作開始前の終了通知では待機を終了する', async () => {
     const host = await listening()
     host.event('close', 'ended')
