@@ -17,6 +17,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 var (
@@ -84,17 +85,20 @@ func main() {
 	state := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
 	app := application.New(application.Options{
 		Name:              "sandwich",
-		Mac:               application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Mac:               application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 		OnShutdown:        state.shutdown,
 		RawMessageHandler: state.receive,
 	})
 	state.app = app
 	if endpoint == "" {
-		app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
+		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
+		if runtime.GOOS == "darwin" {
+			state.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
+		}
 	} else {
 		state.devices = wailsapi.NewDevices(endpoint)
 		state.signals = signaling.WithVault(endpoint, state.devices)
-		app.Window.NewWithOptions(windowOptions(token))
+		state.openWindow()
 	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
@@ -103,6 +107,8 @@ func main() {
 
 type runtimeState struct {
 	lock               sync.Mutex
+	tray               func(string)
+	removeHook         func()
 	updates            updater
 	session            host.Session
 	viewer             viewer.Session
@@ -171,6 +177,10 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		}
 		return
 	}
+	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && state.tray != nil {
+		state.tray(mode)
+		return
+	}
 	if msg == "sandwich:minimise" {
 		win.Minimise()
 		return
@@ -209,6 +219,10 @@ func (state *runtimeState) configure(win application.Window, msg string) {
 	endpoint = next
 	state.devices = wailsapi.NewDevices(endpoint)
 	state.signals = signaling.WithVault(endpoint, state.devices)
-	state.app.Window.NewWithOptions(windowOptions(state.token))
+	state.openWindow()
+	if state.removeHook != nil {
+		state.removeHook()
+		state.removeHook = nil
+	}
 	win.Close()
 }
