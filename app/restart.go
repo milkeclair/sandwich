@@ -22,8 +22,9 @@ func (u *updater) stop() {
 	}
 }
 
-// handle は runtimeState のロック下で呼び出す。
-func (u *updater) handle(msg string, win application.Window, app *application.App) bool {
+// handleUpdate は runtimeState のロック下で呼び出す。
+func (state *runtimeState) handleUpdate(msg string, win application.Window) bool {
+	updates := &state.updates
 	switch msg {
 	case "sandwich:ready":
 		restarted, resume := update.Ready()
@@ -37,14 +38,15 @@ func (u *updater) handle(msg string, win application.Window, app *application.Ap
 			}
 		}
 	case "sandwich:check":
-		u.stop()
+		updates.stop()
 		ctx, cancel := context.WithCancel(context.Background())
-		u.cancel = cancel
-		u.answer = make(chan string, 1)
-		go check(ctx, win, app, u.answer)
+		updates.cancel = cancel
+		updates.answer = make(chan string, 1)
+		feed := update.Configured().WithAccess(state.origin, state.devices.Cached)
+		go check(ctx, feed, win, state.app, updates.answer)
 	case "sandwich:apply", "sandwich:resume", "sandwich:later":
 		select {
-		case u.answer <- msg:
+		case updates.answer <- msg:
 		default:
 		}
 	default:
@@ -53,8 +55,8 @@ func (u *updater) handle(msg string, win application.Window, app *application.Ap
 	return true
 }
 
-func check(ctx context.Context, win application.Window, app *application.App, answer <-chan string) {
-	started, err := update.Configured().Start(ctx, func() (bool, bool) {
+func check(ctx context.Context, feed update.Feed, win application.Window, app *application.App, answer <-chan string) {
+	started, err := feed.Start(ctx, func() (bool, bool) {
 		win.ExecJS("window.prepareUpdate?.()")
 		select {
 		case action := <-answer:

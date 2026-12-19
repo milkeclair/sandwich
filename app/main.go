@@ -149,7 +149,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	if state.token != "" {
 		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
 	}
-	if state.endpointMessage(msg, win) || state.updates.handle(msg, win, state.app) {
+	if state.endpointMessage(msg, win) || state.handleUpdate(msg, win) {
 		return
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
