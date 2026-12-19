@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 
+import { copyText } from './clipboard'
+
 type Entry = { level: '情報' | 'エラー'; text: string }
 let enabled = false
 let entries: Entry[] = []
@@ -32,7 +34,7 @@ export function Diagnostics({ className }: { className: string }) {
     .join('\n')
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text)
+      await copyText(text)
       report('コピーしました')
     } catch {
       report('コピーできません')

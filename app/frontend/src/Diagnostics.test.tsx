@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clipboard } from './clipboard'
 import { Diagnostics, record } from './Diagnostics'
 
 function log() {
@@ -15,6 +16,7 @@ beforeEach(() => {
 afterEach(() => {
   fireEvent.click(screen.getByRole('button', { name: 'クリア' }))
   fireEvent.click(screen.getByRole('checkbox'))
+  clipboard()
   cleanup()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -69,6 +71,32 @@ describe('診断ログ', () => {
     fireEvent.click(screen.getByRole('button', { name: 'コピー' }))
     await screen.findByText('コピーしました')
     expect(writeText).toHaveBeenCalledWith(log())
+  })
+  it('デスクトップでは絞り込んだログをOSに渡して成功を待つ', async () => {
+    const postMessage = vi.fn()
+    clipboard({ postMessage })
+    act(() => {
+      record('受付中')
+      record('接続失敗')
+    })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'エラー' } })
+    fireEvent.click(screen.getByRole('button', { name: 'コピー' }))
+    const request = JSON.parse(postMessage.mock.calls[0][0].slice('sandwich:copy:'.length))
+    expect(request.text).toBe(log())
+    expect(screen.queryByText('コピーしました')).toBeNull()
+    window.copyReply?.(request.seq, true)
+    await screen.findByText('コピーしました')
+  })
+  it('OSが書き込みを拒否した場合は失敗を表示する', async () => {
+    clipboard({
+      postMessage(message) {
+        const request = JSON.parse(message.slice('sandwich:copy:'.length))
+        window.copyReply?.(request.seq, false)
+      },
+    })
+    act(() => record('受付中'))
+    fireEvent.click(screen.getByRole('button', { name: 'コピー' }))
+    await screen.findByText('コピーできません')
   })
   it('保存ボタンを押すと表示内容だけをファイルにする', async () => {
     vi.useFakeTimers()
