@@ -19,6 +19,17 @@ export function settings(env) {
   ) {
     throw Error('SANDWICH_EMAILS に重複のないメールをカンマ区切りで指定してください')
   }
+  const name = env.SANDWICH_WORKER
+  const policyName = env.SANDWICH_POLICY
+  if (name !== undefined || policyName !== undefined) {
+    if (!name || !/^[a-z0-9][a-z0-9_-]*$/.test(name)) {
+      throw Error('SANDWICH_WORKER に既存の Worker 名を指定してください')
+    }
+    if (!policyName?.trim() || policyName !== policyName.trim()) {
+      throw Error('SANDWICH_POLICY に既存の許可ポリシー名を指定してください')
+    }
+    return { domain, emails, name, policyName }
+  }
   const suffix = createHash('sha256').update(domain).digest('hex').slice(0, 16)
   return { domain, emails, name: 'sandwich-' + suffix }
 }
@@ -40,12 +51,12 @@ export function application({ domain, name, emails }) {
   }
 }
 
-export function verifyPolicy(policies, { emails, name }) {
+export function verifyPolicy(policies, { emails, name, policyName = name }) {
   const policy = policies[0]
   const allowed = policy?.include?.map((rule) => rule.email?.email) ?? []
   if (
     policies.length !== 1 ||
-    policy.name !== name ||
+    policy.name !== policyName ||
     policy.decision !== 'allow' ||
     allowed.length !== emails.length ||
     !emails.every((email) => allowed.includes(email)) ||
@@ -72,10 +83,11 @@ function matchesHost(domain, host) {
   })
 }
 
-export function inspect({ domain, name }, { records, domains, scripts, apps }) {
+export function inspect({ domain, name, policyName }, { records, domains, scripts, apps }) {
   const route = domains.find((item) => item.hostname === domain)
   const worker = scripts.find((item) => item.id === name)
   const app = apps.find((item) => item.domain === domain)
+  if (policyName && !route) throw Error('既存の配備先が見つかりません')
   if (route && (route.service !== name || route.environment !== 'production')) {
     throw Error('別の Worker がこのホスト名を使用しています')
   }
