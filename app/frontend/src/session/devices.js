@@ -1,0 +1,139 @@
+import { $, statusText } from './status'
+
+export function bindDevices(state, { bridge, home, request, connect, finish }) {
+  async function change(action, device) {
+    home.inert = true
+    try {
+      await request(action, device)
+    } finally {
+      home.inert = false
+    }
+  }
+  let revision = 0
+  async function list() {
+    const requested = revision
+    const { self, devices } = await request('list')
+    if (state.current || requested !== revision) return
+    $('#self').textContent = 'この端末 ' + self.id
+    const peers = $('#peers')
+    peers.replaceChildren()
+    if (!devices.length) peers.textContent = '登録済みの端末はありません。'
+    for (const device of devices) {
+      const row = document.createElement('article')
+      const join = document.createElement('button')
+      join.textContent = device.id
+      join.onclick = () => connect('viewer', device.id)
+      const label = document.createElement('small')
+      label.textContent = device.key
+      const remove = document.createElement('button')
+      remove.textContent = '登録解除'
+      remove.onclick = async () => {
+        if (state.current) return
+        try {
+          await change('revoke', device)
+          await list()
+        } catch {
+          statusText('登録を解除できません。')
+        }
+      }
+      const mode = document.createElement('select')
+      mode.size = 2
+      mode.setAttribute('aria-label', device.id + ' からの遠隔操作')
+      mode.add(new Option('毎回確認', 'confirm'))
+      mode.add(new Option('受信中は自動許可', 'auto'))
+      mode.value = device.automatic ? 'auto' : 'confirm'
+      mode.onchange = async (e) => {
+        if (!e.isTrusted || state.current) return
+        mode.disabled = true
+        try {
+          await change(mode.value, device)
+          device.automatic = mode.value === 'auto'
+          statusText(
+            device.automatic
+              ? '受信中、この端末は確認なしで画面を表示・操作できます。'
+              : '次回から毎回確認します。',
+          )
+        } catch {
+          mode.value = device.automatic ? 'auto' : 'confirm'
+          statusText('承認設定を変更できません。')
+        } finally {
+          mode.disabled = false
+        }
+      }
+      row.append(join, label, mode, remove)
+      peers.append(row)
+    }
+  }
+  $('#devices').onclick = async () => {
+    try {
+      await list()
+      state.deferredCheck?.()
+      if (!state.current && !state.opening) statusText('登録情報を読み込みました。')
+    } catch {
+      if (!state.current && !state.opening) statusText('端末鍵か登録情報を読み込めません。')
+    }
+  }
+  $('#logout').onclick = (event) => {
+    if (!event.isTrusted || state.current || state.opening) return
+    bridge.postMessage('sandwich:logout')
+  }
+  window.logoutReply = (ok) => {
+    if (state.current || state.opening) return
+    statusText(
+      ok
+        ? 'このアプリの認証情報を削除しました。ブラウザのログイン状態は維持されます。'
+        : '認証情報を削除できません。',
+    )
+  }
+  const settings = $('#settings')
+  const endpoint = $('#endpoint')
+  let saving = false
+  settings.ontoggle = () => {
+    if (settings.open && !saving) bridge?.postMessage('sandwich:endpoint')
+  }
+  $('#saveEndpoint').onclick = (event) => {
+    if (
+      !event.isTrusted ||
+      state.current ||
+      state.opening ||
+      state.pendingRetry ||
+      home.inert ||
+      !bridge
+    )
+      return
+    saving = true
+    home.inert = true
+    bridge.postMessage('sandwich:endpoint:' + endpoint.value.trim())
+  }
+  window.endpointReply = (url, saved) => {
+    if (saved === null) {
+      if (!saving) endpoint.value = url
+      return
+    }
+    if (!saving) return
+    saving = false
+    home.inert = false
+    if (!saved)
+      return statusText('保存できません。通信を終了し、HTTPSのホスト名を確認してください。')
+    revision++
+    state.cancelled = undefined
+    endpoint.value = url
+    $('#code').value = ''
+    $('#self').textContent = ''
+    $('#peers').replaceChildren()
+    statusText('仲介先を保存しました。')
+  }
+  $('#revoke').onclick = revoke
+  $('#forget').onclick = revoke
+  async function revoke() {
+    const device = state.current?.device
+    if (!device) return
+    finish('登録を解除中です。')
+    try {
+      await change('revoke', device)
+      if (!state.current) statusText('登録を解除しました。')
+    } catch {
+      if (!state.current) statusText('登録を解除できません。')
+    }
+  }
+}

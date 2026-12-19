@@ -1,0 +1,103 @@
+import { monitorIndex, playMonitor, readFrames } from '../monitor.mjs'
+import { $, showPartner, statusText } from './status'
+
+export function display(state, { video, monitor, fps, tray, request, finish, updateStats }) {
+  function activate(session, screen, count) {
+    if (session.enabled) return
+    if (!monitor.options.length) {
+      for (let i = 0; i < count; i++) monitor.add(new Option(String(i + 1), String(i)))
+    }
+    monitor.value = String(screen)
+    monitor.disabled = false
+    fps.disabled = false
+    if (!session.registered) {
+      session.registered = true
+      showPartner(session)
+      request('register', session.device).catch(() => {
+        if (session === state.current) finish('端末を登録できません。')
+      })
+    }
+    session.active = true
+    session.enabled = true
+    tray('viewing')
+    if (!$('#metrics').hidden) updateStats(session)
+    clearTimeout(session.timer)
+    video.hidden = $('#tools').hidden = false
+    $('#size').textContent = video.width + ' × ' + video.height
+    statusText('操作中')
+    video.focus()
+  }
+  function watch(session, event) {
+    const index = monitorIndex(event)
+    if (index === null || session.players.has(index) || session.readers.has(index))
+      return finish('映像トラックを確認できません。')
+    const { track } = event
+    let previous
+    const paint = (image, width, height, meta) => {
+      if (session !== state.current || !width || !height) return
+      const header = session.header
+      if (
+        !header ||
+        session.screen !== index ||
+        header.screen !== index ||
+        header.generation !== session.generation
+      )
+        return
+      if (video.width !== width || video.height !== height) {
+        video.width = width
+        video.height = height
+      }
+      video.getContext('2d').drawImage(image, 0, 0)
+      if (session.metrics) {
+        const m = session.metrics
+        m.frames++
+        m.track = track.id
+        m.encode = header.encode < 0 ? undefined : header.encode / 1000
+        if (meta) {
+          m.received += previous === undefined ? 1 : Math.max(1, meta.presentedFrames - previous)
+          if (Number.isFinite(meta.processingDuration)) {
+            m.decoded++
+            m.decode += meta.processingDuration * 1000
+          }
+          previous = meta.presentedFrames
+        }
+      }
+      activate(session, index, header.count)
+    }
+    if (typeof window.MediaStreamTrackProcessor === 'function') {
+      const failed = () => {
+        if (state.current === session) finish('映像の読み取りが終了しました。')
+      }
+      try {
+        const stream = new window.MediaStreamTrackProcessor({ track, maxBufferSize: 1 })
+        const reader = stream.readable.getReader()
+        session.readers.set(index, reader)
+        readFrames(reader, (frame) => paint(frame, frame.displayWidth, frame.displayHeight)).then(
+          failed,
+          failed,
+        )
+      } catch {
+        failed()
+      }
+      return
+    }
+    const player = document.createElement('video')
+    player.playsInline = true
+    player.muted = true
+    player.srcObject = new MediaStream([track])
+    session.players.set(index, player)
+    const draw = (_, meta) => {
+      if (session !== state.current) return
+      player.requestVideoFrameCallback(draw)
+      paint(player, player.videoWidth, player.videoHeight, meta)
+    }
+    player.requestVideoFrameCallback(draw)
+    play(session)
+  }
+  function play(session) {
+    playMonitor(session, () => {
+      if (state.current === session) finish('映像を再生できません。')
+    })
+  }
+  return { activate, watch, play }
+}

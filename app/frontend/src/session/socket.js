@@ -1,0 +1,81 @@
+import { record } from '../Diagnostics'
+import { identifier, connect as signal } from '../signaling'
+import { $, closeMessage, statusText } from './status'
+
+export function socket(state, { bridge, tray, retry, finish, listen }) {
+  function start(role, id, resume) {
+    if (state.current) return
+    const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
+      session.login = true
+      statusText('標準ブラウザで本人確認を完了してください。')
+    })
+    const session = { ws, role, resume, nonce: identifier() }
+    state.current = session
+    tray('connecting')
+    $('#home').hidden = true
+    $('#end').hidden = false
+    statusText('接続中…')
+    ws.onretry = (seconds) => {
+      if (state.current !== session) return
+      // 次の受付で待機期限を設定し直すため、以前の期限で共有中の相手を切断しない。
+      clearTimeout(session.wait)
+      session.nonce = identifier()
+      delete session.challenge
+      tray('connecting')
+      $('#waiting').hidden = true
+      statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
+    }
+    ws.onopen = () => {
+      if (!document.hidden) session.login = false
+      if (state.current === session && role === 'viewer') statusText('承認を待っています…')
+    }
+    ws.onclose = (e) => {
+      if (state.current !== session) return
+      // 手動切断でも仲介側の終了通知が先に届くため、操作の終了は端末間の通信で判断する。
+      if (session.active && e.reason === 'ended') {
+        record('仲介用の通信が終了しました。', '情報')
+        return
+      }
+      if (session.active && ['failed', 'unavailable'].includes(e.reason)) {
+        statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
+        return
+      }
+      if (resume && !session.device && ['unavailable', 'failed', 'busy'].includes(e.reason))
+        return retry(session)
+      const reasons = {
+        storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
+        busy: '接続先は現在使用中です。',
+        unavailable:
+          role === 'host'
+            ? '受信を開始できません。仲介サーバーとアプリのバージョンを確認してください。'
+            : '接続先を確認できません。相手の端末IDと「受付中」の表示を確認してください。',
+        limited: '接続回数の上限に達しました。しばらく待ってから再試行してください。',
+        denied: '仲介先へのアクセスが拒否されました。接続先とアクセス設定を確認してください。',
+        login: '本人確認を完了できませんでした。もう一度お試しください。',
+        timeout: '承認の期限が切れました。',
+        rejected: '接続が拒否されました。',
+        ended: closeMessage(session, '相手が切断しました。'),
+      }
+      if (
+        role === 'host' &&
+        session.pending &&
+        !session.token &&
+        ['ended', 'timeout'].includes(e.reason)
+      ) {
+        // 仲介先は承認待ちの取り消しでも両端のWebSocketを閉じる。古い許可要求は引き継がない。
+        if (e.reason === 'timeout') record(reasons.timeout, 'エラー')
+        finish('受付を再開しています…')
+        start('host', id, resume)
+        return
+      }
+      finish(
+        reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
+        {
+          level: e.reason === 'ended' ? undefined : 'エラー',
+        },
+      )
+    }
+    listen(session, id)
+  }
+  return start
+}

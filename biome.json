@@ -31,6 +31,10 @@
         "noExplicitAny": "error"
       },
       "style": {
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": { "maxLines": 200, "skipBlankLines": false }
+        },
         "noNonNullAssertion": "error",
         "useImportType": "error"
       }

@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { device, listening } from './listener'
+
+describe('デスクトップのトレイ', () => {
+  it('受信の開始をトレイに伝える', async () => {
+    const { modes } = await listening('windows', 'test')
+    expect(modes.at(-1)).toBe('listening')
+  })
+
+  it('非表示になっても受付を続ける', async () => {
+    const { sent } = await listening('darwin', 'test')
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(sent).toEqual(['first'])
+  })
+
+  it('トレイから受付を止めると通信を閉じる', async () => {
+    const { sent } = await listening('windows', 'test')
+    window.stopSession?.()
+    expect(sent).toEqual(['first', 'close'])
+  })
+})
+
+async function reconnect() {
+  const host = await listening()
+  host.event('retry', '1')
+  host.challenge()
+  host.event('retry', '2')
+  host.challenge()
+  return host
+}
+
+describe('受付の再接続', () => {
+  it('前回の署名が遅れて届いても最新の署名だけを送る', async () => {
+    const { sent, pending, reply } = await reconnect()
+    reply(pending[1], false, 'stale')
+    reply(pending[2], false, 'latest')
+    await Promise.resolve()
+    expect(sent).toEqual(['first', 'latest'])
+  })
+
+  it('前回の署名に失敗しても新しい接続を切断しない', async () => {
+    const { sent, pending, reply } = await reconnect()
+    reply(pending[1], true, '')
+    reply(pending[2], false, 'latest')
+    await Promise.resolve()
+    expect(sent).toEqual(['first', 'latest'])
+  })
+
+  it('現在の署名に失敗した場合は接続を終了する', async () => {
+    const { sent, pending, reply } = await reconnect()
+    reply(pending[2], true, '')
+    await Promise.resolve()
+    expect(sent).toEqual(['first', 'close'])
+  })
+
+  it('Androidで本人確認から戻ったときに切断済みの署名依頼を再開しない', async () => {
+    const { event, challenge, pending } = await listening('android')
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    event('retry', '1')
+    event('login')
+    challenge()
+    event('retry', '2')
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(pending).toHaveLength(1)
+  })
+})
+async function resumedHost() {
+  const host = await listening('windows', 'test', true)
+  const request = () =>
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  request()
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  vi.useFakeTimers()
+  host.native('lost')
+  await vi.advanceTimersByTimeAsync(1000)
+  host.challenge()
+  host.reply(host.pending[1], false, 'second')
+  await Promise.resolve()
+  host.event('message', '{"type":"ready"}')
+  host.event('retry', '1')
+  await vi.advanceTimersByTimeAsync(1000)
+  host.challenge()
+  host.reply(host.pending[2], false, 'third')
+  await Promise.resolve()
+  host.event('message', '{"type":"ready"}')
+  return { host, request }
+}
+
+it('再接続待ちの仲介通信が復旧したら古い待機期限で共有を切らない', async () => {
+  const { host, request } = await resumedHost()
+  request()
+  await vi.advanceTimersByTimeAsync(0)
+  host.native('active')
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(host.modes.at(-1)).toBe('sharing')
+})
+
+it('再受付後に相手が戻らない場合は15秒で待機を終了する', async () => {
+  await resumedHost()
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(screen.getByText('再接続の待機時間を過ぎました。')).toBeTruthy()
+})

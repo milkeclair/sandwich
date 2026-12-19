@@ -1,0 +1,66 @@
+import { identifier } from '../signaling'
+import { $, showPartner, statusText } from './status'
+
+export function bindHost(state, { bridge, tray, request, finish, retry, describe }) {
+  $('#share').onclick = (e) => {
+    if (
+      !e.isTrusted ||
+      !bridge ||
+      state.current?.role !== 'host' ||
+      state.current.token ||
+      !state.current.device
+    )
+      return
+    approve(state.current)
+  }
+  function approve(session) {
+    if (session !== state.current || session.role !== 'host' || session.token || !session.device)
+      return
+    $('#prompt').hidden = true
+    session.token = identifier()
+    tray('connecting')
+    native(session, 'allow')
+
+    statusText('端末間の通信を確立しています…')
+  }
+  $('#reject').onclick = () => {
+    state.current.pending = false
+    state.current.ws.send('{"type":"reject"}')
+  }
+  function native(session, kind, props = {}) {
+    bridge.postMessage('sandwich:' + JSON.stringify({ ...props, kind, id: session.token }))
+  }
+  window.sandwichReply = (reply) => {
+    const session = state.current
+    if (!session?.token || session.token !== reply.id) return
+    switch (reply.kind) {
+      case 'blocked':
+        session.blockReason = reply.value
+        break
+      case 'offer':
+        describe(session, 'offer', reply.value).catch(() => {
+          if (state.current === session) finish('接続情報に署名できません。')
+        })
+        break
+      case 'active':
+        tray('sharing')
+        session.active = true
+        request('register', session.device).catch(() => {
+          if (session === state.current) finish('端末を登録できません。')
+        })
+        showPartner(session)
+        statusText(
+          window.sandwichAndroid ? '遠隔操作中 · 「切断」で共有停止' : '遠隔操作中 · F12 で切断',
+        )
+        $('#identity').textContent = ''
+        break
+      case 'lost':
+        retry(session)
+        break
+      case 'end':
+        finish(reply.value)
+        break
+    }
+  }
+  return { approve, native }
+}
