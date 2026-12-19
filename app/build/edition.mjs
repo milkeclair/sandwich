@@ -14,3 +14,9 @@ if (EDITION === 'private') {
 } else if (EDITION !== 'generic' || SIGNALING_URL) {
   throw Error('専用の接続先を設定する場合は EDITION=private を指定してください。')
 }
+
+const { UPDATE_KEY, UPDATE_BUILD } = process.env
+if (UPDATE_KEY !== undefined || UPDATE_BUILD !== undefined) {
+  if (EDITION !== 'private' || !/^[0-9a-f]{64}$/.test(UPDATE_KEY)) throw Error('専用版の更新用公開鍵が必要です')
+  if (!/^[1-9]\d{0,9}$/.test(UPDATE_BUILD) || Number(UPDATE_BUILD)>2100000000) throw Error('更新用の版番号が必要です')
+}
