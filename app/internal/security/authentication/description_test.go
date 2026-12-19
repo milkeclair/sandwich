@@ -59,10 +59,10 @@ func TestUnsigned(t *testing.T) {
 
 func TestChangedID(t *testing.T) {
 	desc, self, peer := signed(t)
-	if peer.ID[0] == '1' {
-		peer.ID = "2" + peer.ID[1:]
+	if peer.ID[0] == 'A' {
+		peer.ID = "B" + peer.ID[1:]
 	} else {
-		peer.ID = "1" + peer.ID[1:]
+		peer.ID = "A" + peer.ID[1:]
 	}
 	if desc.Verify("https://example.org/", self, peer) == nil {
 		t.Fatal("送信元の端末IDの変更を受理")
