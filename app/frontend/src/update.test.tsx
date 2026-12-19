@@ -12,12 +12,12 @@ declare global {
   }
 }
 
-function setup() {
+function setup(platform = 'windows') {
   const events: string[] = []
   let socket = ''
   const self = { id: 'PQRT-ABCD-EFGH', key: 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }
   function postMessage(raw: string) {
-    const message = raw.replace('sandwich:test:', '')
+    const message = raw.replace(platform === 'android' ? 'sandwich:' : 'sandwich:test:', '')
     if (message.startsWith('devices:')) {
       const { seq } = JSON.parse(message.slice('devices:'.length))
       window.deviceReply?.({
@@ -40,13 +40,14 @@ function setup() {
       }
     } else events.push(message)
   }
-  vi.stubGlobal('chrome', { webview: { postMessage } })
+  if (platform === 'android') vi.stubGlobal('sandwichAndroid', { postMessage })
+  else vi.stubGlobal('chrome', { webview: { postMessage } })
   vi.spyOn(window, 'setInterval').mockReturnValue(1)
   const { container } = render(<App />)
   const viewport = container.querySelector('canvas')?.parentElement
   if (!viewport) throw Error('操作画面がありません')
   viewport.scrollTo = vi.fn()
-  startApp('test', 'windows')
+  startApp(platform === 'android' ? '' : 'test', platform)
   return {
     events,
     request() {
@@ -113,4 +114,13 @@ it('新版が待受を引き継ぐときは直後に再更新しない', async (
   window.scheduleUpdate?.(true)
   await screen.findByText('受付中 · まだ画面は送信していません')
   expect(events).not.toContain('check')
+})
+
+it('Androidは待受中のインストールを見送る', async () => {
+  const { events } = setup('android')
+  window.scheduleUpdate?.(false)
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  window.prepareUpdate?.()
+  expect(events.at(-1)).toBe('later')
 })
