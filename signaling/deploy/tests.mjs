@@ -86,3 +86,41 @@ test('ワイルドカード前後の固定文字列は重ねて照合しない',
   const apps = [{ domain: 'des*sk.example.org' }]
   assert.equal(inspect(config, { ...empty, apps }), undefined)
 })
+
+const existing = {
+  ...env,
+  SANDWICH_WORKER: 'desk-production',
+  SANDWICH_POLICY: 'Desktop users',
+}
+const legacy = settings(existing)
+const previous = {
+  ...deployed,
+  scripts: [{ id: existing.SANDWICH_WORKER }],
+  domains: [{ hostname: domain, service: existing.SANDWICH_WORKER, environment: 'production' }],
+  apps: [{ ...app, name: existing.SANDWICH_WORKER }],
+}
+
+test('既存の Worker と同名の Access アプリを照合する', () => {
+  assert.equal(inspect(legacy, previous), previous.apps[0])
+})
+test('Worker と名前の異なる許可ポリシーを照合する', () => {
+  verifyPolicy([{ ...app.policies[0], name: existing.SANDWICH_POLICY }], legacy)
+})
+test('既存のポリシー名が異なる場合は停止する', () => {
+  assert.throws(() => verifyPolicy(app.policies, legacy), /許可条件/)
+})
+test('既存構成を指定した場合は未使用ドメインに新規配備しない', () => {
+  assert.throws(() => inspect(legacy, empty), /既存の配備先/)
+})
+test('既存の Worker 名だけでは配備しない', () => {
+  assert.throws(() => settings({ ...env, SANDWICH_WORKER: 'desk' }), /SANDWICH_POLICY/)
+})
+test('既存のポリシー名だけでは配備しない', () => {
+  assert.throws(() => settings({ ...env, SANDWICH_POLICY: 'Desktop users' }), /SANDWICH_WORKER/)
+})
+test('オプションとして解釈される Worker 名は拒否する', () => {
+  assert.throws(() => settings({ ...existing, SANDWICH_WORKER: '--help' }), /SANDWICH_WORKER/)
+})
+test('空白だけのポリシー名は拒否する', () => {
+  assert.throws(() => settings({ ...existing, SANDWICH_POLICY: ' ' }), /SANDWICH_POLICY/)
+})

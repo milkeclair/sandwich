@@ -25,9 +25,13 @@ GitHub のフォークから手動で配備できます。利用者の端末に�
 1. フォークの Actions を有効にし、「セルフホスト」→ Run workflow で既定ブランチと `check` を選びます。設定と既存の DNS・Worker・Access を読み取り、競合があれば停止します。Access の個別パスや `de*.example.org` のような部分一致も確認します。[ワイルドカード](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/) の `*` が一致するのは同じ階層内だけです。書き込み権限の有無は実際の配備時に判明します。
 2. 結果を確認したら同じ画面で `deploy` を選びます。初回はホスト名専用の Access アプリ（セッション24時間）、Worker、Durable Object の設定、カスタムドメインを作成します。通常の push での自動配備はありません。
 3. DNS と証明書の反映後、標準ブラウザで `https://desk.example.org/` を開きます。許可したメールでログインし、`sandwich` とだけ表示されれば仲介先の入口に到達しています。
-4. 両方のアプリで同じ HTTPS の仲介先を設定します。ホストで「受信を開始」を押し、操作側でホストの9桁のIDを入力します。初回は接続要求をホストで確認してください。
+4. 両方のアプリで同じ HTTPS の仲介先を設定します。ホストで「受信を開始」を押し、操作側でホストの端末IDを入力します。初回は接続要求をホストで確認してください。
 
 [Cloudflare Access の仕様](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)により、Worker 単位の保護は WebSocket 接続を拒否します。この手順ではホスト名単位で保護します。ローカル試験用の `local.json` は架空の本人情報を含むため配備しないでください。
+
+## 既存の構成を引き継ぐ場合
+
+以前の配備で Worker 名が自動生成名と異なる場合、独自のワークフローで `node deploy/run.mjs` を実行するステップに `SANDWICH_WORKER`（既存の Worker と Access アプリの共通名）と `SANDWICH_POLICY`（許可ポリシー名）を両方設定します。既存のカスタムドメイン、Worker、Access アプリ、許可条件が一致した場合のみその Worker を更新します。この指定では新規作成できません。通常のセルフホストには追加設定は不要です。
 
 ## 更新・停止
 
