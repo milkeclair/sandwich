@@ -112,8 +112,8 @@ func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C
 		return 0
 	}
 	defer C.release(env, file, path)
-	ok, err := update.Configured().Download(context.Background(), C.GoString(path))
-	if err != nil || !ok {
+	digest, err := update.Configured().Download(context.Background(), C.GoString(path))
+	if err != nil || digest == "" {
 		return 0
 	}
 	return 1
