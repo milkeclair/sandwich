@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { record } from './Diagnostics'
 import { closeMessage, parseID, startApp } from './session.js'
 
 afterEach(cleanup)
@@ -37,6 +38,31 @@ describe('端末への接続', () => {
       await user.click(within(waiting).getByRole('button', { name: 'コピー' }))
       await screen.findByText('コピー済み')
       expect(postMessage).toHaveBeenCalledWith(expect.stringContaining('"text":"ABCD-EFGH-JKMN"'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('Androidの保存画面に表示中の診断ログを渡す', async () => {
+    const user = userEvent.setup()
+    const postMessage = vi.fn()
+    vi.stubGlobal('sandwichAndroid', { postMessage })
+    try {
+      render(<App />)
+      startApp()
+      await user.click(screen.getByText('診断ログ'))
+      const logs = screen.getByText('診断ログ').closest('details')
+      if (!logs) throw Error()
+      const panel = within(logs)
+      const enabled = panel.getByRole('checkbox')
+      await user.click(enabled)
+      act(() => record('接続に失敗'))
+      await user.click(enabled)
+      const text = logs.querySelector('pre')?.textContent
+      await user.click(panel.getByRole('button', { name: '保存' }))
+      expect(postMessage).toHaveBeenCalledWith('sandwich:save:' + text)
+      act(() => window.saveReply?.('saved'))
+      await user.click(panel.getByRole('button', { name: 'クリア' }))
     } finally {
       vi.unstubAllGlobals()
     }

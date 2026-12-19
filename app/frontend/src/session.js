@@ -54,7 +54,6 @@ export function startApp(token, platform) {
     if (token) bridge?.postMessage('sandwich:tray:' + mode)
   }
   clipboard(token ? bridge : undefined)
-  logExport(token ? bridge : undefined)
   const updates = $('#updates')
   updates.textContent = version + ' · 更新を確認'
   updates.onclick = () => bridge.postMessage('sandwich:releases')
@@ -69,6 +68,10 @@ export function startApp(token, platform) {
   $('#receive').hidden = !bridge
   const request = devices(bridge)
   let current
+  // Android は保存先を選ぶために別画面へ移ると、操作側の接続が切れる。
+  logExport(token || window.sandwichAndroid ? bridge : undefined, () =>
+    Boolean(window.sandwichAndroid && current?.role === 'viewer'),
+  )
   let deferredCheck
   const home = $('#home')
   async function change(action, device) {
