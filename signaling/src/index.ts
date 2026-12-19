@@ -1,8 +1,10 @@
 import { DurableObject } from 'cloudflare:workers'
 import { allowed } from './access'
 import { Registration } from './registration'
+import { download } from './updates'
 
 interface Env {
+  UPDATES?: Fetcher
   EMAIL: string
   ATTEMPTS: RateLimit
   ROOMS: DurableObjectNamespace<Room>
@@ -15,6 +17,7 @@ export default {
       return new Response('Forbidden', { status: 403 })
     }
     const url = new URL(request.url)
+    if (url.pathname.startsWith('/updates/')) return download(request, env.UPDATES)
     if (url.pathname === '/') {
       return new Response('sandwich', {
         headers: {
