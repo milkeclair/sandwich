@@ -15,12 +15,14 @@ func TestExportLog(t *testing.T) {
 		t.Fatalf("%q %q %v", result, data, err)
 	}
 }
+
 func TestCancelExport(t *testing.T) {
 	result := exportLog("情報", func() (string, error) { return "", nil })
 	if result != "cancelled" {
 		t.Fatal(result)
 	}
 }
+
 func TestExportFailure(t *testing.T) {
 	result := exportLog("情報", func() (string, error) { return t.TempDir(), nil })
 	if result != "failed" {
