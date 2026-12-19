@@ -1,0 +1,43 @@
+//go:build darwin
+
+package update
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func bundle(t *testing.T, body string) string {
+	t.Helper()
+	app := filepath.Join(t.TempDir(), "sandwich.app")
+	file := launcher(app)
+	const mode = 0o700
+	if err := os.MkdirAll(filepath.Dir(file), mode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(body), mode); err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
+func TestEarlyExit(t *testing.T) {
+	current := bundle(t, "old")
+	next := bundle(t, "#!/bin/sh\nexit 1\n")
+	if started, err := replace(current, next, false); started || err == nil {
+		t.Errorf("画面表示前の異常終了を成功と判定")
+	}
+	got, err := os.ReadFile(launcher(current))
+	if err != nil || string(got) != "old" {
+		t.Fatal("旧版が復元されていません")
+	}
+}
+
+func TestReady(t *testing.T) {
+	current := bundle(t, "old")
+	next := bundle(t, "#!/bin/sh\necho sandwich-ready\n")
+	if started, err := replace(current, next, false); !started || err != nil {
+		t.Fatal("起動通知を受け取れません", err)
+	}
+}
