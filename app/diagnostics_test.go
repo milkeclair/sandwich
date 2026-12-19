@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -25,6 +26,22 @@ func TestCancelExport(t *testing.T) {
 
 func TestExportFailure(t *testing.T) {
 	result := exportLog("情報", func() (string, error) { return t.TempDir(), nil })
+	if result != "failed" {
+		t.Fatal(result)
+	}
+}
+
+func TestWindowsCancel(t *testing.T) {
+	result := exportLog("情報", func() (string, error) {
+		return "", errors.New("cancelled by user")
+	})
+	if result != "cancelled" {
+		t.Fatal(result)
+	}
+}
+
+func TestDialogFailure(t *testing.T) {
+	result := exportLog("情報", func() (string, error) { return "", os.ErrPermission })
 	if result != "failed" {
 		t.Fatal(result)
 	}
