@@ -17,7 +17,7 @@ android {
         }
     }
 
-    if (System.getenv("UPDATE_KEY")) {
+    if (System.getenv("UPDATE_PUBLIC_KEY")) {
         sourceSets.debug.manifest.srcFile 'src/updates.xml'
         sourceSets.release.manifest.srcFile 'src/updates.xml'
     }

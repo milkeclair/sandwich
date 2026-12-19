@@ -45,7 +45,10 @@ test('ハイフンで終わるラベルを拒否', () => {
 })
 
 test('64文字のラベルを拒否', () => {
-  assert.equal(check({ ...config, SIGNALING_URL: 'https://' + 'a'.repeat(64) + '.example.org/' }), 1)
+  assert.equal(
+    check({ ...config, SIGNALING_URL: 'https://' + 'a'.repeat(64) + '.example.org/' }),
+    1,
+  )
 })
 
 test('GitHub と異なるホストの配布先を拒否', () => {
@@ -60,12 +63,69 @@ test('ホスト名が別のIPアドレス表記に変換される指定を拒否
   assert.equal(check({ ...config, SIGNALING_URL: 'https://127.1/' }), 1)
 })
 
-test('更新の公開鍵だけではビルドしない', () => {
-  assert.equal(check({...config, UPDATE_KEY:'ab'.repeat(32)}), 1)
+const updates = {
+  UPDATE_URL: 'https://downloads.example.org/updates/',
+  UPDATE_PUBLIC_KEY: 'ab'.repeat(32),
+  UPDATE_BUILD: '2',
+}
+
+test('独自ビルドで仲介先と異なる更新先を使える', () => {
+  assert.equal(check({ ...config, ...updates }), 0)
 })
-test('専用版で更新用の鍵と版番号を受理', () => {
-  assert.equal(check({...config, UPDATE_KEY:'ab'.repeat(32), UPDATE_BUILD:'2'}), 0)
+
+test('汎用版に更新設定を混ぜない', () => {
+  assert.equal(check(updates), 1)
 })
-test('接続先を変更できる汎用版に専用の更新元を混ぜない', () => {
-  assert.equal(check({UPDATE_KEY:'ab'.repeat(32), UPDATE_BUILD:'2'}), 1)
+
+test('更新先の指定がなければ仲介先を流用しない', () => {
+  assert.equal(check({ ...config, ...updates, UPDATE_URL: undefined }), 1)
+})
+
+test('更新用の公開鍵がなければ拒否する', () => {
+  assert.equal(check({ ...config, ...updates, UPDATE_PUBLIC_KEY: undefined }), 1)
+})
+
+test('版番号がなければ拒否する', () => {
+  assert.equal(check({ ...config, ...updates, UPDATE_BUILD: undefined }), 1)
+})
+
+test('更新用の公開鍵だけではビルドしない', () => {
+  assert.equal(check({ ...config, UPDATE_PUBLIC_KEY: updates.UPDATE_PUBLIC_KEY }), 1)
+})
+
+test('暗号化されない更新先を拒否する', () => {
+  assert.equal(check({ ...config, ...updates, UPDATE_URL: 'http://downloads.example.org/' }), 1)
+})
+
+test('認証情報入りの更新先を拒否する', () => {
+  assert.equal(
+    check({ ...config, ...updates, UPDATE_URL: 'https://a:b@downloads.example.org/' }),
+    1,
+  )
+})
+
+test('上位ディレクトリを参照する更新先を拒否する', () => {
+  assert.equal(check({ ...config, ...updates, UPDATE_URL: 'https://downloads.example.org/../' }), 1)
+})
+
+test('ビルド引数へは指定した更新先だけを渡す', () => {
+  const result = spawnSync(
+    'bash',
+    [
+      '-c',
+      'source "$1"; printf %s "$update_flags"',
+      'bash',
+      fileURLToPath(new URL('update.sh', import.meta.url)),
+    ],
+    {
+      env: { ...config, ...updates },
+      encoding: 'utf8',
+    },
+  )
+  if (result.error) throw result.error
+  const pkg = 'github.com/milkeclair/sandwich/app/internal/application/update'
+  assert.equal(
+    result.stdout,
+    `-X ${pkg}.origin=${updates.UPDATE_URL} -X ${pkg}.publicKey=${updates.UPDATE_PUBLIC_KEY} -X ${pkg}.version=2`,
+  )
 })
