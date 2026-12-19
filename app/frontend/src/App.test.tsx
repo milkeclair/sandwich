@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { closeMessage, parseID, startApp } from './session.js'
 
@@ -14,6 +14,32 @@ describe('端末への接続', () => {
 
   it('コピーした端末IDを受け付ける', () => {
     expect(parseID(' CBTR-DBQT-MBFE ')).toBe('CBTR-DBQT-MBFE')
+  })
+
+  it('Macの端末IDを同梱画面の識別子付きでコピーする', async () => {
+    const user = userEvent.setup()
+    const prefix = 'sandwich:test:copy:'
+    const postMessage = vi.fn((message: string) => {
+      if (message.startsWith(prefix)) {
+        const request = JSON.parse(message.slice(prefix.length))
+        window.copyReply?.(request.seq, true)
+      }
+    })
+    vi.stubGlobal('webkit', { messageHandlers: { external: { postMessage } } })
+    try {
+      render(<App />)
+      startApp('test', 'darwin')
+      const waiting = document.getElementById('waiting')
+      const number = document.getElementById('number')
+      if (!waiting || !number) throw Error()
+      waiting.hidden = false
+      number.textContent = 'ABCD-EFGH-JKMN'
+      await user.click(within(waiting).getByRole('button', { name: 'コピー' }))
+      await screen.findByText('コピー済み')
+      expect(postMessage).toHaveBeenCalledWith(expect.stringContaining('"text":"ABCD-EFGH-JKMN"'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('確認コードを接続先に使えない', () => {

@@ -1,5 +1,6 @@
 import { version } from '../../../signaling/src/release'
 import { playback } from './audio.mjs'
+import { clipboard, copyText } from './clipboard'
 import { record } from './Diagnostics'
 import { devices } from './devices'
 import { keyCode } from './keyboard.mjs'
@@ -49,6 +50,7 @@ export function startApp(token, platform) {
       handler.postMessage(message)
     },
   }
+  clipboard(token ? bridge : undefined)
   const updates = $('#updates')
   updates.textContent = version + ' · 更新を確認'
   updates.onclick = () => bridge.postMessage('sandwich:releases')
@@ -668,10 +670,10 @@ export function startApp(token, platform) {
   }
   $('#copy').onclick = async () => {
     try {
-      await navigator.clipboard.writeText($('#number').textContent)
+      await copyText($('#number').textContent)
       $('#copy').textContent = 'コピー済み'
     } catch {
-      statusText('表示された番号を手動でコピーしてください。')
+      statusText('表示された端末IDを手動でコピーしてください。')
     }
   }
   $('#share').onclick = (e) => {
