@@ -30,6 +30,7 @@ darwin)
     export CGO_CXXFLAGS="$(go env CGO_CXXFLAGS) -mmacosx-version-min=$minimum"
     flags="$flags -extldflags=-mmacosx-version-min=$minimum"
     root="$(mktemp -d)"
+    trap 'rm -rf -- "$root"' EXIT
     app="$root/sandwich.app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     build "$app/Contents/MacOS/sandwich"
