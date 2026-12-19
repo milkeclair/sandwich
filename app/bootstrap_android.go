@@ -48,7 +48,20 @@ func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, 
 	if C.copySeed(env, seed, unsafe.Pointer(&data[0])) == 0 || os.Setenv("HOME", C.GoString(home)) != nil {
 		return 0
 	}
-	endpoint = C.GoString(target)
+	next := C.GoString(target)
+	if address(next) != next || next == "" {
+		return 0
+	}
+	if state := mobile.Load(); state != nil {
+		state.lock.Lock()
+		defer state.lock.Unlock()
+		if state.busy() {
+			return 0
+		}
+		state.useEndpoint(next)
+	} else {
+		endpoint = next
+	}
 	keystore.SetSeed(data)
 	return 1
 }

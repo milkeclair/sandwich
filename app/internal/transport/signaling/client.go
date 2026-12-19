@@ -247,3 +247,10 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 	}
 	return socket, reason
 }
+
+// Busy は本人確認を含む仲介先への接続中に true を返します。
+func (c *Client) Busy() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.active != nil
+}

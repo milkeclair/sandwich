@@ -41,8 +41,40 @@ public final class MainActivity extends Activity {
             + JSONObject.quote(id) + ",value:" + JSONObject.quote(reason) + "})");
     }
 
+    private static String address(String raw) {
+        String value = raw.trim().toLowerCase(Locale.ROOT);
+        if (!value.matches("https://[a-z0-9][a-z0-9.-]*[a-z0-9]/?")) return "";
+        return value.endsWith("/") ? value : value + "/";
+    }
+
+    private boolean changeEndpoint(String raw) {
+        String next = address(raw);
+        if (next.isEmpty() || session != null || pending != null) return false;
+        if (next.equals(endpoint)) return true;
+        SharedPreferences prefs = getSharedPreferences("sandwich", MODE_PRIVATE);
+        try {
+            byte[] seed = DeviceKey.load(prefs, next);
+            try {
+                if (!WailsBridge.configure(next, getFilesDir().getAbsolutePath(), seed)) return false;
+            } finally {
+                Arrays.fill(seed, (byte) 0);
+            }
+            endpoint = next;
+            prefs.edit().putString("endpoint", next).apply();
+            return true;
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
+
     private void receive(String body) {
         if (body == null || body.length() > 55000) return;
+        String prefix = "sandwich:endpoint:";
+        if (body.startsWith(prefix)) {
+            boolean saved = changeEndpoint(body.substring(prefix.length()));
+            bridge.executeJavaScript("window.endpointReply?.(" + JSONObject.quote(endpoint) + "," + saved + ")");
+            return;
+        }
         if (updates != null && updates.receive(body)) return;
         if ("sandwich:ready".equals(body)) return;
         if ("sandwich:releases".equals(body)) {
@@ -160,12 +192,12 @@ public final class MainActivity extends Activity {
         Button save = new Button(this);
         save.setText("接続先を設定");
         save.setOnClickListener(v -> {
-            String value = field.getText().toString().trim().toLowerCase(Locale.ROOT);
-            if (!value.matches("https://[a-z0-9][a-z0-9.-]*[a-z0-9]/?")) {
+            String value = address(field.getText().toString());
+            if (value.isEmpty()) {
                 field.setError("HTTPSのホスト名を指定してください。");
                 return;
             }
-            open(prefs, value.endsWith("/") ? value : value + "/");
+            open(prefs, value);
         });
         panel.addView(field);
         panel.addView(save);
