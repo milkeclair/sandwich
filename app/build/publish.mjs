@@ -14,5 +14,5 @@ const digest = createHash('sha256').update(data).digest('hex')
 const body = `sandwich-v1 ${target} ${UPDATE_BUILD} ${digest}`
 const signature = sign(null, Buffer.from(body), key).toString('hex')
 mkdirSync(out, {recursive:true})
-writeFileSync(join(out, digest), data)
+writeFileSync(join(out, target+'.bin'), data)
 writeFileSync(join(out, target+'.txt'), body+'\n'+signature)
