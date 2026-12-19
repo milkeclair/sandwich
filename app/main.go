@@ -145,6 +145,12 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
 		return
 	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:copy:"); ok && state.token != "" {
+		if reply := copyReply(raw, state.app.Clipboard.SetText); reply != "" {
+			win.ExecJS(reply)
+		}
+		return
+	}
 	if msg == "sandwich:logout" {
 		success := state.signals.Logout() == nil
 		if success {
