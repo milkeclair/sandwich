@@ -109,13 +109,16 @@ test('上位ディレクトリを参照する更新先を拒否する', () => {
 })
 
 test('ビルド引数へは指定した更新先だけを渡す', () => {
+  const pkg = 'github.com/milkeclair/sandwich/app/internal/application/update'
+  const expected = `-X ${pkg}.origin=${updates.UPDATE_URL} -X ${pkg}.publicKey=${updates.UPDATE_PUBLIC_KEY} -X ${pkg}.version=2`
   const result = spawnSync(
     'bash',
     [
       '-c',
-      'source "$1"; printf %s "$update_flags"',
+      'source "$1" && [[ "$update_flags" == "$2" ]]',
       'bash',
       fileURLToPath(new URL('update.sh', import.meta.url)),
+      expected,
     ],
     {
       env: { ...config, ...updates },
@@ -123,9 +126,5 @@ test('ビルド引数へは指定した更新先だけを渡す', () => {
     },
   )
   if (result.error) throw result.error
-  const pkg = 'github.com/milkeclair/sandwich/app/internal/application/update'
-  assert.equal(
-    result.stdout,
-    `-X ${pkg}.origin=${updates.UPDATE_URL} -X ${pkg}.publicKey=${updates.UPDATE_PUBLIC_KEY} -X ${pkg}.version=2`,
-  )
+  assert.equal(result.status, 0, result.stderr || '更新用のビルド引数が一致しません')
 })
