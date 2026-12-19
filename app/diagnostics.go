@@ -34,6 +34,10 @@ func exportLog(text string, choose func() (string, error)) string {
 	}
 	path, err := choose()
 	if err != nil {
+		// Windows版Wailsの取り消しエラーはinternalにあり、errors.Isで参照できない。
+		if err.Error() == "cancelled by user" {
+			return "cancelled"
+		}
 		return "failed"
 	}
 	if path == "" {
