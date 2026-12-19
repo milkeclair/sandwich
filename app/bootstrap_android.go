@@ -17,9 +17,11 @@ static int copySeed(JNIEnv *e,jbyteArray in,void *out){
 import "C"
 
 import (
+	"context"
 	"os"
 	"unsafe"
 
+	"github.com/milkeclair/sandwich/app/internal/application/update"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
@@ -101,4 +103,18 @@ func Java_com_wails_app_Playback_publish(env *C.JNIEnv, cls C.jclass, samples C.
 	if data := C.pixels(env, samples); data != nil {
 		audio.Publish(*(*audio.Packet)(data))
 	}
+}
+
+//export Java_com_wails_app_WailsBridge_download
+func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C.jstring) C.jboolean {
+	path := C.chars(env, file)
+	if path == nil {
+		return 0
+	}
+	defer C.release(env, file, path)
+	ok, err := update.Configured().Download(context.Background(), C.GoString(path))
+	if err != nil || !ok {
+		return 0
+	}
+	return 1
 }

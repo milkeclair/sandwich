@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     private String pending;
     private String session;
     private boolean asking;
+    private Updates updates;
 
     private void end(String reason) {
         String id = session;
@@ -42,6 +43,8 @@ public final class MainActivity extends Activity {
 
     private void receive(String body) {
         if (body == null || body.length() > 55000) return;
+        if (updates != null && updates.receive(body)) return;
+        if ("sandwich:ready".equals(body)) return;
         if ("sandwich:releases".equals(body)) {
             try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(asset("releases")))); }
             catch (Exception unavailable) {
@@ -208,6 +211,12 @@ public final class MainActivity extends Activity {
             byte[] seed = DeviceKey.load(prefs, url);
             try { bridge = new WailsBridge(view,url,getFilesDir().getAbsolutePath(),seed); }
             finally { Arrays.fill(seed,(byte)0); }
+            if (android.os.Build.VERSION.SDK_INT >= 31 &&
+                    checkSelfPermission(android.Manifest.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                    getPackageManager().canRequestPackageInstalls()) {
+                updates = new Updates(this, bridge);
+            }
             WebViewCompat.addWebMessageListener(view,"sandwichAndroid",Collections.singleton(origin),
                 (web, message, source, main, reply) -> {
                     if (!main || !origin.equals(source.toString()) || !WailsBridge.PAGE.equals(web.getUrl())) return;
@@ -235,6 +244,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        if (updates != null) updates.close();
         if (bridge != null) {
             end("終了しました。");
             bridge.close();

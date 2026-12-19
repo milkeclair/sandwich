@@ -1000,13 +1000,15 @@ export function startApp(token, platform) {
     e.preventDefault()
     transmit('wheel', { y: e.deltaY > 0 ? -120 : 120 })
   }
-  if (token) {
+  if (token || window.sandwichAndroid) {
     let checking = false
     let applying = false
     let resume = false
     function available() {
       if (opening || pendingRetry || home.inert) return false
       if (!current) return true
+      // Android のインストーラーは更新後に Activity の再起動を保証しない。
+      if (window.sandwichAndroid) return false
       return (
         current.role === 'host' &&
         !current.resume &&
