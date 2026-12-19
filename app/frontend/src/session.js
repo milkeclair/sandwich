@@ -68,6 +68,7 @@ export function startApp(token, platform) {
   $('#receive').hidden = !bridge
   const request = devices(bridge)
   let current
+  let deferredCheck
   const home = $('#home')
   async function change(action, device) {
     home.inert = true
@@ -135,6 +136,7 @@ export function startApp(token, platform) {
   $('#devices').onclick = async () => {
     try {
       await list()
+      deferredCheck?.()
       if (!current && !opening) statusText('登録情報を読み込みました。')
     } catch {
       if (!current && !opening) statusText('端末鍵か登録情報を読み込めません。')
@@ -316,6 +318,7 @@ export function startApp(token, platform) {
     $('#peers').replaceChildren()
     $('#size').textContent = ''
     statusText(text, level)
+    if (session && !reconnecting) deferredCheck?.()
   }
   async function describe(session, type, sdp) {
     const { signature } = await request('seal', session.device, undefined, {
@@ -454,7 +457,10 @@ export function startApp(token, platform) {
               session.wait = setTimeout(() => {
                 if (current === session) finish('再接続の待機時間を過ぎました。')
               }, 15000)
-            } else statusText('受付中 · まだ画面は送信していません')
+            } else {
+              statusText('受付中 · まだ画面は送信していません')
+              deferredCheck?.()
+            }
             break
           case 'request': {
             if (role !== 'host') throw Error()
@@ -1068,11 +1074,14 @@ export function startApp(token, platform) {
     }
     function check() {
       if (checking || !available()) return
+      deferredCheck = undefined
       checking = true
       bridge.postMessage('sandwich:check')
     }
-    window.scheduleUpdate = (restore, restarted = false) => {
+    window.scheduleUpdate = (restore, restarted = false, access = false) => {
       if (restore) connect('host')
+      // 起動時に端末鍵を開くと、更新確認のためだけにOSの許可画面が出る。
+      else if (access && !restarted) deferredCheck = check
       else if (!restarted) check()
       setInterval(check, 6 * 60 * 60 * 1000)
     }
