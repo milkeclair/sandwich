@@ -69,6 +69,8 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
+  delete window.sandwichReply
   delete window.stopSession
   delete window.signalReply
   delete window.deviceReply
@@ -116,7 +118,8 @@ describe('接続要求の保留中', () => {
   })
 })
 
-async function listening(platform = 'windows', token = '') {
+async function listening(platform = 'windows', token = '', automatic = false) {
+  let session = ''
   const modes: string[] = []
   const sent: string[] = []
   const pending: number[] = []
@@ -127,13 +130,17 @@ async function listening(platform = 'windows', token = '') {
       failed,
       self,
       devices: [],
-      known: false,
-      automatic: false,
+      known: automatic,
+      automatic,
       signature,
     })
   }
   function postMessage(raw: string) {
     if (token) raw = raw.replace(`sandwich:${token}:`, 'sandwich:')
+    if (raw.startsWith('sandwich:{')) {
+      const { kind, id } = JSON.parse(raw.slice('sandwich:'.length))
+      if (kind === 'allow') session = id
+    }
     if (raw.startsWith('sandwich:tray:')) modes.push(raw.slice('sandwich:tray:'.length))
     if (raw.startsWith('sandwich:devices:')) {
       const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
@@ -165,11 +172,15 @@ async function listening(platform = 'windows', token = '') {
   reply(pending[0], false, 'first')
   await Promise.resolve()
   event('message', '{"type":"ready"}')
-  return { sent, pending, reply, event, challenge, modes }
+  function native(kind: string) {
+    window.sandwichReply?.({ id: session, kind })
+  }
+  return { sent, pending, reply, event, challenge, modes, native }
 }
 
 declare global {
   interface Window {
+    sandwichReply?: (reply: { id: string; kind: string }) => void
     stopSession?: () => void
   }
 }
@@ -285,4 +296,42 @@ describe('仲介先からの切断通知', () => {
     host.event('close', 'unavailable')
     expect(screen.getByText(/受信を開始できません。仲介サーバー/)).toBeTruthy()
   })
+})
+
+async function resumedHost() {
+  const host = await listening('windows', 'test', true)
+  const request = () =>
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  request()
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  vi.useFakeTimers()
+  host.native('lost')
+  await vi.advanceTimersByTimeAsync(1000)
+  host.challenge()
+  host.reply(host.pending[1], false, 'second')
+  await Promise.resolve()
+  host.event('message', '{"type":"ready"}')
+  host.event('retry', '1')
+  await vi.advanceTimersByTimeAsync(1000)
+  host.challenge()
+  host.reply(host.pending[2], false, 'third')
+  await Promise.resolve()
+  host.event('message', '{"type":"ready"}')
+  return { host, request }
+}
+
+it('再接続待ちの仲介通信が復旧したら古い待機期限で共有を切らない', async () => {
+  const { host, request } = await resumedHost()
+  request()
+  await vi.advanceTimersByTimeAsync(0)
+  host.native('active')
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(host.modes.at(-1)).toBe('sharing')
+})
+
+it('再受付後に相手が戻らない場合は15秒で待機を終了する', async () => {
+  await resumedHost()
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(screen.getByText('再接続の待機時間を過ぎました。')).toBeTruthy()
 })
