@@ -143,6 +143,16 @@ func (d *Devices) Handle(raw string, busy bool) string {
 	return string(data)
 }
 
+// Cached は更新確認からOSの鍵利用ダイアログを開かないよう、読み込み済みの鍵だけを使います。
+func (d *Devices) Cached() (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed || len(d.key) == 0 {
+		return "", keystore.ErrLocked
+	}
+	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Read()
+}
+
 // Read は端末鍵を画面に渡さず認証結果を復元する。
 func (d *Devices) Read() (string, error) {
 	d.mu.Lock()
