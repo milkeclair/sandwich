@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     private String session;
     private boolean asking;
     private Updates updates;
+    private LogExport logs;
 
     private void end(String reason) {
         String id = session;
@@ -69,6 +70,11 @@ public final class MainActivity extends Activity {
 
     private void receive(String body) {
         if (body == null || body.length() > 55000) return;
+        String save = "sandwich:save:";
+        if (body.startsWith(save)) {
+            logs.choose(body.substring(save.length()));
+            return;
+        }
         String prefix = "sandwich:endpoint:";
         if (body.startsWith(prefix)) {
             boolean saved = changeEndpoint(body.substring(prefix.length()));
@@ -155,6 +161,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request,int code,Intent data) {
         super.onActivityResult(request,code,data);
+        if (request == LogExport.REQUEST) {
+            if (logs != null) logs.finish(code, data);
+            return;
+        }
         if (request!=51) return;
         asking = false;
         if (pending == null) return;
@@ -249,6 +259,7 @@ public final class MainActivity extends Activity {
                     getPackageManager().canRequestPackageInstalls()) {
                 updates = new Updates(this, bridge);
             }
+            logs = new LogExport(this, bridge);
             WebViewCompat.addWebMessageListener(view,"sandwichAndroid",Collections.singleton(origin),
                 (web, message, source, main, reply) -> {
                     if (!main || !origin.equals(source.toString()) || !WailsBridge.PAGE.equals(web.getUrl())) return;
