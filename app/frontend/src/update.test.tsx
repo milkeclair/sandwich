@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { App } from './App'
+import { startApp } from './session.js'
+
+declare global {
+  interface Window {
+    scheduleUpdate?: (restore: boolean) => void
+    prepareUpdate?: () => void
+    finishUpdate?: () => void
+  }
+}
+
+function setup() {
+  const events: string[] = []
+  let socket = ''
+  const self = { id: 'PQRT-ABCD-EFGH', key: 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }
+  function postMessage(raw: string) {
+    const message = raw.replace('sandwich:test:', '')
+    if (message.startsWith('devices:')) {
+      const { seq } = JSON.parse(message.slice('devices:'.length))
+      window.deviceReply?.({
+        seq,
+        failed: false,
+        self,
+        devices: [],
+        known: false,
+        automatic: false,
+        signature: '',
+      })
+    } else if (message.startsWith('signal:')) {
+      const { ID, Action } = JSON.parse(message.slice('signal:'.length))
+      events.push(Action)
+      if (Action === 'connect') {
+        socket = ID
+        queueMicrotask(() =>
+          window.signalReply?.({ ID, Kind: 'message', Data: '{"type":"ready"}' }),
+        )
+      }
+    } else events.push(message)
+  }
+  vi.stubGlobal('chrome', { webview: { postMessage } })
+  vi.spyOn(window, 'setInterval').mockReturnValue(1)
+  const { container } = render(<App />)
+  const viewport = container.querySelector('canvas')?.parentElement
+  if (!viewport) throw Error('操作画面がありません')
+  viewport.scrollTo = vi.fn()
+  startApp('test', 'windows')
+  return {
+    events,
+    request() {
+      const device = { id: 'ABCD-EFGH-JKMN', key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }
+      window.signalReply?.({
+        ID: socket,
+        Kind: 'message',
+        Data: JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }),
+      })
+    },
+  }
+}
+
+afterEach(() => {
+  cleanup()
+  delete window.signalReply
+  delete window.deviceReply
+  delete window.scheduleUpdate
+  delete window.prepareUpdate
+  delete window.finishUpdate
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('待受停止中は更新後も受信しない', () => {
+  const { events } = setup()
+  window.scheduleUpdate?.(false)
+  window.prepareUpdate?.()
+  expect(events.at(-1)).toBe('apply')
+})
+
+it('取得中に受けた承認待ちの要求を更新より優先する', async () => {
+  const { events, request } = setup()
+  window.scheduleUpdate?.(false)
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  request()
+  window.prepareUpdate?.()
+  expect(events.at(-1)).toBe('later')
+})
+
+it('待受中に更新するときは受付を閉じて新版に引き渡す', async () => {
+  const { events } = setup()
+  window.scheduleUpdate?.(false)
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  window.prepareUpdate?.()
+  expect(events.slice(-2)).toEqual(['close', 'resume'])
+})
+
+it('更新に失敗したら旧版で待受を再開する', async () => {
+  const { events } = setup()
+  window.scheduleUpdate?.(false)
+  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  window.prepareUpdate?.()
+  window.finishUpdate?.()
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  expect(events.filter((event) => event === 'connect')).toHaveLength(2)
+})
+
+it('新版が待受を引き継ぐときは直後に再更新しない', async () => {
+  const { events } = setup()
+  window.scheduleUpdate?.(true)
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  expect(events).not.toContain('check')
+})

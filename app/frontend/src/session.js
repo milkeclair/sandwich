@@ -1000,4 +1000,50 @@ export function startApp(token, platform) {
     e.preventDefault()
     transmit('wheel', { y: e.deltaY > 0 ? -120 : 120 })
   }
+  if (token) {
+    let checking = false
+    let applying = false
+    let resume = false
+    function available() {
+      if (opening || pendingRetry || home.inert) return false
+      if (!current) return true
+      return (
+        current.role === 'host' &&
+        !current.resume &&
+        !current.pending &&
+        !current.device &&
+        !current.token &&
+        !$('#waiting').hidden
+      )
+    }
+    function check() {
+      if (checking || !available()) return
+      checking = true
+      bridge.postMessage('sandwich:check')
+    }
+    window.scheduleUpdate = (restore, restarted = false) => {
+      if (restore) connect('host')
+      else if (!restarted) check()
+      setInterval(check, 6 * 60 * 60 * 1000)
+    }
+    window.prepareUpdate = () => {
+      if (!checking || applying) return
+      // 取得中に承認待ちへ進んだ場合にも、接続要求を優先する。
+      if (!available()) return bridge.postMessage('sandwich:later')
+      applying = true
+      resume = !!current
+      if (resume) finish('更新しています…')
+      home.inert = true
+      bridge.postMessage(resume ? 'sandwich:resume' : 'sandwich:apply')
+    }
+    window.finishUpdate = () => {
+      checking = false
+      if (!applying) return
+      applying = false
+      home.inert = false
+      statusText('更新を見送りました。')
+      if (resume) connect('host')
+    }
+    bridge?.postMessage('sandwich:ready')
+  }
 }
