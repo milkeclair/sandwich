@@ -33,8 +33,7 @@ darwin)
     cp "$dest/THIRD_PARTY_NOTICES.txt" "$app/Contents/Resources/"
     cp build/Info.plist "$app/Contents/"
     plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$app/Contents/Info.plist"
-    codesign --force --sign - "$app"
-    codesign --verify --strict "$app"
+    bash build/sign-macos.sh "$app"
     hdiutil create -quiet -volname sandwich -srcfolder "$root" -format UDZO "$dest/sandwich.dmg"
     hdiutil verify "$dest/sandwich.dmg"
     ;;

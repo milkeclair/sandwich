@@ -138,3 +138,9 @@ bash android/build.sh
 AppImage は単体で配布できます。起動部の再ビルド用に type2-runtime、libfuse、squashfuse のソースを AppImage 内の `sources/` に収録します。取り出し方はアプリ内の「ライセンス」にあります。起動部の更新時は `app/build/runtime.sh` のバイナリとソースの SHA-256、上流の変更パッチ、`app/build/licenses/appimage.txt` の原文と手順を一緒に確認します。
 
 pre-push と配布時に、Go・フロントエンド・AndroidX WebKit の依存名とバージョン、各通知原文の SHA-256 を `app/build/licenses/hashes.json` と照合します。追加、削除、原文の変更があれば停止します。`app` で `node build/notices.mjs --list` を実行すると現在の一覧を確認できます。差分のある依存元の LICENSE と NOTICE を読み、配布条件と必要な原文が揃っていることを確認してから一覧を更新してください。
+
+### Mac 版を同じ署名で更新する場合
+
+ビルド環境に同じコード署名証明書と秘密鍵を用意し、`MAC_SIGN_ID` に証明書の SHA-1 フィンガープリント（40 桁の16進数）を指定します。専用キーチェーンを使う場合は `MAC_SIGN_KEYCHAIN` にそのファイルのパスを指定します。秘密鍵は配布物に含めません。証明書を指定して署名に失敗した場合、ビルドは停止します。
+
+両変数を省略した試験版はアドホック署名です。この署名はビルドごとに macOS の識別条件が変わります。固定署名への初回移行時も、キーチェーンや画面収録などの許可が再度必要になる場合があります。OS の権限と Cloudflare Access のセッションは独立しています。
