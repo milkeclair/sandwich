@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
-import { describe, expect, it, } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { device, listening } from './listener'
 
 describe('仲介先からの切断通知', () => {
