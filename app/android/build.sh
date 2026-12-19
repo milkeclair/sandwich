@@ -21,7 +21,7 @@ test -f "$ANDROID_HOME/platforms/android-36/android.jar"
 dest="$root/app/src/main"
 mkdir -p "$dest/jniLibs/arm64-v8a"
 # Pion が Android のインターフェース列挙に使う anet v0.0.5 は net.zoneCache を参照する。
-CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags="-checklinkname=0 $update_flags" -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
+CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags="-s -w -checklinkname=0 $update_flags" -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
 mkdir -p "$dest/assets"
 if [[ "${EDITION:-generic}" == private ]]; then
     printf '%s' "$RELEASES_URL" > "$dest/assets/releases"
