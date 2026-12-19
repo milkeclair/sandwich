@@ -15,6 +15,15 @@ linters:
     - unconvert
     - unparam
     - revive
+  settings:
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: file-length-limit
+          arguments:
+            - max: 200
+              skip-comments: false
+              skip-blank-lines: false
 formatters:
   enable:
     - goimports
