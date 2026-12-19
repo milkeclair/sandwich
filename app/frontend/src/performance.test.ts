@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Metrics } from './performance'
+import { display } from './session/display'
 
 function peer(...entries: Record<string, unknown>[]) {
   const reports = new Map(entries.map((entry) => [String(entry.id), entry]))
@@ -18,6 +19,7 @@ const pair = {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('通信統計', () => {
@@ -115,4 +117,64 @@ describe('直接描画の統計', () => {
     const next = { ...video, id: 'R02', trackIdentifier: 'second', framesDecoded: 90 }
     expect(await metrics.read(peer(next))).toContain('描画落ち 未取得')
   })
+})
+
+function playback() {
+  let draw: (time: number, meta: { presentedFrames: number }) => void
+  const player = {
+    videoWidth: 320,
+    videoHeight: 240,
+    play: async () => {},
+    requestVideoFrameCallback(callback: typeof draw) {
+      draw = callback
+    },
+  }
+  vi.stubGlobal('window', {})
+  vi.stubGlobal('MediaStream', class {})
+  vi.stubGlobal('document', { createElement: () => player })
+  const session = {
+    enabled: true,
+    screen: 0,
+    generation: 1,
+    header: { screen: 0, generation: 1 },
+    readers: new Map(),
+    players: new Map(),
+    metrics: undefined as Metrics | undefined,
+  }
+  const video = { getContext: () => ({ drawImage: vi.fn() }) }
+  const screen = display(
+    { current: session },
+    {
+      video,
+      monitor: {},
+      fps: {},
+      tray: vi.fn(),
+      request: vi.fn(),
+      finish: vi.fn(),
+      updateStats: vi.fn(),
+    },
+  )
+  screen.watch(session, { track: { kind: 'video', id: 'track' }, streams: [{ id: 'desktop-0' }] })
+  return (metrics: Metrics | undefined, presentedFrames: number) => {
+    session.metrics = metrics
+    draw(0, { presentedFrames })
+  }
+}
+
+it('性能を閉じていた間に表示した映像を再計測時の描画落ちに含めない', async () => {
+  const show = playback()
+  show(new Metrics('VP9'), 1)
+  show(undefined, 2)
+  const next = new Metrics('VP9')
+  show(next, 3)
+  expect(await next.read(peer())).toContain('描画落ち 0.0%')
+})
+
+it('同じ計測中に1枚飛ばした場合は集計区間をまたいでも描画落ちに含める', async () => {
+  const show = playback()
+  const metrics = new Metrics('VP9')
+  show(metrics, 1)
+  await metrics.read(peer())
+  show(metrics, 3)
+  expect(await metrics.read(peer())).toContain('描画落ち 50.0%')
 })
