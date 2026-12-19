@@ -139,6 +139,20 @@ describe('診断ログ', () => {
     act(() => window.saveReply?.('failed'))
     expect(document.querySelector('small')?.textContent).toBe('保存できません')
   })
+  it('Androidから操作中は保存先を開かず、切断後に同じログを渡す', () => {
+    const postMessage = vi.fn()
+    let viewing = true
+    logExport({ postMessage }, () => viewing)
+    act(() => record('接続中'))
+    const text = log()
+    const save = screen.getByRole('button', { name: '保存' })
+    fireEvent.click(save)
+    expect(postMessage).not.toHaveBeenCalled()
+    viewing = false
+    fireEvent.click(save)
+    expect(postMessage).toHaveBeenCalledWith('sandwich:save:' + text)
+    act(() => window.saveReply?.('cancelled'))
+  })
   it('保存ボタンを押すと表示内容だけをファイルにする', async () => {
     vi.useFakeTimers()
     const create = vi.fn().mockReturnValue('blob:test')

@@ -10,9 +10,11 @@ declare global {
 }
 
 type Bridge = { postMessage: (message: string) => void }
-let desktop: Bridge | undefined
-export function logExport(bridge?: Bridge) {
-  desktop = bridge
+let output: Bridge | undefined
+let viewing = () => false
+export function logExport(bridge?: Bridge, active = () => false) {
+  viewing = active
+  output = bridge
 }
 
 type Entry = { level: '情報' | 'エラー'; text: string }
@@ -59,8 +61,12 @@ export function Diagnostics({ className }: { className: string }) {
     }
   }
   function save() {
+    if (viewing()) {
+      report('接続を維持するため、切断後に保存してください')
+      return
+    }
     report('')
-    if (desktop) {
+    if (output) {
       setBusy(true)
       window.saveReply = (result) => {
         delete window.saveReply
@@ -69,7 +75,7 @@ export function Diagnostics({ className }: { className: string }) {
         else if (result === 'failed') report('保存できません')
       }
       try {
-        desktop.postMessage('sandwich:save:' + text)
+        output.postMessage('sandwich:save:' + text)
       } catch {
         window.saveReply?.('failed')
       }
