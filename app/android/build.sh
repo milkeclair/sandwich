@@ -1,5 +1,6 @@
 set -euo pipefail
 node build/edition.mjs
+source build/update.sh
 export GOMAXPROCS=2
 go mod download
 wails=$(go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)
@@ -20,7 +21,7 @@ test -f "$ANDROID_HOME/platforms/android-36/android.jar"
 dest="$root/app/src/main"
 mkdir -p "$dest/jniLibs/arm64-v8a"
 # Pion が Android のインターフェース列挙に使う anet v0.0.5 は net.zoneCache を参照する。
-CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags=-checklinkname=0 -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
+CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags="-checklinkname=0 $update_flags" -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
 mkdir -p "$dest/assets"
 if [[ "${EDITION:-generic}" == private ]]; then
     printf '%s' "$RELEASES_URL" > "$dest/assets/releases"
@@ -34,6 +35,9 @@ cmp ui/THIRD_PARTY_NOTICES.txt "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cp -R android/java/. "$dest/java/"
 cp -R android/res "$dest/"
 cp android/AndroidManifest.xml "$dest/"
+if [[ -n $update_flags ]]; then
+    cp android/updates.xml "$root/app/src/debug-manifest.xml"
+fi
 cd "$root"
 bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
 apk=app/build/outputs/apk/debug/app-debug.apk
@@ -43,3 +47,12 @@ unzip -p "$apk" assets/THIRD_PARTY_NOTICES.txt | cmp - "$dest/assets/THIRD_PARTY
 webkit=$(unzip -p "$apk" META-INF/androidx.webkit_webkit.version)
 grep -Fxq "androidx.webkit:webkit:$webkit" "$dest/assets/THIRD_PARTY_NOTICES.txt"
 unzip -p "$apk" assets/endpoint | cmp - "$dest/assets/endpoint"
+
+permissions=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$apk")
+if [[ -n $update_flags ]]; then
+    grep -Fq "name='android.permission.REQUEST_INSTALL_PACKAGES'" <<< "$permissions"
+    grep -Fq "name='android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION'" <<< "$permissions"
+elif grep -Eq 'REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION' <<< "$permissions"; then
+    echo '自動更新を無効にしたAPKに更新用権限があります' >&2
+    exit 1
+fi
