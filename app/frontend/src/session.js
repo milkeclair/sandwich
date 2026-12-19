@@ -352,6 +352,8 @@ export function startApp(token, platform) {
     statusText('接続中…')
     ws.onretry = (seconds) => {
       if (current !== session) return
+      // 次の受付で待機期限を設定し直すため、以前の期限で共有中の相手を切断しない。
+      clearTimeout(session.wait)
       session.nonce = identifier()
       delete session.challenge
       tray('connecting')
