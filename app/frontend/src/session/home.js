@@ -1,0 +1,49 @@
+import { version } from '../../../../signaling/src/release'
+import { clipboard, copyText } from '../clipboard'
+import { logExport } from '../Diagnostics'
+import { $, parseID, statusText } from './status'
+
+export function bindHome(state, { token, bridge, updates, transmit, connect, finish }) {
+  clipboard(token ? bridge : undefined)
+  updates.textContent = version + ' · 更新を確認'
+  updates.onclick = () => bridge.postMessage('sandwich:releases')
+  $('#minimise').hidden = !bridge
+  $('#minimise').onclick = (e) => {
+    if (!e.isTrusted) return
+    transmit('reset')
+    bridge.postMessage('sandwich:minimise')
+  }
+  // 同梱HTMLではランタイムの準備完了を通知しないとGoからの応答が保留される。
+  bridge?.postMessage('wails:runtime:ready')
+  $('#receive').hidden = !bridge
+  // Android は保存先を選ぶために別画面へ移ると、操作側の接続が切れる。
+  logExport(token || window.sandwichAndroid ? bridge : undefined, () =>
+    Boolean(window.sandwichAndroid && state.current?.role === 'viewer'),
+  )
+  $('#host').onclick = () => {
+    connect('host')
+  }
+  $('#join').onclick = () => {
+    const id = parseID($('#code').value)
+    if (!id) return statusText('端末 ID を ABCD-EFGH-JKMN の形式で入力してください。')
+    connect('viewer', id)
+  }
+  $('#copy').onclick = async () => {
+    try {
+      await copyText($('#number').textContent)
+      $('#copy').textContent = 'コピー済み'
+    } catch {
+      statusText('表示された端末IDを手動でコピーしてください。')
+    }
+  }
+  function stopSession() {
+    if (!state.current && !state.opening && !state.pendingRetry) return
+    if (state.current?.role === 'viewer' && state.current.device && !state.current.peer) {
+      state.cancelled = { ...state.current.device, until: performance.now() + 15000 }
+    }
+    finish('切断しました。')
+  }
+  $('#end').onclick = stopSession
+  $('#leave').onclick = stopSession
+  if (token) window.stopSession = stopSession
+}

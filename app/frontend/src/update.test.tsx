@@ -72,6 +72,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('アプリの準備完了をWailsの初期化通知の後に送る', () => {
+  const { events } = setup()
+  expect(events.filter((e) => e === 'wails:runtime:ready' || e === 'ready')).toEqual([
+    'wails:runtime:ready',
+    'ready',
+  ])
+})
+
 it('待受停止中は更新後も受信しない', () => {
   const { events } = setup()
   window.scheduleUpdate?.(false)
