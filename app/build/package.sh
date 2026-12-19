@@ -5,7 +5,8 @@ bash build/vp9.sh
 dest="${1:?出力先が必要です}"
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)
-flags="-s -w"
+source build/update.sh
+flags="-s -w $update_flags"
 if [[ "${EDITION:-generic}" == private ]]; then
     flags="$flags -X main.endpoint=$SIGNALING_URL -X main.releases=$RELEASES_URL"
 fi
@@ -20,6 +21,9 @@ windows)
     build "$dest/sandwich.exe"
     ;;
 darwin)
+    if [[ -n $update_flags ]]; then
+        : "${MAC_SIGN_ID:?自動更新には固定の署名証明書が必要です}"
+    fi
     minimum=$(plutil -extract LSMinimumSystemVersion raw build/Info.plist)
     # 環境変数だけでは Go が別の OS 向けの cgo キャッシュを再利用する。
     export CGO_CFLAGS="$(go env CGO_CFLAGS) -mmacosx-version-min=$minimum"
@@ -32,8 +36,11 @@ darwin)
     [[ $(otool -l "$app/Contents/MacOS/sandwich" | awk '$1 == "minos" {print $2}') == "$minimum" ]]
     cp "$dest/THIRD_PARTY_NOTICES.txt" "$app/Contents/Resources/"
     cp build/Info.plist "$app/Contents/"
-    plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER:-1}" "$app/Contents/Info.plist"
+    plutil -replace CFBundleVersion -string "${UPDATE_BUILD:-${GITHUB_RUN_NUMBER:-1}}" "$app/Contents/Info.plist"
     bash build/sign-macos.sh "$app"
+    if [[ -n $update_flags ]]; then
+        ditto -c -k --keepParent "$app" "$dest/sandwich.zip"
+    fi
     hdiutil create -quiet -volname sandwich -srcfolder "$root" -format UDZO "$dest/sandwich.dmg"
     hdiutil verify "$dest/sandwich.dmg"
     ;;

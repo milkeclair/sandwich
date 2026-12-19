@@ -103,6 +103,7 @@ func main() {
 
 type runtimeState struct {
 	lock               sync.Mutex
+	updates            updater
 	session            host.Session
 	viewer             viewer.Session
 	devices            *wailsapi.Devices
@@ -115,6 +116,7 @@ func (state *runtimeState) shutdown() {
 	state.session.Stop()
 	state.lock.Lock()
 	defer state.lock.Unlock()
+	state.updates.stop()
 	state.viewer.Close()
 	if state.signals != nil {
 		state.signals.Close()
@@ -136,6 +138,9 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	}
 	if state.token != "" {
 		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
+	}
+	if state.updates.handle(msg, win, state.app) {
+		return
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
 		state.viewer.Handle(raw, func(data string) { win.ExecJS("window.viewerReply?.(" + data + ")") })
