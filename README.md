@@ -177,3 +177,11 @@ node app/build/publish.mjs android-arm64 dist/sandwich.apk dist/updates
 ```
 
 Androidは同じ署名鍵で署名済みのAPKを使用します。Android 12以降でインストールが許可されている場合に限り、待受停止中に更新を試みます。OSが操作を求めた場合は見送ります。更新用の3項目をすべて省略すると手動更新になります。
+
+## GitHub Actions の依存を更新する
+
+初回に GitHub CLI で `gh extension install github/gh-actions-lock` を実行します。
+外部 Action を変更したら、リポジトリのルートで `gh actions-lock` を実行し、
+`.github/workflows/actions.lock` の提供元とコミットの変更を確認します。
+`gh actions-lock --verify --fail-on-warning` で参照先と照合し、ワークフローとロックファイルを一緒にコミットしてください。
+push 前の検査では `--verify-local` を使い、ネットワークに接続せずに登録漏れを検出します。
