@@ -85,7 +85,19 @@ jobs:
           npm ci
           node_modules/.bin/biome check src
           npm run build
-      - uses: ./app/build
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2.35.0
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: make mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-gcc
+      - if: runner.os == 'Windows'
+        shell: msys2 {0}
+        working-directory: app
+        run: bash build/windows.sh
+      - if: runner.os == 'macOS'
+        working-directory: app
+        run: bash build/vp9.sh
       - name: Goの検査とビルド
         run: |
           go mod download
