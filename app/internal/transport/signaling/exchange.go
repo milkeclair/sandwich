@@ -1,0 +1,139 @@
+package signaling
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/milkeclair/sandwich/app/internal/application/session"
+)
+
+func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key string, open func(string) error, notify func(string, string)) string {
+	reason := "failed"
+	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
+	canRenew := key != ""
+	for ctx.Err() == nil {
+		if key == "" {
+			notify("login", "")
+			var err error
+			key, err = c.login(ctx, c.origin, open)
+			if err != nil || ctx.Err() != nil {
+				return "login"
+			}
+			c.mu.Lock()
+			if c.active == link {
+				err = c.save(key)
+			}
+			c.mu.Unlock()
+			if err != nil {
+				return "storage"
+			}
+		}
+		reason = c.exchange(ctx, link, path, key, flow, notify)
+		if reason == "login" && canRenew {
+			key = ""
+			canRenew = false
+			continue
+		}
+		if reason != "failed" || ctx.Err() != nil {
+			return reason
+		}
+		delay := flow.Retry()
+		if delay == 0 {
+			return reason
+		}
+		// 受付が成立した後の再接続では、初回ログインで得た認証も更新対象になる。
+		canRenew = true
+		notify("retry", strconv.Itoa(int(delay/time.Second)))
+		select {
+		case <-ctx.Done():
+			return reason
+		case <-time.After(delay):
+		}
+	}
+	return reason
+}
+
+func (c *Client) exchange(ctx context.Context, link *connection, path, key string, flow *session.Exchange, notify func(string, string)) string {
+	socket, reason := c.dial(ctx, link, path, key)
+	if socket == nil {
+		return reason
+	}
+	defer func() { _ = socket.CloseNow() }()
+	socket.SetReadLimit(messageLimit)
+	attempt, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		write(attempt, link, socket, flow, cancel)
+	}()
+	defer func() { cancel(); <-done }()
+	notify("open", "")
+	for attempt.Err() == nil {
+		kind, data, err := socket.Read(attempt)
+		if err != nil {
+			var end websocket.CloseError
+			if errors.As(err, &end) && end.Reason != "" && end.Reason != "login" {
+				return end.Reason
+			}
+			return "failed"
+		}
+		if kind != websocket.MessageText || !flow.Receive(data) {
+			return "invalid"
+		}
+		notify("message", string(data))
+	}
+	return "failed"
+}
+
+func write(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, cancel context.CancelFunc) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case data := <-link.out:
+			if !flow.Send(data) || socket.Write(ctx, websocket.MessageText, []byte(data)) != nil {
+				cancel()
+				return
+			}
+		}
+	}
+}
+
+func (c *Client) dial(ctx context.Context, link *connection, path, key string) (*websocket.Conn, string) {
+	reason := "failed"
+	origin := strings.TrimSuffix(c.origin, "/")
+	headers := http.Header{"Origin": {origin}, "Cookie": {"CF_Authorization=" + key}}
+	dial, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	// coder/websocket が応答を閉じ、101以外では診断用のコピーを返す。
+	socket, res, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}}) //nolint:bodyclose // 接続後のストリームはwsが所有する。
+	c.mu.Lock()
+	if c.active == link {
+		if res != nil {
+			switch res.StatusCode {
+			case http.StatusConflict:
+				reason = "busy"
+			case http.StatusNotFound:
+				reason = "unavailable"
+			case http.StatusTooManyRequests:
+				reason = "limited"
+			}
+		}
+		if res != nil && (res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden || res.StatusCode/100 == 3) {
+			reason = "denied"
+			if loginRequired(res) {
+				reason = "login"
+			}
+		}
+	}
+	c.mu.Unlock()
+	if err != nil {
+		return nil, reason
+	}
+	return socket, reason
+}
