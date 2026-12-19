@@ -114,6 +114,7 @@ type runtimeState struct {
 	tray                       func(string)
 	removeHook                 func()
 	updates                    updater
+	pulse                      heartbeat
 	session                    host.Session
 	viewer                     viewer.Session
 	devices                    *wailsapi.Devices
@@ -127,6 +128,7 @@ func (state *runtimeState) shutdown() {
 	state.lock.Lock()
 	defer state.lock.Unlock()
 	state.updates.stop()
+	state.pulse.stop()
 	state.viewer.Close()
 	if state.signals != nil {
 		state.signals.Close()
