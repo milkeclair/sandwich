@@ -144,3 +144,20 @@ pre-push と配布時に、Go・フロントエンド・AndroidX WebKit の依�
 ビルド環境に同じコード署名証明書と秘密鍵を用意し、`MAC_SIGN_ID` に証明書の SHA-1 フィンガープリント（40 桁の16進数）を指定します。専用キーチェーンを使う場合は `MAC_SIGN_KEYCHAIN` にそのファイルのパスを指定します。秘密鍵は配布物に含めません。証明書を指定して署名に失敗した場合、ビルドは停止します。
 
 両変数を省略した試験版はアドホック署名です。この署名はビルドごとに macOS の識別条件が変わります。固定署名への初回移行時も、キーチェーンや画面収録などの許可が再度必要になる場合があります。OS の権限と Cloudflare Access のセッションは独立しています。
+
+### 自動更新用の配布ファイル（試験中）
+
+対象のOSとCPUごとに、`/updates/windows-amd64.bin` のような本体と `/updates/windows-amd64.txt` のような署名済み更新情報を1組だけ用意します。次の版は同じ名前で本体、更新情報の順に上書きします。切り替え途中で両者が一致しなければアプリは更新を見送ります。配布ファイルのハッシュは署名済み更新情報に含めます。キャッシュに古い版が残らないように、配布側では両方に `Cache-Control: no-store` を指定してください。
+
+既存の `/v2/host/<端末ID>` は受信側、`/v2/viewer/<端末ID>` は操作側が使うシグナリングの入口です。端末署名のある通信方式を区別するための `v2` は、アプリの版番号とは独立しています。
+
+自動更新を試す場合は専用版のビルド時に `UPDATE_KEY` にEd25519公開鍵の32バイトを小文字16進数で、`UPDATE_BUILD` に単調増加する正の整数を指定します。Macでは固定証明書も必要です。配布物の署名はビルドと分け、署名環境で同じ2変数と `UPDATE_SIGNING_FILE`（秘密鍵のPEMファイルの場所）を指定します。次のコマンドはローカルで配布用のファイルを生成します。
+
+```sh
+node app/build/publish.mjs windows-amd64 dist/sandwich.exe dist/updates
+node app/build/publish.mjs darwin-arm64 dist/sandwich.zip dist/updates
+node app/build/publish.mjs linux-amd64 dist/sandwich.AppImage dist/updates
+node app/build/publish.mjs android-arm64 dist/sandwich.apk dist/updates
+```
+
+Androidは同じ署名鍵で署名済みのAPKを使用します。Android 12以降でインストールが許可されている場合に限り、待受停止中に更新を試みます。OSが操作を求めた場合は見送ります。配布サーバーとAccessの連携は検証中です。現状は更新の2変数を省略すると従来の手動更新になります。

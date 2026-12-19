@@ -109,7 +109,7 @@ func (f Feed) Download(ctx context.Context, path string) (string, error) {
 		return "", err
 	}
 	hash := sha256.New()
-	err = f.fetch(ctx, digest, io.MultiWriter(file, hash), maxSize)
+	err = f.fetch(ctx, target()+".bin", io.MultiWriter(file, hash), maxSize)
 	closeErr := file.Close()
 	if err != nil {
 		return "", err
