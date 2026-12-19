@@ -12,7 +12,14 @@ runs:
     - if: runner.os == 'Windows'
       shell: msys2 {0}
       working-directory: app
-      run: bash build/vp9.sh
+      run: |
+        bash build/vp9.sh
+        # 後続のGit Bashではランナー標準のMinGWが優先され、VP9とCランタイムが異なる。
+        cygpath -w /ucrt64/bin >> "$GITHUB_PATH"
+        {
+          echo "CC=$(cygpath -m /ucrt64/bin/gcc.exe)"
+          echo "CXX=$(cygpath -m /ucrt64/bin/g++.exe)"
+        } >> "$GITHUB_ENV"
     - if: runner.os == 'macOS'
       shell: bash
       working-directory: app
