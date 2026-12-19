@@ -14,7 +14,16 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
-      - uses: ./app/build
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2.35.0
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: make mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-gcc
+      - if: runner.os == 'Windows'
+        shell: msys2 {0}
+        working-directory: app
+        run: bash build/windows.sh
       - run: go test -v -p 1 -count=1 -tags integration ./internal/media/...
         working-directory: app
         env:
