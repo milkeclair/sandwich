@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { application, inspect, settings, verifyPolicy } from './settings.mjs'
+import { application, bind, inspect, settings, verifyPolicy } from './settings.mjs'
 
 const env = { SANDWICH_DOMAIN: 'desk.example.org', SANDWICH_EMAILS: 'a@example.org, b@example.org' }
 const config = settings(env)
@@ -123,4 +123,29 @@ test('オプションとして解釈される Worker 名は拒否する', () => 
 })
 test('空白だけのポリシー名は拒否する', () => {
   assert.throws(() => settings({ ...existing, SANDWICH_POLICY: ' ' }), /SANDWICH_POLICY/)
+})
+
+const withFiles = { ...deployed, scripts: [{ id: name }, { id: 'desk-files' }] }
+
+test('配布設定がない場合は従来の構成を維持する', () => {
+  assert.equal(bind(config, undefined, deployed), config)
+})
+
+test('指定した内部サービスだけをバインドする', () => {
+  assert.deepEqual(bind(config, 'desk-files', withFiles).services, [
+    { binding: 'UPDATES', service: 'desk-files' },
+  ])
+})
+
+test('仲介先を自身の配布先に指定できない', () => {
+  assert.throws(() => bind(config, name, deployed), /別の Worker/)
+})
+
+test('存在しない配布先を拒否する', () => {
+  assert.throws(() => bind(config, 'unknown', deployed), /見つかりません/)
+})
+
+test('カスタムドメイン付きの配布先を拒否する', () => {
+  const domains = [{ service: 'desk-files', hostname: 'public.example.org' }]
+  assert.throws(() => bind(config, 'desk-files', { ...withFiles, domains }), /カスタムドメイン/)
 })
