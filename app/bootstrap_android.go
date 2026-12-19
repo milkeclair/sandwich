@@ -125,7 +125,14 @@ func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C
 		return 0
 	}
 	defer C.release(env, file, path)
-	digest, err := update.Configured().Download(context.Background(), C.GoString(path))
+	state := mobile.Load()
+	if state == nil {
+		return 0
+	}
+	state.lock.Lock()
+	feed := update.Configured().WithAccess(state.origin, state.devices.Cached)
+	state.lock.Unlock()
+	digest, err := feed.Download(context.Background(), C.GoString(path))
 	if err != nil || digest == "" {
 		return 0
 	}
