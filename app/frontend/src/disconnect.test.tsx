@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen } from '@testing-library/react'
+import { describe, expect, it, } from 'vitest'
+import { device, listening } from './listener'
+
+describe('仲介先からの切断通知', () => {
+  it('承認期限切れを診断ログのエラーに表示する', async () => {
+    const host = await listening()
+    fireEvent.click(screen.getByText('診断ログ'))
+    const recording = screen.getByLabelText('この起動中に記録')
+    fireEvent.click(recording)
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('60秒以内に応答してください。')
+    act(() => host.event('close', 'timeout'))
+    fireEvent.click(recording)
+    fireEvent.change(screen.getByLabelText('レベル'), { target: { value: 'エラー' } })
+    expect(screen.getByText(/^エラー .* 承認の期限が切れました。$/)).toBeTruthy()
+  })
+  it('共有中の終了通知だけで停止方法の案内を消さない', async () => {
+    const host = await listening('windows', 'test', true)
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('端末間の通信を確立しています…')
+    host.native('active')
+    host.event('close', 'ended')
+    expect(screen.getByText('遠隔操作中 · F12 で切断')).toBeTruthy()
+  })
+
+  it('共有中の仲介終了を診断ログに情報として残す', async () => {
+    const host = await listening('windows', 'test', true)
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('端末間の通信を確立しています…')
+    host.native('active')
+    fireEvent.click(screen.getByText('診断ログ'))
+    const recording = screen.getByLabelText('この起動中に記録')
+    fireEvent.click(recording)
+    act(() => host.event('close', 'ended'))
+    fireEvent.click(recording)
+    expect(screen.getByText(/情報 .* 仲介用の通信が終了しました。/)).toBeTruthy()
+  })
+
+  it('操作開始前の終了通知では待機を終了する', async () => {
+    const host = await listening()
+    host.event('close', 'ended')
+    expect(screen.getByText('相手が切断しました。')).toBeTruthy()
+  })
+
+  it('承認待ちで操作側が取り消すと受信を再開する', async () => {
+    const host = await listening()
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('60秒以内に応答してください。')
+    host.event('close', 'ended')
+    host.challenge()
+    host.reply(host.pending[1], false, 'fresh')
+    await Promise.resolve()
+    host.event('message', '{"type":"ready"}')
+    expect(screen.getByText(/受付中 · まだ画面は送信していません/)).toBeTruthy()
+  })
+
+  it('承認期限を過ぎた要求を破棄して受付を再開する', async () => {
+    const host = await listening()
+    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    await screen.findByText('60秒以内に応答してください。')
+    host.event('close', 'timeout')
+    expect(screen.queryByRole('button', { name: '許可して登録' })).toBeNull()
+    expect(screen.getByText('接続中…')).toBeTruthy()
+  })
+
+  it('受付中の経路が見つからない場合は受信側の案内を表示する', async () => {
+    const host = await listening()
+    host.event('close', 'unavailable')
+    expect(screen.getByText(/受信を開始できません。仲介サーバー/)).toBeTruthy()
+  })
+})
