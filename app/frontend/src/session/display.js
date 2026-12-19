@@ -32,7 +32,6 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
     if (index === null || session.players.has(index) || session.readers.has(index))
       return finish('映像トラックを確認できません。')
     const { track } = event
-    let previous
     const paint = (image, width, height, meta) => {
       if (session !== state.current || !width || !height) return
       const header = session.header
@@ -54,12 +53,11 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
         m.track = track.id
         m.encode = header.encode < 0 ? undefined : header.encode / 1000
         if (meta) {
-          m.received += previous === undefined ? 1 : Math.max(1, meta.presentedFrames - previous)
+          m.present(meta.presentedFrames)
           if (Number.isFinite(meta.processingDuration)) {
             m.decoded++
             m.decode += meta.processingDuration * 1000
           }
-          previous = meta.presentedFrames
         }
       }
       activate(session, index, header.count)

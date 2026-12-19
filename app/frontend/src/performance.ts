@@ -19,7 +19,12 @@ export class Metrics {
   encode?: number
   previous?: { id: string; time: number; rx: number; tx: number }
   private inbound?: { id: string; frames: number; seconds: number }
+  private presented?: number
   start = performance.now()
+  present(count: number) {
+    this.received += this.presented === undefined ? 1 : Math.max(1, count - this.presented)
+    this.presented = count
+  }
   async read(peer: Pick<RTCPeerConnection, 'getStats'>) {
     const now = performance.now()
     const fps = (this.frames * 1000) / (now - this.start)
