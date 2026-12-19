@@ -21,7 +21,9 @@ windows)
     build "$dest/sandwich.exe"
     ;;
 darwin)
-    if [[ -n $update_flags ]]; then
+    if [[ ${2:-} == --intermediate ]]; then
+        [[ -n $update_flags && -z ${MAC_SIGN_ID+x} && -z ${MAC_SIGN_KEYCHAIN+x} ]] || exit 1
+    elif [[ -n $update_flags ]]; then
         : "${MAC_SIGN_ID:?自動更新には固定の署名証明書が必要です}"
     fi
     minimum=$(plutil -extract LSMinimumSystemVersion raw build/Info.plist)
@@ -38,6 +40,11 @@ darwin)
     cp "$dest/THIRD_PARTY_NOTICES.txt" "$app/Contents/Resources/"
     cp build/Info.plist "$app/Contents/"
     plutil -replace CFBundleVersion -string "${UPDATE_BUILD:-${GITHUB_RUN_NUMBER:-1}}" "$app/Contents/Info.plist"
+    # 中間ZIPは固定鍵を持つ署名ジョブにだけ渡し、配布用DMGはそこで作る。
+    if [[ ${2:-} == --intermediate ]]; then
+        ditto -c -k --keepParent "$app" "$dest/sandwich.zip"
+        exit 0
+    fi
     bash build/sign-macos.sh "$app"
     if [[ -n $update_flags ]]; then
         ditto -c -k --keepParent "$app" "$dest/sandwich.zip"
