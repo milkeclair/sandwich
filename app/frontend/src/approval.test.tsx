@@ -69,6 +69,7 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
 
 afterEach(() => {
   cleanup()
+  delete window.stopSession
   delete window.signalReply
   delete window.deviceReply
   vi.restoreAllMocks()
@@ -115,7 +116,8 @@ describe('接続要求の保留中', () => {
   })
 })
 
-async function listening(platform = 'windows') {
+async function listening(platform = 'windows', token = '') {
+  const modes: string[] = []
   const sent: string[] = []
   const pending: number[] = []
   let ID = ''
@@ -131,6 +133,8 @@ async function listening(platform = 'windows') {
     })
   }
   function postMessage(raw: string) {
+    if (token) raw = raw.replace(`sandwich:${token}:`, 'sandwich:')
+    if (raw.startsWith('sandwich:tray:')) modes.push(raw.slice('sandwich:tray:'.length))
     if (raw.startsWith('sandwich:devices:')) {
       const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
       if (action === 'sign') pending.push(seq)
@@ -149,7 +153,7 @@ async function listening(platform = 'windows') {
   const viewport = container.querySelector('canvas')?.parentElement
   if (!viewport) throw Error('操作画面がありません')
   viewport.scrollTo = vi.fn()
-  startApp('', platform)
+  startApp(token, platform)
   fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
   await screen.findByText('接続中…')
   const event = (Kind: string, Data = '') => window.signalReply?.({ ID, Kind, Data })
@@ -161,8 +165,34 @@ async function listening(platform = 'windows') {
   reply(pending[0], false, 'first')
   await Promise.resolve()
   event('message', '{"type":"ready"}')
-  return { sent, pending, reply, event, challenge }
+  return { sent, pending, reply, event, challenge, modes }
 }
+
+declare global {
+  interface Window {
+    stopSession?: () => void
+  }
+}
+
+describe('デスクトップのトレイ', () => {
+  it('受信の開始をトレイに伝える', async () => {
+    const { modes } = await listening('windows', 'test')
+    expect(modes.at(-1)).toBe('listening')
+  })
+
+  it('非表示になっても受付を続ける', async () => {
+    const { sent } = await listening('darwin', 'test')
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(sent).toEqual(['first'])
+  })
+
+  it('トレイから受付を止めると通信を閉じる', async () => {
+    const { sent } = await listening('windows', 'test')
+    window.stopSession?.()
+    expect(sent).toEqual(['first', 'close'])
+  })
+})
 
 async function reconnect() {
   const host = await listening()

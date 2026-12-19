@@ -50,6 +50,9 @@ export function startApp(token, platform) {
       handler.postMessage(message)
     },
   }
+  function tray(mode) {
+    if (token) bridge?.postMessage('sandwich:tray:' + mode)
+  }
   clipboard(token ? bridge : undefined)
   const updates = $('#updates')
   updates.textContent = version + ' · 更新を確認'
@@ -156,6 +159,7 @@ export function startApp(token, platform) {
     cancelled = undefined
     const attempt = Symbol()
     opening = attempt
+    tray('connecting')
     if (role === 'viewer' && !resume) sound = playback($('#sound'))
     $('#home').hidden = true
     $('#end').hidden = false
@@ -227,6 +231,8 @@ export function startApp(token, platform) {
   }
   function finish(text, { reconnecting = false, level } = {}) {
     clearTimeout(pendingRetry)
+    pendingRetry = undefined
+    tray(reconnecting ? 'connecting' : 'idle')
     if (!reconnecting) {
       sound?.close()
       sound = undefined
@@ -305,6 +311,7 @@ export function startApp(token, platform) {
     })
     const session = { ws, role, resume, nonce: identifier() }
     current = session
+    tray('connecting')
     $('#home').hidden = true
     $('#end').hidden = false
     statusText('接続中…')
@@ -312,6 +319,7 @@ export function startApp(token, platform) {
       if (current !== session) return
       session.nonce = identifier()
       delete session.challenge
+      tray('connecting')
       $('#waiting').hidden = true
       statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
     }
@@ -406,6 +414,7 @@ export function startApp(token, platform) {
             session.device = msg.device
             break
           case 'ready':
+            tray('listening')
             $('#waiting').hidden = false
             $('#number').textContent = id
             if (resume) {
@@ -438,6 +447,7 @@ export function startApp(token, platform) {
               approve(session)
               break
             }
+            tray('request')
             $('#prompt').hidden = false
             statusText('60秒以内に応答してください。')
             break
@@ -483,6 +493,7 @@ export function startApp(token, platform) {
     }
     session.active = true
     session.enabled = true
+    tray('viewing')
     if (!$('#metrics').hidden) updateStats(session)
     clearTimeout(session.timer)
     video.hidden = $('#tools').hidden = false
@@ -685,6 +696,7 @@ export function startApp(token, platform) {
     if (session !== current || session.role !== 'host' || session.token || !session.device) return
     $('#prompt').hidden = true
     session.token = identifier()
+    tray('connecting')
     native(session, 'allow')
 
     statusText('端末間の通信を確立しています…')
@@ -693,13 +705,16 @@ export function startApp(token, platform) {
     current.pending = false
     current.ws.send('{"type":"reject"}')
   }
-  $('#end').onclick = () => {
+  function stopSession() {
+    if (!current && !opening && !pendingRetry) return
     if (current?.role === 'viewer' && current.device && !current.peer) {
       cancelled = { ...current.device, until: performance.now() + 15000 }
     }
     finish('切断しました。')
   }
-  $('#leave').onclick = $('#end').onclick
+  $('#end').onclick = stopSession
+  $('#leave').onclick = stopSession
+  if (token) window.stopSession = stopSession
   $('#stats').onclick = () => {
     const session = current
     if (!session?.enabled) return
@@ -768,6 +783,7 @@ export function startApp(token, platform) {
         })
         break
       case 'active':
+        tray('sharing')
         session.active = true
         request('register', session.device).catch(() => {
           if (session === current) finish('端末を登録できません。')
