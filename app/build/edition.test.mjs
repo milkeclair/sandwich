@@ -128,3 +128,30 @@ test('ビルド引数へは指定した更新先だけを渡す', () => {
   if (result.error) throw result.error
   assert.equal(result.status, 0, result.stderr || '更新用のビルド引数が一致しません')
 })
+
+const protectedFeed = {
+  ...config,
+  ...updates,
+  UPDATE_URL: config.DEFAULT_SIGNALING_URL + 'updates/',
+  UPDATE_ACCESS: '1',
+}
+
+test('初期設定と同じホストの更新専用パスでAccessを有効にできる', () => {
+  assert.equal(check(protectedFeed), 0)
+})
+
+test('別ホストではAccessを有効にできない', () => {
+  assert.equal(check({ ...protectedFeed, UPDATE_URL: updates.UPDATE_URL }), 1)
+})
+
+test('同じホストでも別のパスにAccessを付けない', () => {
+  assert.equal(check({ ...protectedFeed, UPDATE_URL: config.DEFAULT_SIGNALING_URL }), 1)
+})
+
+test('更新設定なしでAccessだけを指定できない', () => {
+  assert.equal(check({ ...config, UPDATE_ACCESS: '1' }), 1)
+})
+
+test('Accessの指定ミスで認証なしの更新に戻らない', () => {
+  assert.equal(check({ ...protectedFeed, UPDATE_ACCESS: 'true' }), 1)
+})
