@@ -1077,7 +1077,11 @@ export function startApp(token, platform) {
       )
     }
     function check() {
-      if (checking || !available()) return
+      if (checking) return
+      if (!available()) {
+        deferredCheck = check
+        return
+      }
       deferredCheck = undefined
       checking = true
       bridge.postMessage('sandwich:check')
