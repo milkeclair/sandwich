@@ -59,3 +59,13 @@ test('無効なIPv4アドレスを拒否', () => {
 test('ホスト名が別のIPアドレス表記に変換される指定を拒否', () => {
   assert.equal(check({ ...config, SIGNALING_URL: 'https://127.1/' }), 1)
 })
+
+test('更新の公開鍵だけではビルドしない', () => {
+  assert.equal(check({...config, UPDATE_KEY:'ab'.repeat(32)}), 1)
+})
+test('専用版で更新用の鍵と版番号を受理', () => {
+  assert.equal(check({...config, UPDATE_KEY:'ab'.repeat(32), UPDATE_BUILD:'2'}), 0)
+})
+test('接続先を変更できる汎用版に専用の更新元を混ぜない', () => {
+  assert.equal(check({UPDATE_KEY:'ab'.repeat(32), UPDATE_BUILD:'2'}), 1)
+})
