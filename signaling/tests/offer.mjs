@@ -1,3 +1,4 @@
+import {manage} from './manage.js'
 import { strict as assert } from 'node:assert'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { once } from 'node:events'
@@ -22,7 +23,7 @@ async function register(t, role, target) {
   const registered = once(ws, 'message')
   ws.send(JSON.stringify({ type: 'proof', nonce: crypto.randomUUID(), key, signature, commitment: role==="viewer"? "A".repeat(43):undefined }))
   await registered
-  return { ws, id }
+  return { ws, id, key, privateKey }
 }
 
 async function exchangeKeys(host,viewer) {
@@ -123,4 +124,24 @@ test('一時鍵の交換前のオファーを拒否する', {timeout:10000}, asy
  host.ws.send(await readFile(new URL('../../protocol/offer.json',import.meta.url),'utf8'))
  const [,reason]=await closed
  assert.equal(reason.toString(),'invalid')
+})
+
+test('操作側の端末を失効すると接続中の両端に通知する', { timeout: 10000 }, async (t) => {
+  const admin = await register(t, 'host')
+  const host = await register(t, 'host')
+  const request = once(host.ws, 'message')
+  const viewer = await register(t, 'viewer', host.id)
+  await request
+  await exchangeKeys(host, viewer)
+  const offer = JSON.parse(await readFile(new URL('../../protocol/offer.json', import.meta.url), 'utf8'))
+  const received = once(viewer.ws, 'message')
+  host.ws.send(JSON.stringify(offer))
+  await received
+  const answer = once(host.ws, 'message')
+  viewer.ws.send(JSON.stringify({...offer, type:'answer'}))
+  await answer
+  const local = once(host.ws, 'close')
+  const remote = once(viewer.ws, 'close')
+  assert.equal((await manage(admin,viewer.key)).status,200)
+  assert.deepEqual([(await local)[1].toString(),(await remote)[1].toString()],['revoked','revoked'])
 })
