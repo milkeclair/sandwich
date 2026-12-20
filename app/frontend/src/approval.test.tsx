@@ -146,3 +146,21 @@ it('登録済み端末ごとに現在の許可設定を表示する', async () =
   const mode = await screen.findByRole('listbox', { name: `${device.id} からの遠隔操作` })
   expect(mode).toHaveProperty('value', 'auto')
 })
+
+it('自分の端末では他の端末だけに失効操作を表示する', async () => {
+  render(<App />)
+  const home = document.querySelector('#home')
+  const request = vi.fn().mockResolvedValue({
+    self,
+    owned: [
+      { ...device, name: 'PC', seen: 0 },
+      { ...self, name: 'Mac', seen: 0 },
+    ],
+  })
+  bindDevices({}, { home, request, bridge: null, connect: vi.fn(), finish: vi.fn() })
+  fireEvent.click(screen.getByText('自分の端末'))
+  fireEvent.click(await screen.findByText('失効'))
+  expect(screen.getByText(device.id + ' を失効')).toBeTruthy()
+  fireEvent.click(screen.getByText('取り消す'))
+  expect(request).toHaveBeenCalledTimes(1)
+})

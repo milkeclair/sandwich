@@ -1,3 +1,4 @@
+import { bindDirectory } from './directory'
 import { $, statusText } from './status'
 
 export function bindDevices(state, { bridge, home, request, connect, finish }) {
@@ -10,7 +11,9 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     }
   }
   let revision = 0
+  const clearDirectory = bindDirectory(state, home, request, () => ++revision)
   async function list() {
+    clearDirectory()
     const requested = revision
     const { self, devices } = await request('list')
     if ((state.current && !state.current.waiting) || requested !== revision) return
@@ -74,6 +77,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
   }
   $('#logout').onclick = (event) => {
     if (!event.isTrusted || state.opening || (state.current && !state.current.waiting)) return
+    clearDirectory()
     state.listening = false
     if (state.current) finish('受信を停止しました。', { pause: true })
     bridge.postMessage('sandwich:logout')
@@ -116,6 +120,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     home.inert = false
     if (!saved)
       return statusText('保存できません。通信を終了し、HTTPSのホスト名を確認してください。')
+    clearDirectory()
     revision++
     state.cancelled = undefined
     endpoint.value = url
