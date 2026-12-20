@@ -85,7 +85,7 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 		if kind != websocket.MessageText || !flow.Receive(data) {
 			return "invalid"
 		}
-		if string(data) == `{"type":"lease"}` {
+		if session.IsLease(data) {
 			c.mu.Lock()
 			if c.active == link && c.Registration != nil {
 				c.Registration(true)

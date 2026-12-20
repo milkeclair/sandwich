@@ -90,6 +90,11 @@ func (x *Exchange) Send(data string) bool {
 	return false
 }
 
+// IsLease は登録確認の通知を接続交渉と同じ形式で判定します。
+func IsLease(data []byte) bool {
+	return kind(data) == "lease"
+}
+
 func kind(data []byte) string {
 	var msg struct{ Type string }
 	if json.Unmarshal(data, &msg) != nil {
