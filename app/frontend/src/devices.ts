@@ -1,5 +1,10 @@
 type Device = { id: string; key: string }
+type Proof = { signature: string; key: string; known: boolean }
 type Response = {
+  proof?: Proof
+  code?: string
+  commitment?: string
+  compare?: boolean
   seq: number
   failed: boolean
   self: Device
@@ -23,6 +28,14 @@ export function devices(bridge: Bridge) {
   }
   return (
     action:
+      | 'matched'
+      | 'checked'
+      | 'invite'
+      | 'accept'
+      | 'reveal'
+      | 'compare'
+      | 'authorize'
+      | 'discard'
       | 'seal'
       | 'verify'
       | 'list'
@@ -35,6 +48,7 @@ export function devices(bridge: Bridge) {
     device?: Device,
     challenge?: string,
     description?: { type: string; local: string; remote: string; sdp: string; signature?: string },
+    exchange?: { local: string; remote?: string; commitment?: string; proof?: Proof },
   ) => {
     const send = () =>
       new Promise<Response>((resolve, reject) => {
@@ -53,7 +67,8 @@ export function devices(bridge: Bridge) {
           else resolve(reply)
         })
         bridge.postMessage(
-          'sandwich:devices:' + JSON.stringify({ action, seq, device, challenge, description }),
+          'sandwich:devices:' +
+            JSON.stringify({ action, seq, device, challenge, description, exchange }),
         )
       })
 

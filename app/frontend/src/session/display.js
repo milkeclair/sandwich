@@ -13,9 +13,11 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
     if (!session.registered) {
       session.registered = true
       showPartner(session)
-      request('register', session.device).catch(() => {
-        if (session === state.current) finish('端末を登録できません。')
-      })
+      request('register', session.device, undefined, undefined, { local: session.nonce }).catch(
+        () => {
+          if (session === state.current) finish('端末を登録できません。')
+        },
+      )
     }
     session.active = true
     session.enabled = true

@@ -61,7 +61,7 @@ describe('仲介先からの切断通知', () => {
     host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
     await screen.findByText('60秒以内に応答してください。')
     host.event('close', 'timeout')
-    expect(screen.queryByRole('button', { name: '許可して登録' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '一致して許可' })).toBeNull()
     expect(screen.getByText('接続中…')).toBeTruthy()
   })
 
@@ -70,4 +70,12 @@ describe('仲介先からの切断通知', () => {
     host.event('close', 'unavailable')
     expect(screen.getByText(/受信を開始できません。仲介サーバー/)).toBeTruthy()
   })
+})
+
+it('承認待ちの切断で確認コードを消去する', async () => {
+  const host = await listening()
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('123 456 789')
+  host.event('close', 'ended')
+  expect(screen.queryByText('123 456 789')).toBeNull()
 })

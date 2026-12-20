@@ -121,6 +121,11 @@ export function startApp(token, platform) {
     $('#partner').hidden = true
     const session = state.current
     state.current = null
+    $('#comparison').hidden = true
+    $('#digits').textContent = ''
+    $('#match').hidden = true
+    if (session?.nonce && session.exchanging)
+      request('discard', undefined, undefined, undefined, { local: session.nonce }).catch(() => {})
     if (session) {
       cancelMove(session)
       clearInterval(session.pulse)
