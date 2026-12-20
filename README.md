@@ -52,7 +52,7 @@ Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、A
 
 signaling で Node 24 を使い npm ci、npm run check、npm run build を順番に実行します。local.json はテスト用の架空の本人情報を使うため外部公開しないでください。
 
-Windows x64 は MinGW の GCC・G++ と NASM、macOS は Command Line Tools が必要です。Intel Mac では NASM も使用します。Git、Bash と make を用意してください。初回に build/vp9.sh が libvpx v1.17.0 のコミットを照合して、同梱の libyuv と一緒にビルドします。成果物は Go のビルドキャッシュ配下で再利用します。app で信頼する HTTPS 配備先のルート URL（末尾の / を含む）を指定します。
+Windows x64 は MinGW の GCC・G++ と NASM、macOS は Command Line Tools が必要です。Intel Mac では NASM も使用します。Git、Bash、curl、tar と make を用意してください。初回に build/vp9.sh が libvpx v1.17.0 のコミットを照合して、同梱の libyuv と一緒にビルドします。同じ手順で libopus 1.6.1 の公式アーカイブを取得し、SHA-256 を照合して静的ライブラリを作ります。Linux でも Go のテスト前に app で `bash build/vp9.sh` を実行してください。成果物は Go のビルドキャッシュ配下で再利用します。app で信頼する HTTPS 配備先のルート URL（末尾の / を含む）を指定します。
 
 ```sh
 (cd frontend && npm ci && npm run build)
