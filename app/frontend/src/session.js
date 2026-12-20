@@ -73,7 +73,7 @@ export function startApp(token, platform) {
     if (role === 'viewer' && !resume) state.sound = playback($('#sound'))
     $('#home').hidden = true
     $('#end').hidden = false
-    statusText('端末鍵を確認中です。OSの許可画面が表示された場合は確認してください。')
+    statusText('端末鍵を確認中です。')
     try {
       const { self, devices } = await request('list')
       if (state.opening !== attempt) return

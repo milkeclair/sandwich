@@ -47,7 +47,7 @@ export function App() {
           </button>
         </article>
         <label>
-          相手に表示する端末名（任意）
+          端末名（任意）
           <input id="nickname" maxLength={32} autoComplete="off" />
         </label>
         <small>相手には確認済みのメールアドレス、端末名、公開鍵が表示されます。</small>
@@ -68,13 +68,14 @@ export function App() {
               <label htmlFor="endpoint">仲介先URL</label>
               <input
                 id="endpoint"
+                placeholder="https://example.com/"
                 type="url"
                 autoComplete="off"
                 spellCheck={false}
                 maxLength={512}
               />
               <small>
-                受付中は「受信を停止」を押してから、信頼するHTTPSの仲介先を指定してください。端末登録とログイン情報は仲介先ごとに保存されます。
+                変更には受信の停止が必要です。端末登録とログイン情報は仲介先ごとに保存されます。
               </small>
             </div>
             <button type="button" id="saveEndpoint">
@@ -96,7 +97,7 @@ export function App() {
         <div>
           <h2>確認コード</h2>
           <strong id="digits" />
-          <p>両方の端末で9桁が一致することを確認してください。違う場合は切断してください。</p>
+          <p>両端のコードを照合し、違えば切断してください。</p>
         </div>
         <button type="button" id="match" hidden>
           一致する
