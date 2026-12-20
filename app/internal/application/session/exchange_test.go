@@ -39,8 +39,9 @@ func TestPending(t *testing.T) {
 }
 
 func TestActive(t *testing.T) {
-	x := listening(t)
-	if !x.Receive([]byte(`{"type":"request"}`)) || !x.Send(`{"type":"offer"}`) || !x.Receive([]byte(`{"type":"answer"}`)) {
+	x := requested(t)
+	exchangeKeys(t, x, introducedViewer(t))
+	if !x.Send(`{"type":"offer"}`) || !x.Receive([]byte(`{"type":"answer"}`)) {
 		t.Fatal("接続交渉に失敗")
 	}
 	if x.Retry() != 0 {
