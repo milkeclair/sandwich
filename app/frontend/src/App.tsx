@@ -52,6 +52,9 @@ export function App() {
         </label>
         <small>相手には確認済みのメールアドレス、端末名、公開鍵が表示されます。</small>
         <section>
+          <button type="button" id="owned">
+            自分の端末
+          </button>
           <button type="button" id="devices">
             登録済み端末
           </button>

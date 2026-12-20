@@ -7,6 +7,7 @@ type Response = {
   compare?: boolean
   seq: number
   failed: boolean
+  owned?: (Device & { name: string; seen: number })[]
   self: Device
   devices: (Device & { automatic: boolean })[]
   automatic: boolean
@@ -28,6 +29,8 @@ export function devices(bridge: Bridge) {
   }
   return (
     action:
+      | 'owned'
+      | 'disable'
       | 'matched'
       | 'checked'
       | 'invite'
@@ -67,7 +70,9 @@ export function devices(bridge: Bridge) {
           else resolve(reply)
         })
         bridge.postMessage(
-          'sandwich:devices:' +
+          (action === 'owned' || action === 'disable'
+            ? 'sandwich:directory:'
+            : 'sandwich:devices:') +
             JSON.stringify({ action, seq, device, challenge, description, exchange }),
         )
       })
