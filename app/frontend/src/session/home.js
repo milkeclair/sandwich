@@ -20,6 +20,30 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
   logExport(token || window.sandwichAndroid ? bridge : undefined, () =>
     Boolean(window.sandwichAndroid && state.current?.role === 'viewer'),
   )
+  const home = $('#home')
+  function startListening() {
+    if (state.current || state.opening || home.inert) return
+    if (navigator.onLine) return connect('host')
+    const waiting = { role: 'host', cancel }
+    state.opening = waiting
+    home.hidden = true
+    $('#end').hidden = false
+    $('#end').textContent = '受信を停止'
+    statusText('ネットワークの接続を待っています。')
+    // WebView の判定と Go の通信可否が異なる場合もあるため、通知だけに頼らない。
+    const timer = setTimeout(resume, 30000)
+    window.addEventListener('online', resume)
+    function cancel() {
+      clearTimeout(timer)
+      window.removeEventListener('online', resume)
+    }
+    function resume() {
+      cancel()
+      if (state.opening !== waiting) return
+      state.opening = undefined
+      connect('host')
+    }
+  }
   $('#host').onclick = () => {
     connect('host')
   }
@@ -54,8 +78,9 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
   $('#end').onclick = stopSession
   $('#leave').onclick = stopSession
   if (token) window.stopSession = stopSession
-  return function resetHome() {
-    $('#home').hidden = false
+  return { resetHome, startListening }
+  function resetHome() {
+    home.hidden = false
     $('#receive').hidden = !bridge
     $('#end').textContent = '切断'
     $('#saveEndpoint').disabled = false

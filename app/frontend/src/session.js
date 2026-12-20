@@ -35,7 +35,6 @@ export function startApp(token, platform) {
   const updates = $('#updates')
   const request = devices(bridge)
   const home = $('#home')
-
   const state = {
     current: null,
     opening: undefined,
@@ -53,9 +52,9 @@ export function startApp(token, platform) {
   const host = bindHost(state, { bridge, tray, request, finish, retry, describe })
   const listen = messages(state, { updates, platform, request, tray, finish, ...host, ...viewer })
   const start = socket(state, { bridge, tray, retry, finish, listen })
-  const resetHome = bindHome(state, { token, bridge, updates, transmit, connect, finish })
+  const actions = bindHome(state, { token, bridge, updates, transmit, connect, finish })
   bindDevices(state, { bridge, home, request, connect, finish })
-  window.startListening = () => connect('host')
+  window.startListening = actions.startListening
   bindUpdates(state, { token, home, bridge, finish, connect })
   return window.startListening
 
@@ -126,6 +125,7 @@ export function startApp(token, platform) {
       state.sound = undefined
     }
     const opening = state.opening
+    opening?.cancel?.()
     state.opening = undefined
     $('#remote').textContent = ''
     $('#partner').hidden = true
@@ -173,7 +173,7 @@ export function startApp(token, platform) {
       $('#prompt').hidden =
       $('#tools').hidden =
         true
-    resetHome()
+    actions.resetHome()
     statusText(text, level)
     if (reconnecting || pause) return
     if (session) state.deferredCheck?.()

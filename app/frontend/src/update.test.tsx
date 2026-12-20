@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { App } from './App'
-import { startApp } from './session.js'
+import { setup } from './startup'
 
 declare global {
   interface Window {
@@ -13,57 +12,10 @@ declare global {
   }
 }
 
-function setup(platform = 'windows') {
-  const events: string[] = []
-  let socket = ''
-  const self = { id: 'PQRT-ABCD-EFGH', key: 'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }
-  function postMessage(raw: string) {
-    const message = raw.replace(platform === 'android' ? 'sandwich:' : 'sandwich:test:', '')
-    if (message.startsWith('devices:')) {
-      const { seq } = JSON.parse(message.slice('devices:'.length))
-      window.deviceReply?.({
-        seq,
-        failed: false,
-        self,
-        devices: [],
-        known: false,
-        automatic: false,
-        signature: '',
-      })
-    } else if (message.startsWith('signal:')) {
-      const { ID, Action } = JSON.parse(message.slice('signal:'.length))
-      events.push(Action)
-      if (Action === 'connect') {
-        socket = ID
-        queueMicrotask(() =>
-          window.signalReply?.({ ID, Kind: 'message', Data: '{"type":"ready"}' }),
-        )
-      }
-    } else events.push(message)
-  }
-  if (platform === 'android') vi.stubGlobal('sandwichAndroid', { postMessage })
-  else vi.stubGlobal('chrome', { webview: { postMessage } })
-  vi.spyOn(window, 'setInterval').mockReturnValue(1)
-  const { container } = render(<App />)
-  const viewport = container.querySelector('canvas')?.parentElement
-  if (!viewport) throw Error('操作画面がありません')
-  viewport.scrollTo = vi.fn()
-  startApp(platform === 'android' ? '' : 'test', platform)
-  return {
-    events,
-    request() {
-      const device = { id: 'ABCD-EFGH-JKMN', key: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }
-      window.signalReply?.({
-        ID: socket,
-        Kind: 'message',
-        Data: JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }),
-      })
-    },
-  }
-}
-
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
+  delete window.startListening
   delete window.signalReply
   delete window.deviceReply
   delete window.scheduleUpdate
@@ -194,4 +146,47 @@ it('要求を切断すると、次の接続を受け付ける', async () => {
   fireEvent.click(screen.getByRole('button', { name: '切断' }))
   await screen.findByText(/受付中 · まだ画面/)
   expect(events.filter((e) => e === 'connect')).toHaveLength(2)
+})
+
+it('オフラインで起動したら回線の復帰まで受信を待つ', async () => {
+  const { events } = setup()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  window.startListening?.()
+  await Promise.resolve()
+  expect(events).not.toContain('connect')
+  window.dispatchEvent(new Event('online'))
+  await screen.findByText(/受付中 · まだ画面/)
+})
+
+it('更新後の待機中に復帰を繰り返しても受信は一度だけ開始する', async () => {
+  const { events } = setup()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  window.scheduleUpdate?.(true)
+  expect(screen.getByText('ネットワークの接続を待っています。')).toBeTruthy()
+  window.dispatchEvent(new Event('online'))
+  await screen.findByText(/受付中 · まだ画面/)
+  window.dispatchEvent(new Event('online'))
+  expect(events.filter((event) => event === 'connect')).toHaveLength(1)
+})
+
+it('待機中に受信を停止したら回線の復帰後も停止を維持する', async () => {
+  const { events } = setup('android')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  window.startListening?.()
+  fireEvent.click(screen.getByRole('button', { name: '受信を停止' }))
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(events).not.toContain('connect')
+})
+
+it('復帰通知がなくても30秒待ったら受信を試みる', async () => {
+  const { events } = setup()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  window.startListening?.()
+  await vi.advanceTimersByTimeAsync(29999)
+  expect(events).not.toContain('connect')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(events).toContain('connect')
 })
