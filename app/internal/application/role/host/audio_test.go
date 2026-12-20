@@ -1,20 +1,26 @@
 package host
 
 import (
+	"strings"
 	"testing"
 
-	"github.com/milkeclair/sandwich/app/internal/media/audio"
+	"github.com/pion/webrtc/v4"
 )
 
-func TestAudioRoundTrip(t *testing.T) {
-	// 片道35msでは、最初の受信確認が届く前に最低7個を送信する。
-	if !audioReady(7 * audio.Size) {
-		t.Fatal("応答を待つだけで次の音が欠けます")
+func TestAudioOffer(t *testing.T) {
+	conn, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestAudioBacklog(t *testing.T) {
-	if audioReady(16 * audio.Size) {
-		t.Fatal("確認が止まったときも音声を送り続けます")
+	defer func() { _ = conn.Close() }()
+	if attachAudio(conn) == nil {
+		t.Fatal("音声トラックを作成できません")
+	}
+	offer, err := conn.CreateOffer(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(offer.SDP, "opus/48000/2") || !strings.Contains(offer.SDP, "a=sendonly") {
+		t.Fatal("Opus送信専用の提案がありません")
 	}
 }

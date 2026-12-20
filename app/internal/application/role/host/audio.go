@@ -2,44 +2,66 @@ package host
 
 import (
 	"context"
+	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
+	"github.com/milkeclair/sandwich/app/internal/media/opus"
 	"github.com/pion/webrtc/v4"
+	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-func shareAudio(parent context.Context, peer *webrtc.PeerConnection) func() {
-	// 操作の再送待ちと分離し、遅れた音を後から再生しない。
-	retries := uint16(0)
-	channel, err := peer.CreateDataChannel("audio", &webrtc.DataChannelInit{MaxRetransmits: &retries})
+func channels(conn *webrtc.PeerConnection) (*webrtc.TrackLocalStaticSample, *webrtc.DataChannel, error) {
+	track := attachAudio(conn)
+	channel, err := conn.CreateDataChannel("desktop", nil)
+	return track, channel, err
+}
+
+func attachAudio(conn *webrtc.PeerConnection) *webrtc.TrackLocalStaticSample {
+	// RFC 7587ではモノラルでもSDPの表記はopus/48000/2。
+	const rate, channels = 48000, 2
+	capability := webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: rate, Channels: channels}
+	track, err := webrtc.NewTrackLocalStaticSample(capability, "audio", "playback")
 	if err != nil {
+		return nil
+	}
+	transceiver, err := conn.AddTransceiverFromTrack(track, webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionSendonly})
+	if err != nil {
+		return nil
+	}
+	sender := transceiver.Sender()
+	go func() {
+		for {
+			if _, _, err := sender.ReadRTCP(); err != nil {
+				return
+			}
+		}
+	}()
+	return track
+}
+
+func shareAudio(parent context.Context, track *webrtc.TrackLocalStaticSample) func() {
+	if track == nil {
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(parent)
-	ready := make(chan struct{})
 	done := make(chan struct{})
-	channel.OnClose(cancel)
-	channel.OnOpen(func() { close(ready) })
 	go func() {
 		defer close(done)
-		select {
-		case <-ctx.Done():
+		enc := opus.NewEncoder()
+		if enc == nil {
 			return
-		case <-ready:
 		}
-		audio.Stream(ctx, func(p audio.Packet) {
-			if ctx.Err() == nil && audioReady(channel.BufferedAmount()) {
-				if err := channel.Send(p[:]); err != nil {
-					cancel()
-				}
+		defer enc.Close()
+		audio.Stream(ctx, func(packet audio.Packet) {
+			if ctx.Err() != nil {
+				return
+			}
+			data := enc.Encode(packet)
+			const interval = 10 * time.Millisecond
+			if len(data) == 0 || track.WriteSample(media.Sample{Data: data, Duration: interval}) != nil {
+				cancel()
 			}
 		})
 	}()
 	return func() { cancel(); <-done }
-}
-
-func audioReady(buffered uint64) bool {
-	// Pion は相手が受信を確認するまで送信済みの音も数える。
-	// 往復時間と確認の遅れを見込み、確認が止まったら160ms分で打ち切る。
-	const packets = 16
-	return buffered < packets*audio.Size
 }
