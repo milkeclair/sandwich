@@ -14,7 +14,7 @@ import (
 
 const end = "操作を終了しました。"
 
-func serve(ctx context.Context, cancel context.CancelFunc, id string, conn *webrtc.PeerConnection, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
+func serve(ctx context.Context, cancel context.CancelFunc, id string, sound *webrtc.TrackLocalStaticSample, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
 	gate := desk.gate
 	defer gate.Stop()
 	seq := 0
@@ -41,7 +41,7 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, conn *webr
 	}
 	view := selection{Layout: screens, Generation: 1}
 	notify("active", "")
-	stopAudio := shareAudio(ctx, conn)
+	stopAudio := shareAudio(ctx, sound)
 	defer stopAudio()
 	ticker := time.NewTicker(video.interval)
 	defer ticker.Stop()

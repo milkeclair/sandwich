@@ -65,3 +65,75 @@ test('音声断片を送信元と同じ48 kHzでつなぐ', (t) => {
   player.close()
   assert.equal(rate, 48000)
 })
+
+function setup(t) {
+  const players = []
+  class Player {
+    constructor() {
+      players.push(this)
+    }
+    async play() {
+      this.playing = true
+    }
+    pause() {
+      this.playing = false
+    }
+  }
+  class Context {
+    state = 'running'
+    createGain() {
+      return { gain: { value: 1 }, connect() {}, disconnect() {} }
+    }
+    createMediaStreamSource(stream) {
+      return {
+        connect() {
+          stream.connected = true
+        },
+        disconnect() {
+          stream.connected = false
+        },
+      }
+    }
+    async resume() {}
+    async close() {}
+  }
+  const original = Object.getOwnPropertyDescriptors(globalThis)
+  function install(name, value) {
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => {
+      if (original[name]) Object.defineProperty(globalThis, name, original[name])
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
+  install('AudioContext', Context)
+  install('Audio', Player)
+  install('MediaStream', class {})
+  const button = {}
+  const sound = playback(button)
+  t.after(() => sound.close())
+  return { sound, players, button }
+}
+
+test('Chromiumの音声要素は消音してWeb Audioからだけ音を出す', (t) => {
+  const { sound, players } = setup(t)
+  sound.attach({})
+  assert.equal(players[0].playing && players[0].muted, true)
+})
+
+test('切断時に古い音声トラックを出力から外す', (t) => {
+  const { sound, players } = setup(t)
+  sound.attach({})
+  const stream = players[0].srcObject
+  sound.detach()
+  assert.equal(stream.connected, false)
+  assert.equal(players[0].srcObject, null)
+})
+
+test('再接続前のトラックが遅れて終了しても現在の音を止めない', (t) => {
+  const { sound, players } = setup(t)
+  const previous = {}
+  sound.attach(previous)
+  sound.attach({})
+  previous.onended()
+  assert.equal(players[1].srcObject.connected, true)
+})

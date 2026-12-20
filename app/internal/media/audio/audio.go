@@ -3,7 +3,7 @@ package audio
 
 import "context"
 
-// Size は10ms分のバイト数。SCTPで分割せずに送れる長さにする。
+// Size は10ms分のバイト数。
 const Size = 960
 
 // Packet の各サンプルはリトルエンディアンで並ぶ。

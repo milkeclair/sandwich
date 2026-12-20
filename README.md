@@ -23,7 +23,7 @@ Windows x64（WebView2）、Apple Silicon Mac（macOS 15.2 以降）、Linux、A
 - Omarchy は PipeWire の PulseAudio 互換サービスと `parec`（`libpulse`）が必要です。既定の出力モニターを使用します。
 - Android は画面共有時に録音権限が必要です。許可した場合も再生元のアプリが共有を認めたメディアやゲームの音だけが対象です。
 
-音声を取得できない場合も画面操作は続けられます。音声は端末間の専用 WebRTC DataChannel で 10 ms ごとに 48 kHz・16 bit・モノラルの PCM を送り、再送しません。音声データの通信量は毎秒約 768 kbit です。
+音声を取得できない場合も画面操作は続けられます。共有元の再生音を 48 kHz・モノラルで取得し、10 ms ごとに Opus（目標 96 kbit/s）で圧縮して WebRTC の音声トラックで送ります。操作側は WebView で再生します。Linux では Go 側で受信・復号してから画面側で再生します。従来の PCM 送信版とは音声の互換性がないため、両端を更新してください。
 
 ## 端末登録
 

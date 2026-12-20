@@ -127,7 +127,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		video.source = desk.video
 	}
 	defer video.reset()
-	channel, err := conn.CreateDataChannel("desktop", nil)
+	sound, channel, err := channels(conn)
 	if err != nil {
 		return
 	}
@@ -141,7 +141,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		reason = failure
 		return
 	}
-	reason = serve(ctx, cancel, sessionID, conn, channel, incoming, screens, notify, video, desk)
+	reason = serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
 	result = outcome(context.Cause(ctx), desk.gate.TimedOut())
 	notifyViewer(channel.SendText, result, stopped)
