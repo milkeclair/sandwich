@@ -100,7 +100,7 @@ func TestRenewedLease(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
-		defer s.finish(cancel)
+		defer s.finish(cancel, "end")
 		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, func(string) {})
 		time.Sleep(time.Minute)
 		s.Renew(true)
@@ -119,4 +119,27 @@ func TestRevokedLease(t *testing.T) {
 	if ctx.Err() == nil {
 		t.Fatal("失効後も共有が継続しました")
 	}
+}
+
+func TestRevokedResult(t *testing.T) {
+	_, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := Session{id: testID, cancel: cancel}
+	s.Renew(false)
+	if got := s.finish(cancel, "end"); got != "revoked" {
+		t.Fatalf("失効後の終了理由 %q", got)
+	}
+}
+
+func TestExpiredResult(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
+		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, func(string) {})
+		time.Sleep(leaseDuration + time.Second)
+		if got := s.finish(cancel, "end"); got != "expired" {
+			t.Fatalf("期限切れ後の終了理由 %q", got)
+		}
+	})
 }
