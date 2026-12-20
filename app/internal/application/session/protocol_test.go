@@ -11,13 +11,14 @@ func TestOffer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	viewer := pendingViewer(t)
+	viewer := introducedViewer(t)
+	exchangeKeys(t, requested(t), viewer)
 	if !viewer.Receive(offer) {
 		t.Fatal("仲介されたオファーを受理できない")
 	}
 }
 
-func pendingViewer(t *testing.T) *Exchange {
+func introducedViewer(t *testing.T) *Exchange {
 	t.Helper()
 	viewer := New(false)
 	if !viewer.Receive([]byte(`{"type":"challenge"}`)) || !viewer.Send(`{"type":"proof"}`) || !viewer.Receive([]byte(`{"type":"owner"}`)) {
@@ -31,7 +32,7 @@ func TestMissingType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pendingViewer(t).Receive(data) {
+	if introducedViewer(t).Receive(data) {
 		t.Fatal("種別のないメッセージを受理した")
 	}
 }
@@ -41,7 +42,7 @@ func TestNumericType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pendingViewer(t).Receive(data) {
+	if introducedViewer(t).Receive(data) {
 		t.Fatal("数値の種別を受理した")
 	}
 }
@@ -51,7 +52,7 @@ func TestUnknownType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pendingViewer(t).Receive(data) {
+	if introducedViewer(t).Receive(data) {
 		t.Fatal("未定義の種別を受理した")
 	}
 }

@@ -14,6 +14,9 @@ const (
 	challenged
 	proved
 	waiting
+	introduced
+	disclosed
+	comparing
 	pending
 	offered
 	answered
@@ -45,9 +48,15 @@ func (x *Exchange) Receive(data []byte) bool {
 		x.retries = 0
 		return true
 	case "request":
-		return x.host && x.advance(waiting, pending)
+		return x.host && x.advance(waiting, introduced)
 	case "owner":
-		return !x.host && x.advance(proved, pending)
+		return !x.host && x.advance(proved, introduced)
+	case "hostKey":
+		return !x.host && x.advance(introduced, disclosed)
+	case "viewerKey":
+		return x.host && x.advance(disclosed, comparing)
+	case "checked":
+		return x.host && x.advance(comparing, pending)
 	case "offer":
 		return !x.host && x.advance(pending, offered)
 	case "answer":
@@ -63,8 +72,14 @@ func (x *Exchange) Send(data string) bool {
 	switch kind([]byte(data)) {
 	case "proof":
 		return x.advance(challenged, proved)
+	case "hostKey":
+		return x.host && x.advance(introduced, disclosed)
+	case "viewerKey":
+		return !x.host && x.advance(disclosed, comparing)
+	case "checked":
+		return !x.host && x.advance(comparing, pending)
 	case "reject":
-		return x.host && x.advance(pending, rejected)
+		return x.host && (x.advance(comparing, rejected) || x.advance(pending, rejected))
 	case "offer":
 		return x.host && x.advance(pending, offered)
 	case "answer":
