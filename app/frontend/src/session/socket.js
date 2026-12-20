@@ -10,12 +10,18 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       statusText('標準ブラウザで本人確認を完了してください。')
     })
     const session = { ws, role, resume, nonce: identifier() }
+    session.halt = (reason) => {
+      if (state.current !== session) return
+      state.listening = false
+      const text =
+        reason === 'revoked'
+          ? '端末の登録が失効したため接続を終了しました。'
+          : '端末登録を確認できないため接続を終了しました。'
+      finish(text, { pause: true, level: 'エラー' })
+    }
     session.renew = () => {
       clearTimeout(session.lease)
-      session.lease = setTimeout(() => {
-        if (state.current === session)
-          finish('端末登録を確認できないため接続を終了しました。', { pause: true, level: 'エラー' })
-      }, 120000)
+      session.lease = setTimeout(() => session.halt('expired'), 120000)
     }
     state.current = session
     tray('connecting')
@@ -41,6 +47,7 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
     }
     ws.onclose = (e) => {
       if (state.current !== session) return
+      if (e.reason === 'revoked') return session.halt(e.reason)
       // 手動切断でも仲介側の終了通知が先に届くため、操作の終了は端末間の通信で判断する。
       if (session.active && e.reason === 'ended') {
         record('仲介用の通信が終了しました。', '情報')
@@ -63,7 +70,6 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
         denied: '仲介先へのアクセスが拒否されました。接続先とアクセス設定を確認してください。',
         login: '本人確認を完了できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
-        revoked: '端末の登録が失効したため接続を終了しました。',
         rejected: '接続が拒否されました。',
         ended: closeMessage(session, '相手が切断しました。'),
       }
@@ -82,7 +88,7 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       finish(
         reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
         {
-          pause: ['revoked', 'denied', 'login', 'storage', 'limited'].includes(e.reason),
+          pause: ['denied', 'login', 'storage', 'limited'].includes(e.reason),
           level: e.reason === 'ended' ? undefined : 'エラー',
         },
       )

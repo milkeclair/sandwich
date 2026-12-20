@@ -71,6 +71,10 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
         )
         $('#identity').textContent = ''
         break
+      case 'revoked':
+      case 'expired':
+        session.halt(reply.kind)
+        break
       case 'lost':
         retry(session)
         break
