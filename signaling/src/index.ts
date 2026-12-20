@@ -65,8 +65,11 @@ export class Room extends DurableObject<Env> {
     this.registry ??= new Directory(this.ctx.storage.sql)
     return this.registry
   }
-  register(owner: string, device: Entry, room: string) {
-    return this.directory.register(owner, device, room)
+  register(owner: string, device: Entry, room: string, nonce: string) {
+    return this.directory.register(owner, device, room, nonce)
+  }
+  leave(key: string, room: string, nonce: string) {
+    this.directory.leave(key, room, nonce)
   }
   active(key: string) {
     return this.directory.active(key)
@@ -84,10 +87,10 @@ export class Room extends DurableObject<Env> {
     return this.registration.message(ws, raw)
   }
   webSocketClose(ws: WebSocket) {
-    this.registration.end(ws)
+    return this.registration.close(ws)
   }
   webSocketError(ws: WebSocket) {
-    this.registration.end(ws)
+    return this.registration.close(ws)
   }
   alarm() {
     return this.registration.alarm()
