@@ -10,6 +10,13 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       statusText('標準ブラウザで本人確認を完了してください。')
     })
     const session = { ws, role, resume, nonce: identifier() }
+    session.renew = () => {
+      clearTimeout(session.lease)
+      session.lease = setTimeout(() => {
+        if (state.current === session)
+          finish('端末登録を確認できないため接続を終了しました。', { pause: true, level: 'エラー' })
+      }, 120000)
+    }
     state.current = session
     tray('connecting')
     $('#home').hidden = true
@@ -56,6 +63,7 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
         denied: '仲介先へのアクセスが拒否されました。接続先とアクセス設定を確認してください。',
         login: '本人確認を完了できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
+        revoked: '端末の登録が失効したため接続を終了しました。',
         rejected: '接続が拒否されました。',
         ended: closeMessage(session, '相手が切断しました。'),
       }
@@ -74,7 +82,7 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       finish(
         reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
         {
-          pause: ['denied', 'login', 'storage', 'limited'].includes(e.reason),
+          pause: ['revoked', 'denied', 'login', 'storage', 'limited'].includes(e.reason),
           level: e.reason === 'ended' ? undefined : 'エラー',
         },
       )

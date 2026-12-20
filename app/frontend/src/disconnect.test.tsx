@@ -79,3 +79,12 @@ it('承認待ちの切断で確認コードを消去する', async () => {
   host.event('close', 'ended')
   expect(screen.queryByText('123 456 789')).toBeNull()
 })
+
+it('失効時は再接続を行わず、遠隔操作を終了する', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  host.event('close', 'revoked')
+  expect(screen.getByText('端末の登録が失効したため接続を終了しました。')).toBeTruthy()
+})

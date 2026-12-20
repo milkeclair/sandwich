@@ -23,13 +23,13 @@ func TestOwnedRequest(t *testing.T) {
 	lost := pairing.FromKey(target)
 	const nonce = "12345678-1234-4234-9234-123456789012"
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /v2/devices/challenge", func(w http.ResponseWriter, request *http.Request) {
+	mux.HandleFunc("POST /v2/devices/challenge", func(writer http.ResponseWriter, request *http.Request) {
 		if request.Header.Get("Cookie") != "CF_Authorization=sample" {
 			t.Error("認証がありません")
 		}
-		_ = json.NewEncoder(w).Encode(map[string]string{"nonce": nonce})
+		_ = json.NewEncoder(writer).Encode(map[string]string{"nonce": nonce})
 	})
-	mux.HandleFunc("POST /v2/devices", func(w http.ResponseWriter, request *http.Request) {
+	mux.HandleFunc("POST /v2/devices", func(writer http.ResponseWriter, request *http.Request) {
 		var req map[string]string
 		if json.NewDecoder(request.Body).Decode(&req) != nil {
 			t.Error("不正な要求")
@@ -40,7 +40,7 @@ func TestOwnedRequest(t *testing.T) {
 		if err != nil || !ed25519.Verify(public, []byte(msg), signature) {
 			t.Error("失効対象の署名が一致しません")
 		}
-		_ = json.NewEncoder(w).Encode(map[string][]Owned{"devices": {}})
+		_ = json.NewEncoder(writer).Encode(map[string][]Owned{"devices": {}})
 	})
 	srv := httptest.NewTLSServer(mux)
 	defer srv.Close()
