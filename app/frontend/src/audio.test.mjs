@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { schedule } from './audio.mjs'
+import { playback, schedule } from './audio.mjs'
 
 test('最初の音は15ms後から再生する', () => {
   assert.equal(schedule(0, 1), 1.015)
@@ -41,4 +41,27 @@ test('残りがちょうどフェード時間なら再開時刻を取り直す',
 test('フェード開始まで1サンプル残っていれば連続して再生する', () => {
   const next = 1.002 + 1 / 48000
   assert.equal(schedule(next, 1), next)
+})
+
+test('音声断片を送信元と同じ48 kHzでつなぐ', (t) => {
+  let rate
+  class Context {
+    constructor(options) {
+      rate = options.sampleRate
+    }
+    createGain() {
+      return { connect() {}, disconnect() {} }
+    }
+    async resume() {}
+    async close() {}
+  }
+  const previous = globalThis.AudioContext
+  t.after(() => {
+    if (previous) globalThis.AudioContext = previous
+    else delete globalThis.AudioContext
+  })
+  globalThis.AudioContext = Context
+  const player = playback({})
+  player.close()
+  assert.equal(rate, 48000)
 })
