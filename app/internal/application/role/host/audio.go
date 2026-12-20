@@ -38,6 +38,8 @@ func shareAudio(parent context.Context, peer *webrtc.PeerConnection) func() {
 }
 
 func audioReady(buffered uint64) bool {
-	const packets = 3
+	// Pion は相手が受信を確認するまで送信済みの音も数える。
+	// 往復時間と確認の遅れを見込み、確認が止まったら160ms分で打ち切る。
+	const packets = 16
 	return buffered < packets*audio.Size
 }
