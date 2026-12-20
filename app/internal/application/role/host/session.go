@@ -166,7 +166,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	}
 	reason = serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
-	result = outcome(context.Cause(ctx), desk.gate.TimedOut())
+	result = s.termination(outcome(context.Cause(ctx), desk.gate.TimedOut()))
 	notifyViewer(channel.SendText, result, stopped)
 }
 

@@ -97,7 +97,7 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	case "input":
 		if !call.send(cmd.Value) {
 			call.end()
-		} else if cmd.Value == `{"kind":"stop"}` {
+		} else if cmd.Value == `{"kind":"stop"}` || cmd.Value == `{"kind":"stop","expired":true}` {
 			call.stopping = true
 		}
 	case "painted":

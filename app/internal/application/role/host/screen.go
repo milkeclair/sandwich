@@ -7,6 +7,7 @@ import (
 
 type command struct {
 	Kind                     string
+	Expired                  bool
 	FPS                      int
 	Screen, Generation, X, Y int
 	Code                     string

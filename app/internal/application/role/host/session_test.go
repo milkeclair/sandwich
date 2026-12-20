@@ -143,3 +143,23 @@ func TestExpiredResult(t *testing.T) {
 		}
 	})
 }
+
+func TestRevokedNotice(t *testing.T) {
+	_, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := Session{cancel: cancel}
+	s.Renew(false)
+	stopped := make(chan struct{})
+	close(stopped)
+	var notice string
+	notifyViewer(func(value string) error { notice = value; return nil }, s.termination("end"), stopped)
+	if notice != `{"stop":true,"expired":true}` {
+		t.Fatalf("操作側への終了通知 %q", notice)
+	}
+}
+
+func TestPeerExpiry(t *testing.T) {
+	if got := outcome(errLease, false); got != "expired" {
+		t.Fatalf("相手の登録確認が切れたときの終了理由 %q", got)
+	}
+}
