@@ -39,7 +39,8 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 			canRenew = false
 			continue
 		}
-		if reason != "failed" || ctx.Err() != nil {
+		// 再起動直後は前の受付が仲介先に残ることがある。発信側は Retry が再送を止める。
+		if (reason != "failed" && reason != "busy") || ctx.Err() != nil {
 			return reason
 		}
 		delay := flow.Retry()
