@@ -1,10 +1,12 @@
+const rate = 48000
 const fade = 0.002
 
 export function schedule(next, now) {
   // 遅れて届いた音声を再開直後に捨てると、次の到着遅れで再び再生待ちが尽きる。
-  if (next - now > 0.055) return
+  const queued = Math.round((next - now) * rate)
+  if (queued > 0.055 * rate) return
   if (!next) return now + 0.015
-  if (next - now <= fade) return now + 0.005
+  if (queued <= fade * rate) return now + 0.005
   return next
 }
 
@@ -61,7 +63,7 @@ export function playback(button) {
         level.setValueAtTime(0, start)
         level.linearRampToValueAtTime(1, start + fade)
       }
-      const buffer = context.createBuffer(1, 480, 48000)
+      const buffer = context.createBuffer(1, 480, rate)
       const samples = buffer.getChannelData(0)
       const view = new DataView(data)
       for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768

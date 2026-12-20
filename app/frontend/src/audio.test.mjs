@@ -19,3 +19,26 @@ test('45msの遅れを取り戻した直後のパケットを捨てない', () =
 test('再生待ちが55msを超えたら音声を追加しない', () => {
   assert.equal(schedule(1.056, 1), undefined)
 })
+
+test('起動直後に10msずつ積み上げた55ms目を再生する', () => {
+  const next = 0.015 + 0.01 + 0.01 + 0.01 + 0.01
+  assert.equal(schedule(next, 0), next)
+})
+
+test('再生が進んでも55ms目を再生する', () => {
+  const next = 16.015 + 0.01 + 0.01 + 0.01 + 0.01
+  assert.equal(schedule(next, 16), next)
+})
+
+test('上限を1サンプル超えたら再生を見送る', () => {
+  assert.equal(schedule(16.055 + 1 / 48000, 16), undefined)
+})
+
+test('残りがちょうどフェード時間なら再開時刻を取り直す', () => {
+  assert.equal(schedule(1.002, 1), 1.005)
+})
+
+test('フェード開始まで1サンプル残っていれば連続して再生する', () => {
+  const next = 1.002 + 1 / 48000
+  assert.equal(schedule(next, 1), next)
+})
