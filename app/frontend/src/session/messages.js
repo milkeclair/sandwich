@@ -34,6 +34,13 @@ export function messages(
             session.renew()
             break
           case 'challenge': {
+            if (msg.lease !== true) {
+              state.listening = false
+              return finish('端末登録の確認に対応した仲介サーバーに更新してください。', {
+                pause: true,
+                level: 'エラー',
+              })
+            }
             updates.textContent =
               typeof msg.version === 'string' && msg.version !== version
                 ? '仲介先とバージョンが異なります · 更新を確認'

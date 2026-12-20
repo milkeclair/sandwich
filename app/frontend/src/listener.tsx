@@ -79,7 +79,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   const event = (Kind: string, Data = '') => window.signalReply?.({ ID, Kind, Data })
   function challenge() {
     event('open')
-    event('message', JSON.stringify({ type: 'challenge', nonce: crypto.randomUUID() }))
+    event('message', JSON.stringify({ type: 'challenge', lease: true, nonce: crypto.randomUUID() }))
   }
   challenge()
   reply(pending[0], false, 'first')
