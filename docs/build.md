@@ -1,0 +1,87 @@
+# 開発と配布
+
+各コマンドはリポジトリのルートから開始します。仲介サーバーの配備は[セルフホスト手順](../signaling/README.md)を参照してください。
+
+## 開発環境
+
+Go 1.27.5、CGO 用コンパイラ、Git、Bash、curl、tar、make、Node.js 26 LTS、npm を用意します。Windows x64 は MinGW の GCC・G++ と NASM、Mac は Command Line Tools が必要です。
+
+初回に `git config --local core.hooksPath .githooks` を実行します。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。golangci-lint 2.16.0、actionlint と下記の OS 依存も必要です。
+
+## ビルド
+
+```sh
+(cd signaling && npm ci && npm run check && npm test && npm run build)
+cd app
+(cd frontend && npm ci && npm run build)
+bash build/vp9.sh
+go test -p 1 ./...
+bash build/package.sh ../dist
+```
+
+配布物はルートの `dist/` に生成します。Windows では VP9 と Go で同じ UCRT64 のコンパイラを使います。Linux の AppImage 作成は x64 向けです。
+
+### Linux
+
+- libvpx・libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11、GdkPixbuf と開発用パッケージを用意します。
+- 操作側は WebCodecs と GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
+- 端末鍵は Secret Service に保存します。ホストにはロック状態を通知する systemd-logind、Wayland、XDG Desktop Portal の ScreenCast と PipeWire が必要です。Hyprland は仮想キーボードとポインター、ほかの環境は RemoteDesktop を使います。ポータルで選択したモニターを共有します。
+
+統合テストは `app/` で実行します。
+
+```sh
+bash build/pipewire.sh
+go test -p 1 -tags integration ./internal/media/vp9
+go test -p 1 -tags integration ./internal/security/keystore
+```
+
+### Android
+
+Mac または Linux x64 で JDK 21、Android SDK（API 36、Build-Tools 36.0.0、NDK）を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
+
+```sh
+cd app
+(cd frontend && npm ci && npm run build)
+bash android/build.sh
+```
+
+出力先は `app/android/out/app/build/outputs/apk/` です。試験用は `debug/app-debug.apk`、自動更新用は `release/app-release-unsigned.apk` を署名して使います。
+
+## GitHub Actions
+
+通常のブランチへの push と PR はローカル検査を使います。手動の `desktop` は OS 指定か全環境の `all`、`Android` と `Windows codec` は個別検証用です。main に取り込んだコミットの `v*` タグを push するとリリース処理が走ります。
+
+外部 Action を変更したら `gh extension install github/gh-actions-lock` で導入した `gh actions-lock` を実行し、[ロックファイル](../.github/workflows/actions.lock)の提供元とコミットを確認します。
+
+## 独自ビルドの更新
+
+汎用版では不要です。独自ビルドでは `EDITION=private`、`DEFAULT_SIGNALING_URL=https://desk.example.org/`、`RELEASES_URL=https://github.com/owner/repo/releases` を設定します。初期 URL は配布物から読めます。保存済みの仲介先が優先されます。
+
+自動更新には次の3項目をまとめて指定します。
+
+| 変数 | 設定内容 |
+| --- | --- |
+| `UPDATE_URL` | 更新ファイルを置くディレクトリ。例は `https://downloads.example.org/updates/`。パスの各部分には英数字、ハイフン、アンダースコアを使用でき、末尾の `/` は必須です。 |
+| `UPDATE_PUBLIC_KEY` | 更新署名を検証する Ed25519 公開鍵の32バイトを小文字16進数で指定します。 |
+| `UPDATE_BUILD` | 版ごとに増やす正の整数（最大 2100000000）です。 |
+
+- Mac は同じコード署名証明書を使い、`MAC_SIGN_ID` に SHA-1 指紋40桁、必要なら `MAC_SIGN_KEYCHAIN` にキーチェーンのパスを指定します。アドホック署名からの移行時は OS が再許可を求める場合があります。
+- Android は同じ鍵で署名します。自動適用は Android 12 以降で OS が許可し、受付を停止している場合に限ります。
+- 既存の Access 認証を使う場合だけ `UPDATE_ACCESS=1` とし、初期仲介先の `/updates/` を同じ Access アプリで保護します。仲介先が変わった場合や再ログインが必要な場合は更新を見送ります。転送先は追いません。
+
+署名環境に同じ `UPDATE_PUBLIC_KEY`、`UPDATE_BUILD` と `UPDATE_SIGNING_FILE`（秘密鍵の PEM ファイルへのパス）を設定します。鍵はリポジトリや配布物に含めません。
+
+```sh
+node app/build/publish.mjs windows-amd64 dist/sandwich.exe dist/updates
+node app/build/publish.mjs darwin-arm64 dist/sandwich.zip dist/updates
+node app/build/publish.mjs linux-amd64 dist/sandwich.AppImage dist/updates
+node app/build/publish.mjs android-arm64 dist/sandwich.apk dist/updates
+```
+
+OS・CPU ごとに本体（`.bin`）、署名済み情報（`.txt`）の順で同名ファイルを上書きし、両方に `Cache-Control: no-store` を指定します。署名やハッシュが一致しなければ更新を見送ります。
+
+## 依存とライセンス
+
+同等なら MIT を優先し、BSD・ISC も採用します。直接・間接依存と生成物の原文、Apache の NOTICE・変更表示、LGPL のリンク方法・差し替え・ソース提供、映像特許の条件を確認します。GPL・AGPL の追加は原則避けます。
+
+配布する通知はアプリに同梱します。[通知のハッシュ一覧](../app/build/licenses/hashes.json)の差分を原文と照合してから更新します。AppImage の `sources/` には起動部の再ビルドに必要なソースも含めます。起動部変更時は [runtime.sh](../app/build/runtime.sh) の検証値も更新します。
