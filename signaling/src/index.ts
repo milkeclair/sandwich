@@ -1,5 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { allowed } from './access'
+import { Directory, type Entry } from './directory'
+import { management } from './management'
 import { Registration } from './registration'
 import { download } from './updates'
 
@@ -32,6 +34,11 @@ export default {
         },
       })
     }
+    if (url.pathname === '/v2/devices' || url.pathname === '/v2/devices/challenge') {
+      const result = await env.ATTEMPTS.limit({ key: identity.email })
+      if (!result.success) return new Response(null, { status: 429 })
+      return management(request, identity.email, env.ROOMS)
+    }
     const paired =
       /^\/v2\/(host|viewer)\/([ABCDEFGHJKMNPQRT]{4}(?:-[ABCDEFGHJKMNPQRT]{4}){2})$/.exec(
         url.pathname,
@@ -52,7 +59,27 @@ export default {
 } satisfies ExportedHandler<Env>
 
 export class Room extends DurableObject<Env> {
-  private registration = new Registration(this.ctx)
+  private registration = new Registration(this.ctx, () => this.env.ROOMS.getByName('devices'))
+  private registry?: Directory
+  private get directory() {
+    this.registry ??= new Directory(this.ctx.storage.sql)
+    return this.registry
+  }
+  register(owner: string, device: Entry, room: string) {
+    return this.directory.register(owner, device, room)
+  }
+  active(key: string) {
+    return this.directory.active(key)
+  }
+  challenge(owner: string, key: string) {
+    return this.directory.challenge(owner, key)
+  }
+  manage(owner: string, origin: string, data: unknown) {
+    return this.directory.manage(owner, origin, data).catch(() => null)
+  }
+  disconnect(key: string) {
+    this.registration.disconnect(key)
+  }
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     return this.registration.message(ws, raw)
   }
@@ -63,7 +90,7 @@ export class Room extends DurableObject<Env> {
     this.registration.end(ws)
   }
   alarm() {
-    this.registration.alarm()
+    return this.registration.alarm()
   }
   fetch(request: Request) {
     return this.registration.connect(request)

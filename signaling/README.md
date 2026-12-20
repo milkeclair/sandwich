@@ -50,3 +50,9 @@
 
 2. `wrangler deploy --config wrangler.json` で配備します。ルート・カスタムドメイン・workers.dev・プレビューをすべて無効にして、外部から直接取得できないことを確認します。
 3. 独自の仲介配備環境で前述の3項目に `SANDWICH_UPDATES=desk-files` を加え、`signaling/` で `node deploy/run.mjs check` → `node deploy/run.mjs deploy` を実行します。毎回指定しないと Service binding の `UPDATES` が外れます。仲介側は許可済みの GET だけを処理し、Cookie やメールは配信側へ渡しません。
+
+## 所有端末の管理
+
+署名を検証した端末を Access のメールアドレスに紐付けます。同じメールアドレスを共有する人は互いの端末を管理できるので、利用者ごとにアドレスを分けてください。端末名、公開鍵、ID、最終認証日時は同じ仲介先の Durable Objects に保存します。配備後に認証した端末だけが一覧に載ります。
+
+失効には同じ所有者の別端末の署名が必要です。失効した鍵は再登録できません。紛失時は Access 側のセッションも失効させてください。端末の失効だけでは、有効なメール認証による別の鍵の新規登録を防げません。

@@ -1,3 +1,4 @@
+import {manage} from './manage.js'
 import { strict as assert } from 'node:assert'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { once } from 'node:events'
@@ -52,4 +53,26 @@ test('端末名の制御文字を拒否する',async t=>{
  ws.send(JSON.stringify({...JSON.parse(proof),name:'invalid\nname'}))
  const [,reason]=await once(ws,'close')
  assert.equal(reason.toString(),'invalid')
+})
+
+async function register(t, owner) {
+  const {ws,proof}=await connect(t,owner)
+  ws.send(proof)
+  const [msg]=await once(ws,'message')
+  assert.equal(JSON.parse(msg).type,'ready')
+  return ws
+}
+test('同じ所有者が失効させた端末の受付を閉じて再登録を拒否する',{timeout:8000},async t=>{
+  const admin=device()
+  await register(t,admin)
+  const lost=device()
+  const ws=await register(t,lost)
+  const list=await (await manage(admin,'list')).json()
+  assert.ok(list.devices.some(item=>item.key===lost.key))
+  const closed=once(ws,'close')
+  assert.equal((await manage(admin,lost.key)).status,200)
+  assert.equal((await closed)[1].toString(),'revoked')
+  const retry=await connect(t,lost)
+  retry.ws.send(retry.proof)
+  assert.equal((await once(retry.ws,'close'))[1].toString(),'revoked')
 })

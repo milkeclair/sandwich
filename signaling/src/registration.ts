@@ -1,5 +1,7 @@
-import { z } from 'zod'
-import { advance, encoded, type Stage } from './negotiation'
+import { decode } from './directory'
+import { deviceID, proof } from './identity'
+import type { Room } from './index'
+import { advance, type Stage } from './negotiation'
 import { version } from './release'
 
 type Device = { id: string; key: string }
@@ -14,24 +16,7 @@ type State = {
   partner?: string
   session?: string
   device?: Device
-}
-const proof = z.object({
-  type: z.literal('proof'),
-  commitment: encoded.optional(),
-  nonce: z.uuid(),
-  name: z
-    .string()
-    .max(32)
-    .regex(/^[^\p{Cc}\p{Cf}]*$/u)
-    .optional(),
-  key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
-})
-function decode(value: string) {
-  const text = atob(value.replaceAll('-', '+').replaceAll('_', '/'))
-  if (btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') !== value)
-    throw Error()
-  return Uint8Array.from(text, (c) => c.charCodeAt(0))
+  lease?: boolean
 }
 function state(ws: WebSocket): State {
   return ws.deserializeAttachment()
@@ -40,7 +25,14 @@ function send(ws: WebSocket, value: object) {
   ws.send(JSON.stringify(value))
 }
 export class Registration {
-  constructor(private ctx: DurableObjectState) {}
+  constructor(
+    private ctx: DurableObjectState,
+    private registry: () => DurableObjectStub<Room>,
+  ) {}
+  disconnect(key: string) {
+    for (const ws of this.ctx.getWebSockets())
+      if (state(ws).device?.key === key) this.end(ws, 'revoked')
+  }
   private get(role: string) {
     return this.ctx.getWebSockets(role)[0]
   }
@@ -83,10 +75,20 @@ export class Registration {
     const id = deviceID(hash)
     if (s.expires <= Date.now() || state(ws).stage !== 'challenge' || this.get(s.role) !== ws)
       throw Error()
-    s.session = m.nonce
+    if (s.role === 'host' ? id !== s.target : id === s.target || !m.commitment) throw Error()
+    s.lease = m.lease
     s.device = { id, key: m.key }
+    ws.serializeAttachment(s)
+    const valid = await this.registry().register(
+      s.email,
+      { ...s.device, name: m.name ?? '', seen: Date.now() },
+      s.target,
+    )
+    if (!valid) return this.end(ws, 'revoked')
+    if (s.expires <= Date.now() || ws.readyState !== 1 || state(ws).stage !== 'challenge')
+      throw Error()
+    s.session = m.nonce
     if (s.role === 'host') {
-      if (id !== s.target) throw Error()
       const saved = await this.ctx.storage.get<string>('owner')
       if (saved && saved !== m.key) throw Error()
       if (!saved) await this.ctx.storage.put('owner', m.key)
@@ -97,9 +99,14 @@ export class Registration {
       return
     }
     const host = this.get('host')
-    if (!host || id === s.target || !m.commitment) throw Error()
+    if (!host) throw Error()
     const owner = state(host)
-    if (owner.stage !== 'waiting' || !owner.device) throw Error()
+    if (
+      owner.stage !== 'waiting' ||
+      !owner.device ||
+      !(await this.registry().active(owner.device.key))
+    )
+      throw Error()
     owner.partner = s.nonce
     s.partner = owner.nonce
     owner.stage = s.stage = 'introduced'
@@ -146,10 +153,13 @@ export class Registration {
         return this.end(ws, 'rejected')
       const [next, signal] = advance(s.role, s.stage, msg)
       s.stage = peer.stage = next
-      if (next === 'active') s.expires = peer.expires = 0
+      if (next === 'active') {
+        s.expires = peer.expires = 0
+      }
       ws.serializeAttachment(s)
       other.serializeAttachment(peer)
       send(other, signal)
+      if (next === 'active') await this.ctx.storage.setAlarm(Date.now() + 30000)
     } catch {
       this.end(ws, 'invalid')
     }
@@ -163,18 +173,23 @@ export class Registration {
     }
     ws.close(1000, reason)
   }
-  alarm() {
-    for (const ws of this.ctx.getWebSockets()) {
+  async alarm() {
+    const sockets = this.ctx.getWebSockets()
+    for (const ws of sockets) {
       const s = state(ws)
       if (s.expires && s.expires <= Date.now()) this.end(ws, 'timeout')
+      if (s.stage === 'active' && sockets.length === 2 && s.device) {
+        await this.ctx.storage.setAlarm(Date.now() + 30000)
+        if (!(await this.registry().active(s.device.key))) return this.end(ws, 'revoked')
+      }
     }
+    for (const ws of sockets)
+      if (
+        sockets.length === 2 &&
+        state(ws).lease &&
+        state(ws).stage === 'active' &&
+        ws.readyState === 1
+      )
+        send(ws, { type: 'lease' })
   }
-}
-
-function deviceID(hash: ArrayBuffer) {
-  const alphabet = 'ABCDEFGHJKMNPQRT'
-  const letters = Array.from(new Uint8Array(hash, 0, 6), (b) => alphabet[b >> 4] + alphabet[b & 15])
-  return [letters.slice(0, 2), letters.slice(2, 4), letters.slice(4)]
-    .map((part) => part.join(''))
-    .join('-')
 }
