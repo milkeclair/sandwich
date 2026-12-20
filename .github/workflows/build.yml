@@ -95,7 +95,7 @@ jobs:
         shell: msys2 {0}
         working-directory: app
         run: bash build/windows.sh
-      - if: runner.os == 'macOS'
+      - if: runner.os == 'macOS' || runner.os == 'Linux'
         working-directory: app
         run: bash build/vp9.sh
       - name: Goの検査とビルド
