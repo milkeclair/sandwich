@@ -14,9 +14,7 @@ export function App() {
         </button>
       </header>
       <section>
-        <p role="status" id="status">
-          相手のアプリで発行した端末 ID を使います。
-        </p>
+        <p role="status" id="status" />
         <button type="button" hidden className={styles.stop} id="end">
           切断
         </button>
@@ -25,10 +23,7 @@ export function App() {
         <small id="outcome"></small>
         <article hidden id="receive">
           <div>
-            <h2>このPCへの接続</h2>
-            <small>
-              許可後は相手が全画面を切り替えて操作でき、端末の再生音も共有されます。Macでは画面収録とアクセシビリティの許可が必要です。
-            </small>
+            <h2>この端末への接続</h2>
           </div>
           <button type="button" id="host">
             受信を開始
@@ -37,7 +32,7 @@ export function App() {
         <article>
           <div>
             <label htmlFor="code">
-              <b>相手のPCを操作する</b>
+              <b>相手の端末ID</b>
             </label>
             <input
               id="code"
@@ -55,9 +50,7 @@ export function App() {
           相手に表示する端末名（任意）
           <input id="nickname" maxLength={32} autoComplete="off" />
         </label>
-        <small>
-          接続先には確認済みのメールアドレス、申告した端末名、端末の公開鍵が表示されます。
-        </small>
+        <small>相手には確認済みのメールアドレス、端末名、公開鍵が表示されます。</small>
         <section>
           <button type="button" id="devices">
             登録済み端末
@@ -113,9 +106,7 @@ export function App() {
         <div>
           <h2>遠隔操作の要求</h2>
           <p id="identity"></p>
-          <small>
-            許可すると相手がすべてのモニターを切り替えて表示し、PC全体を操作できます。再生音も共有されます。
-          </small>
+          <small>許可すると相手は全モニターを切り替えて端末を操作でき、再生音も聞こえます。</small>
         </div>
         <button type="button" id="reject" className={styles.stop}>
           拒否

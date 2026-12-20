@@ -17,7 +17,15 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     $('#self').textContent = 'この端末 ' + self.id
     const peers = $('#peers')
     peers.replaceChildren()
-    if (!devices.length) peers.textContent = '登録済みの端末はありません。'
+    if (!devices.length) {
+      peers.textContent = '登録済みの端末はありません。'
+      return
+    }
+    const notice = document.createElement('small')
+    notice.id = 'approvalScope'
+    notice.textContent =
+      '自動許可した相手は受付中に確認なしで接続し、全画面を操作して再生音を聞けます。'
+    peers.append(notice)
     for (const device of devices) {
       const row = document.createElement('article')
       const join = document.createElement('button')
@@ -38,6 +46,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
       }
       const mode = document.createElement('select')
       mode.size = 2
+      mode.setAttribute('aria-describedby', notice.id)
       mode.setAttribute('aria-label', device.id + ' からの遠隔操作')
       mode.add(new Option('毎回確認', 'confirm'))
       mode.add(new Option('自動許可', 'auto'))
@@ -48,11 +57,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
         try {
           await change(mode.value, device)
           device.automatic = mode.value === 'auto'
-          statusText(
-            device.automatic
-              ? '受信中、この端末は確認なしで画面を表示・操作できます。'
-              : '次回から毎回確認します。',
-          )
+          statusText(device.automatic ? '自動許可に変更しました。' : '次回から毎回確認します。')
         } catch {
           mode.value = device.automatic ? 'auto' : 'confirm'
           statusText('承認設定を変更できません。')
