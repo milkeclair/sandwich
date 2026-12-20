@@ -41,3 +41,19 @@ func TestReady(t *testing.T) {
 		t.Fatal("起動通知を受け取れません", err)
 	}
 }
+
+func TestStopped(t *testing.T) {
+	t.Setenv("SANDWICH_RESUME", "1")
+	next := bundle(t, "#!/bin/sh\n[ \"$SANDWICH_RESUME\" != 1 ] && echo sandwich-ready\n")
+	if err := launch(launcher(next), "", false); err != nil {
+		t.Fatal("受信停止中の更新で起動元の再開指定が残っています", err)
+	}
+}
+
+func TestListening(t *testing.T) {
+	t.Setenv("SANDWICH_RESUME", "0")
+	next := bundle(t, "#!/bin/sh\n[ \"$SANDWICH_RESUME\" = 1 ] && echo sandwich-ready\n")
+	if err := launch(launcher(next), "", true); err != nil {
+		t.Fatal("受付中の更新で再開指定が届きません", err)
+	}
+}
