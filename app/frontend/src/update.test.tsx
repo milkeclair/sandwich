@@ -14,6 +14,8 @@ declare global {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
+  delete window.startListening
   delete window.signalReply
   delete window.deviceReply
   delete window.scheduleUpdate
@@ -144,4 +146,47 @@ it('要求を切断すると、次の接続を受け付ける', async () => {
   fireEvent.click(screen.getByRole('button', { name: '切断' }))
   await screen.findByText(/受付中 · まだ画面/)
   expect(events.filter((e) => e === 'connect')).toHaveLength(2)
+})
+
+it('オフラインで起動したら回線の復帰まで受信を待つ', async () => {
+  const { events } = setup()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  window.startListening?.()
+  await Promise.resolve()
+  expect(events).not.toContain('connect')
+  window.dispatchEvent(new Event('online'))
+  await screen.findByText(/受付中 · まだ画面/)
+})
+
+it('更新後の待機中に復帰を繰り返しても受信は一度だけ開始する', async () => {
+  const { events } = setup()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  window.scheduleUpdate?.(true)
+  expect(screen.getByText('ネットワークの接続を待っています。')).toBeTruthy()
+  window.dispatchEvent(new Event('online'))
+  await screen.findByText(/受付中 · まだ画面/)
+  window.dispatchEvent(new Event('online'))
+  expect(events.filter((event) => event === 'connect')).toHaveLength(1)
+})
+
+it('待機中に受信を停止したら回線の復帰後も停止を維持する', async () => {
+  const { events } = setup('android')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  window.startListening?.()
+  fireEvent.click(screen.getByRole('button', { name: '受信を停止' }))
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(events).not.toContain('connect')
+})
+
+it('復帰通知がなくても30秒待ったら受信を試みる', async () => {
+  const { events } = setup()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  window.startListening?.()
+  await vi.advanceTimersByTimeAsync(29999)
+  expect(events).not.toContain('connect')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(events).toContain('connect')
 })
