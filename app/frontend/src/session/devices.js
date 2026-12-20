@@ -13,7 +13,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
   async function list() {
     const requested = revision
     const { self, devices } = await request('list')
-    if (state.current || requested !== revision) return
+    if ((state.current && !state.current.waiting) || requested !== revision) return
     $('#self').textContent = 'この端末 ' + self.id
     const peers = $('#peers')
     peers.replaceChildren()
@@ -28,7 +28,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
       const remove = document.createElement('button')
       remove.textContent = '登録解除'
       remove.onclick = async () => {
-        if (state.current) return
+        if (state.current && !state.current.waiting) return
         try {
           await change('revoke', device)
           await list()
@@ -40,10 +40,10 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
       mode.size = 2
       mode.setAttribute('aria-label', device.id + ' からの遠隔操作')
       mode.add(new Option('毎回確認', 'confirm'))
-      mode.add(new Option('受信中は自動許可', 'auto'))
+      mode.add(new Option('自動許可', 'auto'))
       mode.value = device.automatic ? 'auto' : 'confirm'
       mode.onchange = async (e) => {
-        if (!e.isTrusted || state.current) return
+        if (!e.isTrusted || (state.current && !state.current.waiting)) return
         mode.disabled = true
         try {
           await change(mode.value, device)
@@ -74,7 +74,9 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     }
   }
   $('#logout').onclick = (event) => {
-    if (!event.isTrusted || state.current || state.opening) return
+    if (!event.isTrusted || state.opening || (state.current && !state.current.waiting)) return
+    state.listening = false
+    if (state.current) finish('受信を停止しました。', { pause: true })
     bridge.postMessage('sandwich:logout')
   }
   window.logoutReply = (ok) => {
@@ -128,6 +130,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
   async function revoke() {
     const device = state.current?.device
     if (!device) return
+    state.listening = false
     finish('登録を解除中です。')
     try {
       await change('revoke', device)

@@ -42,7 +42,7 @@ export function bindUpdates(state, { token, home, bridge, finish, connect }) {
       if (!available()) return bridge.postMessage('sandwich:later')
       applying = true
       resume = !!state.current
-      if (resume) finish('更新しています…')
+      if (resume) finish('更新しています…', { pause: true })
       home.inert = true
       bridge.postMessage(resume ? 'sandwich:resume' : 'sandwich:apply')
     }

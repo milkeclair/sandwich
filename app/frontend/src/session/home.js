@@ -41,9 +41,28 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
     if (state.current?.role === 'viewer' && state.current.device && !state.current.peer) {
       state.cancelled = { ...state.current.device, until: performance.now() + 15000 }
     }
+    if (
+      state.current?.waiting ||
+      (!state.current?.device && !state.current?.resume && state.current?.role === 'host') ||
+      (state.opening?.role === 'host' && !state.opening.resume)
+    ) {
+      state.listening = false
+      return finish('受信を停止しました。')
+    }
     finish('切断しました。')
   }
   $('#end').onclick = stopSession
   $('#leave').onclick = stopSession
   if (token) window.stopSession = stopSession
+  return function resetHome() {
+    $('#home').hidden = false
+    $('#receive').hidden = !bridge
+    $('#end').textContent = '切断'
+    $('#saveEndpoint').disabled = false
+    $('#copy').textContent = 'コピー'
+    $('#number').textContent = ''
+    $('#identity').textContent = ''
+    $('#peers').replaceChildren()
+    $('#size').textContent = ''
+  }
 }

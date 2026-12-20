@@ -100,8 +100,27 @@ it('再接続待ちの仲介通信が復旧したら古い待機期限で共有�
   expect(host.modes.at(-1)).toBe('sharing')
 })
 
-it('再受付後に相手が戻らない場合は15秒で待機を終了する', async () => {
-  await resumedHost()
+it('直前の相手が15秒戻らない場合は通常の受付に戻る', async () => {
+  const { host } = await resumedHost()
   await vi.advanceTimersByTimeAsync(15000)
-  expect(screen.getByText('再接続の待機時間を過ぎました。')).toBeTruthy()
+  host.challenge()
+  host.reply(host.pending[3], false, 'fresh')
+  await Promise.resolve()
+  host.event('message', '{"type":"ready"}')
+  expect(screen.getByText(/受付中 · まだ画面/)).toBeTruthy()
+})
+
+it('再接続の取り消し後は相手を限定せず通常の受信に戻る', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  host.native('lost')
+  window.stopSession?.()
+  await screen.findByText('接続中…')
+  host.challenge()
+  host.reply(host.pending[1], false, 'fresh')
+  await Promise.resolve()
+  host.event('message', '{"type":"ready"}')
+  expect(screen.getByText(/受付中 · まだ画面/)).toBeTruthy()
 })

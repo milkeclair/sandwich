@@ -53,14 +53,21 @@ export function startApp(token, platform) {
   const host = bindHost(state, { bridge, tray, request, finish, retry, describe })
   const listen = messages(state, { updates, platform, request, tray, finish, ...host, ...viewer })
   const start = socket(state, { bridge, tray, retry, finish, listen })
-  bindHome(state, { token, bridge, updates, transmit, connect, finish })
+  const resetHome = bindHome(state, { token, bridge, updates, transmit, connect, finish })
   bindDevices(state, { bridge, home, request, connect, finish })
+  window.startListening = () => connect('host')
   bindUpdates(state, { token, home, bridge, finish, connect })
+  return window.startListening
+
   async function connect(role, target, resume) {
+    if (role === 'viewer' && state.current?.waiting && !home.inert)
+      finish('発信に切り替えます。', { pause: true })
     if (state.current || state.opening || home.inert) return
+    if (role === 'host') state.listening = true
+    if (role === 'viewer') $('#outcome').textContent = ''
     const previous = state.cancelled
-    state.cancelled = undefined
-    const attempt = Symbol()
+    if (role === 'viewer') state.cancelled = undefined
+    const attempt = { role, resume }
     state.opening = attempt
     tray('connecting')
     if (role === 'viewer' && !resume) state.sound = playback($('#sound'))
@@ -108,7 +115,8 @@ export function startApp(token, platform) {
       })
     }, seconds * 1000)
   }
-  function finish(text, { reconnecting = false, level } = {}) {
+  function finish(text, { reconnecting = false, pause = false, level } = {}) {
+    const interrupted = !!state.pendingRetry
     clearTimeout(state.pendingRetry)
     state.pendingRetry = undefined
     tray(reconnecting ? 'connecting' : 'idle')
@@ -116,6 +124,7 @@ export function startApp(token, platform) {
       state.sound?.close()
       state.sound = undefined
     }
+    const opening = state.opening
     state.opening = undefined
     $('#remote').textContent = ''
     $('#partner').hidden = true
@@ -162,14 +171,20 @@ export function startApp(token, platform) {
       $('#prompt').hidden =
       $('#tools').hidden =
         true
-    $('#home').hidden = false
-    $('#copy').textContent = 'コピー'
-    $('#number').textContent = ''
-    $('#identity').textContent = ''
-    $('#peers').replaceChildren()
-    $('#size').textContent = ''
+    resetHome()
     statusText(text, level)
-    if (session && !reconnecting) state.deferredCheck?.()
+    if (reconnecting || pause) return
+    if (session) state.deferredCheck?.()
+    if (
+      state.listening &&
+      (interrupted ||
+        session?.device ||
+        (session ?? opening)?.resume ||
+        (session ?? opening)?.role === 'viewer')
+    ) {
+      $('#outcome').textContent = text
+      connect('host')
+    }
   }
   async function describe(session, type, sdp) {
     const { signature } = await request('seal', session.device, undefined, {

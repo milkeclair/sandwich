@@ -80,12 +80,21 @@ export function messages(
                 if (state.current === session) finish('再接続の待機時間を過ぎました。')
               }, 15000)
             } else {
+              session.waiting = true
+              $('#home').hidden = false
+              $('#receive').hidden = true
+              $('#saveEndpoint').disabled = true
+              $('#end').textContent = '受信を停止'
               statusText('受付中 · まだ画面は送信していません')
               state.deferredCheck?.()
             }
             break
           case 'request':
             if (role !== 'host') throw Error()
+            $('#outcome').textContent = ''
+            session.waiting = false
+            $('#home').hidden = true
+            $('#end').textContent = '切断'
             session.pending = true
             session.exchanging = true
             session.remote = msg.nonce
