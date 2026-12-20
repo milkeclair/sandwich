@@ -138,13 +138,11 @@ it('登録済み同士の手動承認で照合を繰り返さない', async () =
   expect(screen.getByRole('button', { name: '接続を許可' })).toBeTruthy()
 })
 
-it('自動許可の選択欄で画面操作と音声共有の範囲を伝える', async () => {
+it('登録済み端末ごとに現在の許可設定を表示する', async () => {
   render(<App />)
-  const request = async () => ({ self, devices: [device] })
+  const request = async () => ({ self, devices: [{ ...device, automatic: true }] })
   bindDevices({}, { request, home: document.body, bridge: null, connect: vi.fn(), finish: vi.fn() })
   fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
-  const mode = await screen.findByRole('listbox')
-  expect(mode.getAttribute('aria-describedby')).toBe(
-    screen.getByText(/確認なしで接続し、全画面を操作して再生音/).id,
-  )
+  const mode = await screen.findByRole('listbox', { name: `${device.id} からの遠隔操作` })
+  expect(mode).toHaveProperty('value', 'auto')
 })
