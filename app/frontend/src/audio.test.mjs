@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { playback, schedule } from './audio.mjs'
+import { join, playback, schedule } from './audio.mjs'
 
 test('最初の音は15ms後から再生する', () => {
   assert.equal(schedule(0, 1), 1.015)
@@ -64,4 +64,18 @@ test('音声断片を送信元と同じ48 kHzでつなぐ', (t) => {
   const player = playback({})
   player.close()
   assert.equal(rate, 48000)
+})
+
+test('届かなかった音声の前後で波形が飛ぶときは直前の値からつなぐ', () => {
+  const samples = new Float32Array(480).fill(-0.25)
+  join(samples, 0.25, 0, false)
+  assert.equal(samples[0], 0.25)
+  assert.equal(samples[96], -0.25)
+})
+
+test('音楽の連続した上り坂は加工しない', () => {
+  const samples = Float32Array.from({ length: 480 }, (_, i) => Math.min(i * 0.125, 1))
+  const original = samples.slice()
+  join(samples, -0.125, 0.125, false)
+  assert.deepEqual(samples, original)
 })
