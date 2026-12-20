@@ -19,17 +19,18 @@ export function decode(value: string) {
 }
 
 export class Directory {
-  // 直近の通知先だけをメモリに持つ。休止中に消えても各部屋で失効を再確認する。
-  private rooms = new Map<string, string>()
   constructor(private sql: SqlStorage) {
     sql.exec(`CREATE TABLE IF NOT EXISTS devices (
       key TEXT PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL,
       name TEXT NOT NULL, seen INTEGER NOT NULL, revoked INTEGER DEFAULT 0,
       nonce TEXT, issued INTEGER)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS routes (
+      key TEXT NOT NULL, room TEXT NOT NULL, nonce TEXT NOT NULL,
+      PRIMARY KEY(key,room))`)
     sql.exec('CREATE INDEX IF NOT EXISTS by_owner ON devices(owner, revoked)')
   }
 
-  register(owner: string, device: Entry, room: string) {
+  register(owner: string, device: Entry, room: string, nonce: string) {
     const { key, id, name, seen } = device
     const result = this.sql.exec(
       `INSERT INTO devices(key,owner,id,name,seen) VALUES(?,?,?,?,?)
@@ -42,8 +43,14 @@ export class Directory {
       seen,
     )
     if (!result.toArray().length) return false
-    this.rooms.set(key, room)
+    // 共有中でも一覧を管理する Durable Object は休止し、メモリ上の通知先は消える。
+    this.sql.exec('INSERT OR REPLACE INTO routes(key,room,nonce) VALUES(?,?,?)', key, room, nonce)
     return true
+  }
+
+  leave(key: string, room: string, nonce: string) {
+    // 遅れて届いた切断で同じ部屋の再接続先を消さない。
+    this.sql.exec('DELETE FROM routes WHERE key=? AND room=? AND nonce=?', key, room, nonce)
   }
 
   active(key: string) {
@@ -95,8 +102,9 @@ export class Directory {
       target,
     )
     if (!removed.toArray().length) return null
-    const room = this.rooms.get(target)
-    this.rooms.delete(target)
-    return { devices: [], rooms: room ? [{ room }] : [], target }
+    const rooms = this.sql
+      .exec<{ room: string }>('DELETE FROM routes WHERE key=? RETURNING room', target)
+      .toArray()
+    return { devices: [], rooms, target }
   }
 }

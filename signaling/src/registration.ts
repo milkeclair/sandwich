@@ -83,6 +83,7 @@ export class Registration {
       s.email,
       { ...s.device, name: m.name ?? '', seen: Date.now() },
       s.target,
+      s.nonce,
     )
     if (!valid) return this.end(ws, 'revoked')
     if (s.expires <= Date.now() || ws.readyState !== 1 || state(ws).stage !== 'challenge')
@@ -130,10 +131,7 @@ export class Registration {
       if (typeof raw !== 'string' || raw.length > 60000 || (s.expires && s.expires <= Date.now()))
         throw Error()
       const msg = JSON.parse(raw)
-      if (s.stage === 'challenge') {
-        await this.verify(ws, s, msg)
-        return
-      }
+      if (s.stage === 'challenge') return await this.verify(ws, s, msg)
       const other = this.get(s.role === 'host' ? 'viewer' : 'host')
       if (!other) throw Error()
       const peer = state(other)
@@ -172,6 +170,11 @@ export class Registration {
       if (peer.nonce === s.partner && peer.partner === s.nonce) other.close(1000, reason)
     }
     ws.close(1000, reason)
+  }
+  async close(ws: WebSocket) {
+    const s = state(ws)
+    this.end(ws)
+    if (s.device) await this.registry().leave(s.device.key, s.target, s.nonce)
   }
   async alarm() {
     const sockets = this.ctx.getWebSockets()
