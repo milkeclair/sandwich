@@ -150,7 +150,7 @@ export function startApp(token, platform) {
       clearTimeout(session.wait)
       if (!reconnecting && session.channel?.readyState === 'open') {
         try {
-          session.channel.send('{"kind":"stop"}')
+          session.channel.send(session.stop ?? '{"kind":"stop"}')
         } catch {}
       }
       for (const reader of session.readers?.values() ?? []) reader.cancel().catch(() => {})

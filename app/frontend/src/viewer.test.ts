@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { linuxViewer } from './viewer'
 
 function connect() {
+  const open = vi.fn()
   const post = vi.fn()
   const draw = vi.fn()
   const audio = vi.fn()
@@ -10,7 +11,7 @@ function connect() {
   const viewer = linuxViewer('offer', {
     post,
     sign: vi.fn(),
-    open: vi.fn(),
+    open,
     audio,
     draw,
     end,
@@ -19,7 +20,7 @@ function connect() {
     const message = post.mock.lastCall?.[0]
     return JSON.parse(message.slice('sandwich:viewer:'.length))
   }
-  return { viewer, request, draw, audio, end }
+  return { viewer, request, draw, audio, end, open }
 }
 
 afterEach(() => {
@@ -42,6 +43,17 @@ describe('Linuxの接続終了', () => {
     window.viewerReply?.({ ...request(), kind: 'lost' })
     viewer.close()
     expect(end).toHaveBeenCalledWith('端末間の通信が途切れました。', 'lost')
+  })
+
+  it('登録の確認切れを映像エラーにせず共通の切断処理へ渡す', () => {
+    const { viewer, request, open } = connect()
+    window.viewerReply?.({ ...request(), kind: 'open' })
+    const receive = vi.fn()
+    open.mock.calls[0][0].onmessage = receive
+    const value = '{"stop":true,"expired":true}'
+    window.viewerReply?.({ ...request(), kind: 'header', value })
+    viewer.close()
+    expect(receive).toHaveBeenCalledWith({ data: value })
   })
 
   it('壊れた映像情報は受信エラーとして伝える', () => {

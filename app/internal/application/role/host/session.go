@@ -27,6 +27,7 @@ type Session struct {
 	messages chan message
 	stopped  bool
 	lease    *time.Timer
+	halt     string
 }
 type message struct{ Kind, ID, SDP string }
 
@@ -85,7 +86,15 @@ func (s *Session) Receive(raw string, reply func(string)) {
 		return
 	}
 	if s.lease == nil {
-		s.lease = time.AfterFunc(leaseDuration, s.cancel)
+		sessionID := s.id
+		s.lease = time.AfterFunc(leaseDuration, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.id == sessionID && s.cancel != nil && s.halt == "" {
+				s.halt = "expired"
+				s.cancel()
+			}
+		})
 	}
 	select {
 	case s.messages <- msg:
@@ -94,7 +103,7 @@ func (s *Session) Receive(raw string, reply func(string)) {
 	}
 }
 
-func (s *Session) finish(cancel context.CancelFunc) {
+func (s *Session) finish(cancel context.CancelFunc, result string) string {
 	cancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -103,14 +112,19 @@ func (s *Session) finish(cancel context.CancelFunc) {
 		s.lease = nil
 	}
 	s.cancel = nil
+	// 仲介先の切断通知より先に共有が終わっても、通常終了として受付を再開させない。
+	if s.halt != "" {
+		result = s.halt
+		s.halt = ""
+	}
+	return result
 }
 
 func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, messages <-chan message, reply func(string)) {
 	notify := report(sessionID, reply)
 	result, reason := "end", "接続を終了しました。"
 	defer func() {
-		s.finish(cancel)
-		notify(result, reason)
+		notify(s.finish(cancel, result), reason)
 	}()
 	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
 	if failure := desk.open(ctx); failure != "" {
@@ -152,7 +166,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	}
 	reason = serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
-	result = outcome(context.Cause(ctx), desk.gate.TimedOut())
+	result = s.termination(outcome(context.Cause(ctx), desk.gate.TimedOut()))
 	notifyViewer(channel.SendText, result, stopped)
 }
 
@@ -168,6 +182,7 @@ func (s *Session) Renew(valid bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !valid && s.cancel != nil {
+		s.halt = "revoked"
 		s.cancel()
 		return
 	}

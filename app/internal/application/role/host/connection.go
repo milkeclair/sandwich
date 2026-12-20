@@ -12,12 +12,26 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
+func (s *Session) termination(result string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.halt != "" {
+		return s.halt
+	}
+	return result
+}
+
 func notifyViewer(send func(string) error, result string, stopped <-chan struct{}) {
 	if result == "lost" {
 		_ = send(`{"lost":true}`)
 		return
 	}
-	if send(`{"stop":true}`) != nil {
+	message := `{"stop":true}`
+	// 相手は失効の判定を仲介先に任せ、直接通知だけなら登録の確認切れとして止める。
+	if result == "revoked" || result == "expired" {
+		message = `{"stop":true,"expired":true}`
+	}
+	if send(message) != nil {
 		return
 	}
 	// 送信直後に接続を閉じると、相手が手動切断を通信断と判定して再接続する。
@@ -28,6 +42,9 @@ func notifyViewer(send func(string) error, result string, stopped <-chan struct{
 }
 
 func outcome(cause error, expired bool) string {
+	if errors.Is(cause, errLease) {
+		return "expired"
+	}
 	if expired || errors.Is(cause, io.ErrUnexpectedEOF) {
 		return "lost"
 	}
@@ -89,7 +106,11 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 		}
 		if cmd.Kind == "stop" {
 			stop()
-			cancel(nil)
+			if cmd.Expired {
+				cancel(errLease)
+			} else {
+				cancel(nil)
+			}
 			return
 		}
 		select {
