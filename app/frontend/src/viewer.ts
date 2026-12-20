@@ -92,6 +92,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
   }
   function header(raw: string) {
     const meta = JSON.parse(raw)
+    if (meta.stop === true && meta.expired === true) return channel.onmessage?.({ data: raw })
     if (
       meta.video !== 1 ||
       !Number.isSafeInteger(meta.generation) ||

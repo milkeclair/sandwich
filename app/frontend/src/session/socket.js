@@ -13,6 +13,7 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
     session.halt = (reason) => {
       if (state.current !== session) return
       state.listening = false
+      session.stop = '{"kind":"stop","expired":true}'
       const text =
         reason === 'revoked'
           ? '端末の登録が失効したため接続を終了しました。'
