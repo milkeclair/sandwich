@@ -1,10 +1,12 @@
 import { version } from '../../../../signaling/src/release'
+import { comparisons } from './comparison'
 import { $, statusText } from './status'
 
 export function messages(
   state,
   { updates, platform, request, tray, finish, native, approve, prepare, prepareLinux, send },
 ) {
+  const exchange = comparisons(state, { request, tray, finish, approve })
   async function verify(session, msg) {
     await request('verify', session.device, undefined, {
       type: msg.type,
@@ -39,10 +41,18 @@ export function messages(
             }
             session.login = false
             const signed = await request('sign', undefined, role + '/' + id + '/' + msg.nonce)
+            if (state.current !== session || nonce !== session.nonce) return
+            let commitment
+            if (role === 'viewer') {
+              session.exchanging = true
+              const invitation = await request('invite', undefined, id, undefined, { local: nonce })
+              commitment = invitation.commitment
+            }
             if (state.current === session && nonce === session.nonce)
               ws.send(
                 JSON.stringify({
                   type: 'proof',
+                  commitment,
                   nonce,
                   name: $('#nickname').value.trim(),
                   key: signed.self.key,
@@ -74,37 +84,34 @@ export function messages(
               state.deferredCheck?.()
             }
             break
-          case 'request': {
+          case 'request':
             if (role !== 'host') throw Error()
             session.pending = true
-            const { known, automatic } = await request('known', msg.device)
-            if (state.current !== session) return
+            session.exchanging = true
             session.remote = msg.nonce
             session.device = msg.device
             session.email = msg.email
-            $('#identity').textContent = [
-              msg.email,
-              msg.name ? '申告名 ' + msg.name : '',
-              msg.device.id,
-              msg.device.key,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-            $('#forget').hidden = !known
-            $('#share').textContent = known ? '接続を許可' : '許可して登録'
-            $('#waiting').hidden = true
-            if (known && automatic) {
-              approve(session)
-              break
-            }
-            tray('request')
-            $('#prompt').hidden = false
-            statusText('60秒以内に応答してください。')
+            session.name = msg.name
+            await exchange(session, msg)
             break
-          }
-          case 'offer':
+          case 'viewerKey':
+            session.comparing = exchange(session, msg)
+            await session.comparing
+            break
+          case 'checked':
+            await session.comparing
+            if (state.current === session) await exchange(session, msg)
+            break
+          case 'hostKey':
             if (!session.owner) throw Error()
             await session.owner
+            if (state.current === session) await exchange(session, msg)
+            break
+          case 'offer':
+            if (!session.owner || !session.matched) throw Error()
+            await session.owner
+            $('#comparison').hidden = true
+            $('#digits').textContent = ''
             await verify(session, msg)
             if (state.current !== session) return
             if (platform === 'linux') {

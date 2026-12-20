@@ -11,12 +11,27 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
       !state.current.device
     )
       return
-    approve(state.current)
+    const session = state.current
+    if ($('#prompt').hidden) return
+    session.consent = true
+    $('#prompt').hidden = true
+    if (!session.matched) {
+      statusText('相手の確認を待っています…')
+      return
+    }
+    approve(session).catch(() => {
+      if (state.current === session) finish('許可を確認できません。')
+    })
   }
-  function approve(session) {
+  async function approve(session) {
     if (session !== state.current || session.role !== 'host' || session.token || !session.device)
       return
     $('#prompt').hidden = true
+    if (!session.consent || !session.matched) return
+    await request('authorize', session.device, undefined, undefined, { local: session.nonce })
+    if (session !== state.current) return
+    $('#comparison').hidden = true
+    $('#digits').textContent = ''
     session.token = identifier()
     tray('connecting')
     native(session, 'allow')
@@ -45,9 +60,11 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
       case 'active':
         tray('sharing')
         session.active = true
-        request('register', session.device).catch(() => {
-          if (session === state.current) finish('端末を登録できません。')
-        })
+        request('register', session.device, undefined, undefined, { local: session.nonce }).catch(
+          () => {
+            if (session === state.current) finish('端末を登録できません。')
+          },
+        )
         showPartner(session)
         statusText(
           window.sandwichAndroid ? '遠隔操作中 · 「切断」で共有停止' : '遠隔操作中 · F12 で切断',

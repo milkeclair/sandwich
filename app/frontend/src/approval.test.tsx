@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { startApp } from './session.js'
@@ -27,6 +27,8 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
         devices: [],
         automatic: false,
         known,
+        compare: !known,
+        code: '123 456 789',
         signature: '',
       })
     } else if (raw.startsWith('sandwich:signal:')) {
@@ -53,7 +55,14 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
         })
       }
       if (Action === 'close') operations.push('close')
-      if (Action === 'send') operations.push(JSON.parse(Data).type)
+      if (Action === 'send') {
+        const { type } = JSON.parse(Data)
+        if (type === 'hostKey') {
+          queueMicrotask(() =>
+            window.signalReply?.({ ID, Kind: 'message', Data: '{"type":"viewerKey"}' }),
+          )
+        } else operations.push(type)
+      }
     }
   }
   vi.stubGlobal('chrome', { webview: { postMessage } })
@@ -93,6 +102,7 @@ describe('接続要求の保留中', () => {
     const receive = screen.getByRole('button', { name: '受信を開始' })
     fireEvent.click(receive)
     const hidden = receive.closest<HTMLElement>('#home')?.hidden
+    await waitFor(() => expect(seq).toBeGreaterThan(0))
     window.deviceReply?.({
       seq,
       failed: true,
@@ -116,4 +126,13 @@ describe('接続要求の保留中', () => {
     fireEvent.click(screen.getByRole('button', { name: '拒否' }))
     expect(operations).toEqual(['reject'])
   })
+})
+
+it('初回は相手と見比べる9桁を3桁ずつ表示する', async () => {
+  await incoming(false)
+  expect(screen.getByText('123 456 789').closest('article')?.hidden).toBe(false)
+})
+it('登録済み同士の手動承認で照合を繰り返さない', async () => {
+  await incoming(true)
+  expect(screen.getByRole('button', { name: '接続を許可' })).toBeTruthy()
 })

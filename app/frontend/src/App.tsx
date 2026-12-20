@@ -103,6 +103,16 @@ export function App() {
           コピー
         </button>
       </article>
+      <article hidden id="comparison">
+        <div>
+          <h2>確認コード</h2>
+          <strong id="digits" />
+          <p>両方の端末で9桁が一致することを確認してください。違う場合は切断してください。</p>
+        </div>
+        <button type="button" id="match" hidden>
+          一致する
+        </button>
+      </article>
       <article hidden id="prompt">
         <div>
           <h2>遠隔操作の要求</h2>

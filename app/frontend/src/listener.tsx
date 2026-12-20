@@ -34,6 +34,8 @@ export async function listening(platform = 'windows', token = '', automatic = fa
       self,
       devices: [],
       known: automatic,
+      compare: !automatic,
+      code: '123 456 789',
       automatic,
       signature,
     })
@@ -53,7 +55,15 @@ export async function listening(platform = 'windows', token = '', automatic = fa
     if (raw.startsWith('sandwich:signal:')) {
       const command = JSON.parse(raw.slice('sandwich:signal:'.length))
       if (command.Action === 'connect') ID = command.ID
-      if (command.Action === 'send') sent.push(JSON.parse(command.Data).signature)
+      if (command.Action === 'send') {
+        const message = JSON.parse(command.Data)
+        if (message.type === 'hostKey') {
+          queueMicrotask(() => {
+            event('message', '{"type":"viewerKey"}')
+            if (automatic) event('message', '{"type":"checked"}')
+          })
+        } else sent.push(message.signature)
+      }
       if (command.Action === 'close') sent.push('close')
     }
   }
