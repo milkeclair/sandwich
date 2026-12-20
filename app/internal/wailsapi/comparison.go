@@ -1,0 +1,143 @@
+package wailsapi
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+)
+
+type comparison struct {
+	local, remote              string
+	device                     pairing.Device
+	invite                     *authentication.Invitation
+	reply                      *authentication.Reply
+	viewer                     bool
+	receipt                    string
+	checked, allowed, verified bool
+}
+
+type exchange struct {
+	Local      string               `json:"local"`
+	Remote     string               `json:"remote"`
+	Commitment string               `json:"commitment"`
+	Proof      authentication.Proof `json:"proof"`
+}
+
+func (check *comparison) matches(req request) bool {
+	return check.local != "" && check.local == req.Exchange.Local && check.device == req.Device
+}
+
+func (check *comparison) permits(req request) bool {
+	desc := req.Description
+	return check.allowed && check.device == req.Device && desc.Local == check.local && desc.Remote == check.remote
+}
+
+func (d *Devices) compare(ctx context.Context, req request, res *result) error {
+	check := &d.comparison
+	data := req.Exchange
+	var err error
+	switch req.Action {
+	case "discard":
+		if check.local == data.Local {
+			*check = comparison{}
+		}
+		return nil
+	case "invite":
+		*check = comparison{local: data.Local, viewer: true}
+		check.invite, res.Commitment, err = authentication.Invite(d.origin, res.Self, req.Challenge, data.Local)
+		return err
+	case "accept", "reveal":
+		res.Known, err = d.store.Known(ctx, req.Device)
+		if err != nil {
+			return err
+		}
+		if req.Action == "accept" {
+			*check = comparison{local: data.Local, remote: data.Remote, device: req.Device}
+			check.reply, res.Proof, err = authentication.Accept(d.origin, d.key, req.Device, data.Local, data.Remote, data.Commitment, res.Known)
+			return err
+		}
+		if check.invite == nil || check.local != data.Local {
+			return pairing.ErrKey
+		}
+		check.remote, check.device = data.Remote, req.Device
+		res.Proof, res.Code, err = check.invite.Reveal(d.key, req.Device, data.Remote, data.Proof, res.Known)
+		check.invite = nil
+		if err != nil {
+			return err
+		}
+		check.receipt = res.Proof.Signature
+		res.Compare = !res.Known || !data.Proof.Known
+		return nil
+	}
+	return d.approval(ctx, req, res)
+}
+
+func (d *Devices) approval(ctx context.Context, req request, res *result) error {
+	check := &d.comparison
+	data := req.Exchange
+	var err error
+	if !check.matches(req) {
+		return pairing.ErrKey
+	}
+	switch req.Action {
+	case "compare":
+		if check.reply == nil {
+			return pairing.ErrKey
+		}
+		res.Code, err = check.reply.Confirm(data.Proof)
+		check.reply = nil
+		if err != nil {
+			return err
+		}
+		check.receipt = data.Proof.Signature
+		res.Known, err = d.store.Known(ctx, req.Device)
+		if err != nil {
+			return err
+		}
+		res.Compare = !res.Known || !data.Proof.Known
+		if !res.Compare {
+			res.Automatic, err = d.store.Automatic(ctx, req.Device)
+		}
+		return err
+	case "matched":
+		if !check.viewer || check.receipt == "" || check.allowed {
+			return pairing.ErrKey
+		}
+		res.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
+		check.allowed = true
+	case "checked":
+		return check.verify(data.Proof.Signature)
+	case "authorize":
+		if check.viewer || !check.checked || check.allowed {
+			return pairing.ErrKey
+		}
+		check.allowed = true
+	default:
+		return pairing.ErrKey
+	}
+	return nil
+}
+
+// 操作側の開示署名は双方の一時鍵、端末鍵、乱数、仲介先に結び付いている。
+func (check *comparison) confirmation() []byte {
+	return []byte("sandwich/checked/v1/" + check.receipt)
+}
+
+func (check *comparison) verify(signature string) error {
+	if check.viewer || check.receipt == "" || check.checked {
+		return pairing.ErrKey
+	}
+	pub, err := check.device.PublicKey()
+	if err != nil {
+		return err
+	}
+	sig, err := base64.RawURLEncoding.Strict().DecodeString(signature)
+	if err != nil || !ed25519.Verify(pub, check.confirmation(), sig) {
+		return pairing.ErrKey
+	}
+	check.checked = true
+	return nil
+}

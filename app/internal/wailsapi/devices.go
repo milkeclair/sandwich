@@ -19,14 +19,16 @@ import (
 
 // Devices は接続中の登録変更を制限する画面側の窓口です。
 type Devices struct {
-	mu     sync.Mutex
-	origin string
-	dir    string
-	store  pairing.Store
-	key    ed25519.PrivateKey
-	closed bool
+	comparison comparison
+	mu         sync.Mutex
+	origin     string
+	dir        string
+	store      pairing.Store
+	key        ed25519.PrivateKey
+	closed     bool
 }
 type request struct {
+	Exchange    exchange                   `json:"exchange"`
 	Description authentication.Description `json:"description"`
 	Seq         int                        `json:"seq"`
 	Action      string                     `json:"action"`
@@ -34,13 +36,17 @@ type request struct {
 	Device      pairing.Device             `json:"device"`
 }
 type result struct {
-	Automatic bool            `json:"automatic"`
-	Seq       int             `json:"seq"`
-	Failed    bool            `json:"failed"`
-	Self      pairing.Device  `json:"self"`
-	Devices   []pairing.Entry `json:"devices"`
-	Signature string          `json:"signature"`
-	Known     bool            `json:"known"`
+	Proof      authentication.Proof `json:"proof"`
+	Compare    bool                 `json:"compare"`
+	Code       string               `json:"code"`
+	Commitment string               `json:"commitment"`
+	Automatic  bool                 `json:"automatic"`
+	Seq        int                  `json:"seq"`
+	Failed     bool                 `json:"failed"`
+	Self       pairing.Device       `json:"self"`
+	Devices    []pairing.Entry      `json:"devices"`
+	Signature  string               `json:"signature"`
+	Known      bool                 `json:"known"`
 }
 
 const (
@@ -56,6 +62,7 @@ func (d *Devices) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.closed = true
+	d.comparison = comparison{}
 	if d.store.DB != nil {
 		_ = d.store.DB.Close()
 	}
@@ -109,38 +116,56 @@ func (d *Devices) Handle(raw string, busy bool) string {
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	if err == nil {
-		res.Self = authentication.Identity(d.key)
-		switch req.Action {
-		case "list":
-			res.Devices, err = d.store.List(ctx)
-		case "seal":
-			res.Signature, err = req.Description.Seal(d.origin, d.key, req.Device)
-		case "verify":
-			err = req.Description.Verify(d.origin, res.Self, req.Device)
-		case "sign":
-			res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
-		case "known":
-			res.Known, err = d.store.Known(ctx, req.Device)
-			if err == nil && res.Known {
-				res.Automatic, err = d.store.Automatic(ctx, req.Device)
-			}
-		case "auto", "confirm":
-			if busy {
-				err = pairing.ErrKey
-				break
-			}
-			err = d.store.SetApproval(ctx, req.Device, req.Action == "auto")
-		case "register":
-			err = d.store.Register(ctx, req.Device)
-		case "revoke":
-			err = d.store.Revoke(ctx, req.Device)
-		default:
-			err = pairing.ErrKey
-		}
+		err = d.dispatch(ctx, req, &res, busy)
 	}
 	res.Failed = err != nil
 	data, _ := json.Marshal(res)
 	return string(data)
+}
+
+func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy bool) error {
+	var err error
+	res.Self = authentication.Identity(d.key)
+	switch req.Action {
+	case "list":
+		res.Devices, err = d.store.List(ctx)
+	case "invite", "accept", "reveal", "compare", "matched", "checked", "authorize", "discard":
+		err = d.compare(ctx, req, res)
+	case "seal":
+		if !d.comparison.permits(req) {
+			return pairing.ErrKey
+		}
+		res.Signature, err = req.Description.Seal(d.origin, d.key, req.Device)
+	case "verify":
+		if !d.comparison.permits(req) {
+			return pairing.ErrKey
+		}
+		err = req.Description.Verify(d.origin, res.Self, req.Device)
+		d.comparison.verified = err == nil
+	case "sign":
+		res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
+	case "known":
+		res.Known, err = d.store.Known(ctx, req.Device)
+		if err == nil && res.Known {
+			res.Automatic, err = d.store.Automatic(ctx, req.Device)
+		}
+	case "auto", "confirm":
+		if busy {
+			return pairing.ErrKey
+		}
+		err = d.store.SetApproval(ctx, req.Device, req.Action == "auto")
+	case "register":
+		if !d.comparison.matches(req) || !d.comparison.verified {
+			return pairing.ErrKey
+		}
+		err = d.store.Register(ctx, req.Device)
+	case "revoke":
+		err = d.store.Revoke(ctx, req.Device)
+	default:
+		err = pairing.ErrKey
+	}
+
+	return err
 }
 
 // Cached は更新確認からOSの鍵利用ダイアログを開かないよう、読み込み済みの鍵だけを使います。
