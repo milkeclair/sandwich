@@ -4,6 +4,25 @@ import { describe, expect, it } from 'vitest'
 import { device, listening } from './listener'
 
 describe('仲介先からの切断通知', () => {
+  it('端末登録の確認に対応しない仲介先では更新を案内する', async () => {
+    const host = await listening()
+    host.event('retry', '1')
+    host.event('open')
+    host.event('message', JSON.stringify({ type: 'challenge', nonce: crypto.randomUUID() }))
+    expect(
+      screen.getByText('端末登録の確認に対応した仲介サーバーに更新してください。'),
+    ).toBeTruthy()
+  })
+  it('仲介先が端末登録の確認を無効と通知したら署名しない', async () => {
+    const host = await listening()
+    host.event('retry', '1')
+    host.event('open')
+    host.event(
+      'message',
+      JSON.stringify({ type: 'challenge', lease: false, nonce: crypto.randomUUID() }),
+    )
+    expect(host.pending).toHaveLength(1)
+  })
   it('承認期限切れを診断ログのエラーに表示する', async () => {
     const host = await listening()
     fireEvent.click(screen.getByText('診断ログ'))
