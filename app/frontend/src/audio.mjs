@@ -1,3 +1,13 @@
+const fade = 0.002
+
+export function schedule(next, now) {
+  // 遅れて届いた音声を再開直後に捨てると、次の到着遅れで再び再生待ちが尽きる。
+  if (next - now > 0.055) return
+  if (!next) return now + 0.015
+  if (next - now <= fade) return now + 0.005
+  return next
+}
+
 export function playback(button) {
   let context
   try {
@@ -7,12 +17,16 @@ export function playback(button) {
   }
   let next = 0
   let muted = false
+  let skipped = false
+  let previous = 0
   function label() {
     button.textContent = muted || context.state !== 'running' ? '音声を再生' : '消音'
   }
   context.onstatechange = label
   const gain = context.createGain()
   gain.connect(context.destination)
+  const envelope = context.createGain()
+  envelope.connect(gain)
   function resume() {
     context.resume().catch(label)
   }
@@ -34,22 +48,45 @@ export function playback(button) {
       }
       if (muted || context.state !== 'running') return
       const now = context.currentTime
-      if (next > now + 0.04) return
-      if (next <= now) next = now + 0.015
+      const start = schedule(next, now)
+      if (start === undefined) {
+        skipped = true
+        return
+      }
+      // 次の音声が間に合ったときだけ、直前の末尾のフェードを取り消す。
+      const level = envelope.gain
+      if (start === next) {
+        level.cancelScheduledValues(next - fade)
+      } else {
+        level.setValueAtTime(0, start)
+        level.linearRampToValueAtTime(1, start + fade)
+      }
       const buffer = context.createBuffer(1, 480, 48000)
       const samples = buffer.getChannelData(0)
       const view = new DataView(data)
       for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768
+      if (skipped && start === next) {
+        // 上限で捨てた区間の前後は波形がつながらないため、2msかけて次の音に移る。
+        const length = fade * buffer.sampleRate
+        for (let i = 0; i < length; i++) {
+          samples[i] = previous + (samples[i] - previous) * (i / length)
+        }
+      }
+      skipped = false
+      previous = samples[samples.length - 1]
       const source = context.createBufferSource()
       source.buffer = buffer
-      source.connect(gain)
-      source.start(next)
-      next += buffer.duration
+      source.connect(envelope)
+      source.start(start)
+      next = start + buffer.duration
+      level.setValueAtTime(1, next - fade)
+      level.linearRampToValueAtTime(0, next)
     },
     close() {
       button.hidden = true
       button.onclick = null
       context.onstatechange = null
+      envelope.disconnect()
       gain.disconnect()
       context.close().catch(() => {})
     },
