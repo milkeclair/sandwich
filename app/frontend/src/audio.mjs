@@ -18,6 +18,8 @@ export function playback(button) {
   } catch {
     return
   }
+  let sourceTrack
+  let player
   let next = 0
   let muted = false
   let skipped = false
@@ -42,7 +44,36 @@ export function playback(button) {
   }
   // 接続ボタンの操作中に開始し、承認待ちでWebViewの再生許可が失われるのを防ぐ。
   resume()
+  function detach() {
+    if (player) {
+      player.pause()
+      player.srcObject = null
+      player = undefined
+    }
+    sourceTrack?.disconnect()
+    sourceTrack = undefined
+    button.hidden = true
+  }
   return {
+    detach,
+    attach(track) {
+      detach()
+      // Chromium は受信トラックを音声要素で再生するまで Web Audio に無音を渡す。
+      // 音量を制御する経路は gain に限定する。
+      player = new Audio()
+      player.muted = true
+      const stream = new MediaStream([track])
+      player.srcObject = stream
+      player.play().catch(label)
+      sourceTrack = context.createMediaStreamSource(stream)
+      sourceTrack.connect(gain)
+      track.onended = () => {
+        if (player?.srcObject === stream) detach()
+      }
+      label()
+      button.hidden = false
+    },
+    // LinuxではGo側で復号したPCMを受け取る。
     play(data) {
       if (!(data instanceof ArrayBuffer) || data.byteLength !== 960) return
       if (button.hidden) {
@@ -86,7 +117,7 @@ export function playback(button) {
       level.linearRampToValueAtTime(0, next)
     },
     close() {
-      button.hidden = true
+      detach()
       button.onclick = null
       context.onstatechange = null
       envelope.disconnect()

@@ -120,7 +120,8 @@ export function startApp(token, platform) {
     clearTimeout(state.pendingRetry)
     state.pendingRetry = undefined
     tray(reconnecting ? 'connecting' : 'idle')
-    if (!reconnecting) {
+    if (reconnecting) state.sound?.detach()
+    else {
       state.sound?.close()
       state.sound = undefined
     }
