@@ -96,3 +96,15 @@ func TestRetryReset(t *testing.T) {
 		t.Fatal(delay)
 	}
 }
+
+func TestStartupRetry(t *testing.T) {
+	if delay := New(true).Retry(); delay != time.Second {
+		t.Fatal(delay)
+	}
+}
+
+func TestViewerFailure(t *testing.T) {
+	if delay := New(false).Retry(); delay != 0 {
+		t.Fatal(delay)
+	}
+}

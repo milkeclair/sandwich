@@ -106,12 +106,12 @@ func (x *Exchange) advance(from, to phase) bool {
 
 const maxRetries = 3
 
-// Retry は受付開始後の通信断だけを再試行します。
+// Retry は相手が決まる前の受信側の通信断だけを再試行します。
 func (x *Exchange) Retry() time.Duration {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	// 承認要求が届いた後に以前の待機状態を復元すると、別の相手の要求と混同する。
-	if x.phase != waiting && (x.retries == 0 || x.phase > proved) {
+	if !x.host || x.phase > waiting {
 		return 0
 	}
 	if x.retries >= maxRetries {
