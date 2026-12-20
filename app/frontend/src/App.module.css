@@ -22,9 +22,10 @@ article {
   flex-wrap: wrap;
 }
 header {
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 h1 {
+  margin-right: auto;
   font:
     bold 26px Arial,
     sans-serif;
@@ -77,19 +78,6 @@ strong {
   font: 600 32px monospace;
   letter-spacing: 2px;
 }
-.viewport {
-  overflow: auto;
-  max-height: 70vh;
-}
-canvas {
-  display: block;
-  margin-inline: auto;
-  width: var(--zoom, 100%);
-  max-height: var(--limit, 70vh);
-  background: #16221e;
-  border-radius: 12px;
-  margin-top: 20px;
-}
 [hidden] {
   display: none;
 }
@@ -104,19 +92,6 @@ select {
   font: inherit;
   padding: 8px;
 }
-:global(#stage):fullscreen {
-  background: #16221e;
-  color: white;
-  display: flex;
-  flex-direction: column;
-}
-:global(#stage):fullscreen .viewport {
-  max-height: none;
-}
-:global(#stage):fullscreen canvas {
-  max-height: var(--limit, calc(100vh - 80px));
-}
-
 .panel {
   margin-top: 16px;
   padding: 10px 0;
@@ -133,13 +108,6 @@ select {
 .panel input {
   width: auto;
   letter-spacing: normal;
-}
-
-:global(#leave) {
-  display: none;
-}
-:global(#stage):fullscreen :global(#leave) {
-  display: block;
 }
 
 :global(#settings) {
@@ -160,4 +128,51 @@ select {
 }
 :global(#identity) {
   overflow-wrap: anywhere;
+}
+
+header button,
+:global(#logout),
+:global(#peers) button:last-child {
+  background: white;
+  color: #245648;
+}
+:global(#home) > section {
+  margin-top: 18px;
+}
+:global(#self) {
+  margin-left: auto;
+}
+:global(#peers) small {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 100px;
+}
+:global(#host),
+:global(#join),
+:global(#saveEndpoint) {
+  min-width: 140px;
+}
+@media (max-width: 520px) {
+  main {
+    margin: 12px auto;
+  }
+  h1 {
+    width: 100%;
+    margin: 0;
+  }
+  header {
+    justify-content: flex-start;
+  }
+  article {
+    padding: 14px;
+  }
+  article > div {
+    min-width: 100%;
+  }
+  article > button {
+    flex: 1;
+  }
+  :global(#self) {
+    width: 100%;
+  }
 }

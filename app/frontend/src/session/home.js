@@ -63,6 +63,7 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
     $('#number').textContent = ''
     $('#identity').textContent = ''
     $('#peers').replaceChildren()
+    $('#tools').open = false
     $('#size').textContent = ''
   }
 }

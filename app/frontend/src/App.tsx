@@ -1,5 +1,6 @@
 import styles from './App.module.css'
 import { Diagnostics } from './Diagnostics'
+import viewer from './Viewer.module.css'
 export function App() {
   return (
     <>
@@ -18,12 +19,6 @@ export function App() {
         </p>
         <button type="button" hidden className={styles.stop} id="end">
           切断
-        </button>
-      </section>
-      <section hidden id="partner">
-        <span id="remote"></span>
-        <button type="button" id="revoke">
-          切断して登録解除
         </button>
       </section>
       <div id="home">
@@ -132,44 +127,57 @@ export function App() {
           許可して登録
         </button>
       </article>
-      <div id="stage">
-        <section id="tools" hidden>
-          <label>
-            モニター <select id="monitor"></select>
-          </label>
-          <label id="rate" hidden>
-            フレームレート
-            <select id="fps">
-              <option value="30">30 fps</option>
-              <option value="60">60 fps</option>
-            </select>
-          </label>
-          <label>
-            倍率
-            <select id="zoom">
-              <option value="100">画面に合わせる</option>
-              <option value="75">75%</option>
-              <option value="125">125%</option>
-              <option value="150">150%</option>
-              <option value="200">200%</option>
-            </select>
-          </label>
-          <button type="button" id="sound" hidden>
-            消音
-          </button>
-          <button type="button" id="full">
-            全画面
-          </button>
-          <small id="size"></small>
-          <button type="button" id="stats">
-            性能
-          </button>
-          <button type="button" id="leave" className={styles.stop}>
-            切断
-          </button>
-        </section>
+      <div id="stage" className={viewer.stage}>
+        <div className={viewer.overlay}>
+          <details id="tools" hidden>
+            <summary>操作</summary>
+            <section className={viewer.bar}>
+              <label>
+                モニター<select id="monitor"></select>
+              </label>
+              <button type="button" id="sound" hidden>
+                消音
+              </button>
+              <button type="button" id="leave" className={styles.stop}>
+                切断
+              </button>
+            </section>
+            <section className={viewer.options}>
+              <label id="rate" hidden>
+                フレームレート
+                <select id="fps">
+                  <option value="30">30 fps</option>
+                  <option value="60">60 fps</option>
+                </select>
+              </label>
+              <label>
+                倍率
+                <select id="zoom">
+                  <option value="100">画面に合わせる</option>
+                  <option value="75">75%</option>
+                  <option value="125">125%</option>
+                  <option value="150">150%</option>
+                  <option value="200">200%</option>
+                </select>
+              </label>
+              <button type="button" id="full">
+                全画面
+              </button>
+              <small id="size"></small>
+              <button type="button" id="stats">
+                性能
+              </button>
+            </section>
+          </details>
+          <section hidden id="partner">
+            <span id="remote"></span>
+            <button type="button" id="revoke">
+              切断して登録解除
+            </button>
+          </section>
+        </div>
         <p id="metrics" hidden></p>
-        <div className={styles.viewport}>
+        <div className={viewer.viewport}>
           <canvas
             tabIndex={-1}
             style={{ objectFit: 'contain', touchAction: 'none' }}
