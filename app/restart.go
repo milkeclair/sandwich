@@ -39,6 +39,9 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 				win.ExecJS("window.scheduleUpdate?.(false)")
 			}
 		}
+		if !restarted {
+			win.ExecJS("window.startListening?.()")
+		}
 	case "sandwich:check":
 		updates.stop()
 		ctx, cancel := context.WithCancel(context.Background())

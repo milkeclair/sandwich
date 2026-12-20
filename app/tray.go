@@ -63,6 +63,11 @@ func attachTray(app *application.App, win *application.WebviewWindow) func(strin
 		application.InvokeAsync(func() {
 			title.SetLabel(label)
 			tray.SetTooltip(label)
+			if mode == "listening" {
+				stop.SetLabel("受信を停止")
+			} else {
+				stop.SetLabel("切断")
+			}
 			stop.SetEnabled(mode != "idle")
 			if runtime.GOOS == "darwin" {
 				if mode == "sharing" {

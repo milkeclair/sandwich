@@ -9,5 +9,6 @@ export function local(token = '', platform = '') {
   if (!main) return
   const root = createRoot(main)
   flushSync(() => root.render(<App />))
-  startApp(token, platform)
+  const listen = startApp(token, platform)
+  if ('sandwichAndroid' in window) listen()
 }
