@@ -38,6 +38,8 @@ func launch(path, stage string, resume bool) error {
 	cmd.Env = append(os.Environ(), "SANDWICH_RESTART=1", "SANDWICH_STAGE="+stage)
 	if resume {
 		cmd.Env = append(cmd.Env, "SANDWICH_RESUME=1")
+	} else {
+		cmd.Env = append(cmd.Env, "SANDWICH_RESUME=0")
 	}
 	cmd.Stdout = writer
 	err = cmd.Start()
