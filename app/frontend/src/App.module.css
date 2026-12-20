@@ -151,3 +151,13 @@ select {
 :global(#endpoint) {
   letter-spacing: normal;
 }
+
+:global(#comparison) > div {
+  min-width: auto;
+}
+:global(#digits) {
+  white-space: nowrap;
+}
+:global(#identity) {
+  overflow-wrap: anywhere;
+}
