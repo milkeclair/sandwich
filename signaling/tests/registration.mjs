@@ -17,11 +17,15 @@ async function connect(t,owner) {
   const ws=new WebSocket(origin.replace('http:','ws:')+'/v2/host/'+owner.id,{origin})
   t.after(()=>ws.terminate())
   const [message]=await once(ws,'message')
-  const {nonce}=JSON.parse(message)
+  const {nonce, lease}=JSON.parse(message)
   const input=Buffer.from('sandwich/v2/'+origin+'/host/'+owner.id+'/'+nonce)
   const signature=sign(null,input,owner.privateKey).toString('base64url')
-  return {ws,proof:JSON.stringify({type:'proof',nonce:crypto.randomUUID(),key:owner.key,signature})}
+  return {ws,lease,proof:JSON.stringify({type:'proof',nonce:crypto.randomUUID(),key:owner.key,signature})}
 }
+test('端末の署名を求める時点で登録確認の通知に対応していると伝える', async t=>{
+  const {lease}=await connect(t,device())
+  assert.equal(lease,true)
+})
 test('署名が正しい所有者だけが待機できる',async t=>{
  const {ws,proof}=await connect(t,device())
  ws.send(proof)

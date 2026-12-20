@@ -60,7 +60,7 @@ export class Registration {
     this.ctx.acceptWebSocket(ws, [role])
     ws.serializeAttachment(s)
     await this.ctx.storage.setAlarm(s.expires)
-    send(ws, { type: 'challenge', nonce: s.nonce, version })
+    send(ws, { type: 'challenge', nonce: s.nonce, version, lease: true })
     return new Response(null, { status: 101, webSocket: pair[0] })
   }
   private async verify(ws: WebSocket, s: State, raw: unknown) {
