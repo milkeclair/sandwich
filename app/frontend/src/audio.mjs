@@ -13,7 +13,8 @@ export function schedule(next, now) {
 export function playback(button) {
   let context
   try {
-    context = new AudioContext({ latencyHint: 'interactive' })
+    // 出力が44.1 kHzのとき、10msごとに変換すると音の境目で波形が飛ぶ。
+    context = new AudioContext({ latencyHint: 'interactive', sampleRate: rate })
   } catch {
     return
   }
