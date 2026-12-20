@@ -1,0 +1,136 @@
+.stage:has(:global(#tools):not([hidden])) {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #101716;
+  color: #effaf6;
+}
+body:has(:global(#tools):not([hidden])) :is(main > :not(.stage), body > details) {
+  visibility: hidden;
+}
+body:has(:global(#tools):not([hidden])) {
+  overflow: hidden;
+}
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+.viewport:has(canvas[hidden]) {
+  display: none;
+}
+.viewport canvas {
+  display: block;
+  width: var(--zoom, 100%);
+  height: var(--height, 100%);
+  margin-inline: auto;
+  outline: none;
+}
+.overlay:has(details:not([hidden])) {
+  position: absolute;
+  top: env(safe-area-inset-top, 0);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  z-index: 1;
+  border-radius: 0 0 14px 14px;
+  background: #142722f5;
+  box-shadow: 0 4px 18px #0003;
+  font-size: 14px;
+}
+.overlay:has(details[open]) {
+  width: min(420px, 100%);
+  padding: 0 14px 12px;
+}
+.overlay summary {
+  width: fit-content;
+  margin: auto;
+  cursor: pointer;
+  padding: 4px 18px;
+  white-space: nowrap;
+  user-select: none;
+}
+.overlay section {
+  gap: 8px;
+  padding: 10px 0;
+}
+.overlay details:not([open]):not([hidden]) + section {
+  display: none;
+}
+.bar,
+.options {
+  border-bottom: 1px solid #ffffff26;
+}
+.overlay label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.overlay label[hidden] {
+  display: none;
+}
+.overlay :where(details[open], details[open] + section) :is(button, select) {
+  border: 1px solid #ffffff26;
+  padding: 0 10px;
+  font: inherit;
+  color: inherit;
+  background: #29453e;
+  border-radius: 8px;
+  min-height: 36px;
+}
+.overlay :where(details[open], details[open] + section) :is(button, select):hover {
+  background: #386054;
+}
+.bar label {
+  margin-right: auto;
+}
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.options label {
+  grid-column: 1 / -1;
+}
+.options select {
+  width: 55%;
+}
+.options small {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  color: #c0d3cd;
+}
+.overlay :global(#leave) {
+  color: #ffe4de;
+  background: #823d36;
+}
+.overlay:has(details[open]) :global(#partner) {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.overlay:has(details[open]) :global(#revoke) {
+  background: transparent;
+  color: #ffc6bc;
+}
+.stage :global(#metrics) {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #101716dc;
+  padding: 4px 10px;
+  font: 13px / 1.6 monospace;
+}
+@media (pointer: coarse) {
+  .overlay summary {
+    padding: 9px 18px;
+  }
+  .overlay :where(details[open], details[open] + section) :is(button, select) {
+    min-height: 44px;
+  }
+}
