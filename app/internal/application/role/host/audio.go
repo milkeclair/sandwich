@@ -27,7 +27,7 @@ func shareAudio(parent context.Context, peer *webrtc.PeerConnection) func() {
 		case <-ready:
 		}
 		audio.Stream(ctx, func(p audio.Packet) {
-			if ctx.Err() == nil && channel.BufferedAmount() < 3*audio.Size {
+			if ctx.Err() == nil && audioReady(channel.BufferedAmount()) {
 				if err := channel.Send(p[:]); err != nil {
 					cancel()
 				}
@@ -35,4 +35,9 @@ func shareAudio(parent context.Context, peer *webrtc.PeerConnection) func() {
 		})
 	}()
 	return func() { cancel(); <-done }
+}
+
+func audioReady(buffered uint64) bool {
+	const packets = 3
+	return buffered < packets*audio.Size
 }
