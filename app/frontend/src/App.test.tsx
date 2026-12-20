@@ -174,3 +174,17 @@ describe('仲介先の設定', () => {
     expect(peers.textContent).toBe('')
   })
 })
+
+it('操作メニューを閉じると映像にフォーカスを戻す', async () => {
+  render(<App />)
+  startApp()
+  const tools = document.querySelector('details#tools')
+  const video = document.querySelector('canvas')
+  if (!(tools instanceof HTMLDetailsElement) || !video) throw Error()
+  tools.hidden = video.hidden = false
+  const toggle = within(tools).getByText('操作')
+  const user = userEvent.setup()
+  await user.click(toggle)
+  await user.click(toggle)
+  expect(document.activeElement).toBe(video)
+})
