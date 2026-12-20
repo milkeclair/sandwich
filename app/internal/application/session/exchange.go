@@ -39,6 +39,8 @@ func (x *Exchange) Receive(data []byte) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	switch kind(data) {
+	case "lease":
+		return x.phase == answered
 	case "challenge":
 		return x.advance(initial, challenged)
 	case "ready":

@@ -81,3 +81,42 @@ func TestLostDelivery(t *testing.T) {
 		}
 	})
 }
+
+func TestExpiredLease(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
+		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, func(string) {})
+		time.Sleep(leaseDuration + time.Second)
+		if ctx.Err() == nil {
+			t.Fatal("有効性を確認できない共有が継続しました")
+		}
+	})
+}
+
+func TestRenewedLease(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
+		defer s.finish(cancel)
+		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, func(string) {})
+		time.Sleep(time.Minute)
+		s.Renew(true)
+		time.Sleep(time.Minute + time.Second)
+		if ctx.Err() != nil {
+			t.Fatal("有効性を確認した共有が停止しました")
+		}
+	})
+}
+
+func TestRevokedLease(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := Session{id: testID, cancel: cancel}
+	s.Renew(false)
+	if ctx.Err() == nil {
+		t.Fatal("失効後も共有が継続しました")
+	}
+}

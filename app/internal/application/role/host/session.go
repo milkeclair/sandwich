@@ -26,10 +26,12 @@ type Session struct {
 	cancel   context.CancelFunc
 	messages chan message
 	stopped  bool
+	lease    *time.Timer
 }
 type message struct{ Kind, ID, SDP string }
 
 const (
+	leaseDuration  = 2 * time.Minute
 	signalBuffer   = 8
 	inputBuffer    = 128
 	connectTimeout = 30 * time.Second
@@ -82,6 +84,9 @@ func (s *Session) Receive(raw string, reply func(string)) {
 	if msg.Kind != "answer" {
 		return
 	}
+	if s.lease == nil {
+		s.lease = time.AfterFunc(leaseDuration, s.cancel)
+	}
 	select {
 	case s.messages <- msg:
 	default:
@@ -93,6 +98,10 @@ func (s *Session) finish(cancel context.CancelFunc) {
 	cancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.lease != nil {
+		s.lease.Stop()
+		s.lease = nil
+	}
 	s.cancel = nil
 }
 
@@ -151,5 +160,18 @@ func report(id string, reply func(string)) func(string, string) {
 	return func(kind, value string) {
 		raw, _ := json.Marshal(map[string]string{"id": id, "kind": kind, "value": value})
 		reply(string(raw))
+	}
+}
+
+// Renew は仲介先が両端の登録を確認したときだけ共有期限を延ばします。
+func (s *Session) Renew(valid bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !valid && s.cancel != nil {
+		s.cancel()
+		return
+	}
+	if s.lease != nil {
+		s.lease.Reset(leaseDuration)
 	}
 }
