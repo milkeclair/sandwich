@@ -27,6 +27,7 @@ export function App() {
         </button>
       </section>
       <div id="home">
+        <small id="outcome"></small>
         <article hidden id="receive">
           <div>
             <h2>このPCへの接続</h2>
@@ -85,7 +86,7 @@ export function App() {
                 maxLength={512}
               />
               <small>
-                信頼するHTTPSの仲介先を指定してください。端末登録とログイン情報は仲介先ごとに保存されます。
+                受付中は「受信を停止」を押してから、信頼するHTTPSの仲介先を指定してください。端末登録とログイン情報は仲介先ごとに保存されます。
               </small>
             </div>
             <button type="button" id="saveEndpoint">

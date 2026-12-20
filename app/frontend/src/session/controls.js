@@ -64,7 +64,7 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
       finish('バックグラウンドに移動したため切断しました。')
     }
   })
-  window.addEventListener('pagehide', () => finish('接続を終了しました。'))
+  window.addEventListener('pagehide', () => finish('接続を終了しました。', { pause: true }))
   fps.onchange = () => {
     transmit('rate', { fps: Number(fps.value) })
     video.focus({ preventScroll: true })

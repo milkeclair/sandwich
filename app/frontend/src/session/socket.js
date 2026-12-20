@@ -22,6 +22,9 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       session.nonce = identifier()
       delete session.challenge
       tray('connecting')
+      session.waiting = false
+      $('#home').hidden = true
+      $('#end').textContent = '受信を停止'
       $('#waiting').hidden = true
       statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
     }
@@ -64,13 +67,14 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       ) {
         // 仲介先は承認待ちの取り消しでも両端のWebSocketを閉じる。古い許可要求は引き継がない。
         if (e.reason === 'timeout') record(reasons.timeout, 'エラー')
-        finish('受付を再開しています…')
+        finish('受付を再開しています…', { pause: true })
         start('host', id, resume)
         return
       }
       finish(
         reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
         {
+          pause: ['denied', 'login', 'storage', 'limited'].includes(e.reason),
           level: e.reason === 'ended' ? undefined : 'エラー',
         },
       )
