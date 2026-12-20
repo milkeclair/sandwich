@@ -20,9 +20,21 @@ async function register(t, role, target) {
   const input = Buffer.from('sandwich/v2/' + origin + '/' + route + '/' + JSON.parse(challenge).nonce)
   const signature = sign(null, input, privateKey).toString('base64url')
   const registered = once(ws, 'message')
-  ws.send(JSON.stringify({ type: 'proof', nonce: crypto.randomUUID(), key, signature }))
+  ws.send(JSON.stringify({ type: 'proof', nonce: crypto.randomUUID(), key, signature, commitment: role==="viewer"? "A".repeat(43):undefined }))
   await registered
   return { ws, id }
+}
+
+async function exchangeKeys(host,viewer) {
+  const first=once(viewer.ws,'message')
+  host.ws.send(JSON.stringify({type:'hostKey',key:'B'.repeat(42)+'A',known:false,signature:'A'.repeat(86)}))
+  assert.equal(JSON.parse((await first)[0]).type,'hostKey')
+  const second=once(host.ws,'message')
+  viewer.ws.send(JSON.stringify({type:'viewerKey',key:'C'.repeat(42)+'A',known:false,signature:'A'.repeat(86)}))
+  assert.equal(JSON.parse((await second)[0]).type,'viewerKey')
+  const check=once(host.ws,'message')
+  viewer.ws.send(JSON.stringify({type:'checked',signature:'A'.repeat(86)}))
+  assert.equal(JSON.parse((await check)[0]).type,'checked')
 }
 
 test('承認要求後のオファーを操作側へそのまま届ける', { timeout: 10000 }, async (t) => {
@@ -31,6 +43,7 @@ test('承認要求後のオファーを操作側へそのまま届ける', { tim
   const request = once(host.ws, 'message')
   const viewer = await register(t, 'viewer', host.id)
   await request
+  await exchangeKeys(host,viewer)
   const received = once(viewer.ws, 'message')
   host.ws.send(JSON.stringify(offer))
   const [data] = await received
@@ -42,6 +55,7 @@ test('ホストが拒否すると両端に拒否の理由が届く', { timeout: 
   const request = once(host.ws, 'message')
   const viewer = await register(t, 'viewer', host.id)
   await request
+  await exchangeKeys(host,viewer)
   const local = once(host.ws, 'close')
   const remote = once(viewer.ws, 'close')
   host.ws.send(JSON.stringify({ type: 'reject' }))
@@ -67,6 +81,7 @@ test('オファーに先行した操作側の応答を拒否する', { timeout: 
   const request = once(host.ws, 'message')
   const viewer = await register(t, 'viewer', host.id)
   await request
+  await exchangeKeys(host,viewer)
   const closed = once(viewer.ws, 'close')
   viewer.ws.send(JSON.stringify({ ...offer, type: 'answer' }))
   const [, reason] = await closed
@@ -79,6 +94,7 @@ async function sendInvalid(t, file) {
   const request = once(host.ws, 'message')
   const viewer = await register(t, 'viewer', host.id)
   await request
+  await exchangeKeys(host,viewer)
   const closed = once(viewer.ws, 'close')
   host.ws.send(data)
   const [, reason] = await closed
@@ -95,4 +111,16 @@ test('種別が数値のオファーを拒否する', { timeout: 10000 }, async 
 
 test('未定義の種別のオファーを拒否する', { timeout: 10000 }, async (t) => {
   assert.equal(await sendInvalid(t, 'unknown.json'), 'invalid')
+})
+
+test('一時鍵の交換前のオファーを拒否する', {timeout:10000}, async t=>{
+ const host=await register(t,'host')
+ const request=once(host.ws,'message')
+ const viewer=await register(t,'viewer',host.id)
+ const [data]=await request
+ assert.equal(JSON.parse(data).commitment,'A'.repeat(43))
+ const closed=once(viewer.ws,'close')
+ host.ws.send(await readFile(new URL('../../protocol/offer.json',import.meta.url),'utf8'))
+ const [,reason]=await closed
+ assert.equal(reason.toString(),'invalid')
 })
