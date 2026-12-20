@@ -46,30 +46,46 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, conn *webr
 	ticker := time.NewTicker(video.interval)
 	defer ticker.Stop()
 	frames := output{video: video}
+	handle := func(cmd command) string {
+		if ctx.Err() != nil {
+			return end
+		}
+		if cmd.Kind != "rate" {
+			return frames.control(cmd, &view, desk, apply)
+		}
+		if cmd.Generation == view.Generation && video.setRate(cmd.FPS) {
+			ticker.Reset(video.interval)
+			frames.last = nil
+		}
+		return ""
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return end
 		case cmd := <-incoming:
-			if ctx.Err() != nil {
-				return end
-			}
-			if cmd.Kind == "rate" {
-				if cmd.Generation == view.Generation && video.setRate(cmd.FPS) {
-					ticker.Reset(video.interval)
-					frames.last = nil
-				}
-				continue
-			}
-			if reason := frames.control(cmd, &view, desk, apply); reason != "" {
+			if reason := handle(cmd); reason != "" {
 				return reason
 			}
 		case <-ticker.C:
+			if reason := beforeFrame(incoming, handle); reason != "" {
+				return reason
+			}
 			if reason := frames.draw(ctx, channel, view, desk); reason != "" {
 				return reason
 			}
 		}
 	}
+}
+
+func beforeFrame(incoming <-chan command, handle func(command) string) string {
+	// 新着分まで待つと、マウスを動かし続ける間に描画が止まる。
+	for range len(incoming) {
+		if reason := handle(<-incoming); reason != "" {
+			return reason
+		}
+	}
+	return ""
 }
 
 type output struct {
@@ -111,6 +127,9 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 }
 
 func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view selection, desk desktop) string {
+	if ctx.Err() != nil {
+		return end
+	}
 	screens := view.Layout
 	if !slices.Equal(screens, desk.screens()) {
 		return "画面構成が変わりました。再接続してください。"
