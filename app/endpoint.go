@@ -49,6 +49,7 @@ func (state *runtimeState) useEndpoint(next string) {
 	state.origin = next
 	state.devices = wailsapi.NewDevices(next)
 	state.signals = signaling.WithVault(next, state.devices)
+	state.signals.Registration = state.session.Renew
 }
 
 func (state *runtimeState) busy() bool {

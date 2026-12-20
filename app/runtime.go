@@ -91,11 +91,23 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		win.Minimise()
 		return
 	}
-	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
-		win.ExecJS("window.deviceReply?.(" + state.devices.Handle(raw, state.session.Busy()) + ")")
+	if state.deviceMessage(win, msg) {
 		return
 	}
 	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
 	})
+}
+
+func (state *runtimeState) deviceMessage(win application.Window, msg string) bool {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
+		win.ExecJS("window.deviceReply?.(" + state.devices.Handle(raw, state.session.Busy()) + ")")
+		return true
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
+		devices, busy := state.devices, state.session.Busy()
+		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy) + ")") }()
+		return true
+	}
+	return false
 }

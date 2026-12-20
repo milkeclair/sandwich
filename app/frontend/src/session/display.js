@@ -19,6 +19,7 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
         },
       )
     }
+    if (!session.active) session.renew()
     session.active = true
     session.enabled = true
     tray('viewing')

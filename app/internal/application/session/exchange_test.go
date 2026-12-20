@@ -108,3 +108,16 @@ func TestViewerFailure(t *testing.T) {
 		t.Fatal(delay)
 	}
 }
+
+func TestEarlyLease(t *testing.T) {
+	if listening(t).Receive([]byte(`{"type":"lease"}`)) {
+		t.Fatal("待機中に有効期限が延長されました")
+	}
+}
+
+func TestActiveLease(t *testing.T) {
+	x := Exchange{phase: answered}
+	if !x.Receive([]byte(`{"type":"lease"}`)) {
+		t.Fatal("接続中に期限を延長できません")
+	}
+}

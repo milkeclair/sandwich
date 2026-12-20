@@ -30,6 +30,9 @@ export function messages(
           clearTimeout(session.wait)
         }
         switch (msg.type) {
+          case 'lease':
+            session.renew()
+            break
           case 'challenge': {
             updates.textContent =
               typeof msg.version === 'string' && msg.version !== version
@@ -52,6 +55,7 @@ export function messages(
               ws.send(
                 JSON.stringify({
                   type: 'proof',
+                  lease: true,
                   commitment,
                   nonce,
                   name: $('#nickname').value.trim(),
