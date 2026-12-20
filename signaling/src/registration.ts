@@ -1,8 +1,8 @@
 import { z } from 'zod'
+import { advance, encoded, type Stage } from './negotiation'
 import { version } from './release'
 
 type Device = { id: string; key: string }
-type Stage = 'challenge' | 'waiting' | 'pending' | 'offered' | 'active'
 type State = {
   role: 'host' | 'viewer'
   target: string
@@ -17,6 +17,7 @@ type State = {
 }
 const proof = z.object({
   type: z.literal('proof'),
+  commitment: encoded.optional(),
   nonce: z.uuid(),
   name: z
     .string()
@@ -24,11 +25,6 @@ const proof = z.object({
     .regex(/^[^\p{Cc}\p{Cf}]*$/u)
     .optional(),
   key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
-})
-const description = z.object({
-  type: z.enum(['offer', 'answer']),
-  sdp: z.string().min(1).max(50000),
   signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
 })
 function decode(value: string) {
@@ -101,12 +97,12 @@ export class Registration {
       return
     }
     const host = this.get('host')
-    if (!host || id === s.target) throw Error()
+    if (!host || id === s.target || !m.commitment) throw Error()
     const owner = state(host)
     if (owner.stage !== 'waiting' || !owner.device) throw Error()
     owner.partner = s.nonce
     s.partner = owner.nonce
-    owner.stage = s.stage = 'pending'
+    owner.stage = s.stage = 'introduced'
     owner.expires = s.expires = Date.now() + 60000
     host.serializeAttachment(owner)
     ws.serializeAttachment(s)
@@ -114,6 +110,7 @@ export class Registration {
     send(ws, { type: 'owner', device: owner.device, nonce: owner.session })
     send(host, {
       type: 'request',
+      commitment: m.commitment,
       device: s.device,
       email: s.email,
       nonce: s.session,
@@ -141,15 +138,15 @@ export class Registration {
         !peer.device
       )
         throw Error()
-      if (s.role === 'host' && s.stage === 'pending' && msg.type === 'reject')
+      if (
+        s.role === 'host' &&
+        (s.stage === 'pending' || s.stage === 'comparing') &&
+        msg.type === 'reject'
+      )
         return this.end(ws, 'rejected')
-      const signal = description.parse(msg)
-      if (s.role === 'host' && s.stage === 'pending' && signal.type === 'offer') {
-        s.stage = peer.stage = 'offered'
-      } else if (s.role === 'viewer' && s.stage === 'offered' && signal.type === 'answer') {
-        s.stage = peer.stage = 'active'
-        s.expires = peer.expires = 0
-      } else throw Error()
+      const [next, signal] = advance(s.role, s.stage, msg)
+      s.stage = peer.stage = next
+      if (next === 'active') s.expires = peer.expires = 0
       ws.serializeAttachment(s)
       other.serializeAttachment(peer)
       send(other, signal)
