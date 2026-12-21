@@ -103,7 +103,10 @@ export class Directory {
     )
     if (!removed.toArray().length) return null
     const rooms = this.sql
-      .exec<{ room: string }>('DELETE FROM routes WHERE key=? RETURNING room', target)
+      .exec<{ room: string; nonce: string }>(
+        'DELETE FROM routes WHERE key=? RETURNING room,nonce',
+        target,
+      )
       .toArray()
     return { devices: [], rooms, target }
   }

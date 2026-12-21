@@ -36,10 +36,11 @@ async function setup() {
   const admin = await device()
   const lost = await device()
   await registry.register(owner, admin.entry, admin.entry.id, crypto.randomUUID())
-  await registry.register(owner, lost.entry, lost.entry.id, crypto.randomUUID())
+  const nonce = crypto.randomUUID()
+  await registry.register(owner, lost.entry, lost.entry.id, nonce)
   const proof = async (target: string) =>
     admin.sign(target, await registry.challenge(owner, admin.entry.key))
-  return { registry, admin, lost, proof }
+  return { registry, admin, lost, proof, nonce }
 }
 it('別の利用者の端末を一覧に含めない', async () => {
   const { registry, proof, admin, lost } = await setup()
@@ -78,10 +79,10 @@ it('失効した端末では発行済みの要求も使えない', async () => {
   expect(await registry.manage(owner, origin, req)).toBeNull()
 })
 it('一覧の休止後にも失効した端末の接続先へ通知する', async () => {
-  const { registry, proof, lost } = await setup()
+  const { registry, proof, lost, nonce } = await setup()
   await evictDurableObject(registry)
   const result = await registry.manage(owner, origin, await proof(lost.entry.key))
-  expect(result?.rooms).toEqual([{ room: lost.entry.id }])
+  expect(result?.rooms).toEqual([{ room: lost.entry.id, nonce }])
 })
 
 it('前の接続の終了が遅れても同じ部屋の新しい通知先を維持する', async () => {
@@ -89,19 +90,20 @@ it('前の接続の終了が遅れても同じ部屋の新しい通知先を維�
   const room = lost.entry.id
   const previous = crypto.randomUUID()
   await registry.register(owner, lost.entry, room, previous)
-  await registry.register(owner, lost.entry, room, crypto.randomUUID())
+  const nonce = crypto.randomUUID()
+  await registry.register(owner, lost.entry, room, nonce)
   await registry.leave(lost.entry.key, room, previous)
   const result = await registry.manage(owner, origin, await proof(lost.entry.key))
-  expect(result?.rooms).toEqual([{ room }])
+  expect(result?.rooms).toEqual([{ room, nonce }])
 })
 
 it('接続を終了した部屋を失効通知の対象から外す', async () => {
-  const { registry, proof, lost } = await setup()
-  const nonce = crypto.randomUUID()
-  await registry.register(owner, lost.entry, 'other', nonce)
-  await registry.leave(lost.entry.key, 'other', nonce)
+  const { registry, proof, lost, nonce } = await setup()
+  const otherNonce = crypto.randomUUID()
+  await registry.register(owner, lost.entry, 'other', otherNonce)
+  await registry.leave(lost.entry.key, 'other', otherNonce)
   const result = await registry.manage(owner, origin, await proof(lost.entry.key))
-  expect(result?.rooms).toEqual([{ room: lost.entry.id }])
+  expect(result?.rooms).toEqual([{ room: lost.entry.id, nonce }])
 })
 
 it('同じ端末で複数の部屋に接続したときにすべての部屋へ通知する', async () => {

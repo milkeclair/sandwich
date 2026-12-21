@@ -25,7 +25,9 @@ export async function management(
   const result = await registry.manage(email, url.origin, data)
   if (!result) return new Response(null, { status: 403 })
   await Promise.all(
-    result.rooms.map(({ room }) => rooms.getByName('v2:' + room).disconnect(result.target)),
+    result.rooms.map(({ room, nonce }) =>
+      rooms.getByName('v2:' + room).disconnect(result.target, nonce),
+    ),
   )
   return Response.json({ devices: result.devices }, { headers })
 }

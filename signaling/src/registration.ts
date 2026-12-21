@@ -1,5 +1,4 @@
-import { decode } from './directory'
-import { deviceID, proof } from './identity'
+import { verifyDevice } from './identity'
 import type { Room } from './index'
 import { advance, type Stage } from './negotiation'
 import { version } from './release'
@@ -30,9 +29,11 @@ export class Registration {
     private ctx: DurableObjectState,
     private registry: () => DurableObjectStub<Room>,
   ) {}
-  disconnect(key: string) {
-    for (const ws of this.ctx.getWebSockets())
-      if (state(ws).device?.key === key) this.end(ws, 'revoked')
+  disconnect(key: string, nonce: string) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const s = state(ws)
+      if (s.device?.key === key && s.nonce === nonce) this.end(ws, 'revoked')
+    }
   }
   private get(role: string) {
     return this.ctx.getWebSockets(role)[0]
@@ -65,15 +66,7 @@ export class Registration {
     return new Response(null, { status: 101, webSocket: pair[0] })
   }
   private async verify(ws: WebSocket, s: State, raw: unknown) {
-    const m = proof.parse(raw)
-    const bytes = decode(m.key)
-    const key = await crypto.subtle.importKey('raw', bytes, 'Ed25519', false, ['verify'])
-    const input = new TextEncoder().encode(
-      'sandwich/v2/' + s.origin + s.role + '/' + s.target + '/' + s.nonce,
-    )
-    if (!(await crypto.subtle.verify('Ed25519', key, decode(m.signature), input))) throw Error()
-    const hash = await crypto.subtle.digest('SHA-256', bytes)
-    const id = deviceID(hash)
+    const { id, proof: m } = await verifyDevice(raw, s)
     if (s.expires <= Date.now() || state(ws).stage !== 'challenge' || this.get(s.role) !== ws)
       throw Error()
     if (s.role === 'host' ? id !== s.target : id === s.target || !m.commitment) throw Error()
