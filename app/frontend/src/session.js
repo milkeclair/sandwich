@@ -56,7 +56,7 @@ export function startApp(token, platform) {
   bindDevices(state, { bridge, home, request, connect, finish })
   window.startListening = actions.startListening
   bindUpdates(state, { token, home, bridge, finish, connect })
-  return window.startListening
+  if (window.sandwichAndroid) bridge?.postMessage('sandwich:startup')
 
   async function connect(role, target, resume) {
     if (role === 'viewer' && state.current?.waiting && !home.inert)

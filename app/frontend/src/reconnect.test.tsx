@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { device, listening } from './listener'
+import { setup } from './startup'
 
 describe('デスクトップのトレイ', () => {
   it('受信の開始をトレイに伝える', async () => {
@@ -151,4 +152,29 @@ it('直前の相手への再接続中に仲介通信が途切れた場合は再�
   await vi.advanceTimersByTimeAsync(1000)
   host.event('retry', '8')
   expect(document.querySelector('#end')?.textContent).toBe('再接続を取り消す')
+})
+
+describe('受信設定', () => {
+  it('Android起動時はGoに受付の可否を問い合わせる', () => {
+    const { events } = setup('android')
+    expect(events.at(-1)).toBe('startup')
+  })
+
+  it('受信停止を通信終了より先に通知する', async () => {
+    const { events } = setup()
+    window.startListening?.()
+    await screen.findByText('受付中 · まだ画面は送信していません')
+    fireEvent.click(screen.getByRole('button', { name: '受信を停止' }))
+    expect(events.filter((event) => ['stopListening', 'close'].includes(event))).toEqual([
+      'stopListening',
+      'close',
+    ])
+  })
+
+  it('手動開始では停止設定の解除をGoに依頼する', () => {
+    const { events } = setup()
+    const button = screen.getByRole('button', { name: '受信を開始' })
+    button.onclick?.call(button, { isTrusted: true } as PointerEvent)
+    expect(events.at(-1)).toBe('enableListening')
+  })
 })

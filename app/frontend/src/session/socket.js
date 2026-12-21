@@ -55,6 +55,10 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
     ws.onclose = (e) => {
       if (state.current !== session) return
       if (role === 'host' && e.reason === 'viewer_revoked') return session.viewerRevoked()
+      if (e.reason === 'paused') {
+        state.listening = false
+        return finish('受信を停止しました。', { pause: true })
+      }
       if (e.reason === 'unregistered') {
         state.listening = false
         finish('本人確認したアカウントにこの端末を登録してください。', { pause: true })

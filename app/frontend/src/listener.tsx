@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { App } from './App'
 import { startApp } from './session.js'
@@ -79,7 +79,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   if (!viewport) throw Error('操作画面がありません')
   viewport.scrollTo = vi.fn()
   startApp(token, platform)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('接続中…')
   const event = (Kind: string, Data = '') => window.signalReply?.({ ID, Kind, Data })
   function challenge() {

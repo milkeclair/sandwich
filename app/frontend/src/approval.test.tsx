@@ -73,7 +73,7 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
   if (!viewport) throw Error('操作画面がありません')
   viewport.scrollTo = vi.fn()
   startApp('', 'windows')
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('60秒以内に応答してください。')
   return operations
 }
@@ -102,7 +102,7 @@ describe('接続要求の保留中', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: '要求を終了して登録解除' }))
     const receive = screen.getByRole('button', { name: '受信を開始' })
-    fireEvent.click(receive)
+    window.startListening?.()
     const hidden = receive.closest<HTMLElement>('#home')?.hidden
     await waitFor(() => expect(seq).toBeGreaterThan(0))
     window.deviceReply?.({
@@ -116,7 +116,7 @@ describe('接続要求の保留中', () => {
     })
     expect(hidden).toBe(false)
     await screen.findByText('登録を解除できません。')
-    fireEvent.click(receive)
+    window.startListening?.()
     await screen.findByText('60秒以内に応答してください。')
   })
   it('未登録の相手には登録解除を表示しない', async () => {

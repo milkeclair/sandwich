@@ -48,8 +48,16 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
       connect('host')
     }
   }
-  $('#host').onclick = () => {
-    connect('host')
+  $('#host').onclick = (event) => {
+    if (event.isTrusted && !home.inert) bridge?.postMessage('sandwich:enableListening')
+  }
+  window.listeningError = (stopping) => {
+    statusText(
+      stopping
+        ? '受信を停止しましたが、設定を保存できませんでした。次回起動時に受信が再開する可能性があります。'
+        : '停止設定を解除できません。設定の保存先を確認してください。',
+      'エラー',
+    )
   }
   $('#join').onclick = () => {
     const id = parseID($('#code').value)
@@ -75,6 +83,7 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
       (state.opening?.role === 'host' && !state.opening.resume)
     ) {
       state.listening = false
+      bridge?.postMessage('sandwich:stopListening')
       return finish('受信を停止しました。')
     }
     finish('切断しました。')
