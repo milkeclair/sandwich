@@ -4,6 +4,7 @@ export function migrate(sql: SqlStorage) {
   sql.exec(`CREATE TABLE IF NOT EXISTS devices (
       key TEXT PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL,
       name TEXT NOT NULL, seen INTEGER NOT NULL, generation TEXT NOT NULL,
+      receiver INTEGER NOT NULL DEFAULT 0,
       nonce TEXT, issued INTEGER)`)
   sql.exec(`CREATE TABLE IF NOT EXISTS routes (
       key TEXT NOT NULL, room TEXT NOT NULL, nonce TEXT NOT NULL,
@@ -27,6 +28,9 @@ export function migrate(sql: SqlStorage) {
   if (!columns.some((column) => column.name === 'generation')) {
     sql.exec('ALTER TABLE devices ADD COLUMN generation TEXT')
     sql.exec('UPDATE devices SET generation=lower(hex(randomblob(16)))')
+  }
+  if (!columns.some((column) => column.name === 'receiver')) {
+    sql.exec('ALTER TABLE devices ADD COLUMN receiver INTEGER NOT NULL DEFAULT 0')
   }
   sql.exec('CREATE INDEX IF NOT EXISTS by_owner ON devices(owner)')
   sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS by_id ON devices(id)')
