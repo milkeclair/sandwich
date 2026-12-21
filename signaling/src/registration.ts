@@ -17,6 +17,7 @@ type State = {
   session?: string
   device?: Device
   lease?: boolean
+  viewerRevocation?: boolean
 }
 function state(ws: WebSocket): State {
   return ws.deserializeAttachment()
@@ -77,6 +78,7 @@ export class Registration {
       throw Error()
     if (s.role === 'host' ? id !== s.target : id === s.target || !m.commitment) throw Error()
     s.lease = m.lease
+    s.viewerRevocation = m.viewerRevocation
     s.device = { id, key: m.key }
     ws.serializeAttachment(s)
     const valid = await this.registry().register(
@@ -167,7 +169,10 @@ export class Registration {
     const other = this.get(s.role === 'host' ? 'viewer' : 'host')
     if (other && !(s.stage === 'challenge' && s.role === 'viewer')) {
       const peer = state(other)
-      if (peer.nonce === s.partner && peer.partner === s.nonce) other.close(1000, reason)
+      if (peer.nonce === s.partner && peer.partner === s.nonce) {
+        const lost = reason === 'revoked' && peer.role === 'host' && peer.viewerRevocation
+        other.close(1000, lost ? 'viewer_revoked' : reason)
+      }
     }
     ws.close(1000, reason)
   }
@@ -186,13 +191,10 @@ export class Registration {
         if (!(await this.registry().active(s.device.key))) return this.end(ws, 'revoked')
       }
     }
-    for (const ws of sockets)
-      if (
-        sockets.length === 2 &&
-        state(ws).lease &&
-        state(ws).stage === 'active' &&
-        ws.readyState === 1
-      )
-        send(ws, { type: 'lease' })
+    if (sockets.length !== 2) return
+    for (const ws of sockets) {
+      const s = state(ws)
+      if (s.lease && s.stage === 'active' && ws.readyState === 1) send(ws, { type: 'lease' })
+    }
   }
 }

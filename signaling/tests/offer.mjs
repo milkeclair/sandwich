@@ -9,7 +9,7 @@ import WebSocket from 'ws'
 
 const origin = 'http://127.0.0.1:' + Number(process.env.PORT)
 
-async function register(t, role, target) {
+async function register(t, role, target, viewerRevocation) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const key = publicKey.export({ format: 'jwk' }).x
   const hash = createHash('sha256').update(Buffer.from(key, 'base64url')).digest()
@@ -21,7 +21,7 @@ async function register(t, role, target) {
   const input = Buffer.from('sandwich/v2/' + origin + '/' + route + '/' + JSON.parse(challenge).nonce)
   const signature = sign(null, input, privateKey).toString('base64url')
   const registered = once(ws, 'message')
-  ws.send(JSON.stringify({ type: 'proof', nonce: crypto.randomUUID(), key, signature, commitment: role==="viewer"? "A".repeat(43):undefined }))
+  ws.send(JSON.stringify({ type: 'proof', viewerRevocation, nonce: crypto.randomUUID(), key, signature, commitment: role==="viewer"? "A".repeat(43):undefined }))
   await registered
   return { ws, id, key, privateKey }
 }
@@ -144,4 +144,27 @@ test('操作側の端末を失効すると接続中の両端に通知する', { 
   const remote = once(viewer.ws, 'close')
   assert.equal((await manage(admin,viewer.key)).status,200)
   assert.deepEqual([(await local)[1].toString(),(await remote)[1].toString()],['revoked','revoked'])
+})
+
+test('操作端末の失効を区別できるホストには相手の失効を通知する', { timeout: 10000 }, async (t) => {
+  const admin = await register(t, 'host')
+  const host = await register(t, 'host', undefined, true)
+  const request = once(host.ws, 'message')
+  const viewer = await register(t, 'viewer', host.id)
+  await request
+  const local = once(host.ws, 'close')
+  const remote = once(viewer.ws, 'close')
+  assert.equal((await manage(admin, viewer.key)).status, 200)
+  assert.deepEqual([(await local)[1].toString(), (await remote)[1].toString()], ['viewer_revoked', 'revoked'])
+})
+
+test('受信端末自身が失効した場合は再受付を促さない', { timeout: 10000 }, async (t) => {
+  const admin = await register(t, 'host')
+  const host = await register(t, 'host', undefined, true)
+  const request = once(host.ws, 'message')
+  await register(t, 'viewer', host.id)
+  await request
+  const closed = once(host.ws, 'close')
+  assert.equal((await manage(admin, host.key)).status, 200)
+  assert.equal((await closed)[1].toString(), 'revoked')
 })
