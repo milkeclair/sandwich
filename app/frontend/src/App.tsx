@@ -21,6 +21,9 @@ export function App() {
       </section>
       <div id="home">
         <small id="outcome"></small>
+        <button type="button" id="enroll" hidden>
+          この端末を登録
+        </button>
         <article hidden id="receive">
           <div>
             <h2>この端末への接続</h2>

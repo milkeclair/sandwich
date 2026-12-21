@@ -29,6 +29,7 @@ export function devices(bridge: Bridge) {
   }
   return (
     action:
+      | 'enroll'
       | 'owned'
       | 'disable'
       | 'matched'
@@ -70,7 +71,7 @@ export function devices(bridge: Bridge) {
           else resolve(reply)
         })
         bridge.postMessage(
-          (action === 'owned' || action === 'disable'
+          (action === 'owned' || action === 'disable' || action === 'enroll'
             ? 'sandwich:directory:'
             : 'sandwich:devices:') +
             JSON.stringify({ action, seq, device, challenge, description, exchange }),
