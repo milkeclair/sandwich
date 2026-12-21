@@ -1,1 +1,1 @@
-SELECT public_key FROM devices WHERE id = ?;
+SELECT public_key, binding FROM devices WHERE id = ?;
