@@ -58,6 +58,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         state.listening = false
         finish('本人確認したアカウントにこの端末を登録してください。', { pause: true })
         state.enrollment = role
+        $('#enroll').textContent = role === 'host' ? '受信用にこの端末を登録' : 'この端末を登録'
         $('#enroll').hidden = false
         return
       }
