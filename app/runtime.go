@@ -94,7 +94,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	if state.deviceMessage(win, msg) {
 		return
 	}
-	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
+	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), state.devices.StartHost, func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
 	})
 }

@@ -14,7 +14,7 @@ func TestLocalPulse(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
-	s.Receive(`{"id":"`+testID+`","kind":"alive"}`, func(string) {})
+	s.Receive(`{"id":"`+testID+`","kind":"alive"}`, nil, func(string) {})
 	if len(s.messages) != 0 || ctx.Err() != nil {
 		t.Fatal("ホスト自身の通知が接続の生存確認に使われた")
 	}
@@ -87,7 +87,7 @@ func TestExpiredLease(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
-		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, func(string) {})
+		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, nil, func(string) {})
 		time.Sleep(leaseDuration + time.Second)
 		if ctx.Err() == nil {
 			t.Fatal("有効性を確認できない共有が継続しました")
@@ -101,7 +101,7 @@ func TestRenewedLease(t *testing.T) {
 		defer cancel()
 		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
 		defer s.finish(cancel, "end")
-		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, func(string) {})
+		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, nil, func(string) {})
 		time.Sleep(time.Minute)
 		s.Renew(true)
 		time.Sleep(time.Minute + time.Second)
@@ -136,7 +136,7 @@ func TestExpiredResult(t *testing.T) {
 		_, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
-		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, func(string) {})
+		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, nil, func(string) {})
 		time.Sleep(leaseDuration + time.Second)
 		if got := s.finish(cancel, "end"); got != "expired" {
 			t.Fatalf("期限切れ後の終了理由 %q", got)
@@ -174,5 +174,14 @@ func TestViewerRevocation(t *testing.T) {
 	}
 	if got := s.finish(cancel, "lost"); got != "viewer_revoked" {
 		t.Fatalf("操作端末の失効後の終了理由 %q", got)
+	}
+}
+
+func TestRefuseStart(t *testing.T) {
+	var s Session
+	var response string
+	s.Receive(`{"kind":"allow","id":"`+testID+`"}`, func(string) bool { return false }, func(raw string) { response = raw })
+	if s.Busy() || response == "" {
+		t.Fatal("許可されていない開始要求を終了できない")
 	}
 }
