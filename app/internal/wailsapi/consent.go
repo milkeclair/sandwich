@@ -1,0 +1,22 @@
+package wailsapi
+
+import "context"
+
+// StartHost は許可済みの要求と照合し、共有の開始を一度だけ認めます。
+func (d *Devices) StartHost(id string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	check := &d.comparison
+	if d.closed || check.viewer || !check.allowed || check.started || id == "" || id != check.local {
+		return false
+	}
+	// OSの画面共有ダイアログを開いている間に許可が取り消されることがある。
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	if d.recheck(ctx) != nil {
+		*check = comparison{}
+		return false
+	}
+	check.started = true
+	return true
+}

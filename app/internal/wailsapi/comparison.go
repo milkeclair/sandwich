@@ -16,6 +16,7 @@ type comparison struct {
 	reply                      *authentication.Reply
 	viewer                     bool
 	known, automatic           bool
+	started                    bool
 	receipt                    string
 	checked, allowed, verified bool
 }
