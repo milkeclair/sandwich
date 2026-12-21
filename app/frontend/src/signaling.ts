@@ -18,6 +18,9 @@ export function connect(bridge: Bridge, path: string, login: () => void) {
   const ID = identifier()
   const post = (Action: string, Data = '') =>
     bridge.postMessage('sandwich:signal:' + JSON.stringify({ ID, Action, Path: path, Data }))
+  function online() {
+    if (window.signalReply === receive) post('online')
+  }
   const socket = {
     onretry: undefined as ((seconds: number) => void) | undefined,
     onopen: undefined as (() => void) | undefined,
@@ -25,17 +28,20 @@ export function connect(bridge: Bridge, path: string, login: () => void) {
     onclose: undefined as ((event: { reason: string }) => void) | undefined,
     send: (data: string) => post('send', data),
     close() {
+      window.removeEventListener('online', online)
       if (window.signalReply === receive) delete window.signalReply
       post('close')
     },
   }
   function receive(event: Event) {
     if (event.ID !== ID) return
+    window.removeEventListener('online', online)
     switch (event.Kind) {
       case 'login':
         login()
         break
       case 'retry':
+        window.addEventListener('online', online, { once: true })
         socket.onretry?.(Number(event.Data))
         break
       case 'open':
