@@ -59,7 +59,7 @@ func (s *Session) Stop() {
 }
 
 // Receive は端末内の承認と接続応答をセッションIDで振り分けます。
-func (s *Session) Receive(raw string, reply func(string)) {
+func (s *Session) Receive(raw string, start func(string) bool, reply func(string)) {
 	var msg message
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
 		return
@@ -70,6 +70,10 @@ func (s *Session) Receive(raw string, reply func(string)) {
 		return
 	}
 	if msg.Kind == "allow" && s.cancel == nil {
+		if start == nil || !start(msg.ID) {
+			report(msg.ID, reply)("end", "接続の許可を確認できません。")
+			return
+		}
 		ctx, cancel := context.WithCancel(context.Background())
 		s.id, s.cancel, s.messages = msg.ID, cancel, make(chan message, signalBuffer)
 		go s.run(ctx, cancel, msg.ID, s.messages, reply)
