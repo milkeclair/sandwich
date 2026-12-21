@@ -37,7 +37,7 @@ export async function verifyDevice(
   const bytes = decode(m.key)
   const key = await crypto.subtle.importKey('raw', bytes, 'Ed25519', false, ['verify'])
   const input = new TextEncoder().encode(
-    'sandwich/v2/' + s.origin + s.role + '/' + s.target + '/' + s.nonce,
+    'sandwich/registration/v1/' + s.origin + s.role + '/' + s.target + '/' + s.nonce,
   )
   if (!(await crypto.subtle.verify('Ed25519', key, decode(m.signature), input))) throw Error()
   const hash = await crypto.subtle.digest('SHA-256', bytes)

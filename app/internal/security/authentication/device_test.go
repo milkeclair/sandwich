@@ -13,7 +13,7 @@ func TestTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(signature)
-	if err != nil || !ed25519.Verify(pub, []byte("sandwich/v2/https://test.example/viewer/ABCD-EFGH-JKMN/12345678-1234-1234-1234-123456789012"), raw) {
+	if err != nil || !ed25519.Verify(pub, []byte("sandwich/registration/v1/https://test.example/viewer/ABCD-EFGH-JKMN/12345678-1234-1234-1234-123456789012"), raw) {
 		t.Fatal("署名不一致")
 	}
 }

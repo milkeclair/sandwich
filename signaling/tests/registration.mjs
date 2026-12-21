@@ -18,7 +18,7 @@ async function connect(t,owner) {
   t.after(()=>ws.terminate())
   const [message]=await once(ws,'message')
   const {nonce, lease}=JSON.parse(message)
-  const input=Buffer.from('sandwich/v2/'+origin+'/host/'+owner.id+'/'+nonce)
+  const input=Buffer.from('sandwich/registration/v1/'+origin+'/host/'+owner.id+'/'+nonce)
   const signature=sign(null,input,owner.privateKey).toString('base64url')
   return {ws,lease,proof:JSON.stringify({type:'proof',nonce:crypto.randomUUID(),key:owner.key,signature})}
 }
@@ -69,7 +69,7 @@ async function register(t, owner) {
   assert.equal(JSON.parse(msg).type,'ready')
   return ws
 }
-test('同じ所有者が失効させた端末の受付を閉じて再登録を拒否する',{timeout:8000},async t=>{
+test('同じ所有者が失効させた端末の受付を閉じて自動再登録を拒否する',{timeout:8000},async t=>{
   const admin=device()
   await register(t,admin)
   const lost=device()
@@ -81,7 +81,11 @@ test('同じ所有者が失効させた端末の受付を閉じて再登録を�
   assert.equal((await closed)[1].toString(),'revoked')
   const retry=await connect(t,lost)
   retry.ws.send(retry.proof)
-  assert.equal((await once(retry.ws,'close'))[1].toString(),'revoked')
+  assert.equal((await once(retry.ws,'close'))[1].toString(),'unregistered')
+  await register(t,lost)
+  const old=list.devices.find(item=>item.key===lost.key)
+  assert.equal((await manage(admin,lost.key+'.'+old.generation)).status,403)
+  assert.equal((await manage(lost,'list')).status,200)
 })
 
 test('通常の受付では初回登録されない', {timeout:5000}, async t=>{
@@ -89,4 +93,18 @@ test('通常の受付では初回登録されない', {timeout:5000}, async t=>{
   const closed=once(ws,'close')
   ws.send(proof)
   assert.equal((await closed)[1].toString(),'unregistered')
+})
+
+test('以前の署名形式で登録識別子の照合を省略できない',{timeout:5000},async t=>{
+ const owner=device()
+ assert.equal((await manage(owner,'enroll')).status,200)
+ const route='/host/'+owner.id
+ const ws=new WebSocket(origin.replace('http:','ws:')+'/v2'+route,{origin})
+ t.after(()=>ws.terminate())
+ const [challenge]=await once(ws,'message')
+ const input=Buffer.from('sandwich/v2/'+origin+route+'/'+JSON.parse(challenge).nonce)
+ const signature=sign(null,input,owner.privateKey).toString('base64url')
+ const closed=once(ws,'close')
+ ws.send(JSON.stringify({type:'proof',nonce:crypto.randomUUID(),key:owner.key,signature}))
+ assert.equal((await closed)[1].toString(),'invalid')
 })

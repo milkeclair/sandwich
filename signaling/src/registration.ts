@@ -69,9 +69,6 @@ export class Registration {
       throw Error()
     s.session = m.nonce
     if (s.role === 'host') {
-      const saved = await this.ctx.storage.get<string>('owner')
-      if (saved && saved !== m.key) throw Error()
-      if (!saved) await this.ctx.storage.put('owner', m.key)
       s.expires = 0
       s.stage = 'waiting'
       ws.serializeAttachment(s)

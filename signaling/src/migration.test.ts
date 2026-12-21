@@ -23,3 +23,27 @@ it('以前の台帳に登録済みの端末でも最初の接続から登録を�
   if (typeof result === 'string') throw Error()
   expect(result.generation).toMatch(/^[0-9a-f]{32}$/)
 })
+
+it('旧台帳で失効した端末の行と部屋の鍵を削除する', async () => {
+  const registry = exports.Room.getByName('devices')
+  const room = exports.Room.getByName('v2:old')
+  await runInDurableObject(room, (_room, ctx) => ctx.storage.kv.put('owner', 'past'))
+  await runInDurableObject(registry, (_room, ctx) => {
+    ctx.storage.sql.exec(`CREATE TABLE devices (
+      key TEXT PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL,
+      name TEXT NOT NULL, seen INTEGER NOT NULL, revoked INTEGER DEFAULT 0,
+      nonce TEXT, issued INTEGER)`)
+    ctx.storage.sql.exec(
+      "INSERT INTO devices(key,owner,id,name,seen,revoked) VALUES('past','owner','old','',0,1)",
+    )
+  })
+  await registry.challenge('owner', 'past')
+  await runInDurableObject(registry, async (instance, ctx) => {
+    await instance.alarm()
+    expect(ctx.storage.sql.exec('SELECT key FROM devices').toArray()).toEqual([])
+    expect(ctx.storage.sql.exec('SELECT key FROM legacy').toArray()).toEqual([])
+  })
+  await runInDurableObject(room, (_room, ctx) =>
+    expect(ctx.storage.kv.get('owner')).toBeUndefined(),
+  )
+})

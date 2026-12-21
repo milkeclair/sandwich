@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { allowed } from './access'
 import { Directory, type Entry } from './directory'
 import { management } from './management'
+import { clean, pending } from './migration'
 import { Registration } from './registration'
 import { download } from './updates'
 
@@ -66,7 +67,11 @@ export class Room extends DurableObject<Env> {
   private registration = new Registration(this.ctx, () => this.env.ROOMS.getByName('devices'))
   private registry?: Directory
   private get directory() {
-    this.registry ??= new Directory(this.ctx.storage.sql)
+    if (!this.registry) {
+      this.registry = new Directory(this.ctx.storage)
+      if (pending(this.ctx.storage.sql))
+        this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + 1000))
+    }
     return this.registry
   }
   attach(owner: string, device: Entry, room: string, nonce: string) {
@@ -99,7 +104,13 @@ export class Room extends DurableObject<Env> {
   webSocketError(ws: WebSocket) {
     return this.registration.close(ws)
   }
+  forget(key: string) {
+    const kv = this.ctx.storage.kv
+    if (kv.get('owner') === key) kv.delete('owner')
+  }
   alarm() {
+    if (this.ctx.id.equals(this.env.ROOMS.idFromName('devices')))
+      return clean(this.ctx.storage, this.env.ROOMS)
     return this.registration.alarm()
   }
   fetch(request: Request) {

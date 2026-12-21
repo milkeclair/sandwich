@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
-import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
+import { evictDurableObject } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
 import { expect, it } from 'vitest'
 
@@ -55,9 +55,13 @@ async function setup() {
   await enroll(registry, owner, lost)
   await registry.attach(owner, admin.entry, admin.entry.id, crypto.randomUUID())
   const nonce = crypto.randomUUID()
-  await registry.attach(owner, lost.entry, lost.entry.id, nonce)
+  const registration = await registry.attach(owner, lost.entry, lost.entry.id, nonce)
+  if (typeof registration === 'string') throw Error()
   const proof = async (target: string) =>
-    admin.sign(target, await registry.challenge(owner, admin.entry.key))
+    admin.sign(
+      target === lost.entry.key ? target + '.' + registration.generation : target,
+      await registry.challenge(owner, admin.entry.key),
+    )
   return { registry, admin, lost, proof, nonce }
 }
 it('別の利用者の端末を一覧に含めない', async () => {
@@ -74,13 +78,13 @@ it('他人の鍵を失効できない', async () => {
   await enroll(registry, other, guest)
   const result = await registry.attach(other, guest.entry, guest.entry.id, crypto.randomUUID())
   if (typeof result === 'string') throw Error()
-  await registry.manage(owner, origin, await proof(guest.entry.key))
+  await registry.manage(owner, origin, await proof(guest.entry.key + '.' + result.generation))
   expect(await registry.active(guest.entry.key, result.generation)).toBe(true)
 })
 it('署名した相手を入れ替えると失効できない', async () => {
   const { registry, proof, lost } = await setup()
-  const request = await proof('list')
-  expect(await registry.manage(owner, origin, { ...request, target: lost.entry.key })).toBeNull()
+  const request = await proof(lost.entry.key)
+  expect(await registry.manage(owner, origin, { ...request, target: 'list' })).toBeNull()
 })
 it('同じ署名を二度利用できない', async () => {
   const { registry, proof } = await setup()
@@ -92,7 +96,7 @@ it('失効した鍵が別のアカウントで復活しない', async () => {
   const { registry, proof, lost } = await setup()
   await registry.manage(owner, origin, await proof(lost.entry.key))
   expect(await registry.attach(other, lost.entry, lost.entry.id, crypto.randomUUID())).toBe(
-    'revoked',
+    'unregistered',
   )
 })
 it('失効した端末では発行済みの要求も使えない', async () => {
@@ -188,9 +192,6 @@ it('同じ鍵を新規登録しても古い登録に対する確認は通らな�
   const old = await registry.attach(owner, lost.entry, id, crypto.randomUUID())
   if (typeof old === 'string') throw Error()
   await registry.manage(owner, origin, await proof(key))
-  await runInDurableObject(registry, (_room, ctx) => {
-    ctx.storage.sql.exec('DELETE FROM devices WHERE revoked=1')
-  })
   await enroll(registry, owner, lost)
   expect(await registry.active(key, old.generation)).toBe(false)
 })

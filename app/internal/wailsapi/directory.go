@@ -6,13 +6,18 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
-	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
+type management struct {
+	Action string
+	Seq    int
+	Device signaling.Owned
+}
+
 // Directory は接続相手の登録と所有端末の失効を分ける。
 func (d *Devices) Directory(raw string, busy bool) string {
-	var req request
+	var req management
 	if json.Unmarshal([]byte(raw), &req) != nil {
 		return "null"
 	}
@@ -22,9 +27,9 @@ func (d *Devices) Directory(raw string, busy bool) string {
 	return string(data)
 }
 
-func (d *Devices) manage(req request, res *result, busy bool) error {
-	if busy || (req.Action != "owned" && req.Action != "disable" && req.Action != "enroll") || (req.Action == "disable") != (req.Device != (pairing.Device{})) {
-		return pairing.ErrKey
+func (d *Devices) manage(req management, res *result, busy bool) error {
+	if busy || (req.Action != "owned" && req.Action != "disable" && req.Action != "enroll") || (req.Action == "disable") != (req.Device != (signaling.Owned{})) {
+		return signaling.ErrAccess
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
