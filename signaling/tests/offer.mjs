@@ -23,8 +23,8 @@ async function register(t, role, target, viewerRevocation) {
   const signature = sign(null, input, privateKey).toString('base64url')
   const registered = once(ws, 'message')
   ws.send(JSON.stringify({ type: 'proof', viewerRevocation, nonce: crypto.randomUUID(), key, signature, commitment: role==="viewer"? "A".repeat(43):undefined }))
-  await registered
-  return { ws, id, key, privateKey }
+  const [message] = await registered
+  return { ws, id, key, privateKey, binding: JSON.parse(message).binding }
 }
 
 async function exchangeKeys(host,viewer) {
@@ -44,7 +44,9 @@ test('承認要求後のオファーを操作側へそのまま届ける', { tim
   const host = await register(t, 'host')
   const request = once(host.ws, 'message')
   const viewer = await register(t, 'viewer', host.id)
-  await request
+  const [message] = await request
+  assert.match(viewer.binding, /^[a-f0-9]{64}$/)
+  assert.equal(JSON.parse(message).binding, viewer.binding)
   await exchangeKeys(host,viewer)
   const received = once(viewer.ws, 'message')
   host.ws.send(JSON.stringify(offer))
