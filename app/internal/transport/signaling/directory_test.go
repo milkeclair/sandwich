@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -98,7 +99,7 @@ func TestEnrollWithoutAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	directory := Directory{Origin: "https://sandwich.example/", Key: key}
-	if err = directory.Enroll(t.Context()); err != ErrAccess {
+	if err = directory.Enroll(t.Context()); !errors.Is(err, ErrAccess) {
 		t.Fatal(err)
 	}
 }
