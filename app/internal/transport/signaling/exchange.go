@@ -49,10 +49,16 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 		}
 		// 受付が成立した後の再接続では、初回ログインで得た認証も更新対象になる。
 		canRenew = true
+		// 復帰通知を次回に持ち越さないよう、待ち時間ごとに通知先を変える。
+		online := make(chan struct{})
+		c.mu.Lock()
+		link.online = online
+		c.mu.Unlock()
 		notify("retry", strconv.Itoa(int(delay/time.Second)))
 		select {
 		case <-ctx.Done():
 			return reason
+		case <-online:
 		case <-time.After(delay):
 		}
 	}
