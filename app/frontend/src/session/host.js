@@ -1,4 +1,3 @@
-import { identifier } from '../signaling'
 import { $, showPartner, statusText } from './status'
 
 export function bindHost(state, { bridge, tray, request, finish, retry, describe }) {
@@ -28,11 +27,12 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
       return
     $('#prompt').hidden = true
     if (!session.consent || !session.matched) return
-    await request('authorize', session.device, undefined, undefined, { local: session.nonce })
-    if (session !== state.current) return
+    const local = session.nonce
+    await request('authorize', session.device, undefined, undefined, { local })
+    if (session !== state.current || session.nonce !== local) return
     $('#comparison').hidden = true
     $('#digits').textContent = ''
-    session.token = identifier()
+    session.token = local
     tray('connecting')
     native(session, 'allow')
 

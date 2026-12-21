@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { bindDevices } from './session/devices.js'
+import { bindHost } from './session/host.js'
 import { startApp } from './session.js'
 
 const device = {
@@ -163,4 +164,20 @@ it('自分の端末では他の端末だけに失効操作を表示する', asyn
   expect(screen.getByText(device.id + ' を失効')).toBeTruthy()
   fireEvent.click(screen.getByText('取り消す'))
   expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('共有開始には承認を受けた接続と同じIDを使う', async () => {
+  render(<App />)
+  const nonce = crypto.randomUUID()
+  const session = { role: 'host', device, nonce, consent: true, matched: true }
+  const bridge = { postMessage: vi.fn() }
+  const request = vi.fn().mockResolvedValue({})
+  const { approve } = bindHost(
+    { current: session },
+    { bridge, request, tray: vi.fn(), describe: vi.fn(), finish: vi.fn(), retry: vi.fn() },
+  )
+  await approve(session)
+  expect(bridge.postMessage).toHaveBeenCalledWith(
+    'sandwich:' + JSON.stringify({ kind: 'allow', id: nonce }),
+  )
 })
