@@ -18,6 +18,7 @@ type Client struct {
 	transport     http.RoundTripper
 	login         func(context.Context, string, func(string) error) (string, error)
 	active        *connection
+	unregistered  bool
 	credential    string
 	store         Vault
 	Registration  func(bool)
@@ -54,6 +55,7 @@ func (c *Client) Close() {
 		c.active = nil
 	}
 	c.credential = ""
+	c.unregistered = false
 }
 
 // Handle は接続IDが異なる送信や切断を無視します。
@@ -70,6 +72,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		s := &connection{id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
+		c.unregistered = false
 		c.active = s
 		go c.run(ctx, s, cmd.Path, "", open, reply)
 		return
@@ -107,6 +110,7 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		link.cancel()
 		c.mu.Lock()
 		if c.active == link {
+			c.unregistered = reason == "unregistered"
 			if reason == "revoked" && c.Registration != nil {
 				c.Registration(false)
 			}
@@ -136,4 +140,15 @@ func (c *Client) Busy() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.active != nil
+}
+
+// ClaimEnrollment は未登録通知の後の一度だけ、登録操作を受け付ける。
+func (c *Client) ClaimEnrollment() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.active != nil || !c.unregistered {
+		return false
+	}
+	c.unregistered = false
+	return true
 }
