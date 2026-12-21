@@ -127,3 +127,9 @@ func (x *Exchange) Retry() time.Duration {
 	x.phase = initial
 	return delay
 }
+
+// IsAnswer は操作側の登録確認期限を開始する応答を識別します。
+func IsAnswer(data string) bool { return kind([]byte(data)) == "answer" }
+
+// LeaseDuration は両端で登録の確認を待てる時間です。
+const LeaseDuration = 2 * time.Minute
