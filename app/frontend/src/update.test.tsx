@@ -43,7 +43,7 @@ it('待受停止中は更新後も受信しない', () => {
 it('取得中に受けた承認待ちの要求を更新より優先する', async () => {
   const { events, request } = setup()
   window.scheduleUpdate?.(false)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   request()
   window.prepareUpdate?.()
@@ -53,7 +53,7 @@ it('取得中に受けた承認待ちの要求を更新より優先する', asyn
 it('待受中に更新するときは受付を閉じて新版に引き渡す', async () => {
   const { events } = setup()
   window.scheduleUpdate?.(false)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   window.prepareUpdate?.()
   expect(events.slice(-2)).toEqual(['close', 'resume'])
@@ -62,7 +62,7 @@ it('待受中に更新するときは受付を閉じて新版に引き渡す', a
 it('更新に失敗したら旧版で待受を再開する', async () => {
   const { events } = setup()
   window.scheduleUpdate?.(false)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   window.prepareUpdate?.()
   window.finishUpdate?.()
@@ -80,7 +80,7 @@ it('新版が待受を引き継ぐときは直後に再更新しない', async (
 it('Androidは待受中のインストールを見送る', async () => {
   const { events } = setup('android')
   window.scheduleUpdate?.(false)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   window.prepareUpdate?.()
   expect(events.at(-1)).toBe('later')
@@ -103,7 +103,7 @@ it('登録済み端末の読み込み後に初回の更新を確認する', asyn
 it('受信開始によって鍵を読み込んだら受付中に更新を確認する', async () => {
   const { events } = setup()
   window.scheduleUpdate?.(false, false, true)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   expect(events.at(-1)).toBe('check')
 })
@@ -111,7 +111,7 @@ it('受信開始によって鍵を読み込んだら受付中に更新を確認�
 it('Androidの認証付き更新は待受停止まで待つ', async () => {
   const { events } = setup('android')
   window.scheduleUpdate?.(false, false, true)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   fireEvent.click(screen.getByRole('button', { name: '受信を停止' }))
   expect(events.at(-1)).toBe('check')
@@ -122,7 +122,7 @@ it('Androidの待受中に延期した定期確認は停止時に一度だけ実
   window.scheduleUpdate?.(false, true)
   const timer = vi.mocked(window.setInterval).mock.calls.find(([, ms]) => ms === 21600000)?.[0]
   if (typeof timer !== 'function') throw Error('更新タイマーがありません')
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   timer()
   timer()
