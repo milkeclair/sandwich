@@ -1,26 +1,9 @@
+import { type State, state } from './connection'
 import { verifyDevice } from './identity'
 import type { Room } from './index'
-import { advance, type Stage } from './negotiation'
+import { advance } from './negotiation'
 import { version } from './release'
 
-type Device = { id: string; key: string }
-type State = {
-  role: 'host' | 'viewer'
-  target: string
-  stage: Stage
-  email: string
-  origin: string
-  nonce: string
-  expires: number
-  partner?: string
-  session?: string
-  device?: Device
-  lease?: boolean
-  viewerRevocation?: boolean
-}
-function state(ws: WebSocket): State {
-  return ws.deserializeAttachment()
-}
 function send(ws: WebSocket, value: object) {
   ws.send(JSON.stringify(value))
 }
@@ -80,7 +63,8 @@ export class Registration {
       s.target,
       s.nonce,
     )
-    if (result !== 'attached') return this.end(ws, result)
+    if (typeof result === 'string') return this.end(ws, result)
+    s.generation = result.generation
     if (s.expires <= Date.now() || ws.readyState !== 1 || state(ws).stage !== 'challenge')
       throw Error()
     s.session = m.nonce
@@ -97,12 +81,10 @@ export class Registration {
     const host = this.get('host')
     if (!host) throw Error()
     const owner = state(host)
-    if (
-      owner.stage !== 'waiting' ||
-      !owner.device ||
-      !(await this.registry().active(owner.device.key))
-    )
-      throw Error()
+    if (owner.stage !== 'waiting' || !owner.device || !owner.generation) throw Error()
+    if (!(await this.valid(owner)) || !(await this.valid(s))) throw Error()
+    if (host.readyState !== 1 || ws.readyState !== 1) throw Error()
+    const binding = [owner.generation, s.generation].sort().join('')
     owner.partner = s.nonce
     s.partner = owner.nonce
     owner.stage = s.stage = 'introduced'
@@ -110,15 +92,19 @@ export class Registration {
     host.serializeAttachment(owner)
     ws.serializeAttachment(s)
     await this.ctx.storage.setAlarm(s.expires)
-    send(ws, { type: 'owner', device: owner.device, nonce: owner.session })
+    send(ws, { type: 'owner', binding, device: owner.device, nonce: owner.session })
     send(host, {
       type: 'request',
+      binding,
       commitment: m.commitment,
       device: s.device,
       email: s.email,
       nonce: s.session,
       name: m.name,
     })
+  }
+  private valid(s: State) {
+    return s.device && s.generation && this.registry().active(s.device.key, s.generation)
   }
   async message(ws: WebSocket, raw: string | ArrayBuffer) {
     try {
@@ -145,6 +131,12 @@ export class Registration {
       )
         return this.end(ws, 'rejected')
       const [next, signal] = advance(s.role, s.stage, msg)
+      if (next === 'offered' || next === 'active') {
+        if (!(await this.valid(s))) return this.end(ws, 'revoked')
+        if (!(await this.valid(peer))) return this.end(other, 'revoked')
+        if (ws.readyState !== 1 || other.readyState !== 1 || state(ws).stage !== s.stage)
+          throw Error()
+      }
       s.stage = peer.stage = next
       if (next === 'active') {
         s.expires = peer.expires = 0
@@ -181,7 +173,7 @@ export class Registration {
       if (s.expires && s.expires <= Date.now()) this.end(ws, 'timeout')
       if (s.stage === 'active' && sockets.length === 2 && s.device) {
         await this.ctx.storage.setAlarm(Date.now() + 30000)
-        if (!(await this.registry().active(s.device.key))) return this.end(ws, 'revoked')
+        if (!(await this.valid(s))) return this.end(ws, 'revoked')
       }
     }
     if (sockets.length !== 2) return
