@@ -53,10 +53,7 @@ export function comparisons(state, { request, finish, tray, approve }) {
       )
       if (state.current !== session) return
       $('#waiting').hidden = true
-      if (!compare && known && automatic) {
-        session.consent = true
-        return
-      }
+      if (automatic) return
       $('#identity').textContent = [
         session.email,
         session.name ? '申告名 ' + session.name : '',
@@ -72,10 +69,8 @@ export function comparisons(state, { request, finish, tray, approve }) {
       $('#prompt').hidden = false
       statusText('60秒以内に応答してください。')
     } else if (msg.type === 'checked' && role === 'host') {
-      await request('checked', device, undefined, undefined, data)
-      if (state.current !== session) return
-      session.matched = true
-      if (session.consent) await approve(session)
+      const { ready } = await request('checked', device, undefined, undefined, data)
+      if (state.current === session && ready) await approve(session)
     } else throw Error()
   }
   return exchange

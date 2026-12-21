@@ -4,6 +4,7 @@ type Response = {
   proof?: Proof
   code?: string
   commitment?: string
+  ready?: boolean
   compare?: boolean
   seq: number
   failed: boolean
@@ -38,6 +39,7 @@ export function devices(bridge: Bridge) {
       | 'accept'
       | 'reveal'
       | 'compare'
+      | 'consent'
       | 'authorize'
       | 'discard'
       | 'seal'
