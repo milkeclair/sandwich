@@ -29,7 +29,7 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 	case "sandwich:ready":
 		restarted, resume := update.Ready()
 		if feed := update.Configured(); feed.URL != "" {
-			if resume {
+			if resume && !state.stopped() {
 				win.ExecJS("window.scheduleUpdate?.(true)")
 			} else if restarted {
 				win.ExecJS("window.scheduleUpdate?.(false,true)")
@@ -39,7 +39,7 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 				win.ExecJS("window.scheduleUpdate?.(false)")
 			}
 		}
-		if !restarted {
+		if !restarted && !state.stopped() {
 			win.ExecJS("window.startListening?.()")
 		}
 	case "sandwich:check":

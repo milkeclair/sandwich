@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,12 +20,14 @@ type Client struct {
 	login         func(context.Context, string, func(string) error) (string, error)
 	active        *connection
 	unregistered  bool
+	paused        bool
 	credential    string
 	store         Vault
 	Registration  func(bool)
 	ViewerRevoked func()
 }
 type connection struct {
+	host   bool
 	id     string
 	cancel context.CancelFunc
 	out    chan string
@@ -65,13 +68,20 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		return
 	}
 	c.mu.Lock()
+	host := strings.HasPrefix(cmd.Path, "/v2/host/")
+	if c.paused && cmd.Action == "connect" && host {
+		c.mu.Unlock()
+		raw, _ := json.Marshal(event{cmd.ID, "close", "paused"})
+		reply(string(raw))
+		return
+	}
 	defer c.mu.Unlock()
 	if cmd.Action == "connect" && route.MatchString(cmd.Path) {
 		if c.active != nil {
 			c.active.cancel()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		s := &connection{id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
+		s := &connection{host: host, id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 		c.unregistered = false
 		c.active = s
 		go c.run(ctx, s, cmd.Path, "", open, reply)
@@ -151,4 +161,15 @@ func (c *Client) ClaimEnrollment() bool {
 	}
 	c.unregistered = false
 	return true
+}
+
+// SetPaused は受信待機の再試行だけを終了し、操作側からの発信は維持する。
+func (c *Client) SetPaused(paused bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.paused = paused
+	if paused && c.active != nil && c.active.host {
+		c.active.cancel()
+		c.active = nil
+	}
 }
