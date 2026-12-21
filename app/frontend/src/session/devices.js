@@ -5,7 +5,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
   async function change(action, device) {
     home.inert = true
     try {
-      await request(action, device)
+      return await request(action, device)
     } finally {
       home.inert = false
     }
@@ -80,14 +80,20 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
   const enroll = $('#enroll')
   enroll.onclick = async (event) => {
     if (!event.isTrusted || enroll.hidden || home.inert || state.current || state.opening) return
+    const role = state.enrollment
+    state.enrollment = undefined
+    enroll.hidden = true
+    clearDirectory()
+    revision++
+    state.cancelled = undefined
+    $('#self').textContent = ''
     try {
-      await change('enroll')
-      enroll.hidden = true
+      const { self } = await change('enroll')
+      $('#self').textContent = 'この端末 ' + self.id
       statusText('この端末を登録しました。')
-      if (state.enrollment === 'host') connect('host')
-      state.enrollment = undefined
+      if (role === 'host') connect('host')
     } catch {
-      statusText('登録を確認できません。受信を開始して本人確認の状態を確認してください。')
+      statusText('登録結果を確認できません。もう一度受信または接続を試してください。')
     }
   }
   $('#logout').onclick = (event) => {
