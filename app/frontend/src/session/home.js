@@ -3,6 +3,17 @@ import { clipboard, copyText } from '../clipboard'
 import { logExport } from '../Diagnostics'
 import { $, parseID, statusText } from './status'
 
+export function bindTray(bridge) {
+  return (mode) => {
+    const end = $('#end')
+    if (mode === 'starting' || mode === 'listening' || mode === 'offline')
+      end.textContent = '受信を停止'
+    else if (mode === 'resuming') end.textContent = '再接続を取り消す'
+    else end.textContent = '切断'
+    bridge?.postMessage('sandwich:tray:' + mode)
+  }
+}
+
 export function bindHome(state, { token, bridge, updates, transmit, tray, connect, finish }) {
   clipboard(token ? bridge : undefined)
   updates.textContent = version + ' · 更新を確認'
@@ -32,7 +43,6 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
     tray('offline')
     home.hidden = true
     $('#end').hidden = false
-    $('#end').textContent = '受信を停止'
     statusText('ネットワークの接続を待っています。')
     // WebView の判定と Go の通信可否が異なる場合もあるため、通知だけに頼らない。
     const timer = delay && setTimeout(resume, delay)
@@ -95,7 +105,6 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
   function resetHome() {
     home.hidden = false
     $('#receive').hidden = !bridge
-    $('#end').textContent = '切断'
     $('#saveEndpoint').disabled = false
     $('#copy').textContent = 'コピー'
     $('#number').textContent = ''

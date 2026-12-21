@@ -31,7 +31,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       session.lease = setTimeout(() => session.halt('expired'), 120000)
     }
     state.current = session
-    tray('connecting')
+    tray(resume ? 'resuming' : role === 'host' ? 'starting' : 'connecting')
     $('#home').hidden = true
     $('#end').hidden = false
     statusText('接続中…')
@@ -41,10 +41,9 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       clearTimeout(session.wait)
       session.nonce = identifier()
       delete session.challenge
-      tray('connecting')
+      tray(resume ? 'resuming' : 'starting')
       session.waiting = false
       $('#home').hidden = true
-      $('#end').textContent = resume ? '再接続を取り消す' : '受信を停止'
       $('#waiting').hidden = true
       statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
     }

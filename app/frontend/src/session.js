@@ -5,7 +5,7 @@ import { channel } from './session/channel'
 import { bindControls } from './session/controls'
 import { bindDevices } from './session/devices'
 import { display } from './session/display'
-import { bindHome } from './session/home'
+import { bindHome, bindTray } from './session/home'
 import { bindHost } from './session/host'
 import { bindInput } from './session/input'
 import { messages } from './session/messages'
@@ -29,9 +29,7 @@ export function startApp(token, platform) {
       handler.postMessage(message)
     },
   }
-  function tray(mode) {
-    if (token) bridge?.postMessage('sandwich:tray:' + mode)
-  }
+  const tray = bindTray(token ? bridge : undefined)
   const updates = $('#updates')
   const request = devices(bridge)
   const home = $('#home')
@@ -68,7 +66,7 @@ export function startApp(token, platform) {
     if (role === 'viewer') state.cancelled = undefined
     const attempt = { role, resume }
     state.opening = attempt
-    tray('connecting')
+    tray(resume ? 'resuming' : role === 'host' ? 'starting' : 'connecting')
     if (role === 'viewer' && !resume) state.sound = playback($('#sound'))
     $('#home').hidden = true
     $('#end').hidden = false
@@ -118,7 +116,7 @@ export function startApp(token, platform) {
     const interrupted = !!state.pendingRetry
     clearTimeout(state.pendingRetry)
     state.pendingRetry = undefined
-    tray(reconnecting ? 'connecting' : 'idle')
+    tray(reconnecting ? 'resuming' : 'idle')
     if (reconnecting) state.sound?.detach()
     else {
       state.sound?.close()
