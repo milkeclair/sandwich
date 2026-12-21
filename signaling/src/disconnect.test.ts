@@ -43,7 +43,9 @@ async function waiting() {
   const challenge = receive(ws)
   ws.accept()
   const { nonce } = JSON.parse(await challenge)
-  const input = new TextEncoder().encode('sandwich/registration/v1/' + origin + '/host/' + id + '/' + nonce)
+  const input = new TextEncoder().encode(
+    'sandwich/registration/v1/' + origin + '/host/' + id + '/' + nonce,
+  )
   const signature = encode(await crypto.subtle.sign('Ed25519', pair.privateKey, input))
   const ready = receive(ws)
   ws.send(JSON.stringify({ type: 'proof', nonce: crypto.randomUUID(), key, signature }))
