@@ -65,8 +65,18 @@ func (d Directory) Manage(ctx context.Context, device pairing.Device) ([]Owned, 
 		}
 		target = device.Key
 	}
+	return d.signed(ctx, "/challenge", target)
+}
+
+// Enroll は利用者が明示的に開始した端末登録にだけ使用する。
+func (d Directory) Enroll(ctx context.Context) error {
+	_, err := d.signed(ctx, "/enrollment", "enroll")
+	return err
+}
+
+func (d Directory) signed(ctx context.Context, path, target string) ([]Owned, error) {
 	var challenge struct{ Nonce string }
-	if err := d.post(ctx, "/challenge", []byte("{}"), &challenge); err != nil {
+	if err := d.post(ctx, path, []byte("{}"), &challenge); err != nil {
 		return nil, err
 	}
 	const nonceSize = 36

@@ -23,7 +23,7 @@ func (d *Devices) Directory(raw string, busy bool) string {
 }
 
 func (d *Devices) manage(req request, res *result, busy bool) error {
-	if busy || (req.Action != "owned" && req.Action != "disable") || (req.Action == "disable") != (req.Device != (pairing.Device{})) {
+	if busy || (req.Action != "owned" && req.Action != "disable" && req.Action != "enroll") || (req.Action == "disable") != (req.Device != (pairing.Device{})) {
 		return pairing.ErrKey
 	}
 	d.mu.Lock()
@@ -39,6 +39,9 @@ func (d *Devices) manage(req request, res *result, busy bool) error {
 	directory := signaling.Directory{Origin: d.origin, Key: d.key, Ticket: ticket}
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
+	if req.Action == "enroll" {
+		return directory.Enroll(ctx)
+	}
 	res.Owned, err = directory.Manage(ctx, req.Device)
 	return err
 }
