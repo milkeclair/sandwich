@@ -28,7 +28,7 @@ func notifyViewer(send func(string) error, result string, stopped <-chan struct{
 	}
 	message := `{"stop":true}`
 	// 相手は失効の判定を仲介先に任せ、直接通知だけなら登録の確認切れとして止める。
-	if result == "revoked" || result == "expired" {
+	if result == "revoked" || result == "viewer_revoked" || result == "expired" {
 		message = `{"stop":true,"expired":true}`
 	}
 	if send(message) != nil {
@@ -120,4 +120,14 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 		}
 	})
 	return opened, incoming, stopped
+}
+
+// ViewerRevoked は画面側の通知を待たずに共有を止め、受信端末自身の失効と区別する。
+func (s *Session) ViewerRevoked() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cancel != nil && s.halt == "" {
+		s.halt = "viewer_revoked"
+		s.cancel()
+	}
 }

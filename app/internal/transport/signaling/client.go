@@ -13,14 +13,15 @@ import (
 
 // Client は仲介先単位で接続と本人確認を扱います。
 type Client struct {
-	mu           sync.Mutex
-	origin       string
-	transport    http.RoundTripper
-	login        func(context.Context, string, func(string) error) (string, error)
-	active       *connection
-	credential   string
-	store        Vault
-	Registration func(bool)
+	mu            sync.Mutex
+	origin        string
+	transport     http.RoundTripper
+	login         func(context.Context, string, func(string) error) (string, error)
+	active        *connection
+	credential    string
+	store         Vault
+	Registration  func(bool)
+	ViewerRevoked func()
 }
 type connection struct {
 	id     string
@@ -102,6 +103,9 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		if c.active == link {
 			if reason == "revoked" && c.Registration != nil {
 				c.Registration(false)
+			}
+			if reason == "viewer_revoked" && c.ViewerRevoked != nil {
+				c.ViewerRevoked()
 			}
 			c.active = nil
 		}
