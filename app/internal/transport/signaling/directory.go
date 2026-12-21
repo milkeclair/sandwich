@@ -122,3 +122,22 @@ func (d Directory) signed(ctx context.Context, path, target string) ([]Owned, er
 	}
 	return result.Devices, nil
 }
+
+// SetReceiver は署名した端末自身の受信登録だけを変更する。
+func (d Directory) SetReceiver(ctx context.Context, device Owned, enabled bool) error {
+	if len(d.Key) != ed25519.PrivateKeySize || !generationPattern.MatchString(device.Generation) {
+		return pairing.ErrKey
+	}
+	if device.Device != pairing.FromKey(d.Key.Public().(ed25519.PublicKey)) {
+		return pairing.ErrKey
+	}
+	if enabled == device.Receiver {
+		return ErrAccess
+	}
+	role := "viewer"
+	if enabled {
+		role = "host"
+	}
+	_, err := d.signed(ctx, "/challenge", role+"."+device.Generation)
+	return err
+}
