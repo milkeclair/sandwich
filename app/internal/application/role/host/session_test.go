@@ -163,3 +163,16 @@ func TestPeerExpiry(t *testing.T) {
 		t.Fatalf("相手の登録確認が切れたときの終了理由 %q", got)
 	}
 }
+
+func TestViewerRevocation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := Session{id: testID, cancel: cancel}
+	s.ViewerRevoked()
+	if ctx.Err() == nil {
+		t.Fatal("操作端末の失効後も共有が継続しました")
+	}
+	if got := s.finish(cancel, "lost"); got != "viewer_revoked" {
+		t.Fatalf("操作端末の失効後の終了理由 %q", got)
+	}
+}

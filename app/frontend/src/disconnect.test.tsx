@@ -165,3 +165,24 @@ it('オンラインで再試行を使い切ったら復帰通知で再試行し�
   window.dispatchEvent(new Event('online'))
   expect(host.modes.at(-1)).toBe('idle')
 })
+
+it('操作端末の失効で共有を終了し新しい受付に戻る', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  host.event('close', 'viewer_revoked')
+  await screen.findByText('接続中…')
+  expect(host.connections).toHaveLength(2)
+})
+
+it('ホスト側の共有停止が先に届いても受付を一度だけ再開する', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  host.native('viewer_revoked')
+  host.event('close', 'viewer_revoked')
+  await screen.findByText('接続中…')
+  expect(host.connections).toHaveLength(2)
+})

@@ -63,6 +63,7 @@ export function messages(
                 JSON.stringify({
                   type: 'proof',
                   lease: true,
+                  viewerRevocation: role === 'host',
                   commitment,
                   nonce,
                   name: $('#nickname').value.trim(),
