@@ -20,6 +20,11 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
           : '端末登録を確認できないため接続を終了しました。'
       finish(text, { pause: true, level: 'エラー' })
     }
+    session.viewerRevoked = () => {
+      if (state.current !== session) return
+      session.stop = '{"kind":"stop","expired":true}'
+      finish('操作側の端末登録が失効したため共有を終了しました。')
+    }
     session.renew = () => {
       clearTimeout(session.lease)
       session.lease = setTimeout(() => session.halt('expired'), 120000)
@@ -48,6 +53,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
     }
     ws.onclose = (e) => {
       if (state.current !== session) return
+      if (role === 'host' && e.reason === 'viewer_revoked') return session.viewerRevoked()
       if (e.reason === 'revoked') return session.halt(e.reason)
       // 手動切断でも仲介側の終了通知が先に届くため、操作の終了は端末間の通信で判断する。
       if (session.active && e.reason === 'ended') {

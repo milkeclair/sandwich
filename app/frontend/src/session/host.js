@@ -71,6 +71,9 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
         )
         $('#identity').textContent = ''
         break
+      case 'viewer_revoked':
+        session.viewerRevoked()
+        break
       case 'revoked':
       case 'expired':
         session.halt(reply.kind)
