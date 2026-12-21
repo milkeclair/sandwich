@@ -3,7 +3,7 @@ import { clipboard, copyText } from '../clipboard'
 import { logExport } from '../Diagnostics'
 import { $, parseID, statusText } from './status'
 
-export function bindHome(state, { token, bridge, updates, transmit, connect, finish }) {
+export function bindHome(state, { token, bridge, updates, transmit, tray, connect, finish }) {
   clipboard(token ? bridge : undefined)
   updates.textContent = version + ' · 更新を確認'
   updates.onclick = () => bridge.postMessage('sandwich:releases')
@@ -24,14 +24,18 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
   function startListening() {
     if (state.current || state.opening || home.inert) return
     if (navigator.onLine) return connect('host')
+    waitOnline(30000)
+  }
+  function waitOnline(delay) {
     const waiting = { role: 'host', cancel }
     state.opening = waiting
+    tray('offline')
     home.hidden = true
     $('#end').hidden = false
     $('#end').textContent = '受信を停止'
     statusText('ネットワークの接続を待っています。')
     // WebView の判定と Go の通信可否が異なる場合もあるため、通知だけに頼らない。
-    const timer = setTimeout(resume, 30000)
+    const timer = delay && setTimeout(resume, delay)
     window.addEventListener('online', resume)
     function cancel() {
       clearTimeout(timer)
@@ -78,7 +82,7 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
   $('#end').onclick = stopSession
   $('#leave').onclick = stopSession
   if (token) window.stopSession = stopSession
-  return { resetHome, startListening }
+  return { resetHome, startListening, waitOnline }
   function resetHome() {
     home.hidden = false
     $('#receive').hidden = !bridge

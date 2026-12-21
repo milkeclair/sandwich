@@ -26,6 +26,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   const modes: string[] = []
   const sent: string[] = []
   const pending: number[] = []
+  const connections: string[] = []
   let ID = ''
   function reply(seq: number, failed: boolean, signature: string) {
     window.deviceReply?.({
@@ -54,7 +55,10 @@ export async function listening(platform = 'windows', token = '', automatic = fa
     }
     if (raw.startsWith('sandwich:signal:')) {
       const command = JSON.parse(raw.slice('sandwich:signal:'.length))
-      if (command.Action === 'connect') ID = command.ID
+      if (command.Action === 'connect') {
+        ID = command.ID
+        connections.push(ID)
+      }
       if (command.Action === 'send') {
         const message = JSON.parse(command.Data)
         if (message.type === 'hostKey') {
@@ -88,7 +92,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   function native(kind: string) {
     window.sandwichReply?.({ id: session, kind })
   }
-  return { sent, pending, reply, event, challenge, modes, native }
+  return { connections, sent, pending, reply, event, challenge, modes, native }
 }
 
 declare global {

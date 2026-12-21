@@ -2,7 +2,7 @@ import { record } from '../Diagnostics'
 import { identifier, connect as signal } from '../signaling'
 import { $, closeMessage, statusText } from './status'
 
-export function socket(state, { bridge, tray, retry, finish, listen }) {
+export function socket(state, { bridge, tray, retry, finish, listen, waitOnline }) {
   function start(role, id, resume) {
     if (state.current) return
     const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
@@ -60,6 +60,11 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       }
       if (resume && !session.device && ['unavailable', 'failed', 'busy'].includes(e.reason))
         return retry(session)
+      if (role === 'host' && !session.device && e.reason === 'failed' && !navigator.onLine) {
+        // 再試行を使い切った後はタイマーを張り直さず、回線の復帰だけを待つ。
+        finish('仲介先との通信に失敗しました。', { pause: true, level: 'エラー' })
+        return waitOnline()
+      }
       const reasons = {
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',
