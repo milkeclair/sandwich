@@ -11,6 +11,9 @@ export function migrate(sql: SqlStorage) {
   sql.exec(`CREATE TABLE IF NOT EXISTS enrollments (
       owner TEXT NOT NULL, key TEXT NOT NULL, nonce TEXT NOT NULL, issued INTEGER NOT NULL,
       PRIMARY KEY(owner,key))`)
+  sql.exec(
+    'CREATE TABLE IF NOT EXISTS notices(key TEXT NOT NULL,room TEXT NOT NULL,nonce TEXT PRIMARY KEY)',
+  )
   sql.exec('CREATE TABLE IF NOT EXISTS legacy(key TEXT PRIMARY KEY, id TEXT NOT NULL)')
   const columns = sql.exec<{ name: string }>('PRAGMA table_info(devices)').toArray()
   if (columns.some((column) => column.name === 'revoked')) {
@@ -30,7 +33,26 @@ export function migrate(sql: SqlStorage) {
 }
 
 export function pending(sql: SqlStorage) {
-  return sql.exec('SELECT 1 FROM legacy LIMIT 1').toArray().length > 0
+  return (
+    sql.exec('SELECT 1 FROM legacy UNION ALL SELECT 1 FROM notices LIMIT 1').toArray().length > 0
+  )
+}
+
+type Notice = { key: string; room: string; nonce: string }
+
+export async function notify(
+  storage: DurableObjectStorage,
+  rooms: DurableObjectNamespace<Room>,
+  notices: Notice[],
+) {
+  // 通知先が応答しなくても、確定済みの失効を失敗と表示せず、未送信分を次回に残す。
+  await Promise.allSettled(
+    notices.map(async ({ key, room, nonce }) => {
+      await rooms.getByName('v2:' + room).disconnect(key, nonce)
+      storage.sql.exec('DELETE FROM notices WHERE nonce=?', nonce)
+    }),
+  )
+  if (!pending(storage.sql)) await storage.deleteAlarm()
 }
 
 export async function clean(storage: DurableObjectStorage, rooms: DurableObjectNamespace<Room>) {
@@ -38,13 +60,14 @@ export async function clean(storage: DurableObjectStorage, rooms: DurableObjectN
   const batch = sql
     .exec<{ key: string; id: string }>('SELECT key,id FROM legacy LIMIT 20')
     .toArray()
-  if (!batch.length) return
+  const notices = sql.exec<Notice>('SELECT key,room,nonce FROM notices LIMIT 20').toArray()
+  if (!batch.length && !notices.length) return
   await storage.setAlarm(Date.now() + 60000)
-  await Promise.all(
+  await Promise.allSettled(
     batch.map(async ({ key, id }) => {
       await rooms.getByName('v2:' + id).forget(key)
       sql.exec('DELETE FROM legacy WHERE key=?', key)
     }),
   )
-  if (!pending(sql)) await storage.deleteAlarm()
+  await notify(storage, rooms, notices)
 }

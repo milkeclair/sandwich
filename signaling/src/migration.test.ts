@@ -47,3 +47,18 @@ it('旧台帳で失効した端末の行と部屋の鍵を削除する', async (
     expect(ctx.storage.kv.get('owner')).toBeUndefined(),
   )
 })
+
+it('旧台帳の片付けと失効通知が同時に残っている場合は両方を処理する', async () => {
+  const registry = exports.Room.getByName('devices')
+  await registry.challenge('owner', 'old')
+  await runInDurableObject(registry, async (instance, ctx) => {
+    const sql = ctx.storage.sql
+    sql.exec("INSERT INTO legacy VALUES('previous','old')")
+    sql.exec("INSERT INTO notices VALUES('current','room','nonce')")
+    await instance.alarm()
+    expect(sql.exec('SELECT key FROM legacy UNION ALL SELECT key FROM notices').toArray()).toEqual(
+      [],
+    )
+    expect(await ctx.storage.getAlarm()).toBeNull()
+  })
+})

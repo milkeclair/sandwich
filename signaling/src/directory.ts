@@ -130,7 +130,9 @@ export class Directory {
     }
     const [subject, generation] = target.split('.')
     if (subject === key) return null
-    return this.storage.transactionSync(() => this.remove(owner, subject, generation))
+    const result = this.storage.transactionSync(() => this.remove(owner, subject, generation))
+    if (result?.rooms.length) await this.storage.setAlarm(Date.now() + 5000)
+    return result
   }
 
   private remove(owner: string, subject: string, generation: string) {
@@ -143,6 +145,10 @@ export class Directory {
     const [deleted] = removed.toArray()
     if (!deleted) return null
     this.sql.exec('DELETE FROM enrollments WHERE key=?', subject)
+    this.sql.exec(
+      'INSERT INTO notices(key,room,nonce) SELECT key,room,nonce FROM routes WHERE key=?',
+      subject,
+    )
     const rooms = this.sql
       .exec<{ room: string; nonce: string }>(
         'DELETE FROM routes WHERE key=? RETURNING room,nonce',

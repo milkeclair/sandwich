@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { allowed } from './access'
 import { Directory, type Entry } from './directory'
 import { management } from './management'
-import { clean, pending } from './migration'
+import { clean, notify, pending } from './migration'
 import { Registration } from './registration'
 import { download } from './updates'
 
@@ -89,8 +89,13 @@ export class Room extends DurableObject<Env> {
   challenge(owner: string, key: string) {
     return this.directory.challenge(owner, key)
   }
-  manage(owner: string, origin: string, data: unknown) {
-    return this.directory.manage(owner, origin, data).catch(() => null)
+  async manage(owner: string, origin: string, data: unknown) {
+    const result = await this.directory.manage(owner, origin, data).catch(() => null)
+    if (result?.rooms.length) {
+      const notices = result.rooms.map((route) => ({ ...route, key: result.target }))
+      await notify(this.ctx.storage, this.env.ROOMS, notices)
+    }
+    return result
   }
   disconnect(key: string, nonce: string) {
     this.registration.disconnect(key, nonce)
@@ -109,8 +114,11 @@ export class Room extends DurableObject<Env> {
     if (kv.get('owner') === key) kv.delete('owner')
   }
   alarm() {
-    if (this.ctx.id.equals(this.env.ROOMS.idFromName('devices')))
+    if (this.ctx.id.equals(this.env.ROOMS.idFromName('devices'))) {
+      // 旧版で予約したアラームが更新後の最初の呼び出しになる場合も台帳を初期化する。
+      this.registry ??= new Directory(this.ctx.storage)
       return clean(this.ctx.storage, this.env.ROOMS)
+    }
     return this.registration.alarm()
   }
   fetch(request: Request) {
