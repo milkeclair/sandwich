@@ -20,27 +20,8 @@ func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 		remote = "12345678-1234-4234-8234-123456789013"
 	)
 	ctx := t.Context()
-	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "devices.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	host := &Devices{origin: origin, store: pairing.Store{DB: conn}}
-	t.Cleanup(host.Close)
-	_, host.key, err = ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, viewer, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	host, viewer := registeredHost(t, origin, automatic)
 	device := authentication.Identity(viewer)
-	if err := host.store.Register(ctx, device); err != nil {
-		t.Fatal(err)
-	}
-	if err := host.store.SetApproval(ctx, device, automatic); err != nil {
-		t.Fatal(err)
-	}
 	self := authentication.Identity(host.key)
 	invite, commit, err := authentication.Invite(origin, device, self.ID, remote)
 	if err != nil {
@@ -105,4 +86,31 @@ func TestManualApproval(t *testing.T) {
 	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func registeredHost(t *testing.T, origin string, automatic bool) (*Devices, ed25519.PrivateKey) {
+	t.Helper()
+	ctx := t.Context()
+	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "devices.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := &Devices{origin: origin, store: pairing.Store{DB: conn}}
+	t.Cleanup(host.Close)
+	_, host.key, err = ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, viewer, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device := authentication.Identity(viewer)
+	if err := host.store.Register(ctx, device); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.store.SetApproval(ctx, device, automatic); err != nil {
+		t.Fatal(err)
+	}
+	return host, viewer
 }

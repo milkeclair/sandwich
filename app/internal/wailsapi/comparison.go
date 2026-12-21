@@ -79,34 +79,12 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 func (d *Devices) approval(ctx context.Context, req request, res *result) error {
 	check := &d.comparison
 	data := req.Exchange
-	var err error
 	if !check.matches(req) {
 		return pairing.ErrKey
 	}
 	switch req.Action {
 	case "compare":
-		if check.reply == nil {
-			return pairing.ErrKey
-		}
-		res.Code, err = check.reply.Confirm(data.Proof)
-		check.reply = nil
-		if err != nil {
-			return err
-		}
-		check.receipt = data.Proof.Signature
-		res.Known, err = d.store.Known(ctx, req.Device)
-		if err != nil {
-			return err
-		}
-		res.Compare = !res.Known || !data.Proof.Known
-		if !res.Compare {
-			res.Automatic, err = d.store.Automatic(ctx, req.Device)
-			if err != nil {
-				return err
-			}
-		}
-		check.known, check.automatic = res.Known, res.Automatic
-		return nil
+		return d.confirm(ctx, req, res)
 	case "matched":
 		if !check.viewer || check.receipt == "" || check.allowed {
 			return pairing.ErrKey
@@ -167,5 +145,33 @@ func (d *Devices) recheck(ctx context.Context) error {
 	if !valid {
 		return pairing.ErrKey
 	}
+	return nil
+}
+
+func (d *Devices) confirm(ctx context.Context, req request, res *result) error {
+	check := &d.comparison
+	data := req.Exchange
+	var err error
+	if check.reply == nil {
+		return pairing.ErrKey
+	}
+	res.Code, err = check.reply.Confirm(data.Proof)
+	check.reply = nil
+	if err != nil {
+		return err
+	}
+	check.receipt = data.Proof.Signature
+	res.Known, err = d.store.Known(ctx, req.Device)
+	if err != nil {
+		return err
+	}
+	res.Compare = !res.Known || !data.Proof.Known
+	if !res.Compare {
+		res.Automatic, err = d.store.Automatic(ctx, req.Device)
+		if err != nil {
+			return err
+		}
+	}
+	check.known, check.automatic = res.Known, res.Automatic
 	return nil
 }
