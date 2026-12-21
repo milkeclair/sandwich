@@ -1,0 +1,49 @@
+package pairing
+
+import (
+	"context"
+	_ "embed"
+)
+
+//go:embed queries/identity.sql
+var identity string
+
+//go:embed queries/replace.sql
+var replace string
+
+//go:embed queries/reset.sql
+var reset string
+
+// Identity は暗号化済みの署名鍵を返す。移行前から使うOS鍵の場合だけnilを返す。
+func (s Store) Identity(ctx context.Context) ([]byte, error) {
+	var sealed []byte
+	err := s.DB.QueryRowContext(ctx, identity).Scan(&sealed)
+	return sealed, err
+}
+
+// ReplaceIdentity は別プロセスによる再登録を上書きせず、以前の照合と許可を無効にする。
+func (s Store) ReplaceIdentity(ctx context.Context, previous, sealed []byte) error {
+	if sealed == nil {
+		return ErrKey
+	}
+	transaction, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = transaction.Rollback() }()
+	result, err := transaction.ExecContext(ctx, replace, sealed, previous)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return ErrKey
+	}
+	if _, err = transaction.ExecContext(ctx, reset); err != nil {
+		return err
+	}
+	return transaction.Commit()
+}
