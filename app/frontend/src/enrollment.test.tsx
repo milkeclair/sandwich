@@ -98,3 +98,52 @@ it('自分の端末では受信用に登録した端末を識別できる', asyn
   fireEvent.click(screen.getByText('自分の端末'))
   expect(await screen.findByText(/受信登録済み/)).toBeTruthy()
 })
+
+const local = { id: 'ABCD-EFGH-JKMN', key: 'key', generation: '1'.repeat(32), receiver: false }
+
+async function directory(device = local) {
+  render(<App />)
+  const home = document.querySelector('#home')
+  const request = vi.fn(async () => ({ self: local, owned: [{ ...device, seen: 0 }] }))
+  bindDevices({}, { home, request, bridge: null, connect: vi.fn(), finish: vi.fn() })
+  fireEvent.click(screen.getByText('自分の端末'))
+  await screen.findByText(/最終認証/)
+  return request
+}
+
+async function press(label: string) {
+  const button = screen.getByText(label)
+  if (!button.onclick) throw Error()
+  await Reflect.apply(button.onclick, button, [{ isTrusted: true }])
+}
+
+it('別端末には受信登録の操作を表示しない', async () => {
+  await directory({ ...local, key: 'other' })
+  expect(screen.queryByText('受信用に登録')).toBeNull()
+})
+
+it('受信登録の変更後に台帳を読み直す', async () => {
+  const request = await directory()
+  await press('受信用に登録')
+  expect(request.mock.calls).toEqual([['owned'], ['enable-host', { ...local, seen: 0 }], ['owned']])
+})
+
+it('受信登録を解除しても端末を失効させない', async () => {
+  const device = { ...local, receiver: true }
+  const request = await directory(device)
+  await press('受信登録を解除')
+  expect(request).toHaveBeenCalledWith('disable-host', { ...device, seen: 0 })
+})
+
+it('登録結果が不明なら一覧の再取得を案内する', async () => {
+  const request = await directory()
+  request.mockRejectedValueOnce(Error())
+  await press('受信用に登録')
+  expect(screen.getByText(/受信登録の変更結果を確認できません/)).toBeTruthy()
+})
+
+it('スクリプトによる受信登録を拒否する', async () => {
+  const request = await directory()
+  fireEvent.click(screen.getByText('受信用に登録'))
+  expect(request).toHaveBeenCalledTimes(1)
+})
