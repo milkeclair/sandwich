@@ -1,41 +1,33 @@
 import { z } from 'zod'
 import { decode, deviceID } from './identity'
+import { migrate } from './migration'
 import { encoded } from './negotiation'
 
 export type Entry = { key: string; id: string; name: string; seen: number }
 const action = z
   .object({
     key: encoded,
-    target: z.union([z.literal('list'), z.literal('enroll'), encoded]),
+    target: z.union([
+      z.literal('list'),
+      z.literal('enroll'),
+      z.string().regex(/^[A-Za-z0-9_-]{43}\.[a-f0-9]{32}$/),
+    ]),
     nonce: z.uuid(),
     signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
   })
   .strict()
 
 export class Directory {
-  constructor(private sql: SqlStorage) {
-    sql.exec(`CREATE TABLE IF NOT EXISTS devices (
-      key TEXT PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL,
-      name TEXT NOT NULL, seen INTEGER NOT NULL, revoked INTEGER DEFAULT 0,
-      nonce TEXT, issued INTEGER)`)
-    const columns = sql.exec<{ name: string }>('PRAGMA table_info(devices)').toArray()
-    if (!columns.some((column) => column.name === 'generation')) {
-      sql.exec('ALTER TABLE devices ADD COLUMN generation TEXT')
-      sql.exec('UPDATE devices SET generation=lower(hex(randomblob(16))) WHERE revoked=0')
-    }
-    sql.exec(`CREATE TABLE IF NOT EXISTS routes (
-      key TEXT NOT NULL, room TEXT NOT NULL, nonce TEXT NOT NULL,
-      PRIMARY KEY(key,room))`)
-    sql.exec(`CREATE TABLE IF NOT EXISTS enrollments (
-      owner TEXT NOT NULL, key TEXT NOT NULL, nonce TEXT NOT NULL, issued INTEGER NOT NULL,
-      PRIMARY KEY(owner,key))`)
-    sql.exec('CREATE INDEX IF NOT EXISTS by_owner ON devices(owner, revoked)')
+  private sql: SqlStorage
+  constructor(private storage: DurableObjectStorage) {
+    this.sql = storage.sql
+    storage.transactionSync(() => migrate(this.sql))
   }
 
   attach(owner: string, device: Entry, room: string, nonce: string) {
     const { key, id, name, seen } = device
     const rows = this.sql.exec<{ generation: string }>(
-      'UPDATE devices SET seen=?,name=? WHERE key=? AND owner=? AND id=? AND revoked=0 RETURNING generation',
+      'UPDATE devices SET seen=?,name=? WHERE key=? AND owner=? AND id=? RETURNING generation',
       seen,
       name,
       key,
@@ -59,9 +51,8 @@ export class Directory {
 
   active(key: string, generation: string) {
     return (
-      this.sql
-        .exec('SELECT 1 FROM devices WHERE key=? AND generation=? AND revoked=0', key, generation)
-        .toArray().length === 1
+      this.sql.exec('SELECT 1 FROM devices WHERE key=? AND generation=?', key, generation).toArray()
+        .length === 1
     )
   }
 
@@ -82,7 +73,7 @@ export class Directory {
   challenge(owner: string, key: string) {
     const nonce = crypto.randomUUID()
     this.sql.exec(
-      'UPDATE devices SET nonce=?,issued=? WHERE owner=? AND key=? AND revoked=0',
+      'UPDATE devices SET nonce=?,issued=? WHERE owner=? AND key=?',
       nonce,
       Date.now(),
       owner,
@@ -121,35 +112,43 @@ export class Directory {
     }
     const used = this.sql.exec(
       `UPDATE devices SET nonce=NULL WHERE owner=? AND key=? AND nonce=?
-       AND revoked=0 AND issued>? RETURNING key`,
+       AND issued>? RETURNING key`,
       owner,
       key,
       nonce,
       Date.now() - 30000,
     )
-    if (!used.toArray().length || key === target) return null
+    if (!used.toArray().length) return null
     if (target === 'list') {
       const devices = this.sql
-        .exec<Entry>(
-          'SELECT key,id,name,seen FROM devices WHERE owner=? AND revoked=0 ORDER BY seen DESC',
+        .exec<Entry & { generation: string }>(
+          'SELECT key,id,name,seen,generation FROM devices WHERE owner=? ORDER BY seen DESC',
           owner,
         )
         .toArray()
       return { devices, rooms: [], target }
     }
-    const removed = this.sql.exec(
-      `UPDATE devices SET revoked=1,nonce=NULL,name='',seen=0 WHERE owner=? AND key=? RETURNING key`,
+    const [subject, generation] = target.split('.')
+    if (subject === key) return null
+    return this.storage.transactionSync(() => this.remove(owner, subject, generation))
+  }
+
+  private remove(owner: string, subject: string, generation: string) {
+    const removed = this.sql.exec<{ id: string }>(
+      'DELETE FROM devices WHERE owner=? AND key=? AND generation=? RETURNING id',
       owner,
-      target,
+      subject,
+      generation,
     )
-    if (!removed.toArray().length) return null
-    this.sql.exec('DELETE FROM enrollments WHERE key=?', target)
+    const [deleted] = removed.toArray()
+    if (!deleted) return null
+    this.sql.exec('DELETE FROM enrollments WHERE key=?', subject)
     const rooms = this.sql
       .exec<{ room: string; nonce: string }>(
         'DELETE FROM routes WHERE key=? RETURNING room,nonce',
-        target,
+        subject,
       )
       .toArray()
-    return { devices: [], rooms, target }
+    return { devices: [], rooms, target: subject }
   }
 }
