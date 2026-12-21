@@ -27,6 +27,7 @@ type connection struct {
 	id     string
 	cancel context.CancelFunc
 	out    chan string
+	online chan struct{}
 }
 type (
 	command struct{ ID, Action, Path, Data string }
@@ -68,13 +69,18 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 			c.active.cancel()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		s := &connection{cmd.ID, cancel, make(chan string, queueSize)}
+		s := &connection{id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 		c.active = s
 		go c.run(ctx, s, cmd.Path, "", open, reply)
 		return
 	}
 	link := c.active
 	if link == nil || cmd.ID != link.id {
+		return
+	}
+	if cmd.Action == "online" && link.online != nil {
+		close(link.online)
+		link.online = nil
 		return
 	}
 	if cmd.Action == "close" {

@@ -111,8 +111,6 @@ func (x *Exchange) advance(from, to phase) bool {
 	return true
 }
 
-const maxRetries = 3
-
 // Retry は相手が決まる前の受信側の通信断だけを再試行します。
 func (x *Exchange) Retry() time.Duration {
 	x.mu.Lock()
@@ -121,11 +119,11 @@ func (x *Exchange) Retry() time.Duration {
 	if !x.host || x.phase > waiting {
 		return 0
 	}
-	if x.retries >= maxRetries {
-		return 0
+	seconds := [...]time.Duration{1, 2, 4, 8, 16, 30, 60}
+	delay := seconds[x.retries] * time.Second
+	if x.retries < len(seconds)-1 {
+		x.retries++
 	}
-	delay := time.Second << x.retries
-	x.retries++
 	x.phase = initial
 	return delay
 }
