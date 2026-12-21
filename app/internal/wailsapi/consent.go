@@ -20,3 +20,7 @@ func (d *Devices) StartHost(id string) bool {
 	check.started = true
 	return true
 }
+
+func (check *comparison) ready() bool {
+	return !check.viewer && !check.allowed && check.checked && (check.manual || check.automatic)
+}
