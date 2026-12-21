@@ -24,7 +24,9 @@ it('スクリプトが生成したクリックでは端末登録を依頼しな�
   fireEvent.click(button)
   expect(request).not.toHaveBeenCalled()
 })
-function setup(role: 'host' | 'viewer', request: () => Promise<void>) {
+const enrolled = async () => ({ self: { id: 'ABCD-EFGH-JKMN' } })
+
+function setup(role: 'host' | 'viewer', request = enrolled) {
   render(<App />)
   const connect = vi.fn()
   const home = document.querySelector('#home')
@@ -37,12 +39,12 @@ function setup(role: 'host' | 'viewer', request: () => Promise<void>) {
   }
 }
 it('受信の初回登録に成功したら受付を再開する', async () => {
-  const { connect, submit } = setup('host', async () => {})
+  const { connect, submit } = setup('host')
   await submit()
   expect(connect).toHaveBeenCalledWith('host')
 })
 it('操作側の登録時は意図しない受信を始めない', async () => {
-  const { connect, submit } = setup('viewer', async () => {})
+  const { connect, submit } = setup('viewer')
   await submit()
   expect(connect).not.toHaveBeenCalled()
 })
@@ -52,4 +54,20 @@ it('登録に失敗した場合は受付開始を保留する', async () => {
   })
   await submit()
   expect(connect).not.toHaveBeenCalled()
+})
+
+it('再登録した操作側では新しい端末IDを表示する', async () => {
+  const { submit } = setup('viewer')
+  await submit()
+  expect(document.querySelector('#self')?.textContent).toBe('この端末 ABCD-EFGH-JKMN')
+})
+
+it('登録結果が不明なときは再接続前に同じ登録を再送できない', async () => {
+  const request = vi.fn(async () => {
+    throw Error()
+  })
+  const { submit } = setup('viewer', request)
+  await submit()
+  await submit()
+  expect(request).toHaveBeenCalledTimes(1)
 })
