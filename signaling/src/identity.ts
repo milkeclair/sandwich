@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { encoded } from './negotiation'
 export const proof = z.object({
   type: z.literal('proof'),
+  viewerRevocation: z.boolean().optional(),
   lease: z.boolean().optional(),
   commitment: encoded.optional(),
   nonce: z.uuid(),
