@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { decode } from './directory'
 import { encoded } from './negotiation'
 export const proof = z.object({
   type: z.literal('proof'),
@@ -20,4 +21,20 @@ export function deviceID(hash: ArrayBuffer) {
   return [letters.slice(0, 2), letters.slice(2, 4), letters.slice(4)]
     .map((part) => part.join(''))
     .join('-')
+}
+
+export async function verifyDevice(
+  raw: unknown,
+  s: { origin: string; role: 'host' | 'viewer'; target: string; nonce: string },
+) {
+  const m = proof.parse(raw)
+  const bytes = decode(m.key)
+  const key = await crypto.subtle.importKey('raw', bytes, 'Ed25519', false, ['verify'])
+  const input = new TextEncoder().encode(
+    'sandwich/v2/' + s.origin + s.role + '/' + s.target + '/' + s.nonce,
+  )
+  if (!(await crypto.subtle.verify('Ed25519', key, decode(m.signature), input))) throw Error()
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
+  const id = deviceID(hash)
+  return { id, proof: m }
 }

@@ -80,8 +80,8 @@ export class Room extends DurableObject<Env> {
   manage(owner: string, origin: string, data: unknown) {
     return this.directory.manage(owner, origin, data).catch(() => null)
   }
-  disconnect(key: string) {
-    this.registration.disconnect(key)
+  disconnect(key: string, nonce: string) {
+    this.registration.disconnect(key, nonce)
   }
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     return this.registration.message(ws, raw)
