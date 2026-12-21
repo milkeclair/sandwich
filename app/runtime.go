@@ -105,8 +105,8 @@ func (state *runtimeState) deviceMessage(win application.Window, msg string) boo
 		return true
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
-		devices, busy := state.devices, state.session.Busy()
-		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy) + ")") }()
+		devices, busy, claim := state.devices, state.session.Busy(), state.signals.ClaimEnrollment
+		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy, claim) + ")") }()
 		return true
 	}
 	return false

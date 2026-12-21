@@ -24,7 +24,8 @@ type Devices struct {
 	comparison comparison
 	mu         sync.Mutex
 	origin     string
-	dir        string
+	tickets    keystore.Tickets
+	sealed     []byte
 	store      pairing.Store
 	key        ed25519.PrivateKey
 	closed     bool
@@ -70,6 +71,7 @@ func (d *Devices) Close() {
 		_ = d.store.DB.Close()
 	}
 	clear(d.key)
+	clear(d.tickets.Key)
 }
 
 func (d *Devices) open() error {
@@ -100,9 +102,12 @@ func (d *Devices) open() error {
 		clear(key)
 		return err
 	}
-	d.store = pairing.Store{DB: conn}
-	d.dir = dir
-	d.key = key
+	store := pairing.Store{DB: conn}
+	if err = d.restore(ctx, store, keystore.Tickets{Dir: dir, Key: key}); err != nil {
+		clear(key)
+		_ = conn.Close()
+		return err
+	}
 	return nil
 }
 

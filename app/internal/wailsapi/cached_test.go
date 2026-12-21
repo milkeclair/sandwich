@@ -20,9 +20,9 @@ func TestCached(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := Devices{dir: t.TempDir(), key: key}
+	d := Devices{tickets: keystore.Tickets{Dir: t.TempDir(), Key: key}, key: key}
 	defer d.Close()
-	if err := (keystore.Tickets{Dir: d.dir, Key: d.key}).Write("sample"); err != nil {
+	if err := d.tickets.Write("sample"); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := d.Cached(); err != nil || got != "sample" {

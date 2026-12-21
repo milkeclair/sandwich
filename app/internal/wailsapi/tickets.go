@@ -9,7 +9,7 @@ func (d *Devices) Cached() (string, error) {
 	if d.closed || len(d.key) == 0 {
 		return "", keystore.ErrLocked
 	}
-	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Read()
+	return d.tickets.Read()
 }
 
 // Read は端末鍵を画面に渡さず認証結果を復元する。
@@ -19,7 +19,7 @@ func (d *Devices) Read() (string, error) {
 	if err := d.open(); err != nil {
 		return "", err
 	}
-	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Read()
+	return d.tickets.Read()
 }
 
 // Write は端末鍵を保持している間だけ認証結果を更新する。
@@ -29,5 +29,5 @@ func (d *Devices) Write(value string) error {
 	if err := d.open(); err != nil {
 		return err
 	}
-	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Write(value)
+	return d.tickets.Write(value)
 }
