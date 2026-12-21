@@ -90,7 +90,7 @@ export function messages(
             session.device = msg.device
             break
           case 'ready':
-            tray('listening')
+            tray(resume ? 'resuming' : 'listening')
             $('#waiting').hidden = false
             $('#number').textContent = id
             if (resume) {
@@ -103,7 +103,6 @@ export function messages(
               $('#home').hidden = false
               $('#receive').hidden = true
               $('#saveEndpoint').disabled = true
-              $('#end').textContent = '受信を停止'
               statusText('受付中 · まだ画面は送信していません')
               state.deferredCheck?.()
             }
@@ -113,7 +112,7 @@ export function messages(
             $('#outcome').textContent = ''
             session.waiting = false
             $('#home').hidden = true
-            $('#end').textContent = '切断'
+            tray('request')
             session.pending = true
             session.exchanging = true
             session.remote = msg.nonce

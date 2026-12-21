@@ -178,3 +178,20 @@ describe('受信設定', () => {
     expect(events.at(-1)).toBe('enableListening')
   })
 })
+
+it('受付の開始時点から受信停止と表示する', () => {
+  setup()
+  window.startListening?.()
+  expect(document.querySelector('#end')?.textContent).toBe('受信を停止')
+})
+
+it('受付の再試行中はトレイにも受信停止の状態を伝える', async () => {
+  const host = await listening('windows', 'test')
+  host.event('retry', '8')
+  expect(host.modes.at(-1)).toBe('starting')
+})
+
+it('直前の相手を待つ間はトレイに再接続中と伝える', async () => {
+  const { host } = await resumedHost()
+  expect(host.modes.at(-1)).toBe('resuming')
+})
