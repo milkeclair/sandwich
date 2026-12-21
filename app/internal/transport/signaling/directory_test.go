@@ -103,3 +103,41 @@ func TestEnrollWithoutAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestEnrollHost(t *testing.T) {
+	public, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const nonce = "12345678-1234-4234-9234-123456789012"
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v2/devices/enrollment", func(writer http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("Cookie") != "CF_Authorization=sample" {
+			t.Error("本人確認がない")
+		}
+		_ = json.NewEncoder(writer).Encode(map[string]string{"nonce": nonce})
+	})
+	mux.HandleFunc("POST /v2/devices", func(writer http.ResponseWriter, request *http.Request) {
+		var req map[string]string
+		if json.NewDecoder(request.Body).Decode(&req) != nil || req["target"] != "enroll-host" {
+			http.Error(writer, "", http.StatusBadRequest)
+			return
+		}
+		signature, err := base64.RawURLEncoding.DecodeString(req["signature"])
+		message := "sandwich/devices/https://" + request.Host + "/enroll-host/" + nonce
+		if err != nil || !ed25519.Verify(public, []byte(message), signature) {
+			http.Error(writer, "", http.StatusForbidden)
+			return
+		}
+		_ = json.NewEncoder(writer).Encode(map[string][]Owned{"devices": {}})
+	})
+	srv := httptest.NewTLSServer(mux)
+	defer srv.Close()
+	previous := client
+	client = srv.Client()
+	defer func() { client = previous }()
+	directory := Directory{Origin: srv.URL + "/", Key: key, Ticket: "sample"}
+	if err = directory.EnrollHost(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}

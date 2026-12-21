@@ -21,8 +21,9 @@ var generationPattern = regexp.MustCompile("^[0-9a-f]{32}$")
 type Owned struct {
 	Generation string `json:"generation"`
 	pairing.Device
-	Name string `json:"name"`
-	Seen int64  `json:"seen"`
+	Receiver bool   `json:"receiver"`
+	Name     string `json:"name"`
+	Seen     int64  `json:"seen"`
 }
 
 // Directory は仲介先と端末鍵を固定して登録を管理します。
@@ -78,6 +79,12 @@ func (d Directory) Manage(ctx context.Context, device Owned) ([]Owned, error) {
 // Enroll は利用者が明示的に開始した端末登録にだけ使用する。
 func (d Directory) Enroll(ctx context.Context) error {
 	_, err := d.signed(ctx, "/enrollment", "enroll")
+	return err
+}
+
+// EnrollHost は受信用の登録を本人確認と端末署名の両方に結び付ける。
+func (d Directory) EnrollHost(ctx context.Context) error {
+	_, err := d.signed(ctx, "/enrollment", "enroll-host")
 	return err
 }
 

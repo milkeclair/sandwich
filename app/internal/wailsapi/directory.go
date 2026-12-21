@@ -16,13 +16,13 @@ type management struct {
 }
 
 // Directory は接続相手の登録と所有端末の失効を分ける。
-func (d *Devices) Directory(raw string, busy bool, claim func() bool) string {
+func (d *Devices) Directory(raw string, busy bool, claim func(string) bool) string {
 	var req management
 	if json.Unmarshal([]byte(raw), &req) != nil {
 		return "null"
 	}
 	res := result{Seq: req.Seq}
-	if busy || (req.Action == "enroll" && (claim == nil || !claim())) {
+	if busy || (req.enrolling() && (claim == nil || !claim(req.Action))) {
 		res.Failed = true
 	} else {
 		res.Failed = d.manage(req, &res) != nil
@@ -32,7 +32,7 @@ func (d *Devices) Directory(raw string, busy bool, claim func() bool) string {
 }
 
 func (d *Devices) manage(req management, res *result) error {
-	if (req.Action != "owned" && req.Action != "disable" && req.Action != "enroll") || (req.Action == "disable") != (req.Device != (signaling.Owned{})) {
+	if (req.Action != "owned" && req.Action != "disable" && !req.enrolling()) || (req.Action == "disable") != (req.Device != (signaling.Owned{})) {
 		return signaling.ErrAccess
 	}
 	d.mu.Lock()
@@ -49,7 +49,7 @@ func (d *Devices) manage(req management, res *result) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	if req.Action == "enroll" {
+	if req.enrolling() {
 		// 応答が届かなくても、次回は仲介先に送った鍵で登録状態を確認できるようにする。
 		if err = d.rotate(ctx); err != nil {
 			return err
@@ -57,9 +57,16 @@ func (d *Devices) manage(req management, res *result) error {
 	}
 	res.Self = authentication.Identity(d.key)
 	directory := signaling.Directory{Origin: d.origin, Key: d.key, Ticket: ticket}
+	if req.Action == "enroll-host" {
+		return directory.EnrollHost(ctx)
+	}
 	if req.Action == "enroll" {
 		return directory.Enroll(ctx)
 	}
 	res.Owned, err = directory.Manage(ctx, req.Device)
 	return err
+}
+
+func (req management) enrolling() bool {
+	return req.Action == "enroll" || req.Action == "enroll-host"
 }

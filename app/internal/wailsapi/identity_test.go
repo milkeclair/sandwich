@@ -77,7 +77,7 @@ func TestStaleEnrollment(t *testing.T) {
 	if err := devices.Write("sample"); err != nil {
 		t.Fatal(err)
 	}
-	raw := devices.Directory(`{"action":"enroll"}`, false, func() bool { return false })
+	raw := devices.Directory(`{"action":"enroll"}`, false, func(string) bool { return false })
 	var response result
 	if json.Unmarshal([]byte(raw), &response) != nil || !response.Failed || !devices.key.Equal(root) {
 		t.Fatal("未登録通知のない要求で鍵を変更できた")
