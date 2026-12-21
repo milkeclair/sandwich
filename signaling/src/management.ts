@@ -18,6 +18,8 @@ export async function management(
     return new Response(null, { status: 400 })
   const registry = rooms.getByName('devices')
   const headers = { 'Cache-Control': 'no-store' }
+  if (url.pathname === '/v2/devices/enrollment')
+    return Response.json({ nonce: await registry.enrollment(email, key.data) }, { headers })
   if (url.pathname === '/v2/devices/challenge')
     return Response.json({ nonce: await registry.challenge(email, key.data) }, { headers })
   const data = await request.json<{ key?: string }>().catch(() => null)

@@ -14,6 +14,7 @@ async function register(t, role, target, viewerRevocation) {
   const key = publicKey.export({ format: 'jwk' }).x
   const hash = createHash('sha256').update(Buffer.from(key, 'base64url')).digest()
   const id = formatID(hash)
+  assert.equal((await manage({key, privateKey}, 'enroll')).status, 200)
   const route = role + '/' + (target ?? id)
   const ws = new WebSocket(origin.replace('http:', 'ws:') + '/v2/' + route, { origin })
   t.after(() => ws.terminate())

@@ -74,13 +74,13 @@ export class Registration {
     s.viewerRevocation = m.viewerRevocation
     s.device = { id, key: m.key }
     ws.serializeAttachment(s)
-    const valid = await this.registry().register(
+    const result = await this.registry().attach(
       s.email,
       { ...s.device, name: m.name ?? '', seen: Date.now() },
       s.target,
       s.nonce,
     )
-    if (!valid) return this.end(ws, 'revoked')
+    if (result !== 'attached') return this.end(ws, result)
     if (s.expires <= Date.now() || ws.readyState !== 1 || state(ws).stage !== 'challenge')
       throw Error()
     s.session = m.nonce
