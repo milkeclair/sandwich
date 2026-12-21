@@ -7,7 +7,7 @@ import { deviceID } from './identity'
 
 const origin = 'https://sandwich.example'
 const owner = 'first@example.com'
-const other = 'second@example.com'
+const other = 'test@example.com'
 function encode(bytes: ArrayBuffer) {
   return btoa(String.fromCharCode(...new Uint8Array(bytes)))
     .replaceAll('+', '-')

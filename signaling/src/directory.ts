@@ -49,11 +49,15 @@ export class Directory {
     this.sql.exec('DELETE FROM routes WHERE key=? AND room=? AND nonce=?', key, room, nonce)
   }
 
-  active(key: string, generation: string) {
-    return (
-      this.sql.exec('SELECT 1 FROM devices WHERE key=? AND generation=?', key, generation).toArray()
-        .length === 1
-    )
+  owner(key: string, generation: string) {
+    const [record] = this.sql
+      .exec<{ owner: string }>(
+        'SELECT owner FROM devices WHERE key=? AND generation=?',
+        key,
+        generation,
+      )
+      .toArray()
+    return record?.owner
   }
 
   enrollment(owner: string, key: string) {

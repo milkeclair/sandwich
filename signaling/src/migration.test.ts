@@ -11,11 +11,11 @@ it('以前の台帳に登録済みの端末でも最初の接続から登録を�
       name TEXT NOT NULL, seen INTEGER NOT NULL, revoked INTEGER DEFAULT 0,
       nonce TEXT, issued INTEGER)`)
     ctx.storage.sql.exec(
-      "INSERT INTO devices(key,owner,id,name,seen) VALUES('existing','owner','device','PC',1)",
+      "INSERT INTO devices(key,owner,id,name,seen) VALUES('existing','first@example.com','device','PC',1)",
     )
   })
   const result = await registry.attach(
-    'owner',
+    'first@example.com',
     { key: 'existing', id: 'device', seen: 2, name: 'PC' },
     'device',
     crypto.randomUUID(),

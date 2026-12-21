@@ -75,13 +75,14 @@ export class Room extends DurableObject<Env> {
     return this.registry
   }
   attach(owner: string, device: Entry, room: string, nonce: string) {
+    if (!allowed(this.env.EMAIL, owner)) return 'revoked'
     return this.directory.attach(owner, device, room, nonce)
   }
   leave(key: string, room: string, nonce: string) {
     this.directory.leave(key, room, nonce)
   }
   active(key: string, generation: string) {
-    return this.directory.active(key, generation)
+    return allowed(this.env.EMAIL, this.directory.owner(key, generation))
   }
   enrollment(owner: string, key: string) {
     return this.directory.enrollment(owner, key)
