@@ -52,6 +52,9 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 		check.invite, res.Commitment, err = authentication.Invite(d.origin, res.Self, req.Challenge, data.Local)
 		return err
 	case "accept", "reveal":
+		if !req.Device.Bound() {
+			return pairing.ErrKey
+		}
 		res.Known, err = d.store.Known(ctx, req.Device)
 		if err != nil {
 			return err
