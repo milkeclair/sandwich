@@ -18,6 +18,11 @@ export class Directory {
       key TEXT PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL,
       name TEXT NOT NULL, seen INTEGER NOT NULL, revoked INTEGER DEFAULT 0,
       nonce TEXT, issued INTEGER)`)
+    const columns = sql.exec<{ name: string }>('PRAGMA table_info(devices)').toArray()
+    if (!columns.some((column) => column.name === 'generation')) {
+      sql.exec('ALTER TABLE devices ADD COLUMN generation TEXT')
+      sql.exec('UPDATE devices SET generation=lower(hex(randomblob(16))) WHERE revoked=0')
+    }
     sql.exec(`CREATE TABLE IF NOT EXISTS routes (
       key TEXT NOT NULL, room TEXT NOT NULL, nonce TEXT NOT NULL,
       PRIMARY KEY(key,room))`)
@@ -29,21 +34,22 @@ export class Directory {
 
   attach(owner: string, device: Entry, room: string, nonce: string) {
     const { key, id, name, seen } = device
-    const rows = this.sql.exec(
-      'UPDATE devices SET seen=?,name=? WHERE key=? AND owner=? AND id=? AND revoked=0 RETURNING key',
+    const rows = this.sql.exec<{ generation: string }>(
+      'UPDATE devices SET seen=?,name=? WHERE key=? AND owner=? AND id=? AND revoked=0 RETURNING generation',
       seen,
       name,
       key,
       owner,
       id,
     )
-    if (!rows.toArray().length)
+    const [record] = rows.toArray()
+    if (!record)
       return this.sql.exec('SELECT 1 FROM devices WHERE key=?', key).toArray().length
         ? 'revoked'
         : 'unregistered'
     // 共有中でも一覧を管理する Durable Object は休止し、メモリ上の通知先は消える。
     this.sql.exec('INSERT OR REPLACE INTO routes(key,room,nonce) VALUES(?,?,?)', key, room, nonce)
-    return 'attached'
+    return record
   }
 
   leave(key: string, room: string, nonce: string) {
@@ -51,9 +57,11 @@ export class Directory {
     this.sql.exec('DELETE FROM routes WHERE key=? AND room=? AND nonce=?', key, room, nonce)
   }
 
-  active(key: string) {
+  active(key: string, generation: string) {
     return (
-      this.sql.exec('SELECT 1 FROM devices WHERE key=? AND revoked=0', key).toArray().length === 1
+      this.sql
+        .exec('SELECT 1 FROM devices WHERE key=? AND generation=? AND revoked=0', key, generation)
+        .toArray().length === 1
     )
   }
 
@@ -102,7 +110,7 @@ export class Directory {
       )
       if (!issued.toArray().length) return null
       const created = this.sql.exec(
-        "INSERT OR IGNORE INTO devices(key,owner,id,name,seen) VALUES(?,?,?,'',?) RETURNING key",
+        "INSERT OR IGNORE INTO devices(key,owner,id,name,seen,generation) VALUES(?,?,?,'',?,lower(hex(randomblob(16)))) RETURNING key",
         key,
         owner,
         id,

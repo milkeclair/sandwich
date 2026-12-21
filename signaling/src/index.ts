@@ -75,8 +75,8 @@ export class Room extends DurableObject<Env> {
   leave(key: string, room: string, nonce: string) {
     this.directory.leave(key, room, nonce)
   }
-  active(key: string) {
-    return this.directory.active(key)
+  active(key: string, generation: string) {
+    return this.directory.active(key, generation)
   }
   enrollment(owner: string, key: string) {
     return this.directory.enrollment(owner, key)
