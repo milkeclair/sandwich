@@ -75,11 +75,25 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
       if (!state.current && !state.opening) statusText('端末鍵か登録情報を読み込めません。')
     }
   }
+  const enroll = $('#enroll')
+  enroll.onclick = async (event) => {
+    if (!event.isTrusted || enroll.hidden || home.inert || state.current || state.opening) return
+    try {
+      await change('enroll')
+      enroll.hidden = true
+      statusText('この端末を登録しました。')
+      if (state.enrollment === 'host') connect('host')
+      state.enrollment = undefined
+    } catch {
+      statusText('登録を確認できません。受信を開始して本人確認の状態を確認してください。')
+    }
+  }
   $('#logout').onclick = (event) => {
     if (!event.isTrusted || state.opening || (state.current && !state.current.waiting)) return
     clearDirectory()
     state.listening = false
     if (state.current) finish('受信を停止しました。', { pause: true })
+    enroll.hidden = true
     bridge.postMessage('sandwich:logout')
   }
   window.logoutReply = (ok) => {
@@ -123,6 +137,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     clearDirectory()
     revision++
     state.cancelled = undefined
+    enroll.hidden = true
     endpoint.value = url
     $('#code').value = ''
     $('#self').textContent = ''
