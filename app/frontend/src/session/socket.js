@@ -71,8 +71,8 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
         return
       }
-      if (resume && !session.device && ['unavailable', 'failed', 'busy'].includes(e.reason))
-        return retry(session)
+      if (resume && ['unavailable', 'failed', 'busy'].includes(e.reason))
+        return retry(session, e.reason)
       if (role === 'host' && !session.device && e.reason === 'failed' && !navigator.onLine) {
         // 再試行を使い切った後はタイマーを張り直さず、回線の復帰だけを待つ。
         finish('仲介先との通信に失敗しました。', { pause: true, level: 'エラー' })
