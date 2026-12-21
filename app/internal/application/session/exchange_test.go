@@ -74,13 +74,12 @@ func TestThirdRetry(t *testing.T) {
 	}
 }
 
-func TestRetryLimit(t *testing.T) {
+func TestLongOutage(t *testing.T) {
 	flow := listening(t)
-	flow.Retry()
-	flow.Retry()
-	flow.Retry()
-	if delay := flow.Retry(); delay != 0 {
-		t.Fatalf("4回目の再試行が予約された: %v", delay)
+	for attempt, seconds := range []time.Duration{1, 2, 4, 8, 16, 30, 60, 60, 60, 60, 60} {
+		if delay := flow.Retry(); delay != seconds*time.Second {
+			t.Fatalf("%d回目の待ち時間: %v", attempt+1, delay)
+		}
 	}
 }
 
