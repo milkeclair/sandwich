@@ -44,7 +44,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       tray('connecting')
       session.waiting = false
       $('#home').hidden = true
-      $('#end').textContent = '受信を停止'
+      $('#end').textContent = resume ? '再接続を取り消す' : '受信を停止'
       $('#waiting').hidden = true
       statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
     }
