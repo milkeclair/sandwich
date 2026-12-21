@@ -7,7 +7,7 @@ type Response = {
   compare?: boolean
   seq: number
   failed: boolean
-  owned?: (Device & { name: string; seen: number })[]
+  owned?: (Device & { name: string; seen: number; generation?: string })[]
   self: Device
   devices: (Device & { automatic: boolean })[]
   automatic: boolean

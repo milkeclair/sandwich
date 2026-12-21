@@ -9,13 +9,17 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
+var generationPattern = regexp.MustCompile("^[0-9a-f]{32}$")
+
 // Owned は同じ所有者が仲介先で認証した端末です。
 type Owned struct {
+	Generation string `json:"generation"`
 	pairing.Device
 	Name string `json:"name"`
 	Seen int64  `json:"seen"`
@@ -56,14 +60,17 @@ func (d Directory) post(ctx context.Context, path string, data []byte, result an
 	return json.Unmarshal(raw, result)
 }
 
-// Manage は対象が空なら一覧を取得し、指定時はその鍵だけを失効させます。
-func (d Directory) Manage(ctx context.Context, device pairing.Device) ([]Owned, error) {
+// Manage は対象が空なら一覧を取得し、指定時は一覧取得時の登録だけを失効させます。
+func (d Directory) Manage(ctx context.Context, device Owned) ([]Owned, error) {
 	target := "list"
-	if device != (pairing.Device{}) {
+	if device != (Owned{}) {
 		if _, err := device.PublicKey(); err != nil {
 			return nil, err
 		}
-		target = device.Key
+		if !generationPattern.MatchString(device.Generation) {
+			return nil, pairing.ErrKey
+		}
+		target = device.Key + "." + device.Generation
 	}
 	return d.signed(ctx, "/challenge", target)
 }

@@ -21,7 +21,7 @@ func TestOwnedRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lost := pairing.FromKey(target)
+	lost := Owned{Device: pairing.FromKey(target), Generation: "0123456789abcdef0123456789abcdef"}
 	const nonce = "12345678-1234-4234-9234-123456789012"
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v2/devices/challenge", func(writer http.ResponseWriter, request *http.Request) {
@@ -37,7 +37,7 @@ func TestOwnedRequest(t *testing.T) {
 			return
 		}
 		signature, err := base64.RawURLEncoding.DecodeString(req["signature"])
-		msg := "sandwich/devices/https://" + request.Host + "/" + lost.Key + "/" + nonce
+		msg := "sandwich/devices/https://" + request.Host + "/" + lost.Key + "." + lost.Generation + "/" + nonce
 		if err != nil || !ed25519.Verify(public, []byte(msg), signature) {
 			t.Error("失効対象の署名が一致しません")
 		}

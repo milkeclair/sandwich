@@ -48,7 +48,7 @@ export function bindDirectory(state, home, request, invalidate) {
     button.onclick = () => {
       if (!available() || revision !== current) return
       const warning = document.createElement('span')
-      warning.textContent = 'この鍵からの接続を停止します。元に戻せません。'
+      warning.textContent = 'この登録での接続を停止します。再登録には本人確認が必要です。'
       const cancel = document.createElement('button')
       cancel.textContent = '取り消す'
       cancel.onclick = () => {
@@ -65,7 +65,7 @@ export function bindDirectory(state, home, request, invalidate) {
         try {
           await request('disable', device)
           row.remove()
-          if (available() && revision === current) statusText('端末の鍵を失効させました。')
+          if (available() && revision === current) statusText('端末の登録を削除しました。')
         } catch {
           if (available() && revision === current)
             statusText('失効結果を確認できません。一覧を再取得してください。')
