@@ -24,8 +24,15 @@ export function messages(
       const nonce = session.nonce
       try {
         const msg = JSON.parse(e.data)
+        if (msg.type === 'request' || msg.type === 'owner') {
+          msg.device = { ...msg.device, binding: msg.binding }
+        }
         if (resume && (msg.type === 'request' || msg.type === 'owner')) {
-          if (msg.device.id !== resume.device.id || msg.device.key !== resume.device.key)
+          if (
+            msg.device.id !== resume.device.id ||
+            msg.device.key !== resume.device.key ||
+            msg.binding !== resume.device.binding
+          )
             return finish('直前の端末と一致しないため再接続を中止しました。')
           clearTimeout(session.wait)
         }

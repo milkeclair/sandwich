@@ -12,6 +12,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
+const testBinding = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
 func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 	t.Helper()
 	const (
@@ -22,8 +24,9 @@ func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 	ctx := t.Context()
 	host, viewer := registeredHost(t, origin, automatic)
 	device := authentication.Identity(viewer)
+	device.Binding = testBinding
 	self := authentication.Identity(host.key)
-	invite, commit, err := authentication.Invite(origin, device, self.ID, remote)
+	invite, commit, err := authentication.Invite(origin, authentication.Identity(viewer), self.ID, remote)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,6 +35,7 @@ func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 	if err := host.dispatch(ctx, req, &reply, true); err != nil {
 		t.Fatal(err)
 	}
+	self.Binding = testBinding
 	proof, _, err := invite.Reveal(viewer, self, local, reply.Proof, true)
 	if err != nil {
 		t.Fatal(err)
@@ -106,6 +110,7 @@ func registeredHost(t *testing.T, origin string, automatic bool) (*Devices, ed25
 		t.Fatal(err)
 	}
 	device := authentication.Identity(viewer)
+	device.Binding = testBinding
 	if err := host.store.Register(ctx, device); err != nil {
 		t.Fatal(err)
 	}

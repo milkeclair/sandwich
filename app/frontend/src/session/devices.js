@@ -47,6 +47,8 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
       mode.setAttribute('aria-label', device.id + ' からの遠隔操作')
       mode.add(new Option('毎回確認', 'confirm'))
       mode.add(new Option('自動許可', 'auto'))
+      mode.disabled = !device.binding
+      if (!device.binding) mode.title = '次の接続で9桁のコードを照合してください。'
       mode.value = device.automatic ? 'auto' : 'confirm'
       mode.onchange = async (e) => {
         if (!e.isTrusted || (state.current && !state.current.waiting)) return

@@ -1,1 +1,1 @@
-DELETE FROM devices WHERE id = ? AND public_key = ?;
+DELETE FROM devices WHERE id = ? AND public_key = ? AND binding = ?;
