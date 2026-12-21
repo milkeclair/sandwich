@@ -141,7 +141,10 @@ it('登録済み同士の手動承認で照合を繰り返さない', async () =
 
 it('登録済み端末ごとに現在の許可設定を表示する', async () => {
   render(<App />)
-  const request = async () => ({ self, devices: [{ ...device, automatic: true }] })
+  const request = async () => ({
+    self,
+    devices: [{ ...device, binding: 'a'.repeat(64), automatic: true }],
+  })
   bindDevices({}, { request, home: document.body, bridge: null, connect: vi.fn(), finish: vi.fn() })
   fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
   const mode = await screen.findByRole('listbox', { name: `${device.id} からの遠隔操作` })
@@ -180,4 +183,13 @@ it('共有開始には承認を受けた接続と同じIDを使う', async () =>
   expect(bridge.postMessage).toHaveBeenCalledWith(
     'sandwich:' + JSON.stringify({ kind: 'allow', id: nonce }),
   )
+})
+
+it('旧版の登録は再照合するまで自動許可を選べない', async () => {
+  render(<App />)
+  const request = async () => ({ self, devices: [{ ...device, automatic: false }] })
+  bindDevices({}, { request, home: document.body, bridge: null, connect: vi.fn(), finish: vi.fn() })
+  fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
+  const mode = await screen.findByRole('listbox', { name: `${device.id} からの遠隔操作` })
+  expect(mode).toHaveProperty('disabled', true)
 })

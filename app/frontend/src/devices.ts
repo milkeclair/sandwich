@@ -1,4 +1,4 @@
-type Device = { id: string; key: string }
+type Device = { id: string; key: string; binding?: string }
 type Proof = { signature: string; key: string; known: boolean }
 type Response = {
   proof?: Proof
