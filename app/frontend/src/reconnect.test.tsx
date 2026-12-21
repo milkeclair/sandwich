@@ -140,3 +140,15 @@ it('受付を停止した後の回線復帰は通知しない', async () => {
   window.dispatchEvent(new Event('online'))
   expect(host.sent).toEqual(['first', 'close'])
 })
+
+it('直前の相手への再接続中に仲介通信が途切れた場合は再接続の取消と表示する', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  vi.useFakeTimers()
+  host.native('lost')
+  await vi.advanceTimersByTimeAsync(1000)
+  host.event('retry', '8')
+  expect(document.querySelector('#end')?.textContent).toBe('再接続を取り消す')
+})
