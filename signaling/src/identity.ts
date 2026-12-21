@@ -1,6 +1,12 @@
 import { z } from 'zod'
-import { decode } from './directory'
 import { encoded } from './negotiation'
+export function decode(value: string) {
+  const text = atob(value.replaceAll('-', '+').replaceAll('_', '/'))
+  if (btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') !== value)
+    throw Error()
+  return Uint8Array.from(text, (c) => c.charCodeAt(0))
+}
+
 export const proof = z.object({
   type: z.literal('proof'),
   viewerRevocation: z.boolean().optional(),

@@ -34,7 +34,11 @@ export default {
         },
       })
     }
-    if (url.pathname === '/v2/devices' || url.pathname === '/v2/devices/challenge') {
+    if (
+      url.pathname === '/v2/devices' ||
+      url.pathname === '/v2/devices/challenge' ||
+      url.pathname === '/v2/devices/enrollment'
+    ) {
       const result = await env.ATTEMPTS.limit({ key: identity.email })
       if (!result.success) return new Response(null, { status: 429 })
       return management(request, identity.email, env.ROOMS)
@@ -65,14 +69,17 @@ export class Room extends DurableObject<Env> {
     this.registry ??= new Directory(this.ctx.storage.sql)
     return this.registry
   }
-  register(owner: string, device: Entry, room: string, nonce: string) {
-    return this.directory.register(owner, device, room, nonce)
+  attach(owner: string, device: Entry, room: string, nonce: string) {
+    return this.directory.attach(owner, device, room, nonce)
   }
   leave(key: string, room: string, nonce: string) {
     this.directory.leave(key, room, nonce)
   }
   active(key: string) {
     return this.directory.active(key)
+  }
+  enrollment(owner: string, key: string) {
+    return this.directory.enrollment(owner, key)
   }
   challenge(owner: string, key: string) {
     return this.directory.challenge(owner, key)

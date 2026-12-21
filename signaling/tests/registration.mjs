@@ -27,7 +27,9 @@ test('端末の署名を求める時点で登録確認の通知に対応して�
   assert.equal(lease,true)
 })
 test('署名が正しい所有者だけが待機できる',async t=>{
- const {ws,proof}=await connect(t,device())
+ const owner=device()
+ assert.equal((await manage(owner,'enroll')).status,200)
+ const {ws,proof}=await connect(t,owner)
  ws.send(proof)
  const [msg]=await once(ws,'message')
  assert.equal(JSON.parse(msg).type,'ready')
@@ -60,6 +62,7 @@ test('端末名の制御文字を拒否する',async t=>{
 })
 
 async function register(t, owner) {
+  assert.equal((await manage(owner,'enroll')).status,200)
   const {ws,proof}=await connect(t,owner)
   ws.send(proof)
   const [msg]=await once(ws,'message')
@@ -79,4 +82,11 @@ test('同じ所有者が失効させた端末の受付を閉じて再登録を�
   const retry=await connect(t,lost)
   retry.ws.send(retry.proof)
   assert.equal((await once(retry.ws,'close'))[1].toString(),'revoked')
+})
+
+test('通常の受付では初回登録されない', {timeout:5000}, async t=>{
+  const {ws,proof}=await connect(t,device())
+  const closed=once(ws,'close')
+  ws.send(proof)
+  assert.equal((await closed)[1].toString(),'unregistered')
 })

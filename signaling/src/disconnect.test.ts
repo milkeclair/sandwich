@@ -25,6 +25,18 @@ async function waiting() {
   const room = exports.Room.getByName('v2:' + id)
   const origin = 'https://sandwich.example'
   const headers = { Origin: origin, Upgrade: 'websocket', 'X-Verified-Email': 'first@example.com' }
+  const registry = exports.Room.getByName('devices')
+  const email = headers['X-Verified-Email']
+  const token = await registry.enrollment(email, key)
+  const data = new TextEncoder().encode('sandwich/devices/' + origin + '/enroll/' + token)
+  const signed = encode(await crypto.subtle.sign('Ed25519', pair.privateKey, data))
+  const registered = await registry.manage(email, origin, {
+    key,
+    nonce: token,
+    target: 'enroll',
+    signature: signed,
+  })
+  if (!registered) throw Error('登録に失敗')
   const response = await room.fetch(origin + '/v2/host/' + id, { headers })
   const ws = response.webSocket
   if (!ws) throw Error('受付を開始できない')
