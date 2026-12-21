@@ -22,6 +22,7 @@ type comparison struct {
 }
 
 type exchange struct {
+	Reason     string               `json:"reason"`
 	Local      string               `json:"local"`
 	Remote     string               `json:"remote"`
 	Commitment string               `json:"commitment"`
