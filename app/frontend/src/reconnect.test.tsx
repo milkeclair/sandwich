@@ -124,3 +124,19 @@ it('再接続の取り消し後は相手を限定せず通常の受信に戻る'
   host.event('message', '{"type":"ready"}')
   expect(screen.getByText(/受付中 · まだ画面/)).toBeTruthy()
 })
+
+it('受付の再試行待ちに回線が戻ると同じ通信に一度だけ通知する', async () => {
+  const host = await listening()
+  host.event('retry', '60')
+  window.dispatchEvent(new Event('online'))
+  window.dispatchEvent(new Event('online'))
+  expect(host.sent).toEqual(['first', 'online'])
+})
+
+it('受付を停止した後の回線復帰は通知しない', async () => {
+  const host = await listening('windows', 'test')
+  host.event('retry', '60')
+  window.stopSession?.()
+  window.dispatchEvent(new Event('online'))
+  expect(host.sent).toEqual(['first', 'close'])
+})

@@ -68,6 +68,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
           })
         } else sent.push(message.signature)
       }
+      if (command.Action === 'online') sent.push('online')
       if (command.Action === 'close') sent.push('close')
     }
   }
