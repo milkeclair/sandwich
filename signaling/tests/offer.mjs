@@ -19,7 +19,7 @@ async function register(t, role, target, viewerRevocation) {
   const ws = new WebSocket(origin.replace('http:', 'ws:') + '/v2/' + route, { origin })
   t.after(() => ws.terminate())
   const [challenge] = await once(ws, 'message')
-  const input = Buffer.from('sandwich/v2/' + origin + '/' + route + '/' + JSON.parse(challenge).nonce)
+  const input = Buffer.from('sandwich/registration/v1/' + origin + '/' + route + '/' + JSON.parse(challenge).nonce)
   const signature = sign(null, input, privateKey).toString('base64url')
   const registered = once(ws, 'message')
   ws.send(JSON.stringify({ type: 'proof', viewerRevocation, nonce: crypto.randomUUID(), key, signature, commitment: role==="viewer"? "A".repeat(43):undefined }))
