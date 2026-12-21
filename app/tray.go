@@ -63,7 +63,7 @@ func attachTray(app *application.App, win *application.WebviewWindow) func(strin
 		application.InvokeAsync(func() {
 			title.SetLabel(label)
 			tray.SetTooltip(label)
-			if mode == "listening" {
+			if mode == "listening" || mode == "offline" {
 				stop.SetLabel("受信を停止")
 			} else {
 				stop.SetLabel("切断")
@@ -90,6 +90,8 @@ func trayTitle(mode string) string {
 		return "sandwich · 画面共有中"
 	case "viewing":
 		return "sandwich · 操作中"
+	case "offline":
+		return "sandwich · ネットワーク待ち"
 	case "connecting":
 		return "sandwich · 接続中"
 	default:

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { device, listening } from './listener'
 
 describe('仲介先からの切断通知', () => {
@@ -126,4 +126,42 @@ it('ホストが登録の確認期限を過ぎたときに通常終了と区別�
   host.native('active')
   host.native('expired')
   expect(screen.getByText('端末登録を確認できないため接続を終了しました。')).toBeTruthy()
+})
+
+it('回線が戻るまでは追加で通信せず、復帰後に一度だけ受信を再開する', async () => {
+  const host = await listening('windows', 'test')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  host.event('close', 'failed')
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(host.connections).toHaveLength(1)
+  window.dispatchEvent(new Event('online'))
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(host.connections).toHaveLength(2)
+})
+
+it('再試行を終えて復帰を待つ間に受信を停止できる', async () => {
+  const host = await listening('windows', 'test')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  host.event('close', 'failed')
+  expect(host.modes.at(-1)).toBe('offline')
+  window.stopSession?.()
+  window.dispatchEvent(new Event('online'))
+  expect(screen.getByText('受信を停止しました。')).toBeTruthy()
+})
+
+it('オフラインで失効の通知を受けたら復帰しても受信しない', async () => {
+  const host = await listening('windows', 'test')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  host.event('close', 'revoked')
+  window.dispatchEvent(new Event('online'))
+  expect(host.modes.at(-1)).toBe('idle')
+})
+
+it('オンラインで再試行を使い切ったら復帰通知で再試行しない', async () => {
+  const host = await listening('windows', 'test')
+  host.event('close', 'failed')
+  window.dispatchEvent(new Event('online'))
+  expect(host.modes.at(-1)).toBe('idle')
 })

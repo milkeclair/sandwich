@@ -51,8 +51,8 @@ export function startApp(token, platform) {
   const viewer = peer(state, { video, bridge, ...output, receive, retry, finish, describe })
   const host = bindHost(state, { bridge, tray, request, finish, retry, describe })
   const listen = messages(state, { updates, platform, request, tray, finish, ...host, ...viewer })
-  const start = socket(state, { bridge, tray, retry, finish, listen })
-  const actions = bindHome(state, { token, bridge, updates, transmit, connect, finish })
+  const actions = bindHome(state, { token, bridge, updates, transmit, tray, connect, finish })
+  const start = socket(state, { bridge, tray, retry, finish, listen, ...actions })
   bindDevices(state, { bridge, home, request, connect, finish })
   window.startListening = actions.startListening
   bindUpdates(state, { token, home, bridge, finish, connect })
