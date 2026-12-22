@@ -14,7 +14,11 @@ import (
 func TestFrame(t *testing.T) {
 	frame := image.NewRGBA(image.Rect(0, 0, 46, 29))
 	draw.Draw(frame, frame.Bounds(), image.NewUniform(color.RGBA{R: 240, A: 255}), image.Point{}, draw.Src)
-	part := frame.SubImage(image.Rect(4, 4, 39, 28)).(*image.RGBA)
+	part, ok := frame.SubImage(image.Rect(4, 4, 39, 28)).(*image.RGBA)
+
+	if !ok {
+		t.Fatal("切り出した画像がRGBAではありません")
+	}
 
 	result, err := jpeg.Decode(bytes.NewReader(Encode(part)))
 	if err != nil {
