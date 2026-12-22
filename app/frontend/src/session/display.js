@@ -1,5 +1,5 @@
 import { monitorIndex, playMonitor, readFrames } from "../monitor.mjs";
-import { enableInput } from "./input";
+import { enableInput } from "./enableInput";
 import { query } from "./query";
 import { showPartner } from "./showPartner";
 import { statusText } from "./status";

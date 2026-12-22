@@ -12,7 +12,7 @@ function viewer() {
 	const channel = { readyState: "open", bufferedAmount: 0, send };
 	const current = { enabled: true, role: "viewer", generation: 1, channel };
 	const transmit = bindInput({ current }, { video, finish: vi.fn() });
-	function key(type: string, repeat = false) {
+	function key(type: string, { repeat = false } = {}) {
 		video.dispatchEvent(
 			new KeyboardEvent(type, { code: "KeyA", bubbles: true, repeat }),
 		);
@@ -29,7 +29,7 @@ it("画面を切り替える前の長押しと解放を新しい画面に送ら�
 	transmit("reset");
 	current.generation++;
 	events.length = 0;
-	key("keydown", true);
+	key("keydown", { repeat: true });
 	key("keyup");
 	expect(events).toEqual([]);
 });
@@ -39,7 +39,7 @@ it("初回描画を待っているときに始まった長押しを送らない"
 	current.enabled = false;
 	key("keydown");
 	current.enabled = true;
-	key("keydown", true);
+	key("keydown", { repeat: true });
 	expect(events).toEqual([]);
 });
 
@@ -51,7 +51,7 @@ it("切り替え後に押し直したキーは長押しも解放も送る", () =
 	key("keyup");
 	events.length = 0;
 	key("keydown");
-	key("keydown", true);
+	key("keydown", { repeat: true });
 	key("keyup");
 	expect(events).toEqual([
 		{ kind: "key", generation: 2, code: "KeyA", down: true },
