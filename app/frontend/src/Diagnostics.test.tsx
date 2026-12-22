@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import {
 	act,
 	cleanup,
@@ -9,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clipboard } from "./clipboard";
 import { Diagnostics, logExport, record } from "./Diagnostics";
+import { replies } from "./replies";
 import { append as addSample } from "./samples/append";
 import { text as samples } from "./samples/text";
 
@@ -108,14 +110,14 @@ describe("診断ログ", () => {
 		);
 		expect(request.text).toBe(log());
 		expect(screen.queryByText("コピーしました")).toBeNull();
-		window.copyReply?.(request.seq, true);
+		replies.copyReply?.(request.seq, true);
 		await screen.findByText("コピーしました");
 	});
 	it("OSが書き込みを拒否した場合は失敗を表示する", async () => {
 		clipboard({
 			postMessage(message) {
 				const request = JSON.parse(message.slice("sandwich:copy:".length));
-				window.copyReply?.(request.seq, false);
+				replies.copyReply?.(request.seq, false);
 			},
 		});
 		act(() => record("受付中"));
@@ -137,7 +139,7 @@ describe("診断ログ", () => {
 		act(() => record("接続失敗"));
 		expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + displayed);
 		expect(document.querySelector("small")?.textContent).toBe("");
-		act(() => window.saveReply?.("saved"));
+		act(() => replies.saveReply?.("saved"));
 		expect(screen.getByText("保存しました")).toBeDefined();
 	});
 	it("保存を取り消すと成功を表示せずに再試行できる", () => {
@@ -148,11 +150,11 @@ describe("診断ログ", () => {
 		fireEvent.click(save);
 		fireEvent.click(save);
 		expect(postMessage).toHaveBeenCalledTimes(1);
-		act(() => window.saveReply?.("cancelled"));
+		act(() => replies.saveReply?.("cancelled"));
 		expect(document.querySelector("small")?.textContent).toBe("");
 		fireEvent.click(save);
 		expect(postMessage).toHaveBeenCalledTimes(2);
-		act(() => window.saveReply?.("cancelled"));
+		act(() => replies.saveReply?.("cancelled"));
 	});
 	it("書き込めなかった場合はコピーの通知を保存失敗に変える", async () => {
 		vi.stubGlobal("navigator", {
@@ -163,7 +165,7 @@ describe("診断ログ", () => {
 		fireEvent.click(screen.getByRole("button", { name: "コピー" }));
 		await screen.findByText("コピーしました");
 		fireEvent.click(screen.getByRole("button", { name: "保存" }));
-		act(() => window.saveReply?.("failed"));
+		act(() => replies.saveReply?.("failed"));
 		expect(document.querySelector("small")?.textContent).toBe("保存できません");
 	});
 	it("Androidから操作中は保存先を開かず、切断後に同じログを渡す", () => {
@@ -178,7 +180,7 @@ describe("診断ログ", () => {
 		viewing = false;
 		fireEvent.click(save);
 		expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + text);
-		act(() => window.saveReply?.("cancelled"));
+		act(() => replies.saveReply?.("cancelled"));
 	});
 	it("保存ボタンを押すと表示内容だけをファイルにする", async () => {
 		vi.useFakeTimers();
@@ -207,7 +209,7 @@ it("性能ログの保存では状態履歴を含めず数値だけを渡す", (
 	});
 	fireEvent.click(screen.getByRole("button", { name: "性能ログを保存" }));
 	expect(postMessage).toHaveBeenCalledWith("sandwich:metrics:" + samples());
-	act(() => window.saveReply?.("saved"));
+	act(() => replies.saveReply?.("saved"));
 });
 
 it("クリアすると性能ログも破棄する", () => {

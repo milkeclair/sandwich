@@ -3,14 +3,12 @@ import { vi } from "vitest";
 import { App } from "../App";
 import { replies } from "../replies";
 import { startApp } from "../session.js";
+import { device } from "./device";
+import { self } from "./self";
 
-export function setup(platform = "windows") {
+function receiver(platform: string) {
 	const events: string[] = [];
-	let socket = "";
-	const self = {
-		id: "PQRT-ABCD-EFGH",
-		key: "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-	};
+	const socket = { id: "" };
 	function postMessage(raw: string) {
 		const message = raw.replace(
 			platform === "android" ? "sandwich:" : "sandwich:test:",
@@ -33,7 +31,7 @@ export function setup(platform = "windows") {
 			events.push(Action);
 
 			if (Action === "connect") {
-				socket = ID;
+				socket.id = ID;
 				queueMicrotask(() =>
 					replies.signalReply?.({
 						ID,
@@ -46,6 +44,12 @@ export function setup(platform = "windows") {
 			events.push(message);
 		}
 	}
+
+	return { events, socket, postMessage };
+}
+
+export function setup(platform = "windows") {
+	const { events, socket, postMessage } = receiver(platform);
 
 	if (platform === "android") {
 		vi.stubGlobal("sandwichAndroid", { postMessage });
@@ -67,12 +71,8 @@ export function setup(platform = "windows") {
 	return {
 		events,
 		request() {
-			const device = {
-				id: "ABCD-EFGH-JKMN",
-				key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-			};
 			replies.signalReply?.({
-				ID: socket,
+				ID: socket.id,
 				Kind: "message",
 				Data: JSON.stringify({
 					type: "request",

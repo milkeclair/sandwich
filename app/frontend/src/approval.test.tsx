@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 
-const bindingLength = 64;
-
 import {
 	cleanup,
 	fireEvent,
@@ -15,6 +13,8 @@ import { replies } from "./replies";
 import { bindDevices } from "./session/devices.js";
 import { bindHost } from "./session/host.js";
 import { startApp } from "./session.js";
+
+const bindingLength = 64;
 
 const device = {
 	id: "ABCD-EFGH-JKMN",

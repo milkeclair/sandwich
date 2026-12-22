@@ -3,7 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import { bindHome } from "./session/home";
-import { device, listening } from "./tests/listener";
+import { device } from "./tests/device";
+import { listening } from "./tests/listener";
 
 const halfDelayMs = 500;
 const retryDelayMs = 1000;
@@ -21,7 +22,7 @@ it("受信停止の通知が再接続待ちに届いたら受信の再試行を�
 	await vi.advanceTimersByTimeAsync(halfDelayMs);
 	window.listeningStopped?.();
 	await vi.advanceTimersByTimeAsync(retryDelayMs);
-	expect(host.connections).toHaveLength(1);
+	expect(host.log.routes.connections).toHaveLength(1);
 });
 
 it("再接続先を確認している間に受信停止が届いたら待機しない", async () => {
@@ -36,7 +37,7 @@ it("再接続先を確認している間に受信停止が届いたら待機し�
 	host.native("lost");
 	window.listeningStopped?.();
 	await vi.advanceTimersByTimeAsync(retryDelayMs);
-	expect(host.connections).toHaveLength(1);
+	expect(host.log.routes.connections).toHaveLength(1);
 });
 
 it("操作側が別端末に再接続する間は受信の停止で発信を取り消さない", () => {

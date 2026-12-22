@@ -1,12 +1,8 @@
+import { replies } from "./replies";
+
 type Bridge = { postMessage: (message: string) => void };
 
 const copyTimeoutMs = 5000;
-
-declare global {
-	interface Window {
-		copyReply?: (seq: number, success: boolean) => void;
-	}
-}
 
 let desktop: Bridge | undefined;
 let sequence = 0;
@@ -14,7 +10,7 @@ const pending = new Map<number, (success: boolean) => void>();
 
 export function clipboard(bridge?: Bridge) {
 	desktop = bridge;
-	window.copyReply = (seq, success) => pending.get(seq)?.(success);
+	replies.copyReply = (seq, success) => pending.get(seq)?.(success);
 }
 
 export function copyText(text: string) {

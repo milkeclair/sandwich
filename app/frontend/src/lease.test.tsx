@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { device, dial, listening } from "./tests/listener";
+import { device } from "./tests/device";
+import { dial } from "./tests/dial";
+import { listening } from "./tests/listener";
 
 const expiredMs = 121000;
 
@@ -30,7 +32,7 @@ it("失効による共有停止が仲介先の切断通知に先行しても受�
 	host.native("revoked");
 	host.event("close", "revoked");
 	await Promise.resolve();
-	expect(host.modes.at(-1)).toBe("idle");
+	expect(host.log.modes.at(-1)).toBe("idle");
 });
 
 it("Goで共有が続いている間は画面の通知遅延だけで切断しない", async () => {
@@ -44,7 +46,7 @@ it("Goで共有が続いている間は画面の通知遅延だけで切断し�
 	vi.useFakeTimers();
 	host.event("message", '{"type":"lease"}');
 	await vi.advanceTimersByTimeAsync(expiredMs);
-	expect(host.modes.at(-1)).toBe("sharing");
+	expect(host.log.modes.at(-1)).toBe("sharing");
 });
 
 it("ホストが登録の確認期限を過ぎたときに通常終了と区別する", async () => {
@@ -112,7 +114,7 @@ it("仲介通信の切断後に共有期限が切れたら、新しい受付を�
 	host.native("active");
 	host.event("close", "failed");
 	host.native("expired");
-	await vi.waitFor(() => expect(host.connections).toHaveLength(2));
+	await vi.waitFor(() => expect(host.log.routes.connections).toHaveLength(2));
 });
 
 it("発信した接続の確認期限が切れたら再発信せず元の受付に戻る", async () => {
@@ -120,10 +122,10 @@ it("発信した接続の確認期限が切れたら再発信せず元の受付�
 	await dial();
 	host.event("close", "expired");
 	await vi.waitFor(() =>
-		expect(host.paths).toEqual([
-			host.paths[0],
+		expect(host.log.routes.paths).toEqual([
+			host.log.routes.paths[0],
 			`/v2/viewer/${device.id}`,
-			host.paths[0],
+			host.log.routes.paths[0],
 		]),
 	);
 });
@@ -134,7 +136,7 @@ it("受信を停止してから発信した場合は確認期限が切れても�
 	await dial();
 	host.event("close", "expired");
 	await Promise.resolve();
-	expect(host.modes.at(-1)).toBe("idle");
+	expect(host.log.modes.at(-1)).toBe("idle");
 });
 
 it("操作側の登録が失効したときは受付を再開しない", async () => {
@@ -142,5 +144,5 @@ it("操作側の登録が失効したときは受付を再開しない", async (
 	await dial();
 	host.event("close", "revoked");
 	await Promise.resolve();
-	expect(host.modes.at(-1)).toBe("idle");
+	expect(host.log.modes.at(-1)).toBe("idle");
 });

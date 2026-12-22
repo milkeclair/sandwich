@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { record } from "./Diagnostics";
+import { replies } from "./replies";
 import { closeMessage } from "./session/closeMessage";
 import { parseId } from "./session/parseId";
 import { startApp } from "./session.js";
@@ -27,7 +28,7 @@ describe("端末への接続", () => {
 		const postMessage = vi.fn((message: string) => {
 			if (message.startsWith(prefix)) {
 				const request = JSON.parse(message.slice(prefix.length));
-				window.copyReply?.(request.seq, true);
+				replies.copyReply?.(request.seq, true);
 			}
 		});
 		vi.stubGlobal("webkit", { messageHandlers: { external: { postMessage } } });
@@ -75,7 +76,7 @@ describe("端末への接続", () => {
 			const text = logs.querySelector("pre")?.textContent;
 			await user.click(panel.getByRole("button", { name: "保存" }));
 			expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + text);
-			act(() => window.saveReply?.("saved"));
+			act(() => replies.saveReply?.("saved"));
 			await user.click(panel.getByRole("button", { name: "クリア" }));
 		} finally {
 			vi.unstubAllGlobals();
@@ -157,11 +158,6 @@ describe("画面共有開始前の切断", () => {
 	});
 });
 
-declare global {
-	interface Window {
-		endpointReply?: (url: string, saved: boolean | null) => void;
-	}
-}
 describe("仲介先の設定", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
@@ -172,7 +168,7 @@ describe("仲介先の設定", () => {
 		vi.stubGlobal("webkit", { messageHandlers: { external: { postMessage } } });
 		render(<App />);
 		startApp("test", "darwin");
-		const reply = window.endpointReply;
+		const reply = replies.endpointReply;
 
 		if (!reply) {
 			throw Error();

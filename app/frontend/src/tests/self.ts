@@ -1,0 +1,4 @@
+export const self = {
+	id: "PQRT-ABCD-EFGH",
+	key: "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+};

@@ -1,0 +1,4 @@
+export const device = {
+	id: "ABCD-EFGH-JKMN",
+	key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+};

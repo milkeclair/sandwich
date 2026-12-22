@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { device, dial, listening } from "./tests/listener";
+import { device } from "./tests/device";
+import { dial } from "./tests/dial";
+import { listening } from "./tests/listener";
 
 const approvalTimeoutMs = 60000;
 
@@ -36,7 +38,7 @@ describe("仲介先からの切断通知", () => {
 				nonce: crypto.randomUUID(),
 			}),
 		);
-		expect(host.pending).toHaveLength(0);
+		expect(host.log.pending).toHaveLength(0);
 	});
 	it("承認期限切れを診断ログのエラーに表示する", async () => {
 		const host = await listening();
@@ -143,18 +145,18 @@ it("回線が戻るまでは追加で通信せず、復帰後に一度だけ受�
 	vi.useFakeTimers();
 	host.event("close", "failed");
 	await vi.advanceTimersByTimeAsync(approvalTimeoutMs);
-	expect(host.connections).toHaveLength(1);
+	expect(host.log.routes.connections).toHaveLength(1);
 	window.dispatchEvent(new Event("online"));
 	window.dispatchEvent(new Event("online"));
 	await vi.advanceTimersByTimeAsync(0);
-	expect(host.connections).toHaveLength(2);
+	expect(host.log.routes.connections).toHaveLength(2);
 });
 
 it("再試行を終えて復帰を待つ間に受信を停止できる", async () => {
 	const host = await listening({ token: "test" });
 	vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 	host.event("close", "failed");
-	expect(host.modes.at(-1)).toBe("offline");
+	expect(host.log.modes.at(-1)).toBe("offline");
 	window.stopSession?.();
 	window.dispatchEvent(new Event("online"));
 	expect(screen.getByText("受信を停止しました。")).toBeTruthy();
@@ -165,14 +167,14 @@ it("オフラインで失効の通知を受けたら復帰しても受信しな�
 	vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 	host.event("close", "revoked");
 	window.dispatchEvent(new Event("online"));
-	expect(host.modes.at(-1)).toBe("idle");
+	expect(host.log.modes.at(-1)).toBe("idle");
 });
 
 it("オンラインで再試行を使い切ったら復帰通知で再試行しない", async () => {
 	const host = await listening({ token: "test" });
 	host.event("close", "failed");
 	window.dispatchEvent(new Event("online"));
-	expect(host.modes.at(-1)).toBe("idle");
+	expect(host.log.modes.at(-1)).toBe("idle");
 });
 
 it("操作端末の失効で共有を終了し新しい受付に戻る", async () => {
@@ -185,7 +187,7 @@ it("操作端末の失効で共有を終了し新しい受付に戻る", async (
 	host.native("active");
 	host.event("close", "viewer_revoked");
 	await screen.findByText("接続中…");
-	expect(host.connections).toHaveLength(2);
+	expect(host.log.routes.connections).toHaveLength(2);
 });
 
 it("ホスト側の共有停止が先に届いても受付を一度だけ再開する", async () => {
@@ -199,7 +201,7 @@ it("ホスト側の共有停止が先に届いても受付を一度だけ再開�
 	host.native("viewer_revoked");
 	host.event("close", "viewer_revoked");
 	await screen.findByText("接続中…");
-	expect(host.connections).toHaveLength(2);
+	expect(host.log.routes.connections).toHaveLength(2);
 });
 
 it("発信への切り替え後に受信停止が通知されても発信は維持する", async () => {
@@ -207,7 +209,7 @@ it("発信への切り替え後に受信停止が通知されても発信は維�
 	host.ready();
 	await dial();
 	window.listeningStopped?.();
-	expect(host.sent).toEqual(["close"]);
+	expect(host.log.sent).toEqual(["close"]);
 });
 
 it("現地で承認できなかった要求を次の受付に引き継がない", async () => {
@@ -218,7 +220,7 @@ it("現地で承認できなかった要求を次の受付に引き継がない"
 	);
 	act(() => host.event("close", "approval_required"));
 	await screen.findByText("接続中…");
-	expect(host.connections).toHaveLength(2);
+	expect(host.log.routes.connections).toHaveLength(2);
 });
 
 it("操作側には現地の承認が必要だと案内する", async () => {

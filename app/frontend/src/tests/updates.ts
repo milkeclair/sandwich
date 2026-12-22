@@ -1,0 +1,26 @@
+import { cleanup } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
+import { replies } from "../replies";
+
+declare global {
+	interface Window {
+		startListening?: () => void;
+	}
+}
+export const updates: Window & {
+	scheduleUpdate?: (hasRestarted: boolean, hasAccess?: boolean) => void;
+	prepareUpdate?: () => void;
+	finishUpdate?: () => void;
+} = window;
+afterEach(() => {
+	cleanup();
+	vi.useRealTimers();
+	delete window.startListening;
+	delete replies.signalReply;
+	delete replies.deviceReply;
+	delete updates.scheduleUpdate;
+	delete updates.prepareUpdate;
+	delete updates.finishUpdate;
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
-const bindingLength = 64;
-const retryDelayMs = 1000;
-
 import { afterEach, expect, it, vi } from "vitest";
 import { replies } from "./replies";
 import { channel } from "./session/channel";
+
+const bindingLength = 64;
+const retryDelayMs = 1000;
 
 import { recovery } from "./session/retry";
 import { socket } from "./session/socket";

@@ -2,7 +2,9 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { connect } from "./signaling";
-import { device, dial, listening } from "./tests/listener";
+import { device } from "./tests/device";
+import { dial } from "./tests/dial";
+import { listening } from "./tests/listener";
 import { setup } from "./tests/startup";
 
 it("発信の本人確認が時間切れになったら元の受付だけを再開する", async () => {
@@ -11,10 +13,10 @@ it("発信の本人確認が時間切れになったら元の受付だけを再�
 	host.event("login");
 	host.event("close", "login");
 	await vi.waitFor(() =>
-		expect(host.paths).toEqual([
-			host.paths[0],
+		expect(host.log.routes.paths).toEqual([
+			host.log.routes.paths[0],
 			`/v2/viewer/${device.id}`,
-			host.paths[0],
+			host.log.routes.paths[0],
 		]),
 	);
 });
@@ -26,7 +28,7 @@ it("受信停止中に発信の本人確認が時間切れになっても受付�
 	host.event("login");
 	host.event("close", "login");
 	await Promise.resolve();
-	expect(host.modes.at(-1)).toBe("idle");
+	expect(host.log.modes.at(-1)).toBe("idle");
 });
 
 it("受信自体の本人確認が時間切れになったら再度ログインを要求しない", async () => {
@@ -34,7 +36,7 @@ it("受信自体の本人確認が時間切れになったら再度ログイン�
 	host.event("login");
 	host.event("close", "login");
 	await Promise.resolve();
-	expect(host.modes.at(-1)).toBe("idle");
+	expect(host.log.modes.at(-1)).toBe("idle");
 });
 
 it("受信再開が拒否された後は本人確認の操作を待つ", async () => {

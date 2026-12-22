@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { copyText } from "./clipboard";
+import { replies } from "./replies";
 import { available as hasSamples } from "./samples/available";
 import { clear as clearSamples } from "./samples/clear";
 import { subscribe as observeSamples } from "./samples/subscribe";
@@ -8,13 +9,6 @@ import { text as samples } from "./samples/text";
 const entryLimit = 200;
 const messageLimit = 160;
 const revokeDelayMs = 1000;
-
-type Result = "saved" | "cancelled" | "failed";
-declare global {
-	interface Window {
-		saveReply?: (result: Result) => void;
-	}
-}
 
 type Bridge = { postMessage: (message: string) => void };
 let output: Bridge | undefined;
@@ -103,8 +97,8 @@ export function Diagnostics({ className }: { className: string }) {
 
 		if (output) {
 			setBusy(true);
-			window.saveReply = (result) => {
-				delete window.saveReply;
+			replies.saveReply = (result) => {
+				delete replies.saveReply;
 				setBusy(false);
 
 				if (result === "saved") {
@@ -118,7 +112,7 @@ export function Diagnostics({ className }: { className: string }) {
 					(metrics ? "sandwich:metrics:" : "sandwich:save:") + content,
 				);
 			} catch {
-				window.saveReply?.("failed");
+				replies.saveReply?.("failed");
 			}
 
 			return;
