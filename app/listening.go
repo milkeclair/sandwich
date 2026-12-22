@@ -63,9 +63,11 @@ func (state *runtimeState) listeningMessage(msg string, win application.Window) 
 		if state.setPaused(true) != nil {
 			win.ExecJS("window.listeningError?.(true)")
 		}
-	case "sandwich:enableListening":
+	case "sandwich:enableListening", "sandwich:verifyListening":
 		if state.setPaused(false) != nil {
 			win.ExecJS("window.listeningError?.(false)")
+		} else if msg == "sandwich:verifyListening" {
+			win.ExecJS("window.startListening?.(true)")
 		} else {
 			win.ExecJS("window.startListening?.()")
 		}

@@ -32,6 +32,7 @@ type connection struct {
 	receiver *Receiver
 	lease    *time.Timer
 	host     bool
+	verify   bool
 	id       string
 	cancel   context.CancelFunc
 	out      chan string
@@ -87,7 +88,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 			c.active.cancel()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		s := &connection{host: host, id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
+		s := &connection{host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 		c.enrollment = ""
 		c.active = s
 		go c.run(ctx, s, cmd.Path, "", open, reply)

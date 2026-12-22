@@ -89,3 +89,20 @@ func TestStopWriteFailure(t *testing.T) {
 		t.Fatal("保存失敗後に受信が再開された")
 	}
 }
+
+func TestVerifiedListening(t *testing.T) {
+	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	state.useEndpoint(target)
+	defer state.shutdown()
+	win := &listeningWindow{}
+	state.receive(win, "sandwich:test:stopListening", nil)
+	state.receive(win, "sandwich:test:verifyListening", nil)
+	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.(true)" {
+		t.Fatalf("本人確認付きの受付を明示できない: %v", win.calls)
+	}
+	win.calls = nil
+	state.receive(win, "sandwich:test:startup", nil)
+	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
+		t.Fatal("通常起動でも本人確認が指定された")
+	}
+}
