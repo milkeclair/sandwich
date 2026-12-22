@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
+	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
@@ -65,6 +67,43 @@ func TestMonitorUnknownSettings(t *testing.T) {
 		err := monitor(ctx, func() error { return rdphost.ErrUnavailable })
 		if !errors.Is(err, rdphost.ErrUnavailable) {
 			t.Fatal("標準RDPの設定を確認できない状態で受付を続けました", err)
+		}
+	})
+}
+
+func TestStopBeforeRelay(t *testing.T) {
+	dir := t.TempDir()
+	available := guard(endpoint(t, dir), origin, func() error { return nil })
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		signals := signaling.New(origin)
+		started := false
+		signals.Recovery = &signaling.Recovery{Serve: func(context.Context, *peer.Link) { started = true }}
+		ready := make(chan struct{})
+		signals.Receiver = func(run context.Context) (*signaling.Receiver, error) {
+			close(ready)
+			<-run.Done()
+			return nil, run.Err()
+		}
+		done := make(chan error, 1)
+		go func() { done <- wait(ctx, signals, available) }()
+		<-ready
+		signals.Recovery.Serve(ctx, nil)
+		if !started {
+			t.Fatal("停止前に中継を開始できません")
+		}
+		started = false
+		if err := os.WriteFile(filepath.Join(dir, "receiving-stopped"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		signals.Recovery.Serve(ctx, nil)
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		if started {
+			t.Fatal("受信停止の保存後に中継を開始しました")
 		}
 	})
 }
