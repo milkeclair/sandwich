@@ -79,7 +79,11 @@ export class Registration {
     if (!host) throw Error()
     const owner = state(host)
     if (owner.stage !== 'waiting' || !owner.device || !owner.generation) throw Error()
-    if (!(await this.valid(owner)) || !(await this.valid(s))) throw Error()
+    if (!(await this.valid(owner))) {
+      this.end(host, 'revoked')
+      return this.end(ws, 'denied')
+    }
+    if (!(await this.valid(s))) return this.end(ws, 'revoked')
     if (host.readyState !== 1 || ws.readyState !== 1) throw Error()
     const binding = [owner.generation, s.generation].sort().join('')
     owner.partner = s.nonce
