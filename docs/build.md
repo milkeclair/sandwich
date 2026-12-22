@@ -4,7 +4,7 @@
 
 ## 開発環境
 
-Go 1.27.5、CGO 用コンパイラ、Git、Bash、curl、tar、make、Node.js 26 LTS、npm を用意します。Windows x64 は MinGW の GCC・G++ と NASM、Mac は Command Line Tools が必要です。
+Go 1.27.5、CGO 用コンパイラ、Git、Bash、curl、tar、make、Node.js 26 LTS、npm を用意します。Windows x64 は MinGW の GCC・G++ と NASM、Mac は Command Line Tools、CMake、Perl、pkg-config が必要です。
 
 初回に `git config --local core.hooksPath .githooks` を実行します。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。golangci-lint 2.16.0、actionlint と下記の OS 依存も必要です。
 
@@ -23,11 +23,11 @@ bash build/package.sh ../dist
 
 Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCrash)$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。受信処理が異常終了した場合も検査します。
 
-### MacからWindowsへの復旧接続の検査
+### MacからWindowsへの復旧接続
 
-通常のビルド手順で画面と映像ライブラリを用意した後、`app/` で `bash build/rdp-macos.sh` を実行します。CMake、Perl、pkg-config が必要です。初回は OpenSSL と FreeRDP のソースを取得します。
+Mac のパッケージ作成時は OpenSSL と FreeRDP のソースを取得し、Info.plist の最低対応 OS に合わせて静的リンクします。別途ライブラリをインストールする必要はありません。
 
-検査用に Info.plist と同じ最低対応 OS で静的ライブラリを作り、ライセンス通知、リンク時の警告、復旧機能のテストを確認します。通常の配布版ではまだ有効になりません。
+署名や配布物の作成をせずに検査するには、画面と映像ライブラリを用意した後、`app/` で `bash build/rdp-macos.sh` を実行します。Windows 側の起動時の受付は別途必要です。
 
 ### Linux
 
