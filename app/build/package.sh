@@ -26,17 +26,11 @@ darwin)
     elif [[ -n $update_flags ]]; then
         : "${MAC_SIGN_ID:?自動更新には固定の署名証明書が必要です}"
     fi
-    minimum=$(plutil -extract LSMinimumSystemVersion raw build/Info.plist)
-    # 環境変数だけでは Go が別の OS 向けの cgo キャッシュを再利用する。
-    export CGO_CFLAGS="$(go env CGO_CFLAGS) -mmacosx-version-min=$minimum"
-    export CGO_CXXFLAGS="$(go env CGO_CXXFLAGS) -mmacosx-version-min=$minimum"
-    flags="$flags -extldflags=-mmacosx-version-min=$minimum"
     root="$(mktemp -d)"
     trap 'rm -rf -- "$root"' EXIT
     app="$root/sandwich.app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-    build "$app/Contents/MacOS/sandwich"
-    [[ $(otool -l "$app/Contents/MacOS/sandwich" | awk '$1 == "minos" {print $2}') == "$minimum" ]]
+    bash build/rdp-macos.sh "$app/Contents/MacOS/sandwich" "$flags"
     cp "$dest/THIRD_PARTY_NOTICES.txt" "$app/Contents/Resources/"
     cp build/Info.plist "$app/Contents/"
     plutil -replace CFBundleVersion -string "${UPDATE_BUILD:-${GITHUB_RUN_NUMBER:-1}}" "$app/Contents/Info.plist"

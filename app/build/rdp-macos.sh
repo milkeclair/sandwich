@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ $(go env GOOS) == darwin ]]
+[[ $# == 0 || $# == 2 ]]
+[[ $(go env GOOS) == darwin && $(go env CGO_ENABLED) == 1 ]]
 case $(go env GOARCH) in
     arm64) arch=arm64 ;;
     amd64) arch=x86_64 ;;
@@ -71,10 +72,23 @@ PC
 export PKG_CONFIG_PATH="$root:$PKG_CONFIG_PATH"
 # pkg-configの探索先だけを変えると以前の静的ライブラリの絶対パスがGoのキャッシュに残る。
 export GOCACHE="$root/go-cache"
-node build/notices.mjs "$root/notices.txt" --mac-rdp
+node build/notices.mjs "$root/notices.txt"
+cmp ui/THIRD_PARTY_NOTICES.txt "$root/notices.txt"
 grep -Fxq 'FreeRDP / WinPR / OpenSSL' "$root/notices.txt"
 export CGO_CFLAGS="$(go env CGO_CFLAGS) -mmacosx-version-min=$minimum"
 export CGO_CXXFLAGS="$(go env CGO_CXXFLAGS) -mmacosx-version-min=$minimum"
-go test -count=1 -tags freerdp,freerdp_static -ldflags="-extldflags=-mmacosx-version-min=$minimum" \
-    . ./internal/transport/rdp ./internal/application/role/viewer 2>&1 | tee "$root/check.log"
-if grep -Fq 'built for newer' "$root/check.log"; then echo "最低対応OSを超える依存があります" >&2; exit 1; fi
+link="-extldflags=-mmacosx-version-min=$minimum"
+binary="${1:-$root/sandwich}"
+if [[ $# == 0 ]]; then
+    go test -count=1 -tags freerdp,freerdp_static -ldflags="$link" \
+        . ./internal/transport/rdp ./internal/application/role/viewer 2>&1 | tee "$root/test.log"
+    if grep -Fq 'built for newer' "$root/test.log"; then exit 1; fi
+fi
+
+go build -p 1 -trimpath -tags production,freerdp -ldflags="${2:--s -w} $link" \
+    -o "$binary" . 2>&1 | tee "$root/link.log"
+if grep -Fq 'built for newer' "$root/link.log"; then echo "最低対応OSを超える依存があります" >&2; exit 1; fi
+[[ $(otool -l "$binary" | awk '$1 == "minos" {print $2}') == "$minimum" ]]
+# 開発機だけにあるライブラリが必要な状態で配布しない。
+otool -L "$binary" | awk 'NR > 1 && $1 !~ /^\/(usr\/lib|System\/Library)\// { print $1; failed=1 } END {exit failed}'
+echo "Macの復旧クライアントを確認しました (macOS $minimum)"
