@@ -1,6 +1,7 @@
 import styles from './App.module.css'
 import { Diagnostics } from './Diagnostics'
 import { Login } from './Login'
+import { Recovery } from './Recovery'
 import { Resolution } from './Resolution'
 import viewer from './Viewer.module.css'
 export function App() {
@@ -67,6 +68,7 @@ export function App() {
           <button type="button" id="devices">
             登録済み端末
           </button>
+          <Recovery />
           <button type="button" id="logout">
             この端末でログアウト
           </button>

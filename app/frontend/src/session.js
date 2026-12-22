@@ -1,6 +1,7 @@
 import { playback } from './audio.mjs'
 import { devices } from './devices'
 import { cancelMove } from './pointer.mjs'
+import { bindRecovery } from './Recovery'
 import { channel } from './session/channel'
 import { bindControls } from './session/controls'
 import { bindDesktop } from './session/desktop'
@@ -35,6 +36,7 @@ export function startApp(token, platform) {
   const tray = bindTray(token ? bridge : undefined)
   const updates = $('#updates')
   const request = devices(bridge)
+  if (platform === 'windows' && token && bridge) bindRecovery(request)
   const home = $('#home')
   const state = {
     current: null,
