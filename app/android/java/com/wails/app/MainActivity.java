@@ -54,7 +54,7 @@ public final class MainActivity extends Activity {
         if (next.equals(endpoint)) return true;
         SharedPreferences prefs = getSharedPreferences("sandwich", MODE_PRIVATE);
         try {
-            byte[] seed = DeviceKey.load(prefs, next);
+            byte[] seed = DeviceKey.load(prefs, next, getFilesDir().getAbsolutePath());
             try {
                 if (!WailsBridge.configure(next, getFilesDir().getAbsolutePath(), seed)) return false;
             } finally {
@@ -249,7 +249,7 @@ public final class MainActivity extends Activity {
             String origin = "https://appassets.androidplatform.net";
             String html = asset("screen.html").replace("<style>", "<style>" + asset("screen.css"));
             String script = "(()=>{" + asset("screen.js") + ";sandwichUI.local()})()";
-            byte[] seed = DeviceKey.load(prefs, url);
+            byte[] seed = DeviceKey.load(prefs, url, getFilesDir().getAbsolutePath());
             try { bridge = new WailsBridge(view,url,getFilesDir().getAbsolutePath(),seed); }
             finally { Arrays.fill(seed,(byte)0); }
             if (android.os.Build.VERSION.SDK_INT >= 31 &&

@@ -12,7 +12,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 final class DeviceKey {
-    static byte[] load(SharedPreferences prefs, String url) throws Exception {
+    static byte[] load(SharedPreferences prefs, String url, String dir) throws Exception {
         String alias = "sandwich:" + url;
         KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
         keys.load(null);
@@ -23,6 +23,8 @@ final class DeviceKey {
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));
             return cipher.doFinal(Base64.decode(prefs.getString(alias, ""), Base64.NO_WRAP));
         }
+        if (prefs.contains(alias + ":iv") || !WailsBridge.canCreateKey(url, dir))
+            throw new IllegalStateException("登録済みの端末鍵を読み込めません。");
         if (key == null) {
             KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
             generator.init(new KeyGenParameterSpec.Builder(alias,
