@@ -32,6 +32,7 @@ type Client struct {
 	CancelPending func(string)
 	Answer        func(string, string) bool
 	CanApprove    func() bool
+	CanShare      func() bool
 	Reveal        func(context.Context, string, Owner, authentication.Proof, bool) (authentication.Proof, Decision, error)
 	Inspect       func(context.Context, string, Incoming) (authentication.Proof, Decision, error)
 	SignHost      func(context.Context, string, string) (string, string, error)

@@ -95,3 +95,20 @@ func TestApprovalRequiredRearms(t *testing.T) {
 		t.Fatal("次の受付を開始しなかった")
 	}
 }
+
+func TestLockedAfterCheck(t *testing.T) {
+	client := New("https://example.org/")
+	client.CanShare = func() bool { return false }
+	if reason := client.unavailable("checked", Decision{Ready: true}); reason != "screen_unavailable" {
+		t.Fatal("画面を使えない状態で共有を開始する", reason)
+	}
+}
+
+func TestScreenBeforeConsent(t *testing.T) {
+	client := New("https://example.org/")
+	client.CanShare = func() bool {
+		t.Fatal("許可前に端末の画面状態を確認した")
+		return false
+	}
+	client.unavailable("checked", Decision{})
+}

@@ -60,6 +60,7 @@ func (state *runtimeState) useEndpoint(next string) {
 	state.session.Displayed = devices.Displayed
 	if runtime.GOOS != "android" {
 		signals.CanApprove = input.CanApprove
+		signals.CanShare = input.CanApprove
 		signals.Start = func(local string, reply func(string)) {
 			state.session.Begin(local, devices.StartHost, reply)
 		}
