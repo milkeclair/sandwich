@@ -1,0 +1,83 @@
+import { recording } from "../Diagnostics";
+import { createMetrics } from "../performance";
+import { append as addSample } from "../samples/append";
+import { query } from "./query";
+
+const intervalMs = 1000;
+
+function start({ session, connection, video, output }) {
+	const metrics = createMetrics(session.header?.codec ?? "JPEG");
+	const poll = { isReading: false };
+	session.metrics = metrics;
+
+	if (!output.hidden) {
+		output.textContent = "計測中…";
+	}
+
+	session.stats = setInterval(async () => {
+		if (poll.isReading) {
+			return;
+		}
+
+		poll.isReading = true;
+		const text = await metrics.read(session.peer).catch(() => "未取得");
+		poll.isReading = false;
+
+		if (session !== connection.current || session.metrics !== metrics) {
+			return;
+		}
+
+		if (!output.hidden) {
+			output.textContent = text;
+		}
+
+		if (recording() && metrics.sample) {
+			addSample({
+				...metrics.sample,
+				width: video.width,
+				height: video.height,
+				targetFps: session.header?.fps,
+			});
+		}
+	}, intervalMs);
+}
+
+export function bindStats(connection, { video, transmit }) {
+	query("#stats").onclick = () => {
+		const session = connection.current;
+
+		if (!session?.enabled) {
+			return;
+		}
+
+		const output = query("#metrics");
+		output.hidden = !output.hidden;
+		updateStats(session);
+		video.focus();
+	};
+	function updateStats(session) {
+		const output = query("#metrics");
+
+		if (session.enabled && recording() && session.metrics) {
+			output.textContent = output.hidden ? "" : "計測中…";
+
+			return;
+		}
+
+		const isMeasuring = session.enabled && (!output.hidden || recording());
+
+		if (session.enabled && Boolean(session.metrics) !== isMeasuring) {
+			transmit("metrics", { enabled: isMeasuring });
+		}
+
+		clearInterval(session.stats);
+		output.textContent = "";
+		session.metrics = undefined;
+
+		if (isMeasuring) {
+			start({ session, connection, video, output });
+		}
+	}
+
+	return updateStats;
+}

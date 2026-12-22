@@ -13,6 +13,10 @@ import { clear as clearSamples } from "./samples/clear";
 import { text as samples } from "./samples/text";
 import { bindControls } from "./session/controls.js";
 
+const intervalMs = 1000;
+const toggleMs = 300;
+const remainingMs = 2 * (intervalMs - toggleMs);
+
 function controls() {
 	vi.useFakeTimers();
 	const { container } = render(<App />);
@@ -25,8 +29,8 @@ function controls() {
 	const peer = { getStats: vi.fn(async () => new Map()) };
 	const session = { enabled: true, header: { codec: "VP9", fps: 60 }, peer };
 	const transmit = vi.fn();
-	const state = { current: session };
-	const { updateStats } = bindControls(state, {
+	const connection = { current: session };
+	const { updateStats } = bindControls(connection, {
 		video,
 		zoom: container.querySelector("#zoom"),
 		monitor: container.querySelector("#monitor"),
@@ -55,7 +59,7 @@ afterEach(() => {
 it("初期状態で性能を閉じている間は統計を要求しない", async () => {
 	const view = controls();
 	view.start();
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(intervalMs);
 	expect(view.peer.getStats).not.toHaveBeenCalled();
 });
 it("表示を開かず記録した区間に映像サイズと目標FPSがある", async () => {
@@ -63,7 +67,7 @@ it("表示を開かず記録した区間に映像サイズと目標FPSがある"
 	fireEvent.click(screen.getByLabelText("この起動中に記録"));
 	view.start();
 	await act(async () => {
-		await vi.advanceTimersByTimeAsync(1000);
+		await vi.advanceTimersByTimeAsync(intervalMs);
 	});
 	expect(JSON.parse(samples())).toMatchObject({
 		targetFps: 60,
@@ -80,12 +84,12 @@ it("性能の開閉を挟んでも記録の周期を変えない", async () => {
 		throw Error();
 	}
 
-	await vi.advanceTimersByTimeAsync(300);
+	await vi.advanceTimersByTimeAsync(toggleMs);
 	fireEvent.click(view.stats);
-	await vi.advanceTimersByTimeAsync(300);
+	await vi.advanceTimersByTimeAsync(toggleMs);
 	fireEvent.click(view.stats);
 	await act(async () => {
-		await vi.advanceTimersByTimeAsync(1400);
+		await vi.advanceTimersByTimeAsync(remainingMs);
 	});
 	expect(samples().split("\n")).toHaveLength(2);
 });
@@ -102,4 +106,24 @@ it("性能を閉じると記録していないホストの計測も止まる", (
 		["metrics", { enabled: true }],
 		["metrics", { enabled: false }],
 	]);
+});
+
+it("性能を閉じる前に開始した取得結果を再表示しない", async () => {
+	const view = controls();
+
+	if (!view.stats) {
+		throw Error();
+	}
+
+	view.peer.getStats.mockImplementationOnce(async () => {
+		await new Promise((resolve) => setTimeout(resolve, toggleMs));
+
+		return new Map();
+	});
+	fireEvent.click(view.stats);
+	await vi.advanceTimersByTimeAsync(intervalMs);
+	expect(view.peer.getStats).toHaveBeenCalledOnce();
+	fireEvent.click(view.stats);
+	await vi.advanceTimersByTimeAsync(toggleMs);
+	expect(document.querySelector("#metrics")?.textContent).toBe("");
 });

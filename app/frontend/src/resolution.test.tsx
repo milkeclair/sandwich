@@ -35,7 +35,13 @@ function viewer() {
 		},
 	);
 
-	return { session, resolution, transmit, adapt, restore, request };
+	return {
+		session,
+		resolution,
+		transmit,
+		settings: { adapt, restore },
+		request,
+	};
 }
 afterEach(() => {
 	cleanup();
@@ -51,24 +57,40 @@ it("720pを選ぶと同じモニターに解像度だけを要求する", () => 
 	]);
 });
 it("自動ではホストの提案を採用し新しい画面まで入力を止める", () => {
-	const { session, adapt } = viewer();
+	const {
+		session,
+		settings: { adapt },
+	} = viewer();
 	adapt(session, { limit: 0, suggested: 900 });
 	expect(session).toMatchObject({ generation: 2, enabled: false });
 });
 it("原寸の指定を自動調整で上書きしない", () => {
-	const { session, resolution, adapt, transmit } = viewer();
+	const {
+		session,
+		resolution,
+		settings: { adapt },
+		transmit,
+	} = viewer();
 	fireEvent.change(resolution, { target: { value: "0" } });
 	adapt(session, { limit: 0, suggested: 720 });
 	expect(transmit).not.toHaveBeenCalled();
 });
 it("ドラッグ操作中は自動変更を見送る", () => {
-	const { session, adapt, transmit } = viewer();
+	const {
+		session,
+		settings: { adapt },
+		transmit,
+	} = viewer();
 	Object.assign(session, { drag: { id: 1 } });
 	adapt(session, { limit: 0, suggested: 720 });
 	expect(transmit).not.toHaveBeenCalled();
 });
 it("登録済みの設定を復元するときは目標FPSを先に送る", () => {
-	const { session, restore, transmit } = viewer();
+	const {
+		session,
+		settings: { restore },
+		transmit,
+	} = viewer();
 	restore(session, { resolution: "720", fps: 30 });
 	expect(transmit.mock.calls).toEqual([
 		["rate", { fps: 30 }],
@@ -77,7 +99,11 @@ it("登録済みの設定を復元するときは目標FPSを先に送る", () =
 	]);
 });
 it("自動で一段下げた値は保存しない", () => {
-	const { session, adapt, request } = viewer();
+	const {
+		session,
+		settings: { adapt },
+		request,
+	} = viewer();
 	adapt(session, { limit: 0, suggested: 900 });
 	expect(request).not.toHaveBeenCalled();
 });
@@ -90,13 +116,21 @@ it("選んだ固定解像度を保存する", () => {
 	});
 });
 it("キーを押している間は自動調整で入力を解除しない", () => {
-	const { session, adapt, transmit } = viewer();
+	const {
+		session,
+		settings: { adapt },
+		transmit,
+	} = viewer();
 	Object.assign(session, { keys: new Set(["ArrowDown"]) });
 	adapt(session, { limit: 0, suggested: 720 });
 	expect(transmit).not.toHaveBeenCalled();
 });
 it("キーを離した後は新しい調整の提案を受け付ける", () => {
-	const { session, adapt, transmit } = viewer();
+	const {
+		session,
+		settings: { adapt },
+		transmit,
+	} = viewer();
 	const keys = new Set(["ArrowDown"]);
 	Object.assign(session, { keys });
 	adapt(session, { limit: 0, suggested: 720 });

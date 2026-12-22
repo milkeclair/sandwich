@@ -1,134 +1,24 @@
-import { recording } from "../Diagnostics";
-import { createMetrics } from "../performance";
-import { append as addSample } from "../samples/append";
 import { query } from "./query";
+import { bindStats } from "./stats";
 import { statusText } from "./status";
+import { bindViewport } from "./viewport";
 
-export function bindControls(
-	state,
-	{ video, zoom, fps, monitor, transmit, finish, request },
-) {
-	const tools = query("#tools");
-	tools.ontoggle = () => {
-		if (!tools.open && !video.hidden) {
-			video.focus({ preventScroll: true });
-		}
-	};
-	function scale() {
-		const fit = zoom.value === "100";
-		video.style.setProperty("--zoom", fit ? "" : zoom.value + "%");
-		video.style.setProperty("--height", fit ? "" : "auto");
-		video.parentElement.scrollTo(0, 0);
-	}
-	zoom.onchange = () => {
-		transmit("reset");
-		scale();
-		video.focus({ preventScroll: true });
-	};
-	query("#stats").onclick = () => {
-		const session = state.current;
+const switchTimeoutMs = 10000;
 
-		if (!session?.enabled) {
-			return;
-		}
+export function bindControls(connection, options) {
+	const scale = bindViewport(connection, options);
+	const updateStats = bindStats(connection, options);
+	const resolution = query("#resolution");
+	const select = selector(connection, { ...options, updateStats, resolution });
+	const { fps, transmit } = options;
+	bindSettings(connection, { ...options, select, resolution });
+	const restore = restoration({ fps, transmit, resolution, select });
 
-		const output = query("#metrics");
-		output.hidden = !output.hidden;
-		updateStats(session);
-		video.focus();
-	};
-	function updateStats(session) {
-		const output = query("#metrics");
+	return { scale, updateStats, adapt: adaptation(resolution, select), restore };
+}
 
-		if (session.enabled && recording() && session.metrics) {
-			output.textContent = output.hidden ? "" : "計測中…";
-
-			return;
-		}
-
-		const measuring = session.enabled && (!output.hidden || recording());
-
-		if (session.enabled && Boolean(session.metrics) !== measuring) {
-			transmit("metrics", { enabled: measuring });
-		}
-
-		clearInterval(session.stats);
-		output.textContent = "";
-		session.metrics = undefined;
-
-		if (measuring) {
-			const metrics = createMetrics(session.header?.codec ?? "JPEG");
-			session.metrics = metrics;
-
-			if (!output.hidden) {
-				output.textContent = "計測中…";
-			}
-
-			let reading = false;
-			session.stats = setInterval(async () => {
-				if (reading) {
-					return;
-				}
-
-				reading = true;
-				const text = await metrics.read(session.peer).catch(() => "未取得");
-				reading = false;
-
-				if (session !== state.current || session.metrics !== metrics) {
-					return;
-				}
-
-				if (!output.hidden) {
-					output.textContent = text;
-				}
-
-				if (recording() && metrics.sample) {
-					addSample({
-						...metrics.sample,
-						width: video.width,
-						height: video.height,
-						targetFps: session.header?.fps,
-					});
-				}
-			}, 1000);
-		}
-	}
-	query("#full").onclick = async () => {
-		try {
-			if (document.fullscreenElement) {
-				await document.exitFullscreen();
-			} else {
-				await query("#stage").requestFullscreen();
-			}
-		} catch {
-			statusText("全画面表示に対応していません。");
-		}
-		video.focus();
-	};
-	document.addEventListener("visibilitychange", () => {
-		if (!window.sandwichAndroid || !state.current) {
-			return;
-		}
-
-		if (state.current.login) {
-			if (!document.hidden && state.current.challenge) {
-				const challenge = state.current.challenge;
-				delete state.current.challenge;
-				state.current.ws.onmessage(challenge);
-			}
-
-			return;
-		}
-
-		if (document.hidden && state.current.role === "viewer") {
-			transmit("reset");
-			finish("バックグラウンドに移動したため切断しました。");
-		}
-	});
-	window.addEventListener("pagehide", () =>
-		finish("接続を終了しました。", { pause: true }),
-	);
-	function restore(session, settings) {
+function restoration({ fps, transmit, resolution, select }) {
+	return function restore(session, settings) {
 		if (session.header?.limit === undefined) {
 			return;
 		}
@@ -146,8 +36,13 @@ export function bindControls(
 		) {
 			select(session.screen, Number(settings.resolution));
 		}
-	}
+	};
+}
 
+function bindSettings(
+	connection,
+	{ video, fps, monitor, transmit, request, resolution, select },
+) {
 	function save(session) {
 		const settings = { resolution: resolution.value, fps: Number(fps.value) };
 		request(
@@ -158,28 +53,28 @@ export function bindControls(
 			{ local: session.nonce },
 			settings,
 		).catch(() => {
-			if (state.current === session) {
+			if (connection.current === session) {
 				statusText("映像設定を保存できませんでした。");
 			}
 		});
 	}
 	fps.onchange = () => {
-		if (!state.current?.enabled) {
+		if (!connection.current?.enabled) {
 			return;
 		}
 
-		save(state.current);
+		save(connection.current);
 		transmit("rate", { fps: Number(fps.value) });
 		video.focus({ preventScroll: true });
 	};
-	const resolution = query("#resolution");
+
 	monitor.onchange = () =>
 		select(
 			Number(monitor.value),
 			resolution.value === "auto" ? 0 : Number(resolution.value),
 		);
 	resolution.onchange = () => {
-		const session = state.current;
+		const session = connection.current;
 
 		if (!session?.enabled) {
 			return;
@@ -197,7 +92,10 @@ export function bindControls(
 
 		select(session.screen, limit);
 	};
-	function adapt(session, header) {
+}
+
+function adaptation(resolution, select) {
+	return function adapt(session, header) {
 		if (
 			session.drag ||
 			session.keys?.size ||
@@ -218,25 +116,30 @@ export function bindControls(
 		}
 
 		select(session.screen, header.suggested);
-	}
+	};
+}
 
-	function select(screen, limit) {
-		const session = state.current;
+function selector(
+	connection,
+	{ video, transmit, updateStats, monitor, fps, resolution, finish },
+) {
+	return function select(screen, limit) {
+		const session = connection.current;
 
 		if (!session?.enabled) {
 			return;
 		}
 
-		const switching = screen !== session.screen;
+		const isSwitching = screen !== session.screen;
 
-		if (switching) {
+		if (isSwitching) {
 			video.parentElement.scrollTo(0, 0);
 		}
 
 		transmit("reset");
 		transmit("select", { screen, limit });
 
-		if (session !== state.current) {
+		if (session !== connection.current) {
 			return;
 		}
 
@@ -249,14 +152,12 @@ export function bindControls(
 		session.generation++;
 		session.screen = screen;
 		statusText(
-			switching ? "モニターを切り替えています…" : "解像度を変更しています…",
+			isSwitching ? "モニターを切り替えています…" : "解像度を変更しています…",
 		);
 		session.timer = setTimeout(() => {
-			if (session === state.current) {
+			if (session === connection.current) {
 				finish("切り替えがタイムアウトしました。");
 			}
-		}, 10000);
-	}
-
-	return { scale, updateStats, adapt, restore };
+		}, switchTimeoutMs);
+	};
 }
