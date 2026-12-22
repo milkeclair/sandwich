@@ -1,8 +1,16 @@
 {
 	"go": {
-		"engines": [
-			"golangci-lint",
-			"analyzer"
-		]
+		"engines": ["golangci-lint", "analyzer"],
+		"modules": {
+			"groups": [
+				"internal",
+				"internal/application",
+				"internal/application/role",
+				"internal/device",
+				"internal/media",
+				"internal/security",
+				"internal/transport"
+			]
+		}
 	}
 }
