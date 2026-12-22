@@ -1,6 +1,9 @@
 import { record } from '../Diagnostics'
 export const $ = (s) => document.querySelector(s)
 
+export const screenUnavailable =
+  '接続先で共有できる画面がありません。ログイン状態と画面ロックを確認してください。'
+
 export function parseID(value) {
   const text = value.trim().toUpperCase()
   const match = /^([ABCDEFGHJKMNPQRT]{4})-?([ABCDEFGHJKMNPQRT]{4})-?([ABCDEFGHJKMNPQRT]{4})$/.exec(
