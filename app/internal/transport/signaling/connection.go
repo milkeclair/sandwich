@@ -15,31 +15,51 @@ const (
 	deliveredRequest
 )
 
-type connection struct {
+type invitation struct {
 	notify      func(string, string)
 	nonce       string
 	expected    *pairing.Device
 	desktopOnly bool
-	receiver    *Receiver
-	startup     *startup
-	lease       *time.Timer
-	endView     context.CancelFunc
-	expired     bool
 	name        string
-	host        bool
 	request     requestPhase
-	verify      bool
-	id          string
-	cancel      context.CancelFunc
-	out         chan string
-	online      chan struct{}
-	retryAfter  time.Duration
+}
+
+type reception struct {
+	receiver *Receiver
+	startup  *startup
+	host     bool
+	verify   bool
+}
+
+type viewLease struct {
+	lease   *time.Timer
+	endView context.CancelFunc
+	expired bool
+}
+
+type channel struct {
+	id         string
+	cancel     context.CancelFunc
+	out        chan string
+	online     chan struct{}
+	retryAfter time.Duration
+}
+
+type connection struct {
+	invitation
+	reception
+	viewLease
+	channel
 }
 type (
+	destination struct {
+		Name, Local string
+		Expected    *pairing.Device
+		DesktopOnly bool
+	}
 	command struct {
-		ID, Action, Path, Data, Name, Local string
-		Expected                            *pairing.Device
-		DesktopOnly                         bool
+		ID, Action, Path, Data string
+		destination
 	}
 	event struct{ ID, Kind, Data string }
 )

@@ -15,36 +15,57 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
-// Client は仲介先単位で接続と本人確認を扱います。
-type Client struct {
-	mu            sync.Mutex
-	origin        string
-	transport     http.RoundTripper
-	login         func(context.Context, string, func(string) error) (string, error)
-	active        *connection
-	startup       *startup
-	viewing       *connection
-	enrollment    string
-	paused        bool
-	credential    string
-	store         Vault
+type account struct {
+	origin     string
+	transport  http.RoundTripper
+	login      func(context.Context, string, func(string) error) (string, error)
+	credential string
+	store      Vault
+	enrollment string
+}
+
+type activity struct {
+	mu      sync.Mutex
+	active  *connection
+	startup *startup
+	viewing *connection
+	paused  bool
+}
+
+type registrationHooks struct {
 	StartupStatus func(string)
+	Receiver      func(context.Context) (*Receiver, error)
+	Registration  func(bool)
+	ViewerRevoked func()
+	SignHost      func(context.Context, string, string) (string, string, error)
+}
+
+type sharingHooks struct {
 	Start         func(string, func(string))
 	CancelPending func(string)
 	Answer        func(string, string) bool
 	CanApprove    func() bool
 	CanShare      func() bool
-	Reveal        func(context.Context, string, Owner, authentication.Proof, bool) (authentication.Proof, Decision, error)
-	Inspect       func(context.Context, string, Incoming) (authentication.Proof, Decision, error)
-	SignHost      func(context.Context, string, string) (string, string, error)
-	Receiver      func(context.Context) (*Receiver, error)
-	Registration  func(bool)
-	ViewerRevoked func()
-	Recovery      *Recovery
-	AnswerRDP     func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
-	ViewRDP       func(string, *peer.Link)
-	AnswerVNC     func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
-	ViewVNC       func(string, *peer.Link)
+
+	Reveal  func(context.Context, string, Owner, authentication.Proof, bool) (authentication.Proof, Decision, error)
+	Inspect func(context.Context, string, Incoming) (authentication.Proof, Decision, error)
+}
+
+type recoveryHooks struct {
+	Recovery  *Recovery
+	AnswerRDP func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
+	ViewRDP   func(string, *peer.Link)
+	AnswerVNC func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
+	ViewVNC   func(string, *peer.Link)
+}
+
+// Client は仲介先単位で接続と本人確認を扱います。
+type Client struct {
+	account
+	activity
+	registrationHooks
+	sharingHooks
+	recoveryHooks
 }
 
 var route = regexp.MustCompile(`^/v2/(host|viewer)/` + deviceid.Pattern + `$`)
