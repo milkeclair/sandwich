@@ -172,3 +172,25 @@ it('発信への切り替え後に受信停止が通知されても発信は維�
   window.listeningStopped?.()
   expect(host.sent).toEqual(['close'])
 })
+
+it('現地で承認できなかった要求を次の受付に引き継がない', async () => {
+  const host = await listening()
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  act(() => host.event('close', 'approval_required'))
+  await screen.findByText('接続中…')
+  expect(host.connections).toHaveLength(2)
+})
+
+it('操作側には現地の承認が必要だと案内する', async () => {
+  const host = await listening('windows', 'test')
+  const code = document.querySelector('#code')
+  const join = document.querySelector('#join')
+  if (!(code instanceof HTMLInputElement) || !join) throw Error('発信欄がありません')
+  fireEvent.change(code, { target: { value: device.id } })
+  fireEvent.click(join)
+  await screen.findByText('接続中…')
+  act(() => host.event('close', 'approval_required'))
+  expect(
+    screen.getByText('接続先で承認が必要です。相手が応答できるときに接続してください。'),
+  ).toBeTruthy()
+})
