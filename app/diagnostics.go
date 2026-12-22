@@ -12,16 +12,22 @@ const (
 	metricsLimit = 1024 * 1024
 )
 
+type export struct {
+	text  string
+	name  string
+	limit int
+}
+
 func (desktop *runtimeState) handleOutput(win application.Window, msg string) bool {
 	if text, ok := strings.CutPrefix(msg, "sandwich:save:"); ok {
 		// 保存先を選んでいる間も、接続と切断のメッセージを処理する。
-		go desktop.saveLog(win, text, "sandwich.log", logLimit)
+		go desktop.saveLog(win, export{text: text, name: "sandwich.log", limit: logLimit})
 
 		return true
 	}
 
 	if text, ok := strings.CutPrefix(msg, "sandwich:metrics:"); ok {
-		go desktop.saveLog(win, text, "sandwich.jsonl", metricsLimit)
+		go desktop.saveLog(win, export{text: text, name: "sandwich.jsonl", limit: metricsLimit})
 
 		return true
 	}
@@ -37,14 +43,15 @@ func (desktop *runtimeState) handleOutput(win application.Window, msg string) bo
 	return false
 }
 
-func (desktop *runtimeState) saveLog(win application.Window, text, name string, limit int) {
-	choose := desktop.app.Dialog.SaveFile().AttachToWindow(win).SetFilename(name).PromptForSingleSelection
-	result := exportLog(text, limit, choose)
+func (desktop *runtimeState) saveLog(win application.Window, output export) {
+	choose := desktop.app.Dialog.SaveFile().AttachToWindow(win).SetFilename(output.name).PromptForSingleSelection
+	result := output.save(choose)
 	win.ExecJS("window.saveReply?.('" + result + "')")
 }
 
-func exportLog(text string, limit int, choose func() (string, error)) string {
-	if text == "" || len(text) > limit || strings.ContainsRune(text, 0) {
+func (output export) save(choose func() (string, error)) string {
+	text := output.text
+	if text == "" || len(text) > output.limit || strings.ContainsRune(text, 0) {
 		return saveFailed
 	}
 
