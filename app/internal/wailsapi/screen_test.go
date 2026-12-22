@@ -24,7 +24,7 @@ func screenHost(t *testing.T) (*Devices, request, portal.Selection) {
 }
 
 func TestManualScreen(t *testing.T) {
-	host, req := pendingHost(t, false)
+	host, req := pendingHost(hostSetup{test: t, automatic: false})
 	if !consent(t, host, req) || !host.StartHost(req.Exchange.Local) {
 		t.Fatal("手動許可できない")
 	}

@@ -82,7 +82,7 @@ func TestWindowRegistration(t *testing.T) {
 	host, req := connectedHost(t)
 
 	req.Action = "register"
-	if host.dispatch(t.Context(), req, &result{}, true) == nil {
+	if host.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}) == nil {
 		t.Fatal("受信画面が登録を代行した")
 	}
 }

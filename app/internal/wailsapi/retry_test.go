@@ -37,7 +37,7 @@ func nextRetry(t *testing.T, host *Devices, req request) *session.RetryPlan {
 	t.Helper()
 
 	var reply result
-	if err := host.dispatch(t.Context(), req, &reply, true); err != nil {
+	if err := host.dispatch(t.Context(), operation{req: req, reply: &reply, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -119,7 +119,7 @@ func TestRetryCancelled(t *testing.T) {
 }
 
 func TestRetryBeforeStart(t *testing.T) {
-	host, req := pendingHost(t, true)
+	host, req := pendingHost(hostSetup{test: t, automatic: true})
 	req.Action = "retry"
 
 	req.Exchange.Reason = "failed"
@@ -154,7 +154,7 @@ func TestRetryBinding(t *testing.T) {
 
 func TestRetryAtStartup(t *testing.T) {
 	host, req := connectedHost(t)
-	if err := host.dispatch(t.Context(), request{Action: "begin"}, &result{}, true); err != nil {
+	if err := host.dispatch(t.Context(), operation{req: request{Action: "begin"}, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 

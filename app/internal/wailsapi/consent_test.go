@@ -9,11 +9,11 @@ import (
 func approvedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
 
-	return pendingHost(t, true)
+	return pendingHost(hostSetup{test: t, automatic: true})
 }
 
 func TestPendingStart(t *testing.T) {
-	host, req := beforeCheck(t, true)
+	host, req := beforeCheck(hostSetup{test: t, automatic: true})
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("承認前に開始した")
 	}
@@ -41,7 +41,7 @@ func TestCancelledStart(t *testing.T) {
 	host, req := approvedHost(t)
 
 	req.Action = "discard"
-	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
+	if err := host.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -19,7 +19,7 @@ func invitation(t *testing.T) (*Devices, signaling.Owner, *authentication.Reply,
 	req := request{Action: "invite", Challenge: host.ID, Exchange: exchange{Local: sampleNonce}}
 
 	var invite result
-	if err := viewer.dispatch(t.Context(), req, &invite, true); err != nil {
+	if err := viewer.dispatch(t.Context(), operation{req: req, reply: &invite, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -79,7 +79,7 @@ func TestCancelledComparison(t *testing.T) {
 	cancel()
 
 	req := request{Action: "matched", Device: owner.Device, Exchange: exchange{Local: sampleNonce}}
-	if err := viewer.dispatch(t.Context(), req, &result{}, true); !errors.Is(err, pairing.ErrKey) {
+	if err := viewer.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("切断後も照合を確定できた", err)
 	}
 }

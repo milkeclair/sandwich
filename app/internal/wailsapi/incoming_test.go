@@ -2,81 +2,25 @@ package wailsapi
 
 import (
 	"context"
-	"crypto/ed25519"
-	"encoding/base64"
 	"encoding/json"
 	"testing"
 
-	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
-const viewerNonce = "12345678-1234-4234-9234-123456789013"
-
-func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, request, signaling.Decision) {
-	t.Helper()
-	host, viewer := registeredHost(ctx, hostSetup{test: t, automatic: true})
-	req, decision := incomingRequest(ctx, t, host, viewer, sampleNonce, known)
-
-	return host, req, decision
-}
-
-func incomingRequest(ctx context.Context, t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string, known bool) (request, signaling.Decision) {
-	t.Helper()
-
-	return incomingWith(ctx, t, host, viewer, local, known, host.Inspect)
-}
-
-type inspector func(context.Context, string, signaling.Incoming) (authentication.Proof, signaling.Decision, error)
-
-func incomingWith(ctx context.Context, t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string, known bool, inspect inspector) (request, signaling.Decision) {
-	t.Helper()
-	self := authentication.Identity(host.profile.key)
-	device := authentication.Identity(viewer)
-
-	invite, commit, err := authentication.Invite(host.profile.origin, device, self.ID, viewerNonce)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	device.Binding = testBinding
-	msg := signaling.Incoming{Type: "request", Device: device, Nonce: viewerNonce, Commitment: commit}
-
-	proof, _, err := inspect(ctx, local, msg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	self.Binding = testBinding
-
-	reveal, code, err := invite.Reveal(viewer, self, local, proof, known)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, decision, err := inspect(ctx, local, signaling.Incoming{Type: "viewerKey", Proof: reveal})
-	if err != nil || decision.Code != code {
-		t.Fatal("両端の照合結果が一致しない", err)
-	}
-
-	check := comparison{proof: verification{receipt: reveal.Signature}}
-	signature := ed25519.Sign(viewer, check.confirmation())
-	req := request{Device: device, Action: "consent", Exchange: exchange{Local: local}}
-	req.Exchange.Proof.Signature = base64.RawURLEncoding.EncodeToString(signature)
-
-	return req, decision
-}
-
 func TestIncomingUnknown(t *testing.T) {
-	_, _, decision := incomingHost(t.Context(), t, false)
+	_, received := incomingHost(t.Context(), incomingCase{test: t, known: false})
+
+	decision := received.decision
 	if !decision.Compare || decision.Automatic || decision.Code == "" {
 		t.Fatal("片側だけの登録で照合を省略した")
 	}
 }
 
 func TestIncomingOtherSocket(t *testing.T) {
-	host, req, _ := incomingHost(t.Context(), t, true)
+	host, received := incomingHost(t.Context(), incomingCase{test: t, known: true})
+	req := received.req
 	other, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
@@ -89,7 +33,8 @@ func TestIncomingOtherSocket(t *testing.T) {
 func TestIncomingCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	host, req, _ := incomingHost(ctx, t, true)
+	host, received := incomingHost(ctx, incomingCase{test: t, known: true})
+	req := received.req
 
 	_, decision, err := host.Inspect(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || !decision.Ready {
@@ -104,7 +49,8 @@ func TestIncomingCancelled(t *testing.T) {
 }
 
 func TestIncomingFromUI(t *testing.T) {
-	host, req, _ := incomingHost(t.Context(), t, true)
+	host, received := incomingHost(t.Context(), incomingCase{test: t, known: true})
+	req := received.req
 	req.Action = "checked"
 
 	raw, err := json.Marshal(req)
@@ -121,7 +67,8 @@ func TestIncomingFromUI(t *testing.T) {
 }
 
 func TestIncomingWithdrawn(t *testing.T) {
-	host, req, _ := incomingHost(t.Context(), t, true)
+	host, received := incomingHost(t.Context(), incomingCase{test: t, known: true})
+	req := received.req
 
 	_, decision, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || !decision.Ready {
@@ -138,7 +85,8 @@ func TestIncomingWithdrawn(t *testing.T) {
 }
 
 func TestIncomingAutomatic(t *testing.T) {
-	host, req, _ := incomingHost(t.Context(), t, true)
+	host, received := incomingHost(t.Context(), incomingCase{test: t, known: true})
+	req := received.req
 
 	_, _, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || !host.StartHost(sampleNonce) {
@@ -147,7 +95,8 @@ func TestIncomingAutomatic(t *testing.T) {
 }
 
 func TestIncomingConsent(t *testing.T) {
-	host, req, _ := incomingHost(t.Context(), t, false)
+	host, received := incomingHost(t.Context(), incomingCase{test: t, known: false})
+	req := received.req
 
 	_, decision, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || decision.Ready {
@@ -169,7 +118,8 @@ func TestIncomingConsent(t *testing.T) {
 
 func TestConcurrentConsent(t *testing.T) {
 	ctx := t.Context()
-	host, req, _ := incomingHost(ctx, t, false)
+	host, received := incomingHost(ctx, incomingCase{test: t, known: false})
+	req := received.req
 
 	raw, err := json.Marshal(req)
 	if err != nil {

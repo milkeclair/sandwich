@@ -1,0 +1,108 @@
+package wailsapi
+
+import (
+	"context"
+	"strings"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+)
+
+type operation struct {
+	req   request
+	reply *result
+	busy  bool
+}
+
+func (d *Devices) dispatch(ctx context.Context, call operation) error {
+	req, reply := call.req, call.reply
+	var err error
+	reply.Self = authentication.Identity(d.profile.key)
+
+	switch req.Action {
+	case "begin", "list":
+		// 画面の起動前に自動許可した端末の再接続先を、初期表示で消さない。
+		if req.Action == "begin" && !d.connection.comparison.progress.started {
+			d.connection.recovery.Reset(req.Device, req.Exchange.Local)
+		}
+
+		reply.Devices, err = d.profile.store.List(ctx)
+	case "invite", actionAccept, actionCompare, "matched", actionChecked, actionConsent, "discard":
+		err = d.compare(ctx, req, reply)
+	case "seal", "verify", "sign":
+		return d.authenticate(call)
+	case "known", "retry":
+		return d.lookup(ctx, call)
+	default:
+		return d.settings(ctx, call)
+	}
+
+	return err
+}
+
+func (d *Devices) settings(ctx context.Context, call operation) error {
+	req := call.req
+	switch req.Action {
+	case "auto", "confirm":
+		if call.busy {
+			return pairing.ErrKey
+		}
+
+		return d.profile.store.SetApproval(ctx, pairing.Approval{Device: req.Device, Automatic: req.Action == "auto"})
+	case "register", "video":
+		return d.viewerSettings(ctx, req, call.reply)
+	case "revoke":
+		return d.profile.store.Revoke(ctx, req.Device)
+	default:
+		return pairing.ErrKey
+	}
+}
+
+func (d *Devices) lookup(ctx context.Context, call operation) error {
+	req, reply := call.req, call.reply
+
+	known, err := d.profile.store.Known(ctx, req.Device)
+	if err != nil || !known {
+		return err
+	}
+
+	reply.Known = true
+	if req.Action == "retry" {
+		reply.Retry = d.connection.recovery.Next(req.Device, req.Exchange.Local, req.Exchange.Reason)
+	} else {
+		reply.Automatic, err = d.profile.store.Automatic(ctx, req.Device)
+	}
+
+	return err
+}
+
+func (d *Devices) authenticate(call operation) error {
+	req, reply := call.req, call.reply
+	var err error
+
+	switch req.Action {
+	case "seal":
+		if !d.connection.comparison.side.viewer || req.Description.Type != "answer" || !d.connection.comparison.proof.verified || !d.connection.comparison.permits(req) {
+			return pairing.ErrKey
+		}
+
+		reply.Signature, err = req.Description.Seal(authentication.Desktop, d.profile.origin, d.profile.key, req.Device)
+	case "verify":
+		if !d.connection.comparison.side.viewer || req.Description.Type != offerType || !d.connection.comparison.permits(req) {
+			return pairing.ErrKey
+		}
+
+		err = req.Description.Verify(authentication.Desktop, d.profile.origin, reply.Self, req.Device)
+		d.connection.comparison.proof.verified = err == nil
+	case "sign":
+		if !strings.HasPrefix(req.Challenge, "viewer/") {
+			return pairing.ErrKey
+		}
+
+		reply.Signature, err = authentication.Sign(d.profile.key, d.profile.origin, req.Challenge)
+	default:
+		return pairing.ErrKey
+	}
+
+	return err
+}

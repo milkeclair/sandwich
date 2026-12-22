@@ -38,7 +38,9 @@ func selectScreen(t *testing.T, host *Devices, viewer ed25519.PrivateKey, local 
 	t.Helper()
 	ctx := t.Context()
 
-	req, decision := incomingRequest(ctx, t, host, viewer, local, true)
+	received := incomingWith(ctx, invitationCase{test: t, host: host, viewer: viewer, local: local, known: true, inspect: host.Inspect})
+
+	req, decision := received.req, received.decision
 	if !decision.Automatic {
 		t.Fatal("自動許可の対象外")
 	}

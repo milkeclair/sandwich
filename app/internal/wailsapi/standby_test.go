@@ -47,7 +47,9 @@ func TestRecoveryUnselected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req, decision := incomingWith(ctx, t, host, viewer, sampleNonce, true, host.InspectRecovery)
+	received := incomingWith(ctx, invitationCase{test: t, host: host, viewer: viewer, local: sampleNonce, known: true, inspect: host.InspectRecovery})
+
+	req, decision := received.req, received.decision
 	if decision.Automatic {
 		t.Fatal("通常の自動許可だけで復旧が進みました")
 	}
@@ -72,7 +74,7 @@ func TestRecoverySelected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req, _ := incomingWith(ctx, t, host, viewer, sampleNonce, true, host.InspectRecovery)
+	req := incomingWith(ctx, invitationCase{test: t, host: host, viewer: viewer, local: sampleNonce, known: true, inspect: host.InspectRecovery}).req
 
 	_, decision, err := host.InspectRecovery(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || !decision.Ready {

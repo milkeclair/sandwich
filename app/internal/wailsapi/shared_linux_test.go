@@ -41,7 +41,7 @@ func sharedRegistration(t *testing.T) (*Devices, *Devices) {
 	req := selection{Action: "recovery-save"}
 	req.Device.Self = authentication.Identity(owner.profile.key)
 	req.Device.Selected = []pairing.Device{viewer}
-	if grantRequest(t, owner, req, true).Failed {
+	if grantRequest(t, grantCase{host: owner, selection: req, allowed: true}).Failed {
 		t.Fatal("通常画面で復旧を許可できません")
 	}
 	unlock := signingKey(t, path, root)
@@ -64,7 +64,7 @@ func TestSharedWithdrawal(t *testing.T) {
 	req := selection{Action: "recovery-save"}
 	req.Device.Self = authentication.Identity(owner.profile.key)
 	req.Device.Selected = []pairing.Device{}
-	if grantRequest(t, owner, req, true).Failed {
+	if grantRequest(t, grantCase{host: owner, selection: req, allowed: true}).Failed {
 		t.Fatal("通常画面で復旧許可を取り消せません")
 	}
 	if _, err := receiver.Sign(ctx, sampleNonce); !errors.Is(err, pairing.ErrKey) {

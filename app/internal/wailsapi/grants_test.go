@@ -8,8 +8,15 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-func grantRequest(t *testing.T, host *Devices, req selection, allowed bool) result {
+type grantCase struct {
+	host      *Devices
+	selection selection
+	allowed   bool
+}
+
+func grantRequest(t *testing.T, input grantCase) result {
 	t.Helper()
+	host, req, allowed := input.host, input.selection, input.allowed
 
 	raw, err := json.Marshal(req)
 	if err != nil {
@@ -43,11 +50,11 @@ func grantHost(t *testing.T) (*Devices, selection) {
 
 func TestSaveGrants(t *testing.T) {
 	host, req := grantHost(t)
-	if grantRequest(t, host, req, true).Failed {
+	if grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("復旧許可を保存できません")
 	}
 
-	reply := grantRequest(t, host, selection{Seq: 2, Action: "recovery-list"}, true)
+	reply := grantRequest(t, grantCase{host: host, selection: selection{Seq: 2, Action: "recovery-list"}, allowed: true})
 	if reply.Failed || len(reply.Devices) != 1 || !reply.Devices[0].Recovery || reply.Devices[0].Device != req.Device.Selected[0] {
 		t.Fatal("選択した端末が復元されません")
 	}
@@ -55,16 +62,16 @@ func TestSaveGrants(t *testing.T) {
 
 func TestClearGrants(t *testing.T) {
 	host, req := grantHost(t)
-	if grantRequest(t, host, req, true).Failed {
+	if grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("復旧許可を保存できません")
 	}
 
 	req.Device.Selected = []pairing.Device{}
-	if grantRequest(t, host, req, true).Failed {
+	if grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("全件解除できません")
 	}
 
-	reply := grantRequest(t, host, selection{Action: "recovery-list"}, true)
+	reply := grantRequest(t, grantCase{host: host, selection: selection{Action: "recovery-list"}, allowed: true})
 	if reply.Failed || len(reply.Devices) != 1 || reply.Devices[0].Recovery {
 		t.Fatal("通常の自動許可だけ残せません")
 	}
@@ -74,14 +81,14 @@ func TestMissingSelection(t *testing.T) {
 	host, req := grantHost(t)
 
 	req.Device.Selected = nil
-	if !grantRequest(t, host, req, true).Failed {
+	if !grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("選択欄のない要求を全件解除として扱いました")
 	}
 }
 
 func TestGrantsBlocked(t *testing.T) {
 	host, req := grantHost(t)
-	if !grantRequest(t, host, req, false).Failed {
+	if !grantRequest(t, grantCase{host: host, selection: req, allowed: false}).Failed {
 		t.Fatal("操作を許可していない状態で保存できました")
 	}
 }
@@ -90,7 +97,7 @@ func TestGrantsStaleHost(t *testing.T) {
 	host, req := grantHost(t)
 
 	req.Device.Self = req.Device.Selected[0]
-	if !grantRequest(t, host, req, true).Failed {
+	if !grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("別の受信端末の一覧で保存できました")
 	}
 }
@@ -101,7 +108,7 @@ func TestGrantsManual(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reply := grantRequest(t, host, selection{Action: "recovery-list"}, true)
+	reply := grantRequest(t, grantCase{host: host, selection: selection{Action: "recovery-list"}, allowed: true})
 	if reply.Failed || len(reply.Devices) != 0 {
 		t.Fatal("毎回確認する端末が候補に残っています")
 	}

@@ -131,7 +131,7 @@ func TestHostFromUI(t *testing.T) {
 	}
 
 	req := request{Action: "sign", Challenge: "host/" + receiver.Device.ID + "/" + sampleNonce}
-	if devices.dispatch(t.Context(), req, &result{}, false) == nil {
+	if devices.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: false}) == nil {
 		t.Fatal("画面から受付署名を取得できた")
 	}
 }
@@ -145,7 +145,7 @@ func TestViewerSignature(t *testing.T) {
 	req := request{Action: "sign", Challenge: "viewer/ABCD-EFGH-JKMN/" + sampleNonce}
 
 	var reply result
-	if err := devices.dispatch(t.Context(), req, &reply, false); err != nil || reply.Signature == "" {
+	if err := devices.dispatch(t.Context(), operation{req: req, reply: &reply, busy: false}); err != nil || reply.Signature == "" {
 		t.Fatal("発信の署名に失敗", err)
 	}
 }

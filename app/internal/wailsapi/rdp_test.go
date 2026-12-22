@@ -13,7 +13,7 @@ func readyRDP(t *testing.T) (*Devices, authentication.Description) {
 	t.Helper()
 
 	viewer, req := pendingViewer(t)
-	if err := viewer.dispatch(t.Context(), req, &result{}, true); err != nil {
+	if err := viewer.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 

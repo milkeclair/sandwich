@@ -22,7 +22,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 	req := request{Action: "invite", Challenge: host.ID, Exchange: exchange{Local: local}}
 
 	var invite result
-	if err := viewer.dispatch(t.Context(), req, &invite, true); err != nil {
+	if err := viewer.dispatch(t.Context(), operation{req: req, reply: &invite, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,7 +62,7 @@ func TestWithdrawBeforeMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := viewer.dispatch(t.Context(), req, &result{}, true); !errors.Is(err, pairing.ErrKey) {
+	if err := viewer.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}); !errors.Is(err, pairing.ErrKey) {
 		t.Fatalf("登録解除後の照合結果 %v", err)
 	}
 }
@@ -71,12 +71,12 @@ func TestWithdrawBeforeDisplay(t *testing.T) {
 	viewer, req := pendingViewer(t)
 
 	ctx := t.Context()
-	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+	if err := viewer.dispatch(ctx, operation{req: req, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	req.Action = "verify"
-	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+	if err := viewer.dispatch(ctx, operation{req: req, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -86,7 +86,7 @@ func TestWithdrawBeforeDisplay(t *testing.T) {
 
 	req.Action = "register"
 
-	err := viewer.dispatch(ctx, req, &result{}, true)
+	err := viewer.dispatch(ctx, operation{req: req, reply: &result{}, busy: true})
 	if !errors.Is(err, pairing.ErrKey) {
 		t.Errorf("登録解除後の接続結果 %v", err)
 	}

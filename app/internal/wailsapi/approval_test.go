@@ -68,7 +68,7 @@ func TestBeforeVerification(t *testing.T) {
 	devices.profile.key = key
 
 	req := request{Action: "register", Device: check.side.device, Exchange: exchange{Local: check.side.local}}
-	if devices.dispatch(t.Context(), req, &result{}, true) == nil {
+	if devices.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}) == nil {
 		t.Fatal("接続情報の検証前に登録した")
 	}
 }

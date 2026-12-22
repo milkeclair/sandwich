@@ -5,11 +5,9 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
@@ -93,7 +91,7 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 		case actionAccept, actionCompare, actionChecked:
 			err = pairing.ErrKey
 		default:
-			err = d.dispatch(ctx, req, &reply, busy)
+			err = d.dispatch(ctx, operation{req: req, reply: &reply, busy: busy})
 		}
 	}
 
@@ -105,72 +103,4 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 	}
 
 	return string(payload), ""
-}
-
-func (d *Devices) dispatch(ctx context.Context, req request, reply *result, busy bool) error {
-	var err error
-	reply.Self = authentication.Identity(d.profile.key)
-
-	switch req.Action {
-	case "begin", "list":
-		// 画面の起動前に自動許可した端末の再接続先を、初期表示で消さない。
-		if req.Action == "begin" && !d.connection.comparison.progress.started {
-			d.connection.recovery.Reset(req.Device, req.Exchange.Local)
-		}
-
-		reply.Devices, err = d.profile.store.List(ctx)
-	case "invite", actionAccept, actionCompare, "matched", actionChecked, actionConsent, "discard":
-		err = d.compare(ctx, req, reply)
-	case "seal":
-		if !d.connection.comparison.side.viewer || req.Description.Type != "answer" || !d.connection.comparison.proof.verified || !d.connection.comparison.permits(req) {
-			return pairing.ErrKey
-		}
-
-		reply.Signature, err = req.Description.Seal(authentication.Desktop, d.profile.origin, d.profile.key, req.Device)
-	case "verify":
-		if !d.connection.comparison.side.viewer || req.Description.Type != offerType || !d.connection.comparison.permits(req) {
-			return pairing.ErrKey
-		}
-
-		err = req.Description.Verify(authentication.Desktop, d.profile.origin, reply.Self, req.Device)
-		d.connection.comparison.proof.verified = err == nil
-	case "sign":
-		if !strings.HasPrefix(req.Challenge, "viewer/") {
-			return pairing.ErrKey
-		}
-
-		reply.Signature, err = authentication.Sign(d.profile.key, d.profile.origin, req.Challenge)
-	case "known", "retry":
-		return d.lookup(ctx, req, reply)
-	case "auto", "confirm":
-		if busy {
-			return pairing.ErrKey
-		}
-
-		err = d.profile.store.SetApproval(ctx, pairing.Approval{Device: req.Device, Automatic: req.Action == "auto"})
-	case "register", "video":
-		return d.viewerSettings(ctx, req, reply)
-	case "revoke":
-		err = d.profile.store.Revoke(ctx, req.Device)
-	default:
-		err = pairing.ErrKey
-	}
-
-	return err
-}
-
-func (d *Devices) lookup(ctx context.Context, req request, reply *result) error {
-	known, err := d.profile.store.Known(ctx, req.Device)
-	if err != nil || !known {
-		return err
-	}
-
-	reply.Known = true
-	if req.Action == "retry" {
-		reply.Retry = d.connection.recovery.Next(req.Device, req.Exchange.Local, req.Exchange.Reason)
-	} else {
-		reply.Automatic, err = d.profile.store.Automatic(ctx, req.Device)
-	}
-
-	return err
 }

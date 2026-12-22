@@ -13,7 +13,9 @@ import (
 func checkedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
 
-	host, req, _ := incomingHost(t.Context(), t, true)
+	host, received := incomingHost(t.Context(), incomingCase{test: t, known: true})
+	req := received.req
+
 	if err := host.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: host.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -31,14 +33,15 @@ func checkedHost(t *testing.T) (*Devices, request) {
 }
 
 func TestOfferPending(t *testing.T) {
-	host, _, _ := incomingHost(t.Context(), t, true)
+	host, _ := incomingHost(t.Context(), incomingCase{test: t, known: true})
 	if _, _, err := host.OfferRDP(t.Context(), sampleNonce); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("確認署名の到着前に復旧できました", err)
 	}
 }
 
 func TestOfferManual(t *testing.T) {
-	host, req, _ := incomingHost(t.Context(), t, false)
+	host, received := incomingHost(t.Context(), incomingCase{test: t, known: false})
+	req := received.req
 
 	_, _, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil {

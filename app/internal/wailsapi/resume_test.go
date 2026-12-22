@@ -11,7 +11,7 @@ func TestStandbyRevoked(t *testing.T) {
 	host, req := grantHost(t)
 
 	host.profile.tickets.Dir = t.TempDir()
-	if grantRequest(t, host, req, true).Failed {
+	if grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("復旧許可を保存できません")
 	}
 
@@ -47,7 +47,7 @@ func TestStandbyRemaining(t *testing.T) {
 	}
 
 	req.Device.Selected = append(req.Device.Selected, other)
-	if grantRequest(t, host, req, true).Failed {
+	if grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("復旧許可を保存できません")
 	}
 

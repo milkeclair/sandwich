@@ -74,12 +74,12 @@ func TestViewerPurpose(t *testing.T) {
 	viewer, req := pendingViewer(t)
 
 	ctx := t.Context()
-	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+	if err := viewer.dispatch(ctx, operation{req: req, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	req.Action = "verify"
-	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+	if err := viewer.dispatch(ctx, operation{req: req, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,7 +88,7 @@ func TestViewerPurpose(t *testing.T) {
 	req.Description.Signature = ""
 
 	var reply result
-	if err := viewer.dispatch(ctx, req, &reply, true); err != nil {
+	if err := viewer.dispatch(ctx, operation{req: req, reply: &reply, busy: true}); err != nil {
 		t.Fatal(err)
 	}
 
