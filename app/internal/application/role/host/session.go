@@ -109,11 +109,10 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	if reason = s.negotiate(ctx, sessionID, conn, opened, answer); reason != "" {
 		return
 	}
-	if failure := desk.activate(ctx, screens); failure != "" {
-		reason = failure
-		return
+	// 操作経路を開いた後は、画面の準備に失敗した場合も終了を伝えて再試行を止める。
+	if reason = desk.activate(ctx, screens); reason == "" {
+		reason = s.serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
 	}
-	reason = s.serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
 	result = s.termination(outcome(context.Cause(ctx), desk.gate.TimedOut()))
 	notifyViewer(channel.SendText, result, stopped)
