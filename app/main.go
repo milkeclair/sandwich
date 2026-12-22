@@ -8,9 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 
+	"github.com/milkeclair/sandwich/app/internal/application/receiver/standby"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -75,6 +77,12 @@ func main() {
 		log.Fatal(err)
 	}
 	file := filepath.Join(root, "sandwich", "endpoint")
+	if slices.Contains(os.Args, "--standby") {
+		if err := runStandby(os.Args, file, standby.Run); err != nil {
+			log.Fatal("復旧の受付を開始または継続できませんでした。")
+		}
+		return
+	}
 	if runtime.GOOS != "android" {
 		endpoint = configured(file, endpoint)
 	}
