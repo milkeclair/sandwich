@@ -65,28 +65,14 @@ func TestRDPReply(t *testing.T) {
 	start := make(chan bool, 1)
 	client.ViewRDP = func(local string, got *peer.Link) { start <- got == desktop && client.WatchViewer(local, cancel) }
 
-	msg, failure := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, recoveryOffer), payload: []byte(recoveryOffer)})
-	if msg != "" || failure != "" {
+	if msg, failure := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, recoveryOffer), payload: []byte(recoveryOffer)}); msg != "" || failure != "" {
 		t.Fatal("復旧用の応答を送れません", failure)
 	}
 
-	select {
-	case raw := <-received:
-		var reply authentication.Description
-		if json.Unmarshal([]byte(raw), &reply) != nil || reply.Type != "answer" || reply.SDP != "reply" || reply.Signature != "signed" {
-			t.Fatal("署名済み応答が届きません")
-		}
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
-	}
+	checkReply(t, awaitReply(ctx, t, received))
 
-	select {
-	case ok := <-start:
-		if !ok {
-			t.Fatal("期限設定後に同じ接続を渡せません")
-		}
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
+	if !awaitReply(ctx, t, start) {
+		t.Fatal("期限設定後に同じ接続を渡せません")
 	}
 }
 
@@ -112,5 +98,29 @@ func TestClosedRDP(t *testing.T) {
 	_, failure := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, recoveryOffer), payload: []byte(recoveryOffer)})
 	if failure != "failed" || client.viewing != nil {
 		t.Fatal("応答を送信できないまま操作を開始しました", failure)
+	}
+}
+
+func awaitReply[T any](ctx context.Context, t *testing.T, reply <-chan T) T {
+	t.Helper()
+
+	select {
+	case value := <-reply:
+		return value
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+
+	var empty T
+
+	return empty
+}
+
+func checkReply(t *testing.T, raw string) {
+	t.Helper()
+	var reply authentication.Description
+
+	if json.Unmarshal([]byte(raw), &reply) != nil || reply.Type != "answer" || reply.SDP != "reply" || reply.Signature != "signed" {
+		t.Fatal("署名済み応答が届きません")
 	}
 }

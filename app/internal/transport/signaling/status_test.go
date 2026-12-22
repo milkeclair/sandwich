@@ -8,7 +8,8 @@ import (
 
 func TestEndedStartupStatus(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		client, _, send := sharingHost(t, func() {})
+		fixture := sharingHost(t, func() {})
+		client, send := fixture.client, fixture.send
 		var mode string
 		client.StartupStatus = func(value string) { mode = value }
 		client.Receiver = func(ctx context.Context) (*Receiver, error) {

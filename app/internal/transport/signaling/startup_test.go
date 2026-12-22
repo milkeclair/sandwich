@@ -50,35 +50,19 @@ func startupServer(attempts *atomic.Int32, request chan<- struct{}) *httptest.Se
 }
 
 func TestStartupAttach(t *testing.T) {
-	public, _, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	device := pairing.FromKey(public)
-	var attempts atomic.Int32
-	request := make(chan struct{}, 1)
-	server := startupServer(&attempts, request)
-	defer server.Close()
-	app := New(server.URL + "/")
-	defer app.Close()
-	app.transport = server.Client().Transport
-	app.Receiver = func(context.Context) (*Receiver, error) {
-		return &Receiver{Device: device, Sign: func(context.Context, string) (string, error) { return "signed", nil }}, nil
-	}
-	app.SignHost = testSignature
-	app.Inspect = inspectTest
+	fixture := startupClient(t)
+	app := fixture.client
 	app.Listen(t.Context())
 
 	select {
-	case <-request:
+	case <-fixture.request:
 	case <-time.After(5 * time.Second):
 		t.Fatal("画面起動前に受付が始まらない")
 	}
 
 	events := make(chan event, 8)
 	const windowID = "12345678-1234-4234-9234-123456789012"
-	app.Handle(`{"Action":"connect","ID":"`+windowID+`","Path":"/v2/host/`+device.ID+`"}`, Window{Reply: func(raw string) {
+	app.Handle(`{"Action":"connect","ID":"`+windowID+`","Path":"/v2/host/`+fixture.device.ID+`"}`, Window{Reply: func(raw string) {
 		var msg event
 		if json.Unmarshal([]byte(raw), &msg) != nil || msg.ID != windowID {
 			t.Error("画面の接続IDに対応しない通知")
@@ -96,7 +80,7 @@ func TestStartupAttach(t *testing.T) {
 		t.Fatal("受付完了通知がない")
 	}
 
-	if next(t, events).Data != `{"type":"request"}` || attempts.Load() != 1 {
+	if next(t, events).Data != `{"type":"request"}` || fixture.attempts.Load() != 1 {
 		t.Fatal("最初の受付で着信を引き継げない")
 	}
 
@@ -128,4 +112,36 @@ func TestStartupStop(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("受信停止後に登録確認が残った")
 	}
+}
+
+type startupFixture struct {
+	client   *Client
+	device   pairing.Device
+	attempts *atomic.Int32
+	request  <-chan struct{}
+}
+
+func startupClient(t *testing.T) startupFixture {
+	t.Helper()
+
+	public, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	device := pairing.FromKey(public)
+	attempts := new(atomic.Int32)
+	request := make(chan struct{}, 1)
+	server := startupServer(attempts, request)
+	t.Cleanup(server.Close)
+	app := New(server.URL + "/")
+	t.Cleanup(app.Close)
+	app.transport = server.Client().Transport
+	app.Receiver = func(context.Context) (*Receiver, error) {
+		return &Receiver{Device: device, Sign: func(context.Context, string) (string, error) { return "signed", nil }}, nil
+	}
+	app.SignHost = testSignature
+	app.Inspect = inspectTest
+
+	return startupFixture{client: app, device: device, attempts: attempts, request: request}
 }

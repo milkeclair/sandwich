@@ -2,41 +2,23 @@ package signaling
 
 import (
 	"context"
-	"crypto/ed25519"
-	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
-	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 func TestLoginRegistered(t *testing.T) {
-	public, _, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	fixture := startupClient(t)
+	client := fixture.client
 
-	var attempts atomic.Int32
-	request := make(chan struct{}, 1)
-	server := startupServer(&attempts, request)
-	defer server.Close()
-	client := New(server.URL + "/")
-	defer client.Close()
-	client.transport = server.Client().Transport
-	client.SignHost = testSignature
-	client.Inspect = inspectTest
-
-	client.Receiver = func(context.Context) (*Receiver, error) {
-		return &Receiver{Device: pairing.FromKey(public), Sign: func(context.Context, string) (string, error) { return "signed", nil }}, nil
-	}
 	if !client.Resume() {
 		t.Fatal("受信登録を復元できません")
 	}
 
 	select {
-	case <-request:
+	case <-fixture.request:
 	case <-time.After(5 * time.Second):
 		t.Fatal("受信登録から受付を開始できません")
 	}

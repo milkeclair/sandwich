@@ -33,6 +33,28 @@ func interrupt(w http.ResponseWriter, req *http.Request) {
 	_ = socket.Write(ctx, websocket.MessageText, []byte(`{"type":"ready"}`))
 }
 
+type eventQueue chan event
+
+func (events eventQueue) reply(raw string) {
+	var msg event
+	if json.Unmarshal([]byte(raw), &msg) != nil {
+		msg.Kind = "invalid"
+	}
+
+	events <- msg
+}
+
+func (events eventQueue) wait(t *testing.T, kind string) string {
+	t.Helper()
+
+	msg := next(t, events)
+	if msg.Kind != kind {
+		t.Fatalf("受信 %v 期待 %s", msg, kind)
+	}
+
+	return msg.Data
+}
+
 func TestResume(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(interrupt))
 	t.Cleanup(srv.Close)
@@ -41,47 +63,20 @@ func TestResume(t *testing.T) {
 	client.transport = srv.Client().Transport
 	client.SignHost = testSignature
 	client.credential = "local"
-	events := make(chan event, 16)
+	events := make(eventQueue, 16)
 	link := &connection{host: true, id: "12345678-1234-1234-1234-123456789012", out: make(chan string, queueSize)}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	link.cancel = cancel
-	go client.run(ctx, opening{link: link, path: "/v2/host/ABCD-EFGH-JKMN", key: client.credential, Open: nil, Reply: func(raw string) {
-		var msg event
-		if json.Unmarshal([]byte(raw), &msg) != nil {
-			msg.Kind = "invalid"
-		}
+	go client.run(ctx, opening{link: link, path: "/v2/host/ABCD-EFGH-JKMN", key: client.credential, Open: nil, Reply: events.reply})
 
-		events <- msg
-	}})
-	wait := func(kind string) string {
-		t.Helper()
+	first := events.ready(t)
 
-		msg := next(t, events)
-		if msg.Kind != kind {
-			t.Fatalf("受信 %v 期待 %s", msg, kind)
-		}
-
-		return msg.Data
-	}
-	ready := func() string {
-		t.Helper()
-		wait("open")
-
-		var msg challenge
-		if json.Unmarshal([]byte(wait("message")), &msg) != nil || msg.Type != "ready" || msg.Nonce == "" {
-			t.Fatal("受付未完了")
-		}
-
-		return msg.Nonce
-	}
-	first := ready()
-
-	if wait("retry") != "1" {
+	if events.wait(t, "retry") != "1" {
 		t.Fatal("初回の再試行間隔が不正")
 	}
 
-	if ready() == first {
+	if events.ready(t) == first {
 		t.Fatal("前回の識別子を再利用")
 	}
 }
@@ -106,29 +101,16 @@ func TestRenewAfterResume(t *testing.T) {
 	client.login = func(context.Context, string, func(string) error) (string, error) {
 		return ticket, nil
 	}
-	events := make(chan event, 16)
-	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, Window{Reply: func(raw string) {
-		var msg event
-		if json.Unmarshal([]byte(raw), &msg) != nil {
-			msg.Kind = "invalid"
-		}
+	events := make(eventQueue, 16)
+	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, Window{Reply: events.reply})
 
-		events <- msg
-	}})
-	wait := func(kind string) {
-		t.Helper()
-
-		if msg := next(t, events); msg.Kind != kind {
-			t.Fatalf("受信 %v 期待 %s", msg, kind)
-		}
-	}
-	wait("login")
-	wait("open")
-	wait("message")
-	wait("retry")
-	wait("login")
+	events.wait(t, "login")
+	events.wait(t, "open")
+	events.wait(t, "message")
+	events.wait(t, "retry")
+	events.wait(t, "login")
 	// 更新直後にもログインを要求されたら、ブラウザを開き続けず終了する。
-	wait("close")
+	events.wait(t, "close")
 }
 
 func TestHostConflict(t *testing.T) {
@@ -177,4 +159,16 @@ func TestViewerConflict(t *testing.T) {
 	if msg := next(t, events); msg.Kind != "close" || msg.Data != "busy" {
 		t.Fatalf("使用中の端末への発信が終了しない: %v", msg)
 	}
+}
+
+func (events eventQueue) ready(t *testing.T) string {
+	t.Helper()
+	events.wait(t, "open")
+
+	var msg challenge
+	if json.Unmarshal([]byte(events.wait(t, "message")), &msg) != nil || msg.Type != "ready" || msg.Nonce == "" {
+		t.Fatal("受付未完了")
+	}
+
+	return msg.Nonce
 }

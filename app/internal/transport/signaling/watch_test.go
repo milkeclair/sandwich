@@ -22,7 +22,13 @@ func TestRevokedLease(t *testing.T) {
 	}
 }
 
-func watchedViewer(t *testing.T) (*Client, *connection, context.Context) {
+type viewerFixture struct {
+	client *Client
+	link   *connection
+	ctx    context.Context
+}
+
+func watchedViewer(t *testing.T) viewerFixture {
 	t.Helper()
 	link := &connection{nonce: "local", id: "12345678-1234-4234-8234-123456789012", cancel: func() {}}
 	client := &Client{active: link}
@@ -35,12 +41,13 @@ func watchedViewer(t *testing.T) (*Client, *connection, context.Context) {
 		t.Fatal("操作側の接続に登録できません")
 	}
 
-	return client, link, ctx
+	return viewerFixture{client: client, link: link, ctx: ctx}
 }
 
 func TestWatchRenew(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		client, link, ctx := watchedViewer(t)
+		fixture := watchedViewer(t)
+		client, link, ctx := fixture.client, fixture.link, fixture.ctx
 		time.Sleep(time.Minute)
 		client.renew(link, func(string, string) {})
 		time.Sleep(61 * time.Second)
@@ -54,7 +61,8 @@ func TestWatchRenew(t *testing.T) {
 
 func TestWatchExpiry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		client, link, ctx := watchedViewer(t)
+		fixture := watchedViewer(t)
+		client, link, ctx := fixture.client, fixture.link, fixture.ctx
 		client.finish(link, ending{reason: "failed", notify: func(string, string) {}})
 		time.Sleep(119 * time.Second)
 
@@ -73,7 +81,8 @@ func TestWatchExpiry(t *testing.T) {
 
 func TestWatchLate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		client, link, _ := watchedViewer(t)
+		fixture := watchedViewer(t)
+		client, link := fixture.client, fixture.link
 		time.Sleep(121 * time.Second)
 		synctest.Wait()
 		client.renew(link, func(string, string) {})
@@ -85,7 +94,8 @@ func TestWatchLate(t *testing.T) {
 }
 
 func TestWatchRevoke(t *testing.T) {
-	client, link, ctx := watchedViewer(t)
+	fixture := watchedViewer(t)
+	client, link, ctx := fixture.client, fixture.link, fixture.ctx
 	client.finish(link, ending{reason: "revoked", notify: func(string, string) {}})
 
 	if ctx.Err() == nil {
@@ -94,7 +104,8 @@ func TestWatchRevoke(t *testing.T) {
 }
 
 func TestWatchClose(t *testing.T) {
-	client, _, ctx := watchedViewer(t)
+	fixture := watchedViewer(t)
+	client, ctx := fixture.client, fixture.ctx
 	client.Handle(`{"Action":"close","ID":"12345678-1234-4234-8234-123456789012"}`, Window{})
 
 	if ctx.Err() == nil {
@@ -103,7 +114,8 @@ func TestWatchClose(t *testing.T) {
 }
 
 func TestWatchReplace(t *testing.T) {
-	client, _, ctx := watchedViewer(t)
+	fixture := watchedViewer(t)
+	client, ctx := fixture.client, fixture.ctx
 	client.active = &connection{nonce: "next", cancel: func() {}}
 	client.renew(client.active, func(string, string) {})
 
@@ -117,7 +129,9 @@ func TestWatchReplace(t *testing.T) {
 }
 
 func TestWatchDuplicate(t *testing.T) {
-	client, link, _ := watchedViewer(t)
+	fixture := watchedViewer(t)
+
+	client, link := fixture.client, fixture.link
 	if client.WatchViewer(link.nonce, func() {}) {
 		t.Fatal("停止先が上書きされました")
 	}
