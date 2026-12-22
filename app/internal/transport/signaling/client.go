@@ -40,6 +40,7 @@ type Client struct {
 	Receiver      func(context.Context) (*Receiver, error)
 	Registration  func(bool)
 	ViewerRevoked func()
+	Recovery      *Recovery
 	AnswerRDP     func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
 	ViewRDP       func(string, *peer.Link)
 }

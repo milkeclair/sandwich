@@ -48,16 +48,7 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		return "", "invalid"
 	}
 	if reason := c.unavailable(msg.Type, result); reason != "" {
-		data, _ := json.Marshal(map[string]string{"type": "reject", "reason": reason})
-		if !flow.Send(string(data)) {
-			return "", "invalid"
-		}
-		if socket.Write(ctx, websocket.MessageText, data) != nil {
-			return "", "failed"
-		}
-		// 操作側から既に届いている照合完了を次の承認に進めない。
-		_ = socket.Close(websocket.StatusNormalClosure, "")
-		return "", reason
+		return "", rejectIncoming(ctx, socket, flow, reason)
 	}
 	if msg.Type == "answer" {
 		if c.Answer == nil || !c.Answer(link.nonce, msg.SDP) {
@@ -79,6 +70,12 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		link.request = deliveredRequest
 		return string(raw), ""
 	}
+	if msg.Type == "checked" && c.Recovery != nil {
+		if !result.Ready || !c.canRecover(link) {
+			return "", "invalid"
+		}
+		return "", c.Recovery.receive(ctx, link.nonce, socket, flow)
+	}
 	if msg.Type == "checked" && result.Ready && c.Start != nil {
 		c.begin(link.nonce, true)
 		return "", ""
@@ -92,7 +89,7 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 }
 
 func (c *Client) unavailable(kind string, result Decision) string {
-	if kind == "viewerKey" && !result.Automatic && c.CanApprove != nil && !c.CanApprove() {
+	if kind == "viewerKey" && !result.Automatic && (c.Recovery != nil || (c.CanApprove != nil && !c.CanApprove())) {
 		return "approval_required"
 	}
 	// 照合中にロックや利用者切り替えが起きる場合がある。
@@ -100,4 +97,17 @@ func (c *Client) unavailable(kind string, result Decision) string {
 		return "screen_unavailable"
 	}
 	return ""
+}
+
+func rejectIncoming(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, reason string) string {
+	data, _ := json.Marshal(map[string]string{"type": "reject", "reason": reason})
+	if !flow.Send(string(data)) {
+		return "invalid"
+	}
+	if socket.Write(ctx, websocket.MessageText, data) != nil {
+		return "failed"
+	}
+	// 操作側から既に届いている照合完了を次の承認に進めない。
+	_ = socket.Close(websocket.StatusNormalClosure, "")
+	return reason
 }
