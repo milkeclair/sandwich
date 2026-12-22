@@ -1,0 +1,125 @@
+package signaling
+
+import (
+	"context"
+	"crypto/ed25519"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/milkeclair/sandwich/app/internal/db"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+)
+
+func TestWithdrawalWithoutLease(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	path := filepath.Join(t.TempDir(), "registration.db")
+	link := registeredLink(t, path)
+	flow := hostFlow(t)
+	if !flow.Send(vncOffer) || !flow.Receive([]byte(`{"type":"answer"}`)) {
+		t.Fatal("応答を確認できません")
+	}
+	socket := recoverySocket(t, func(conn *websocket.Conn) { _, _, _ = conn.Read(ctx) })
+	admin, err := db.OpenExisting(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admin.Close() }()
+	control := pairing.Store{DB: admin}
+	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
+		if err := control.SetRecovery(run, nil, nil); err != nil {
+			t.Error(err)
+			return
+		}
+		<-run.Done()
+	}}
+	if reason := recovery.serve(ctx, link, socket, flow); reason != "approval_required" || ctx.Err() != nil {
+		t.Fatal("仲介先の通知がない間に復旧許可を取り消しても中継が止まりません", reason, ctx.Err())
+	}
+}
+
+func registeredLink(t *testing.T, path string) *peer.Link {
+	t.Helper()
+	ctx := t.Context()
+	conn, err := db.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	store := pairing.Store{DB: conn}
+	local, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := pairing.FromKey(remote)
+	target.Binding = strings.Repeat("c", 64)
+	if err := store.Register(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetApproval(ctx, target, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetReceiver(ctx, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetRecovery(ctx, nil, []pairing.Device{target}); err != nil {
+		t.Fatal(err)
+	}
+	link, err := peer.NewLink(ctx, peer.Recovery{
+		Purpose: authentication.VNC, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
+		Self: pairing.FromKey(local), Target: target,
+		Allowed: func(run context.Context, device pairing.Device) (bool, error) {
+			return store.Recovery(run, nil, device)
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(link.Close)
+	return link
+}
+
+func TestRecoveryStillAllowed(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	started := make(chan struct{})
+	checked := make(chan struct{}, 1)
+	link := checkedLink(t, func(context.Context, pairing.Device) (bool, error) {
+		select {
+		case <-started:
+			select {
+			case checked <- struct{}{}:
+			default:
+			}
+		default:
+		}
+		return true, nil
+	})
+	flow := hostFlow(t)
+	if !flow.Send(recoveryOffer) || !flow.Receive([]byte(`{"type":"answer"}`)) {
+		t.Fatal("応答を確認できません")
+	}
+	socket := recoverySocket(t, func(conn *websocket.Conn) {
+		select {
+		case <-checked:
+			_ = conn.Close(websocket.StatusNormalClosure, "ended")
+		case <-ctx.Done():
+		}
+	})
+	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
+		close(started)
+		<-run.Done()
+	}}
+	if reason := recovery.serve(ctx, link, socket, flow); reason != "ended" {
+		t.Fatal("許可が有効な間に仲介先の終了を待てません", reason)
+	}
+}
