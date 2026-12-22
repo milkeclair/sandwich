@@ -6,55 +6,27 @@ import (
 	"time"
 
 	"github.com/pion/rtp"
-	"github.com/pion/webrtc/v4"
 )
 
 type stoppingWriter struct {
-	webrtc.TrackLocalContext
-	webrtc.TrackLocalWriter
-	codec  webrtc.RTPCodecCapability
 	cancel context.CancelFunc
 	writes int
 }
 
-func (w *stoppingWriter) CodecParameters() []webrtc.RTPCodecParameters {
-	return []webrtc.RTPCodecParameters{{RTPCodecCapability: w.codec, PayloadType: 96}}
-}
-
-func (*stoppingWriter) SSRC() webrtc.SSRC { return 1 }
-
-func (*stoppingWriter) SSRCRetransmission() webrtc.SSRC { return 0 }
-
-func (*stoppingWriter) SSRCForwardErrorCorrection() webrtc.SSRC { return 0 }
-
-func (*stoppingWriter) ID() string { return "screen" }
-
-func (w *stoppingWriter) WriteStream() webrtc.TrackLocalWriter { return w }
-
-func (w *stoppingWriter) WriteRTP(_ *rtp.Header, payload []byte) (int, error) {
+func (w *stoppingWriter) WriteRTP(*rtp.Packet) error {
 	w.writes++
 	w.cancel()
 
-	return len(payload), nil
+	return nil
 }
 
 func TestStopDuringBurst(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	writer := &stoppingWriter{codec: webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: videoClock}, cancel: cancel}
-
-	track, err := webrtc.NewTrackLocalStaticRTP(writer.codec, "video", "desktop")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err = track.Bind(writer); err != nil {
-		t.Fatal(err)
-	}
-
+	writer := &stoppingWriter{cancel: cancel}
 	ready := make(chan time.Time, 1)
 	ready <- time.Now()
-	stream := newTrack(track)
+	stream := newTrack(writer)
 	frames := output{sender: pacer{
 		stream:  stream,
 		wait:    ready,
