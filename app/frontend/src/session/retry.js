@@ -5,17 +5,61 @@ import { statusText } from "./status";
 
 const msPerSecond = 1000;
 
-export function recovery(state, { request, connect, finish }) {
+function interruption(session, reason) {
+	return reason === "screen_unavailable"
+		? screenUnavailable
+		: closeMessage(session, "通信が途切れたため終了しました。");
+}
+
+function schedule(connection, { pending, device, local, retry, connect }) {
+	const { seconds, attempt, limit, desktopOnly } = retry;
+	const prefix = desktopOnly
+		? "通常画面の受付を待っています。"
+		: "通信が途切れました。";
+	statusText(`${prefix}${seconds}秒後に再接続します（${attempt}/${limit}）。`);
+	pending.timer = setTimeout(() => {
+		if (connection.pendingRetry !== pending) {
+			return;
+		}
+
+		connection.pendingRetry = undefined;
+		connect(pending.role, pending.role === "viewer" ? device.id : undefined, {
+			device,
+			local,
+			desktopOnly,
+		});
+	}, seconds * msPerSecond);
+}
+
+function confirm(connection, { finish, connect }) {
+	return ({ pending, device, local, message }, { known, retry }) => {
+		// 登録の照合中にも利用者が取り消せる。
+		if (connection.pendingRetry !== pending) {
+			return;
+		}
+
+		if (!known) {
+			return finish("登録が解除されたため再接続を中止しました。");
+		}
+
+		if (!retry) {
+			return finish(message);
+		}
+
+		schedule(connection, { pending, device, local, retry, connect });
+	};
+}
+
+export function recovery(connection, { request, connect, finish }) {
+	const handleDecision = confirm(connection, { finish, connect });
+
 	return async function retry(session, reason = "lost") {
-		if (state.current !== session) {
+		if (connection.current !== session) {
 			return;
 		}
 
 		const device = session.resume?.device ?? session.device;
-		const message =
-			reason === "screen_unavailable"
-				? screenUnavailable
-				: closeMessage(session, "通信が途切れたため終了しました。");
+		const message = interruption(session, reason);
 
 		if (!device || (!session.active && !session.resume)) {
 			return finish(message);
@@ -25,56 +69,20 @@ export function recovery(state, { request, connect, finish }) {
 		query("#home").hidden = true;
 		query("#end").hidden = false;
 		const pending = { role: session.role, timer: undefined };
-		state.pendingRetry = pending;
+		connection.pendingRetry = pending;
 		try {
 			// 再試行中は通信ごとにnonceが変わるため、映像が届くまで元の接続を引き継ぐ。
 			const local = session.active ? session.nonce : session.resume.local;
-			const { known, retry } = await request("retry", {
+			const decision = await request("retry", {
 				device,
 				exchange: {
 					local,
 					reason,
 				},
 			});
-			// 登録の照合中にも利用者が取り消せる。
-
-			if (state.pendingRetry !== pending) {
-				return;
-			}
-
-			if (!known) {
-				return finish("登録が解除されたため再接続を中止しました。");
-			}
-
-			if (!retry) {
-				return finish(message);
-			}
-
-			const { seconds, attempt, limit, desktopOnly } = retry;
-			const prefix = desktopOnly
-				? "通常画面の受付を待っています。"
-				: "通信が途切れました。";
-			statusText(
-				`${prefix}${seconds}秒後に再接続します（${attempt}/${limit}）。`,
-			);
-			pending.timer = setTimeout(() => {
-				if (state.pendingRetry !== pending) {
-					return;
-				}
-
-				state.pendingRetry = undefined;
-				connect(
-					session.role,
-					session.role === "viewer" ? device.id : undefined,
-					{
-						device,
-						local,
-						desktopOnly,
-					},
-				);
-			}, seconds * msPerSecond);
+			handleDecision({ pending, device, local, message }, decision);
 		} catch {
-			if (state.pendingRetry === pending) {
+			if (connection.pendingRetry === pending) {
 				finish("再接続の登録情報を確認できません。");
 			}
 		}
