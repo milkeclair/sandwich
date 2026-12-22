@@ -21,6 +21,9 @@ func showWindow(win application.Window) {
 func (state *runtimeState) prepareListening() {
 	// 更新後は画面が起動を通知してから、更新前の受付状態に戻す。
 	if runtime.GOOS != "android" && os.Getenv("SANDWICH_RESTART") != "1" && !state.stopped() {
+		if state.tray.display != nil {
+			state.tray.show("starting")
+		}
 		state.signals.Listen()
 	}
 }
@@ -31,11 +34,7 @@ func (state *runtimeState) openWindow() {
 		return
 	}
 	state.tray.display = attachTray(state.app, win, func() {
-		if local := state.tray.current(); local != "" {
-			state.session.Disconnect(local)
-		} else {
-			win.ExecJS("window.stopSession?.()")
-		}
+		state.stopTray(win)
 	})
 	state.session.Sharing = state.tray.share
 	state.prepareListening()
@@ -83,10 +82,15 @@ func attachTray(app *application.App, win *application.WebviewWindow, disconnect
 	}
 }
 
+func receiving(mode string) bool {
+	return mode == "starting" || mode == "listening" || mode == "offline"
+}
+
 func stopLabel(mode string) string {
-	switch mode {
-	case "starting", "listening", "offline":
+	if receiving(mode) {
 		return "受信を停止"
+	}
+	switch mode {
 	case "resuming":
 		return "再接続を取り消す"
 	default:
@@ -116,9 +120,34 @@ func trayTitle(mode string) string {
 }
 
 func (state *runtimeState) trayMessage(win application.Window, mode string) {
+	if state.paused && receiving(mode) {
+		return
+	}
 	state.tray.show(mode)
 	if runtime.GOOS == "darwin" {
 		// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
 		state.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
+	}
+}
+
+func (state *runtimeState) stopTray(win application.Window) {
+	local, mode := state.tray.current()
+	if local != "" {
+		state.session.Disconnect(local)
+		return
+	}
+	if !receiving(mode) {
+		if mode != "idle" {
+			win.ExecJS("window.stopSession?.()")
+		}
+		return
+	}
+	state.lock.Lock()
+	defer state.lock.Unlock()
+	err := state.setPaused(true)
+	state.tray.show("idle")
+	win.ExecJS("window.listeningStopped?.()")
+	if err != nil {
+		win.ExecJS("window.listeningError?.(true)")
 	}
 }

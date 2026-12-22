@@ -56,3 +56,31 @@ func TestDesktopStopped(t *testing.T) {
 		t.Fatal("受信停止中に端末鍵を開いた")
 	}
 }
+
+func TestTrayStopBeforeWindow(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	state.tray.display = func(string) {}
+	synctest.Test(t, func(t *testing.T) {
+		state.signals = signaling.New(target)
+		defer state.signals.Close()
+		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		state.prepareListening()
+		synctest.Wait()
+		state.stopTray(&listeningWindow{})
+		synctest.Wait()
+		next := runtimeState{file: state.file}
+		if !next.stopped() {
+			t.Fatal("起動直後にトレイで停止した受付が次回起動時に復活する")
+		}
+	})
+}
+
+func TestPausedTray(t *testing.T) {
+	state := runtimeState{paused: true}
+	state.tray.display = func(string) { t.Fatal("停止済みの受付が再表示された") }
+	state.trayMessage(&listeningWindow{}, "listening")
+}
