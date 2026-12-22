@@ -3,7 +3,6 @@ package signaling
 import (
 	"context"
 	"errors"
-	"net/http"
 	"strings"
 
 	"github.com/coder/websocket"
@@ -62,7 +61,7 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 }
 
 func (c *Client) exchange(ctx context.Context, link *connection, path, key string, flow *session.Exchange, notify func(string, string)) string {
-	socket, reason := c.dial(ctx, link, path, key)
+	socket, reason := c.dial(ctx, dialTarget{link: link, path: path, key: key})
 	if socket == nil {
 		return reason
 	}
@@ -161,55 +160,6 @@ func (c *Client) write(ctx context.Context, link *connection, socket *websocket.
 			}
 		}
 	}
-}
-
-func (c *Client) dial(ctx context.Context, link *connection, path, key string) (*websocket.Conn, string) {
-	reason := reasonFailed
-	origin := strings.TrimSuffix(c.origin, "/")
-	headers := http.Header{"Origin": {origin}}
-	dial, cancel := context.WithTimeout(ctx, dialTimeout)
-	defer cancel()
-
-	if link.receiver != nil {
-		if failure := c.resume(dial, link, headers); failure != "" {
-			return nil, failure
-		}
-
-		path = resumePath
-	} else {
-		headers.Set("Cookie", "CF_Authorization="+key)
-	}
-
-	// coder/websocket が応答を閉じ、101以外では診断用のコピーを返す。
-	socket, response, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}}) //nolint:bodyclose // 接続後のストリームはwsが所有する。
-	c.mu.Lock()
-	if c.active == link {
-		if response != nil {
-			switch response.StatusCode {
-			case http.StatusConflict:
-				reason = reasonBusy
-			case http.StatusNotFound:
-				reason = reasonUnavailable
-			case http.StatusTooManyRequests:
-				reason = link.limited(response)
-			}
-		}
-
-		if response != nil && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden || response.StatusCode/100 == 3) {
-			reason = reasonDenied
-			if link.receiver == nil && loginRequired(response) {
-				reason = reasonLogin
-			}
-		}
-	}
-
-	c.mu.Unlock()
-
-	if err != nil {
-		return nil, reason
-	}
-
-	return socket, reason
 }
 
 func closeReason(err error) string {
