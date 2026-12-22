@@ -4,6 +4,8 @@ package standby
 
 import (
 	"context"
+	"errors"
+	"os"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/recovery"
 	"github.com/milkeclair/sandwich/app/internal/device/wayvnc"
@@ -14,15 +16,25 @@ import (
 
 // Run は同じユーザーが起動したWayVNCの画面がある間だけ復旧要求を受け付ける。
 func Run(ctx context.Context, file, origin string) error {
-	if err := ctx.Err(); err != nil {
+	var socket *wayvnc.Socket
+	defer func() {
+		if socket != nil {
+			socket.Close()
+		}
+	}()
+	check := func() error {
+		// 最初の画面を確定した後は、同じパスに現れた別の画面へ接続しない。
+		if socket != nil {
+			return socket.Check()
+		}
+		var err error
+		socket, err = wayvnc.Open()
+		if errors.Is(err, os.ErrNotExist) {
+			return errors.Join(errSwitching, err)
+		}
 		return err
 	}
-	socket, err := wayvnc.Open()
-	if err != nil {
-		return err
-	}
-	defer socket.Close()
-	return listen(ctx, file, origin, socket.Check, func(devices *wailsapi.Devices) *signaling.Recovery {
+	return listen(ctx, file, origin, check, func(devices *wailsapi.Devices) *signaling.Recovery {
 		return &signaling.Recovery{
 			Offer: devices.OfferVNC,
 			Serve: func(run context.Context, link *peer.Link) {
