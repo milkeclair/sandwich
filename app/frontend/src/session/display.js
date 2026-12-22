@@ -1,4 +1,5 @@
 import { monitorIndex, playMonitor, readFrames } from '../monitor.mjs'
+import { enableInput } from './input'
 import { $, showPartner, statusText } from './status'
 
 export function display(
@@ -47,7 +48,7 @@ export function display(
     monitor.disabled = false
     fps.disabled = false
     session.active = true
-    session.enabled = true
+    enableInput(session)
     tray('viewing')
     updateStats(session)
     clearTimeout(session.timer)
