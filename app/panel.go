@@ -31,6 +31,16 @@ func (w desktopWindow) send(kind string, picture *viewer.Picture) {
 
 // run はGoが照合した復旧接続を引き取る。画面からは接続先や通信方式を指定できない。
 func (w desktopWindow) run(ctx context.Context, state *runtimeState, signals *signaling.Client, link *peer.Link, host string, prompt rdp.Prompt) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if signals == nil || ctx.Err() != nil || !signals.WatchViewer(w.id, cancel) {
+		link.Close()
+		return rdp.ErrStream
+	}
+	return w.display(ctx, state, signals, link, host, prompt)
+}
+
+func (w desktopWindow) display(ctx context.Context, state *runtimeState, signals *signaling.Client, link *peer.Link, host string, prompt rdp.Prompt) error {
 	state.lock.Lock()
 	if signals == nil || state.host.Signals != signals || state.panel != nil || ctx.Err() != nil {
 		state.lock.Unlock()

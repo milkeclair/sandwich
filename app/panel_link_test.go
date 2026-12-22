@@ -15,9 +15,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp"
 )
 
-func TestPanelUnverified(t *testing.T) {
-	state, _ := openedPanel(t)
-	state.closePanel()
+func panelLink(t *testing.T) (desktopWindow, *peer.Link) {
+	t.Helper()
 	local, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -38,11 +37,30 @@ func TestPanelUnverified(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return view, link
+}
+
+func TestPanelMissingLease(t *testing.T) {
+	state, _ := openedPanel(t)
+	state.closePanel()
+	view, link := panelLink(t)
+	win := &listeningWindow{}
+	view.window = win
+	err := view.run(t.Context(), state, state.host.Signals, link, "pc.example", nil)
+	if !errors.Is(err, rdp.ErrStream) || len(win.calls) != 0 {
+		t.Fatal("期限のない接続で画面を開始しました", err)
+	}
+}
+
+func TestPanelUnverified(t *testing.T) {
+	state, _ := openedPanel(t)
+	state.closePanel()
+	view, link := panelLink(t)
 	prompt := func(context.Context, string) (rdp.Account, error) {
 		t.Error("照合前に認証画面が開きました")
 		return rdp.Account{}, rdp.ErrLogin
 	}
-	err = view.run(t.Context(), state, state.host.Signals, link, "pc.example", prompt)
+	err := view.display(t.Context(), state, state.host.Signals, link, "pc.example", prompt)
 	if !errors.Is(err, pairing.ErrKey) || state.panel != nil {
 		t.Fatal("照合のない接続を終了できません", err)
 	}
