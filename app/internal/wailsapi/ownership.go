@@ -21,7 +21,7 @@ const (
 func NewHostDevices(origin, marker string) *Devices {
 	devices := NewDevices(origin)
 	devices.marker = marker
-	devices.handoff = devices.handoff || runtime.GOOS == "windows"
+	devices.handoff = devices.handoff || runtime.GOOS == "windows" || runtime.GOOS == "linux"
 	return devices
 }
 

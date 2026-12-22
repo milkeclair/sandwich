@@ -1,0 +1,28 @@
+//go:build linux && !android
+
+package wailsapi
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestLinuxOverlap(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	first, _, _ := competingReceiver(t)
+	host := NewHostDevices(first.origin, filepath.Join(first.tickets.Dir, "receiving-stopped"))
+	defer host.Close()
+	host.tickets.Dir = first.tickets.Dir
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		time.Sleep(150 * time.Millisecond)
+		first.Close()
+	}()
+	err := host.reserve(t.Context())
+	<-done
+	if err != nil {
+		t.Fatal(err)
+	}
+}
