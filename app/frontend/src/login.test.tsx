@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import {
 	cleanup,
 	fireEvent,
@@ -10,6 +11,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { bindDesktop } from "./session/desktop";
 import { bindInput } from "./session/input";
+import type { Viewer } from "./tests/viewer";
 
 function open(protocol = "rdp") {
 	vi.useFakeTimers();
@@ -27,18 +29,17 @@ function open(protocol = "rdp") {
 	dialog.close = () => {
 		dialog.open = false;
 	};
-	const current: {
-		nonce: string;
-		role: string;
-		matched: boolean;
-		device: { id: string };
-		peer?: { close: () => void };
-	} = { nonce: "local", role: "viewer", matched: true, device: { id: "TEST" } };
-	const state = { current };
+	const current: Viewer = {
+		nonce: "local",
+		role: "viewer",
+		matched: true,
+		device: { id: "TEST" },
+	};
+	const connection = { current };
 	const finish = vi.fn(() => current.peer?.close());
 	const postMessage = vi.fn();
-	bindInput(state, { video, finish });
-	const receive = bindDesktop(state, {
+	bindInput(connection, { video, finish });
+	const receive = bindDesktop(connection, {
 		video,
 		bridge: { postMessage },
 		finish,

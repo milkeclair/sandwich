@@ -43,8 +43,8 @@ it("再接続先を確認している間に受信停止が届いたら待機し�
 it("操作側が別端末に再接続する間は受信の停止で発信を取り消さない", () => {
 	render(<App />);
 	const finish = vi.fn();
-	const state = { pendingRetry: { role: "viewer" } };
-	bindHome(state, {
+	const connection = { pendingRetry: { role: "viewer" } };
+	bindHome(connection, {
 		token: "test",
 		bridge: { postMessage: vi.fn() },
 		updates: document.querySelector("#updates"),

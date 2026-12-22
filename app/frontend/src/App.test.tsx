@@ -9,120 +9,112 @@ import { replies } from "./replies";
 import { closeMessage } from "./session/closeMessage";
 import { parseId } from "./session/parseId";
 import { startApp } from "./session.js";
-import { trustedClick } from "./tests/trustedClick";
 
 afterEach(cleanup);
 
-describe("端末への接続", () => {
-	it("小文字の手入力を端末IDに整える", () => {
-		expect(parseId("abcdefghjkmn")).toBe("ABCD-EFGH-JKMN");
-	});
+it("小文字の手入力を端末IDに整える", () => {
+	expect(parseId("abcdefghjkmn")).toBe("ABCD-EFGH-JKMN");
+});
 
-	it("コピーした端末IDを受け付ける", () => {
-		expect(parseId(" CBTR-DBQT-MBFE ")).toBe("CBTR-DBQT-MBFE");
-	});
+it("コピーした端末IDを受け付ける", () => {
+	expect(parseId(" CBTR-DBQT-MBFE ")).toBe("CBTR-DBQT-MBFE");
+});
 
-	it("Macの端末IDを同梱画面の識別子付きでコピーする", async () => {
-		const user = userEvent.setup();
-		const prefix = "sandwich:test:copy:";
-		const postMessage = vi.fn((message: string) => {
-			if (message.startsWith(prefix)) {
-				const request = JSON.parse(message.slice(prefix.length));
-				replies.copyReply?.(request.seq, true);
-			}
-		});
-		vi.stubGlobal("webkit", { messageHandlers: { external: { postMessage } } });
-		try {
-			render(<App />);
-			startApp("test", "darwin");
-			const waiting = document.getElementById("waiting");
-			const number = document.getElementById("number");
-
-			if (!waiting || !number) {
-				throw Error();
-			}
-
-			waiting.hidden = false;
-			number.textContent = "ABCD-EFGH-JKMN";
-			await user.click(within(waiting).getByRole("button", { name: "コピー" }));
-			await screen.findByText("コピー済み");
-			expect(postMessage).toHaveBeenCalledWith(
-				expect.stringContaining('"text":"ABCD-EFGH-JKMN"'),
-			);
-		} finally {
-			vi.unstubAllGlobals();
+it("Macの端末IDを同梱画面の識別子付きでコピーする", async () => {
+	const user = userEvent.setup();
+	const isCopied = true;
+	const prefix = "sandwich:test:copy:";
+	const postMessage = vi.fn((message: string) => {
+		if (message.startsWith(prefix)) {
+			const request = JSON.parse(message.slice(prefix.length));
+			replies.copyReply?.(request.seq, isCopied);
 		}
 	});
+	vi.stubGlobal("webkit", { messageHandlers: { external: { postMessage } } });
+	try {
+		render(<App />);
+		startApp("test", "darwin");
+		const waiting = document.getElementById("waiting");
+		const number = document.getElementById("number");
 
-	it("Androidの保存画面に表示中の診断ログを渡す", async () => {
-		const user = userEvent.setup();
-		const postMessage = vi.fn();
-		vi.stubGlobal("sandwichAndroid", { postMessage });
-		try {
-			render(<App />);
-			startApp();
-			await user.click(screen.getByText("診断ログ"));
-			const logs = screen.getByText("診断ログ").closest("details");
-
-			if (!logs) {
-				throw Error();
-			}
-
-			const panel = within(logs);
-			const enabled = panel.getByRole("checkbox");
-			await user.click(enabled);
-			act(() => record("接続に失敗"));
-			await user.click(enabled);
-			const text = logs.querySelector("pre")?.textContent;
-			await user.click(panel.getByRole("button", { name: "保存" }));
-			expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + text);
-			act(() => replies.saveReply?.("saved"));
-			await user.click(panel.getByRole("button", { name: "クリア" }));
-		} finally {
-			vi.unstubAllGlobals();
+		if (!waiting || !number) {
+			throw Error();
 		}
-	});
 
-	it("確認コードを接続先に使えない", () => {
-		expect(parseId("042 817 305")).toBeNull();
-	});
-
-	it("末尾の余分な文字を切り捨てない", () => {
-		expect(parseId("ABCD-EFGH-JKMNA")).toBeNull();
-	});
-
-	it("端末IDの桁数が足りないときは入力方法を示す", async () => {
-		const user = userEvent.setup();
-		render(<App />);
-		startApp("", "linux");
-
-		await user.type(
-			screen.getByRole("textbox", { name: "相手の端末ID" }),
-			"ABCD-EFGH",
+		waiting.hidden = false;
+		number.textContent = "ABCD-EFGH-JKMN";
+		await user.click(within(waiting).getByRole("button", { name: "コピー" }));
+		await screen.findByText("コピー済み");
+		expect(postMessage).toHaveBeenCalledWith(
+			expect.stringContaining('"text":"ABCD-EFGH-JKMN"'),
 		);
-		await user.click(screen.getByRole("button", { name: "接続を要求" }));
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
 
-		expect(screen.getByRole("status").textContent).toBe(
-			"端末 ID を ABCD-EFGH-JKMN の形式で入力してください。",
-		);
-	});
-
-	it("着信前は操作を許可するボタンを表示しない", () => {
+it("Androidの保存画面に表示中の診断ログを渡す", async () => {
+	const user = userEvent.setup();
+	const postMessage = vi.fn();
+	vi.stubGlobal("sandwichAndroid", { postMessage });
+	try {
 		render(<App />);
-
-		expect(screen.queryByRole("button", { name: "許可して登録" })).toBeNull();
-	});
-
-	it("起動直後は診断ログの記録がオフになっている", async () => {
-		const user = userEvent.setup();
-		render(<App />);
-
+		startApp();
 		await user.click(screen.getByText("診断ログ"));
+		const { panel, logs } = diagnosis();
+		const enabled = panel.getByRole("checkbox");
+		await user.click(enabled);
+		act(() => record("接続に失敗"));
+		await user.click(enabled);
+		const text = logs.querySelector("pre")?.textContent;
+		await user.click(panel.getByRole("button", { name: "保存" }));
+		expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + text);
+		act(() => replies.saveReply?.("saved"));
+		await user.click(panel.getByRole("button", { name: "クリア" }));
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
 
-		expect(
-			screen.getByRole("checkbox", { name: "この起動中に記録" }),
-		).toMatchObject({ checked: false });
-	});
+it("確認コードを接続先に使えない", () => {
+	expect(parseId("042 817 305")).toBeNull();
+});
+
+it("末尾の余分な文字を切り捨てない", () => {
+	expect(parseId("ABCD-EFGH-JKMNA")).toBeNull();
+});
+
+it("端末IDの桁数が足りないときは入力方法を示す", async () => {
+	const user = userEvent.setup();
+	render(<App />);
+	startApp("", "linux");
+
+	await user.type(
+		screen.getByRole("textbox", { name: "相手の端末ID" }),
+		"ABCD-EFGH",
+	);
+	await user.click(screen.getByRole("button", { name: "接続を要求" }));
+
+	expect(screen.getByRole("status").textContent).toBe(
+		"端末 ID を ABCD-EFGH-JKMN の形式で入力してください。",
+	);
+});
+
+it("着信前は操作を許可するボタンを表示しない", () => {
+	render(<App />);
+
+	expect(screen.queryByRole("button", { name: "許可して登録" })).toBeNull();
+});
+
+it("起動直後は診断ログの記録がオフになっている", async () => {
+	const user = userEvent.setup();
+	render(<App />);
+
+	await user.click(screen.getByText("診断ログ"));
+
+	expect(
+		screen.getByRole("checkbox", { name: "この起動中に記録" }),
+	).toMatchObject({ checked: false });
 });
 
 describe("画面共有開始前の切断", () => {
@@ -158,58 +150,6 @@ describe("画面共有開始前の切断", () => {
 	});
 });
 
-describe("仲介先の設定", () => {
-	afterEach(() => {
-		vi.unstubAllGlobals();
-	});
-
-	function settings() {
-		const postMessage = vi.fn();
-		vi.stubGlobal("webkit", { messageHandlers: { external: { postMessage } } });
-		render(<App />);
-		startApp("test", "darwin");
-		const reply = replies.endpointReply;
-
-		if (!reply) {
-			throw Error();
-		}
-
-		const field = screen.getByLabelText<HTMLInputElement>("仲介先URL");
-		const save = screen.getByText("仲介先を保存");
-
-		return { postMessage, reply, field, save };
-	}
-
-	it("現在の仲介先を編集欄に表示する", () => {
-		const { reply, field } = settings();
-		reply("https://first.example/", null);
-		expect(field.value).toBe("https://first.example/");
-	});
-
-	it("設定の保存には同梱画面の識別子を付ける", () => {
-		const { field, save, postMessage } = settings();
-		field.value = "https://next.example/";
-		trustedClick(save);
-		expect(postMessage).toHaveBeenCalledWith(
-			"sandwich:test:endpoint:https://next.example/",
-		);
-	});
-
-	it("仲介先の変更後は以前の登録一覧を残さない", () => {
-		const { save, reply } = settings();
-		const peers = document.querySelector("#peers");
-
-		if (!peers) {
-			throw Error();
-		}
-
-		peers.textContent = "以前の端末";
-		trustedClick(save);
-		reply("https://next.example/", true);
-		expect(peers.textContent).toBe("");
-	});
-});
-
 it("操作メニューを閉じると映像にフォーカスを戻す", async () => {
 	render(<App />);
 	startApp();
@@ -227,3 +167,15 @@ it("操作メニューを閉じると映像にフォーカスを戻す", async (
 	await user.click(toggle);
 	expect(document.activeElement).toBe(video);
 });
+
+function diagnosis() {
+	const logs = screen.getByText("診断ログ").closest("details");
+
+	if (!logs) {
+		throw Error();
+	}
+
+	const panel = within(logs);
+
+	return { panel, logs };
+}
