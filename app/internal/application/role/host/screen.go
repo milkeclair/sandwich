@@ -35,13 +35,13 @@ func (s *Session) firstScreen(local string, screens capture.Layout, deadline *ti
 	}}
 }
 
-func (s *selection) change(c command) bool {
-	if c.Generation != s.Generation || c.Screen < 0 || c.Screen >= len(s.Layout) {
+func (s *selection) change(cmd command) bool {
+	if cmd.Generation != s.Generation || cmd.Screen < 0 || cmd.Screen >= len(s.Layout) {
 		return false
 	}
 
-	s.focus = s.Index != c.Screen
-	s.Index = c.Screen
+	s.focus = s.Index != cmd.Screen
+	s.Index = cmd.Screen
 	s.Generation++
 	s.shown = false
 

@@ -66,13 +66,13 @@ func TestLatest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stream := active(t)
 		defer stream.Stop()
-		d := stream.Screens()[0]
-		stream.Frame(d)
+		display := stream.Screens()[0]
+		stream.Frame(display)
 		stream.Publish([]byte{9, 0, 0, 0, 0, 0, 0, 0}, 4)
 		stream.Publish([]byte{10, 0, 0, 0, 0, 0, 0, 0}, 4)
-		stream.Frame(d)
+		stream.Frame(display)
 
-		if stream.Frame(d).Pix[0] != 10 {
+		if stream.Frame(display).Pix[0] != 10 {
 			t.Fatal("静止中に古い画面が再表示された")
 		}
 	})

@@ -38,14 +38,14 @@ func (p *pressure) suggest(now time.Time, fps int, size resolution) int {
 
 	p.start, p.frames, p.busy = now, 0, 0
 
-	const down, up = 3, 10
-	if p.slow >= down {
+	const lowerAfter, raiseAfter = 3, 10
+	if p.slow >= lowerAfter {
 		p.slow = 0
 
 		return size.lower()
 	}
 
-	if p.fast >= up {
+	if p.fast >= raiseAfter {
 		p.fast = 0
 
 		return size.higher()

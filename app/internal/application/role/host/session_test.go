@@ -154,14 +154,14 @@ func TestExpiredResult(t *testing.T) {
 		_, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
-		s := Session{id: testID, cancel: cancel, answer: make(chan string, 1)}
-		if !s.Answer(testID, "sdp") {
+		sharing := Session{id: testID, cancel: cancel, answer: make(chan string, 1)}
+		if !sharing.Answer(testID, "sdp") {
 			t.Fatal("応答を受理できない")
 		}
 
 		time.Sleep(leaseDuration + time.Second)
 
-		if got := s.finish(cancel, "end"); got != "expired" {
+		if got := sharing.finish(cancel, "end"); got != "expired" {
 			t.Fatalf("期限切れ後の終了理由 %q", got)
 		}
 	})
@@ -191,14 +191,14 @@ func TestPeerExpiry(t *testing.T) {
 func TestViewerRevocation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	s := Session{id: testID, cancel: cancel}
-	s.ViewerRevoked()
+	sharing := Session{id: testID, cancel: cancel}
+	sharing.ViewerRevoked()
 
 	if ctx.Err() == nil {
 		t.Fatal("操作端末の失効後も共有が継続しました")
 	}
 
-	if got := s.finish(cancel, "lost"); got != "viewer_revoked" {
+	if got := sharing.finish(cancel, "lost"); got != "viewer_revoked" {
 		t.Fatalf("操作端末の失効後の終了理由 %q", got)
 	}
 }

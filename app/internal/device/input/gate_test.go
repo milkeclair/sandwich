@@ -39,13 +39,13 @@ func TestBeforeApproval(t *testing.T) {
 const allow = `{"id":"12345678-1234-1234-1234-123456789012","kind":"allow","seq":0}`
 
 func TestApproved(t *testing.T) {
-	r := &recorder{}
-	g := Gate{driver: r}
+	calls := &recorder{}
+	g := Gate{driver: calls}
 	defer g.Stop()
 	g.Receive(allow, ignore)
 	g.Receive(press, ignore)
 
-	if len(r.events) != 1 {
+	if len(calls.events) != 1 {
 		t.Fatal("許可直後のキーが届かない")
 	}
 }
@@ -140,13 +140,13 @@ func TestUnknownFocus(t *testing.T) {
 }
 
 func TestFocusDenied(t *testing.T) {
-	r := &recorder{}
-	g := Gate{driver: r}
+	calls := &recorder{}
+	g := Gate{driver: calls}
 	g.process(Event{Kind: "focus", Monitor: 2})
 	g.process(Event{Kind: "key", Monitor: 2, Code: "KeyA", Down: true})
 
-	if len(r.events) != 1 || r.events[0].Kind != "focus" {
-		t.Fatal(r.events)
+	if len(calls.events) != 1 || calls.events[0].Kind != "focus" {
+		t.Fatal(calls.events)
 	}
 }
 

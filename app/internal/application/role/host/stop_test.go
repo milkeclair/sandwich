@@ -80,12 +80,12 @@ func TestLateDisconnect(t *testing.T) {
 }
 
 func TestRefusalUnlocked(t *testing.T) {
-	var s Session
-	s.Begin(testID, func(string) bool { return false }, func(string) {
-		if !s.mu.TryLock() {
+	var sharing Session
+	sharing.Begin(testID, func(string) bool { return false }, func(string) {
+		if !sharing.mu.TryLock() {
 			t.Fatal("再受付の通知中に共有状態を読み出せない")
 		}
 
-		s.mu.Unlock()
+		sharing.mu.Unlock()
 	})
 }

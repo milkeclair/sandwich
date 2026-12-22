@@ -23,13 +23,13 @@ func (s *vp9Source) reset() { s.encoder.Close() }
 
 func (s *vp9Source) keyframe() { s.encoder.RequestKeyframe() }
 
-func (s *vp9Source) snapshot(m capture.Display, fps, bps int, size *resolution, measured *timings) ([]byte, time.Duration) {
+func (s *vp9Source) snapshot(display capture.Display, fps, bps int, size *resolution, measured *timings) ([]byte, time.Duration) {
 	var before time.Time
 	if measured != nil {
 		before = time.Now()
 	}
 
-	frame := s.frame(m)
+	frame := s.frame(display)
 	start := time.Now()
 	var conversion *time.Duration
 
