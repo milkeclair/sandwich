@@ -15,10 +15,10 @@ func (s Screen) Seal(value string) ([]byte, error) {
 		return nil, err
 	}
 
-	data := []byte(value)
-	defer clear(data)
+	ticket := []byte(value)
+	defer clear(ticket)
 
-	return box.Seal(nil, nil, data, []byte(s.Scope)), nil
+	return box.Seal(nil, nil, ticket, []byte(s.Scope)), nil
 }
 
 // Open は同じ登録で保護した情報だけを復号します。
@@ -28,11 +28,11 @@ func (s Screen) Open(sealed []byte) (string, error) {
 		return "", err
 	}
 
-	data, err := box.Open(nil, nil, sealed, []byte(s.Scope))
+	ticket, err := box.Open(nil, nil, sealed, []byte(s.Scope))
 	if err != nil {
 		return "", ErrLocked
 	}
-	defer clear(data)
+	defer clear(ticket)
 
-	return string(data), nil
+	return string(ticket), nil
 }

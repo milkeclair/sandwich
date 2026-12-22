@@ -44,9 +44,9 @@ type Reply struct {
 }
 
 func record(fields ...string) string {
-	data, _ := json.Marshal(fields)
+	encoded, _ := json.Marshal(fields)
 
-	return string(data)
+	return string(encoded)
 }
 
 func (a *attempt) commitment(target, key string) string {
@@ -193,24 +193,24 @@ func compare(key *ecdh.PrivateKey, peer, payload string) (string, error) {
 	defer clear(shared)
 	info := record("sandwich/check/v1", payload)
 
-	data, err := hkdf.Key(sha256.New, shared, nil, info, sha256.Size)
+	encoded, err := hkdf.Key(sha256.New, shared, nil, info, sha256.Size)
 	if err != nil {
 		return "", err
 	}
-	defer clear(data)
+	defer clear(encoded)
 	const codes = 1_000_000_000
 	// 32ビットの範囲で各コードの出現回数をそろえる。
 	const limit = (math.MaxUint32 + 1) / codes * codes
 
-	for len(data) >= 4 {
-		value := binary.BigEndian.Uint32(data)
+	for len(encoded) >= 4 {
+		value := binary.BigEndian.Uint32(encoded)
 		if value < limit {
 			digits := fmt.Sprintf("%09d", value%codes)
 
 			return digits[:3] + " " + digits[3:6] + " " + digits[6:], nil
 		}
 
-		data = data[4:]
+		encoded = encoded[4:]
 	}
 
 	return "", pairing.ErrKey

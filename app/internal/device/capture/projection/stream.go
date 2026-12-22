@@ -96,14 +96,14 @@ func (s *Stream) Start(ctx context.Context) bool {
 }
 
 // Publish は Image.close の前に行末の余白を除いて画素をコピーする。
-func (s *Stream) Publish(data []byte, stride int) bool {
+func (s *Stream) Publish(pixels []byte, stride int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bounds := s.display.Bounds
 	const pixelBytes = 4
 
 	width, height := bounds.Dx()*pixelBytes, bounds.Dy()
-	if !s.started || stride < width || stride > 1<<26 || int64(stride)*int64(height-1)+int64(width) > int64(len(data)) {
+	if !s.started || stride < width || stride > 1<<26 || int64(stride)*int64(height-1)+int64(width) > int64(len(pixels)) {
 		return false
 	}
 
@@ -112,7 +112,7 @@ func (s *Stream) Publish(data []byte, stride int) bool {
 	}
 
 	for y := range height {
-		copy(s.latest.Pix[y*width:(y+1)*width], data[y*stride:y*stride+width])
+		copy(s.latest.Pix[y*width:(y+1)*width], pixels[y*stride:y*stride+width])
 	}
 
 	s.updated = true

@@ -46,8 +46,8 @@ const (
 func New() *Gate { return &Gate{driver: newDevice()} }
 
 func respond(reply func(string), id string, ok bool) {
-	data, _ := json.Marshal(map[string]any{"id": id, "enabled": ok})
-	reply(string(data))
+	payload, _ := json.Marshal(map[string]any{"id": id, "enabled": ok})
+	reply(string(payload))
 }
 
 // Receive は許可中の接続に属する入力だけを順番に反映します。

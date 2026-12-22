@@ -31,14 +31,14 @@ func TestTone(t *testing.T) {
 	var out audio.Packet
 
 	for range 4 {
-		data := enc.Encode(packet)
-		if len(data) == 0 {
+		encodedAudio := enc.Encode(packet)
+		if len(encodedAudio) == 0 {
 			t.Fatal("圧縮失敗")
 		}
 
 		var ok bool
 
-		out, ok = dec.Decode(data)
+		out, ok = dec.Decode(encodedAudio)
 		if !ok {
 			t.Fatal("復号失敗")
 		}

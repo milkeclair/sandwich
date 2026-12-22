@@ -48,8 +48,8 @@ func TestScreenWithdrawal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := store.TakeScreen(t.Context(), sample)
-	if err != nil || data != nil {
+	ticket, err := store.TakeScreen(t.Context(), sample)
+	if err != nil || ticket != nil {
 		t.Fatal("自動許可の解除前の情報が残った", err)
 	}
 }
@@ -67,8 +67,8 @@ func TestScreenReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := store.TakeScreen(t.Context(), other)
-	if err != nil || data != nil {
+	ticket, err := store.TakeScreen(t.Context(), other)
+	if err != nil || ticket != nil {
 		t.Fatal("再登録前の情報が残った", err)
 	}
 }

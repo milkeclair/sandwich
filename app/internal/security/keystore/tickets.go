@@ -76,13 +76,13 @@ func (s Tickets) Read() (string, error) {
 		return "", err
 	}
 
-	data, err := box.Open(nil, nil, raw, nil)
+	plaintext, err := box.Open(nil, nil, raw, nil)
 	if err != nil {
 		return "", ErrLocked
 	}
-	defer clear(data)
+	defer clear(plaintext)
 
-	return string(data), nil
+	return string(plaintext), nil
 }
 
 // Write は空文字を指定した場合に保存済みの認証を削除する。
@@ -107,9 +107,9 @@ func (s Tickets) Write(value string) error {
 		return err
 	}
 
-	data := []byte(value)
-	defer clear(data)
-	sealed := box.Seal(nil, nil, data, nil)
+	plaintext := []byte(value)
+	defer clear(plaintext)
+	sealed := box.Seal(nil, nil, plaintext, nil)
 
 	file, err := os.CreateTemp(s.Dir, ".access-*")
 	if err != nil {

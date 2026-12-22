@@ -13,7 +13,7 @@ import (
 func Snapshot(screen capture.Display) ([]byte, time.Duration) {
 	frame := Frame(screen)
 	start := time.Now()
-	data := codec.Encode(frame)
+	encoded := codec.Encode(frame)
 
-	return data, time.Since(start)
+	return encoded, time.Since(start)
 }
