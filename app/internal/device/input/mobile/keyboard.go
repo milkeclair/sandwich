@@ -29,8 +29,14 @@ func supported(code string) bool {
 	return false
 }
 
+type Key struct {
+	Code string
+	Down bool
+}
+
 // Press は修飾状態を更新し、送信するキーがあるときだけ一打を返します。
-func (k *Keyboard) Press(code string, down bool) *Stroke {
+func (k *Keyboard) Press(key Key) *Stroke {
+	code, down := key.Code, key.Down
 	switch code {
 	case "ShiftLeft":
 		k.leftShift = down

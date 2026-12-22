@@ -21,7 +21,7 @@ func (g *Gate) watch(session string) {
 			reply := g.reply
 			g.close()
 			g.mu.Unlock()
-			respond(reply, session, false)
+			respond(reply, permission{ID: session})
 
 			return
 		}

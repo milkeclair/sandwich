@@ -66,8 +66,13 @@ const (
 // New はホストの入力権限を確認する前の状態で作成します。
 func New() *Gate { return &Gate{driver: newDevice()} }
 
-func respond(reply func(string), id string, ok bool) {
-	payload, _ := json.Marshal(map[string]any{"id": id, "enabled": ok})
+type permission struct {
+	Enabled bool   `json:"enabled"`
+	ID      string `json:"id"`
+}
+
+func respond(reply func(string), status permission) {
+	payload, _ := json.Marshal(status)
 	reply(string(payload))
 }
 
@@ -80,25 +85,9 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 
 	g.mu.Lock()
 	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
-		g.blocked = ""
-		if g.driver.safe() {
-			g.expired = false
-			g.active = msg.ID
-			g.next = 1
-			g.queue = make(map[int]Event)
-			g.reply = reply
-			g.deadline = time.Now().Add(inputTimeout)
-			go g.watch(msg.ID)
-		} else {
-			g.blocked = "画面収録・操作権限と画面ロックを確認してください。"
-			if device, ok := g.driver.(interface{ blockReason() string }); ok {
-				g.blocked = device.blockReason()
-			}
-		}
-
-		enabled := g.active == msg.ID
+		enabled := g.allow(msg.ID, reply)
 		g.mu.Unlock()
-		respond(reply, msg.ID, enabled)
+		respond(reply, permission{ID: msg.ID, Enabled: enabled})
 
 		return
 	}
@@ -115,7 +104,7 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 	if msg.Kind == "stop" || g.expired || !safe || !g.ordered(msg) {
 		g.close()
 		g.mu.Unlock()
-		respond(reply, msg.ID, false)
+		respond(reply, permission{ID: msg.ID})
 
 		return
 	}
@@ -180,4 +169,24 @@ func (g *Gate) process(msg Event) bool {
 	}
 
 	return false
+}
+
+func (g *Gate) allow(session string, reply func(string)) bool {
+	g.blocked = ""
+	if g.driver.safe() {
+		g.expired = false
+		g.active = session
+		g.next = 1
+		g.queue = make(map[int]Event)
+		g.reply = reply
+		g.deadline = time.Now().Add(inputTimeout)
+		go g.watch(session)
+	} else {
+		g.blocked = "画面収録・操作権限と画面ロックを確認してください。"
+		if device, ok := g.driver.(interface{ blockReason() string }); ok {
+			g.blocked = device.blockReason()
+		}
+	}
+
+	return g.active == session
 }

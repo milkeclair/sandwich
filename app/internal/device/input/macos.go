@@ -97,36 +97,11 @@ func (k *keyboard) apply(msg Event) bool {
 		C.focusMonitor(C.uint32_t(msg.Monitor))
 		return true
 	case keyEvent:
-		code, ok := macKeys[msg.Code]
-		if !ok || (!msg.Down && !k.keys[msg.Code]) {
-			return true
-		}
-		event = C.CGEventCreateKeyboardEvent(0, code, C.bool(msg.Down))
-		k.keys[msg.Code] = msg.Down
+		return k.key(msg)
 	case "move":
-		k.point = C.CGPoint{x: C.CGFloat(msg.X), y: C.CGFloat(msg.Y)}
-		if k.buttons["left"] {
-			event = C.CGEventCreateMouseEvent(0, C.kCGEventLeftMouseDragged, k.point, 0)
-		} else if k.buttons["right"] {
-			event = C.CGEventCreateMouseEvent(0, C.kCGEventRightMouseDragged, k.point, 1)
-		} else {
-			event = C.CGEventCreateMouseEvent(0, C.kCGEventMouseMoved, k.point, 0)
-		}
+		event = k.move(msg.X, msg.Y)
 	case buttonEvent:
-		if !msg.Down && !k.buttons[msg.Code] {
-			return true
-		}
-		button, kind := C.CGMouseButton(0), C.CGEventType(C.kCGEventLeftMouseDown)
-		if msg.Code == "right" {
-			button, kind = 1, C.kCGEventRightMouseDown
-		} else if msg.Code != "left" {
-			return false
-		}
-		if !msg.Down {
-			kind++
-		}
-		event = C.CGEventCreateMouseEvent(0, kind, k.point, button)
-		k.buttons[msg.Code] = msg.Down
+		return k.button(msg)
 	case "wheel":
 		if msg.Y != 120 && msg.Y != -120 {
 			return false
@@ -135,6 +110,39 @@ func (k *keyboard) apply(msg Event) bool {
 	default:
 		return false
 	}
+	return k.post(event)
+}
+
+func (k *keyboard) move(x, y int) C.CGEventRef {
+	k.point = C.CGPoint{x: C.CGFloat(x), y: C.CGFloat(y)}
+	if k.buttons["left"] {
+		return C.CGEventCreateMouseEvent(0, C.kCGEventLeftMouseDragged, k.point, 0)
+	}
+	if k.buttons["right"] {
+		return C.CGEventCreateMouseEvent(0, C.kCGEventRightMouseDragged, k.point, 1)
+	}
+	return C.CGEventCreateMouseEvent(0, C.kCGEventMouseMoved, k.point, 0)
+}
+
+func (k *keyboard) button(msg Event) bool {
+	if !msg.Down && !k.buttons[msg.Code] {
+		return true
+	}
+	button, kind := C.CGMouseButton(0), C.CGEventType(C.kCGEventLeftMouseDown)
+	if msg.Code == "right" {
+		button, kind = 1, C.kCGEventRightMouseDown
+	} else if msg.Code != "left" {
+		return false
+	}
+	if !msg.Down {
+		kind++
+	}
+	event := C.CGEventCreateMouseEvent(0, kind, k.point, button)
+	k.buttons[msg.Code] = msg.Down
+	return k.post(event)
+}
+
+func (k *keyboard) post(event C.CGEventRef) bool {
 	if event == 0 {
 		return false
 	}
@@ -168,4 +176,14 @@ func (k *keyboard) modifiers() C.CGEventFlags {
 		flags |= C.kCGEventFlagMaskControl
 	}
 	return flags
+}
+
+func (k *keyboard) key(msg Event) bool {
+	code, ok := macKeys[msg.Code]
+	if !ok || (!msg.Down && !k.keys[msg.Code]) {
+		return true
+	}
+	event := C.CGEventCreateKeyboardEvent(0, code, C.bool(msg.Down))
+	k.keys[msg.Code] = msg.Down
+	return k.post(event)
 }

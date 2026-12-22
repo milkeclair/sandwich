@@ -63,7 +63,7 @@ func (t *touch) release() {
 
 func (t *touch) apply(e Event) bool {
 	if e.Kind == keyEvent {
-		key := t.keys.Press(e.Code, e.Down)
+		key := t.keys.Press(mobile.Key{Code: e.Code, Down: e.Down})
 		if key == nil {
 			return true
 		}
