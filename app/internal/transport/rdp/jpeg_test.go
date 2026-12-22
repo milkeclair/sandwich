@@ -14,7 +14,7 @@ import (
 func TestJPEG(t *testing.T) {
 	client := display(t)
 	draw(t, client, 173)
-	data := codec.Encode(client.Frame())
+	data := codec.Encode(client.Frame().RGBA)
 	decoded, err := jpeg.Decode(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)

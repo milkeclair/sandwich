@@ -42,5 +42,12 @@ func (client *Client) Poll(ctx context.Context) error {
 	if active == 0 {
 		return ErrStream
 	}
+	display := client.instance.context
+	C.rdp_update_lock(display.update)
+	defer C.rdp_update_unlock(display.update)
+	if C.freerdp_is_active_state(display) != 0 {
+		_, err := client.syncDisplay()
+		return err
+	}
 	return nil
 }

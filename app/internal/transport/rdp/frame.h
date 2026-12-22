@@ -7,6 +7,7 @@
 typedef struct {
     rdpContext context;
     BOOL changed;
+    UINT64 generation;
 } DisplayContext;
 
 static BOOL valid_size(UINT32 width, UINT32 height) {
@@ -32,11 +33,12 @@ static BOOL resize_frame(rdpContext *ctx) {
     UINT32 height = freerdp_settings_get_uint32(ctx->settings, FreeRDP_DesktopHeight);
     rdp_update_lock(ctx->update);
     BOOL valid = valid_size(width, height);
-    if (!valid) ((DisplayContext*)ctx)->changed = FALSE;
-    if (valid && (width != (UINT32)ctx->gdi->width || height != (UINT32)ctx->gdi->height)) {
-        valid = gdi_resize(ctx->gdi, width, height);
+    DisplayContext *display = (DisplayContext*)ctx;
+    if (!valid || width != (UINT32)ctx->gdi->width || height != (UINT32)ctx->gdi->height) {
+        display->generation++;
+        if (valid) valid = gdi_resize(ctx->gdi, width, height);
         // gdi_resize内部で古い画面のEndPaintが呼ばれることがある。
-        ((DisplayContext*)ctx)->changed = FALSE;
+        display->changed = FALSE;
     }
     rdp_update_unlock(ctx->update);
     return valid;
@@ -50,6 +52,7 @@ static BOOL start_display(freerdp *client) {
     if (!gdi_init(client, PIXEL_FORMAT_RGBA32))
         return FALSE;
     ((DisplayContext*)ctx)->changed = FALSE;
+    ((DisplayContext*)ctx)->generation++;
     ctx->update->BeginPaint = begin_frame;
     ctx->update->EndPaint = end_frame;
     ctx->update->DesktopResize = resize_frame;
