@@ -15,15 +15,23 @@ type source interface {
 	reset()
 	keyframe()
 }
-type video struct {
-	rate bitrate
-	source
-	codec     string
-	tracks    []*videoTrack
-	requests  []atomic.Bool
+type refreshRate struct {
 	refreshed time.Time
 	interval  time.Duration
 	fps       int
+}
+
+type encodings struct {
+	tracks   []*videoTrack
+	requests []atomic.Bool
+	codec    string
+}
+
+type video struct {
+	refreshRate
+	encodings
+	rate bitrate
+	source
 }
 
 const (

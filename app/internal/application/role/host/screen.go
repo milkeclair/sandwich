@@ -8,19 +8,37 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 )
 
-type command struct {
-	Kind                     string
-	Expired, Enabled         bool
-	FPS, Limit               int
-	Screen, Generation, X, Y int
-	Code                     string
-	Down                     bool
+type videoOptions struct {
+	Enabled    bool
+	FPS, Limit int
 }
+
+type coordinates struct {
+	Screen, Generation, X, Y int
+}
+
+type keyState struct {
+	Code string
+	Down bool
+}
+
+type command struct {
+	videoOptions
+	coordinates
+	keyState
+	Kind    string
+	Expired bool
+}
+
+type visibility struct {
+	shown, focus bool
+	first        func()
+}
+
 type selection struct {
+	visibility
 	Layout            capture.Layout
 	Index, Generation int
-	shown, focus      bool
-	first             func()
 }
 
 func (s *Session) firstScreen(local string, screens capture.Layout, deadline *time.Timer, notify func(string, string)) selection {

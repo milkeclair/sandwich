@@ -14,29 +14,41 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
-type desktop struct {
+type captureSource struct {
 	restore portal.Restore
-	local   string
 	screens func() capture.Layout
-	gate    *input.Gate
 	video   source
-	close   func()
 }
 
-// Session は同時に1件だけ受け付けるホスト側の接続です。
-type Session struct {
+type desktop struct {
+	captureSource
+	local string
+	gate  *input.Gate
+	close func()
+}
+
+type hooks struct {
 	Restore   portal.Restore
 	Sharing   func(string)
 	Displayed func(string)
 	Offer     func(string, string) bool
 	Register  func(context.Context, string) error
-	mu        sync.Mutex
-	id        string
-	cancel    context.CancelFunc
-	answer    chan string
-	stopped   bool
-	lease     *time.Timer
-	halt      string
+}
+
+type lifetime struct {
+	mu      sync.Mutex
+	id      string
+	cancel  context.CancelFunc
+	answer  chan string
+	stopped bool
+	lease   *time.Timer
+	halt    string
+}
+
+// Session は同時に1件だけ受け付けるホスト側の接続です。
+type Session struct {
+	hooks
+	lifetime
 }
 type message struct{ Kind, ID string }
 

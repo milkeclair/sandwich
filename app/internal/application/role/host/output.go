@@ -89,15 +89,23 @@ func inputHandler(gate *input.Gate, sessionID string, cancel context.CancelFunc)
 	}
 }
 
-type output struct {
-	pending bool
-	sender  pacer
-	load    pressure
-	size    resolution
-	video   *video
-	metrics *measurements
+type adaptation struct {
+	load pressure
+	size resolution
+}
+
+type lastFrame struct {
 	last    []byte
 	sent    time.Time
+	pending bool
+}
+
+type output struct {
+	adaptation
+	lastFrame
+	sender  pacer
+	video   *video
+	metrics *measurements
 }
 
 func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view selection, desk desktop) string {

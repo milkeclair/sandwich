@@ -37,17 +37,25 @@ func (b *budget) reserve(now time.Time, size int, bps int64) time.Duration {
 	return 0
 }
 
-type pacer struct {
-	bps     int64
-	budget  budget
-	wait    <-chan time.Time
-	timer   *time.Timer
-	packets []*rtp.Packet
-	stream  *videoTrack
+type schedule struct {
+	bps    int64
+	budget budget
+	wait   <-chan time.Time
+	timer  *time.Timer
+}
+
+type transmission struct {
 	start   time.Time
 	metrics *measurements
 	encode  time.Duration
 	size    int
+}
+
+type pacer struct {
+	schedule
+	transmission
+	packets []*rtp.Packet
+	stream  *videoTrack
 }
 
 func (p *pacer) stop() {

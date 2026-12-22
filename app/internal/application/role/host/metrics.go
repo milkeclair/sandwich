@@ -10,11 +10,15 @@ type timings struct {
 	convert time.Duration
 }
 
-type measurements struct {
-	frame                                         timings
-	start                                         time.Time
+type samples struct {
 	captures, conversions, encodes, writes, sizes []int64
-	skipped                                       int
+}
+
+type measurements struct {
+	samples
+	frame   timings
+	start   time.Time
+	skipped int
 }
 
 func (m *measurements) record(frame timings, elapsed, write time.Duration, size int) {
