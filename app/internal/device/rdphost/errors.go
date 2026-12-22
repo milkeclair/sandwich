@@ -5,6 +5,7 @@ import "errors"
 
 // ErrDisabled などの判定結果は現地での設定案内に使い、接続相手には送らない。
 var (
+	ErrSignedIn       = errors.New("現地でサインイン済みです")
 	ErrDisabled       = errors.New("Windowsのリモートデスクトップが無効です")
 	ErrAuthentication = errors.New("ネットワークレベル認証を必須にしてください")
 	ErrPort           = errors.New("リモートデスクトップの既定ポートだけに対応しています")
