@@ -1,0 +1,73 @@
+package peer
+
+import (
+	"context"
+	"errors"
+	"net"
+	"sync"
+	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+)
+
+// OpenVNC はVNC用に照合されたチャネルだけをTLSに渡す。
+func (link *Link) OpenVNC(ctx context.Context) (VNCConn, error) {
+	stream, err := link.Open(ctx, authentication.VNC)
+	if err != nil {
+		return nil, err
+	}
+	return &vncConn{Stream: stream}, nil
+}
+
+// VNCConn はTLSで扱える復旧用の通信路。
+type VNCConn interface {
+	net.Conn
+	// CloseWrite はWayVNCの最終応答を届けてから送信を終える。
+	CloseWrite() error
+}
+
+type vncConn struct {
+	*Stream
+	read  sync.Mutex
+	write sync.Mutex
+}
+
+// net.Connは複数の呼び出しを許すが、Streamの読み残しは同時に扱えない。
+func (c *vncConn) Read(buf []byte) (int, error) {
+	c.read.Lock()
+	defer c.read.Unlock()
+	return c.Stream.Read(buf)
+}
+
+func (c *vncConn) Write(buf []byte) (int, error) {
+	c.write.Lock()
+	defer c.write.Unlock()
+	return c.Stream.Write(buf)
+}
+
+func (c *vncConn) SetReadDeadline(deadline time.Time) error {
+	return c.channel.SetReadDeadline(deadline)
+}
+
+func (c *vncConn) SetWriteDeadline(deadline time.Time) error {
+	return c.channel.SetWriteDeadline(deadline)
+}
+
+func (c *vncConn) SetDeadline(deadline time.Time) error {
+	return errors.Join(c.SetReadDeadline(deadline), c.SetWriteDeadline(deadline))
+}
+
+// TLSの診断情報に端末IDやICEのアドレスを含めない。
+type channelAddr string
+
+func (channelAddr) Network() string     { return "webrtc" }
+func (addr channelAddr) String() string { return string(addr) }
+func (c *vncConn) LocalAddr() net.Addr  { return channelAddr("local") }
+func (c *vncConn) RemoteAddr() net.Addr { return channelAddr("remote") }
+
+// 直後に接続全体を閉じると、認証拒否の応答より先にSCTPが切断される。
+func (c *vncConn) CloseWrite() error {
+	c.write.Lock()
+	defer c.write.Unlock()
+	return c.channel.Close()
+}
