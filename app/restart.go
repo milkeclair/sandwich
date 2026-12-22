@@ -29,26 +29,20 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 	case "sandwich:ready":
 		restarted, resume := update.Ready()
 		feed := update.Configured()
-		if resume && !state.host.Stopped() {
-			state.host.Listen()
-			if feed.URL == "" {
-				win.ExecJS("window.startListening?.()")
-			} else {
-				win.ExecJS("window.scheduleUpdate?.(true)")
-			}
-			return true
-		}
 		if feed.URL != "" {
 			if restarted {
-				win.ExecJS("window.scheduleUpdate?.(false,true)")
+				win.ExecJS("window.scheduleUpdate?.(true)")
 			} else if feed.RequiresAccess() {
-				win.ExecJS("window.scheduleUpdate?.(false,false,true)")
+				win.ExecJS("window.scheduleUpdate?.(false,true)")
 			} else {
 				win.ExecJS("window.scheduleUpdate?.(false)")
 			}
 		}
-		if !restarted && !state.host.Stopped() {
-			win.ExecJS("window.startListening?.()")
+		if (!restarted || resume) && !state.host.Stopped() {
+			if resume {
+				state.host.Listen()
+			}
+			state.attachReceiver(win)
 		}
 	case "sandwich:check":
 		updates.stop()

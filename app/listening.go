@@ -2,11 +2,15 @@ package main
 
 import "github.com/wailsapp/wails/v3/pkg/application"
 
+func (state *runtimeState) attachReceiver(win application.Window) {
+	state.host.Signals.AfterLookup(func() { win.ExecJS("window.startListening?.()") })
+}
+
 func (state *runtimeState) listeningMessage(msg string, win application.Window) bool {
 	switch msg {
 	case "sandwich:startup":
 		if !state.host.Stopped() {
-			win.ExecJS("window.startListening?.()")
+			state.attachReceiver(win)
 		}
 	case "sandwich:stopListening":
 		if state.host.SetPaused(true) != nil {
@@ -19,7 +23,7 @@ func (state *runtimeState) listeningMessage(msg string, win application.Window) 
 			win.ExecJS("window.startListening?.(true)")
 		} else {
 			state.host.Listen()
-			win.ExecJS("window.startListening?.()")
+			state.attachReceiver(win)
 		}
 	default:
 		return false

@@ -16,10 +16,26 @@ import (
 type startup struct {
 	cancel  context.CancelFunc
 	path    string
+	ready   func()
 	mu      sync.Mutex
 	pending []event
 	id      string
 	reply   func(string)
+}
+
+// AfterLookup は画面の端末読込を受信登録の確認後に一度だけ通知する。
+// 呼び出し先は画面への通知だけを行い、Client を呼び戻さない。
+func (c *Client) AfterLookup(ready func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.paused {
+		return
+	}
+	if start := c.startup; start != nil && start.path == "" {
+		start.ready = ready
+		return
+	}
+	ready()
 }
 
 // Listen は通常起動時に受信登録済みの端末だけで受付を先に始める。
@@ -57,6 +73,10 @@ func (c *Client) listen(ctx context.Context, start *startup) {
 	if c.startup != start {
 		c.mu.Unlock()
 		return
+	}
+	if start.ready != nil {
+		start.ready()
+		start.ready = nil
 	}
 	if err != nil || receiver == nil || receiver.Sign == nil {
 		c.status(start, "idle")

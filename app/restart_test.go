@@ -59,7 +59,7 @@ func TestUpdateIdle(t *testing.T) {
 
 func TestUpdateWindow(t *testing.T) {
 	_, calls := updateReceiver(t, "1", false)
-	if !slices.Equal(calls, []string{"window.scheduleUpdate?.(true)"}) &&
+	if !slices.Equal(calls, []string{"window.scheduleUpdate?.(true)", "window.startListening?.()"}) &&
 		!slices.Equal(calls, []string{"window.startListening?.()"}) {
 		t.Fatal("画面に受付の引き継ぎを1回だけ通知する必要がある", calls)
 	}

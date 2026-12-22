@@ -34,7 +34,7 @@ public final class Updates {
     boolean receive(String message) {
         switch (message) {
             case "sandwich:ready":
-                bridge.executeJavaScript("window.scheduleUpdate?.(false,false," + BuildConfig.UPDATE_ACCESS + ")");
+                bridge.executeJavaScript("window.scheduleUpdate?.(false," + BuildConfig.UPDATE_ACCESS + ")");
                 return true;
             case "sandwich:check":
                 if (!checking && !closed) {
