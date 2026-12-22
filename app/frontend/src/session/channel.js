@@ -46,6 +46,8 @@ export function channel(state, { token, platform, video, fps, activate, play, re
               header.generation === session.generation &&
               (header.fps === 30 || header.fps === 60)
             ) {
+              if (session.metrics && session.screen === header.screen)
+                session.metrics.host = header.metrics
               fps.value = String(header.fps)
               $('#rate').hidden = false
             }

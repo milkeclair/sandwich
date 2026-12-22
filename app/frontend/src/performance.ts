@@ -1,3 +1,5 @@
+import { hostSample } from './samples'
+
 function format(value: number | undefined, unit: string) {
   return value === undefined || !Number.isFinite(value) ? '未取得' : value.toFixed(1) + unit
 }
@@ -20,6 +22,7 @@ function delta(current: number, previous?: number) {
 export class Metrics {
   sample?: Record<string, number | undefined>
 
+  host?: unknown
   track?: string
   codec: string
   constructor(codec: string) {
@@ -51,6 +54,8 @@ export class Metrics {
     const interval = now - this.start
     const fps = interval > 0 ? (this.frames * 1000) / interval : undefined
     const track = this.track
+    const host = hostSample(this.host)
+    this.host = undefined
     const encode = this.encode
     this.sample = undefined
     this.encode = undefined
@@ -119,6 +124,7 @@ export class Metrics {
         ? (100 * missing) / (received + missing)
         : undefined
     this.sample = {
+      ...host,
       intervalMs: interval,
       fps,
       drawn,
@@ -143,7 +149,14 @@ export class Metrics {
       '受信 ' + format(rx, ' kbps'),
       '送信 ' + format(tx, ' kbps'),
       '復号 ' + format(decode, ' ms'),
-      'ホスト符号化 ' + format(encode, ' ms'),
+      ...(host.hostFrames
+        ? [
+            '取得 ' + format(host.captureUsMean / 1000, ' ms'),
+            '色変換 ' + format(host.convertUsMean / 1000, ' ms'),
+            '圧縮 ' + format(host.compressUsMean / 1000, ' ms'),
+            '送出 ' + format(host.writeUsMean / 1000, ' ms'),
+          ]
+        : ['ホスト符号化 ' + format(encode, ' ms')]),
       'ジッター ' + format(jitter, ' ms'),
       '区間損失率 ' + format(packetLoss, '%'),
       '累積パケットロス ' + (lost === undefined ? '未取得' : lost + ' 個'),
