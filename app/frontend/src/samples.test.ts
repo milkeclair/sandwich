@@ -1,29 +1,41 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { addSample, clearSamples, samples } from "./samples";
+import { append as addSample } from "./samples/append";
+import { clear as clearSamples } from "./samples/clear";
+import { text as samples } from "./samples/text";
+
+const maxRows = 900;
+const maxBytes = 1_048_576;
+const expired = 900_001;
 
 afterEach(() => {
 	clearSamples();
 	vi.restoreAllMocks();
 });
 it("900件を超えたら最も古い区間を除く", () => {
-	for (let index = 0; index <= 900; index++) {
+	for (const index of Array(maxRows + 1).keys()) {
 		addSample({ drawn: index });
 	}
 
 	const lines = samples().split("\n");
-	expect(lines).toHaveLength(900);
+	expect(lines).toHaveLength(maxRows);
 	expect(JSON.parse(lines[0]).drawn).toBe(1);
 });
 it("中断後に記録を再開すると直近15分より前の区間を除く", () => {
 	vi.spyOn(performance, "now")
 		.mockReturnValueOnce(0)
-		.mockReturnValueOnce(900001);
+		.mockReturnValueOnce(expired);
 	addSample({ fps: 10 });
 	addSample({ fps: 30 });
 	expect(samples().split("\n")).toHaveLength(1);
 });
 it("許可した計測項目以外と欠測値は保存しない", () => {
-	addSample({ id: 123456, ip: 12, drawn: 0, rttMs: NaN, rxKbps: undefined });
+	addSample({
+		id: 123456,
+		ip: 12,
+		drawn: 0,
+		rttMs: NaN,
+		rxKbps: undefined,
+	});
 	expect(JSON.parse(samples())).toEqual({
 		timeMs: expect.any(Number),
 		drawn: 0,
@@ -69,20 +81,20 @@ const sample = {
 };
 
 it("最大件数を保存上限内で出力できる", () => {
-	for (let i = 0; i < 900; i++) {
+	Array.from({ length: maxRows }).forEach(() => {
 		addSample(sample);
-	}
+	});
 
-	expect(new TextEncoder().encode(samples()).length).toBeLessThan(1024 * 1024);
+	expect(new TextEncoder().encode(samples()).length).toBeLessThan(maxBytes);
 });
 it("極端に長い数値が続いても保存上限を超えない", () => {
 	const large = Object.fromEntries(
 		Object.keys(sample).map((key) => [key, Number.MAX_VALUE]),
 	);
 
-	for (let i = 0; i < 900; i++) {
+	Array.from({ length: maxRows }).forEach(() => {
 		addSample(large);
-	}
+	});
 
-	expect(samples().length).toBeLessThanOrEqual(1024 * 1024);
+	expect(samples().length).toBeLessThanOrEqual(maxBytes);
 });

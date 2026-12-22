@@ -1,6 +1,6 @@
 import { recording } from "../Diagnostics";
 import { Metrics } from "../performance";
-import { addSample } from "../samples";
+import { append as addSample } from "../samples/append";
 import { $, statusText } from "./status";
 
 export function bindControls(

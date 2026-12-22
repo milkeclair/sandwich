@@ -1,4 +1,4 @@
-import { hostSample } from "./samples";
+import { hostSample } from "./hostSample";
 
 function format(value: number | undefined, unit: string) {
 	return value === undefined || !Number.isFinite(value)

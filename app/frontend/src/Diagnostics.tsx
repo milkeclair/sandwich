@@ -1,7 +1,10 @@
 import { useState, useSyncExternalStore } from "react";
 
 import { copyText } from "./clipboard";
-import { clearSamples, hasSamples, observeSamples, samples } from "./samples";
+import { available as hasSamples } from "./samples/available";
+import { clear as clearSamples } from "./samples/clear";
+import { subscribe as observeSamples } from "./samples/subscribe";
+import { text as samples } from "./samples/text";
 
 type Result = "saved" | "cancelled" | "failed";
 declare global {

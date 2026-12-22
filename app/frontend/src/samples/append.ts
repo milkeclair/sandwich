@@ -1,0 +1,65 @@
+import { hostFields } from "../hostFields";
+import { available } from "./available";
+import { history } from "./history";
+
+const precision = 3;
+const maxRows = 900;
+const maxBytes = 1_048_576;
+const duration = 900_000;
+
+const fields = [
+	...hostFields,
+	"width",
+	"height",
+	"targetFps",
+	"intervalMs",
+	"fps",
+	"drawn",
+	"decoded",
+	"drawLossPct",
+	"decodeMs",
+	"encodeMs",
+	"rttMs",
+	"rxKbps",
+	"txKbps",
+	"jitterMs",
+	"received",
+	"missing",
+	"retransmitted",
+	"packetLossPct",
+];
+
+export function append(sample: Record<string, number | undefined>) {
+	const isFirst = !available();
+	const time = performance.now();
+	const row: Record<string, number> = { timeMs: Date.now() };
+	// WebRTCの統計には通信先やトラックの識別子も含まれる。
+
+	for (const key of fields) {
+		const value = sample[key];
+
+		if (typeof value === "number" && Number.isFinite(value)) {
+			row[key] = Number(value.toFixed(precision));
+		}
+	}
+	// 数値と固定のASCIIキーだけなので、改行を含めても文字数とUTF-8のバイト数が一致する。
+
+	const line = JSON.stringify(row);
+	history.rows.push({ time, line });
+	history.bytes += line.length + 1;
+
+	while (
+		history.rows.length > maxRows ||
+		history.bytes > maxBytes ||
+		time - history.rows[0].time >= duration
+	) {
+		history.bytes -= history.rows[0].line.length + 1;
+		history.rows.shift();
+	}
+
+	if (isFirst) {
+		for (const listener of history.listeners) {
+			listener();
+		}
+	}
+}

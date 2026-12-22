@@ -9,7 +9,8 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { recording } from "./Diagnostics";
-import { clearSamples, samples } from "./samples";
+import { clear as clearSamples } from "./samples/clear";
+import { text as samples } from "./samples/text";
 import { bindControls } from "./session/controls.js";
 
 function controls() {

@@ -9,7 +9,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clipboard } from "./clipboard";
 import { Diagnostics, logExport, record } from "./Diagnostics";
-import { addSample, samples } from "./samples";
+import { append as addSample } from "./samples/append";
+import { text as samples } from "./samples/text";
 
 function log() {
 	return document.querySelector("pre")?.textContent;
