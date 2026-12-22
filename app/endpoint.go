@@ -54,6 +54,7 @@ func (state *runtimeState) useEndpoint(next string) {
 		signature, err := devices.SignOffer(local, sdp)
 		return err == nil && signals.SendOffer(local, sdp, signature)
 	}
+	state.session.Register = devices.RegisterViewer
 	state.signals.Answer = state.session.Answer
 	state.signals.Inspect = state.devices.Inspect
 	state.signals.SignHost = state.devices.SignHost
