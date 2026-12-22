@@ -10,6 +10,25 @@ export function schedule(next, now) {
   return next
 }
 
+// 受信側では通信中に抜けた区間が分からない。通常の傾きから外れた段差だけをならす。
+export function join(samples, previous, slope, skipped) {
+  const jump = Math.abs(samples[0] - previous)
+  const adjacent = Math.max(slope, variation(samples, 0))
+  if (!skipped && jump <= Math.max(0.04, 4 * adjacent)) return
+  const length = fade * rate
+  for (let i = 0; i < length; i++) {
+    samples[i] = previous + (samples[i] - previous) * (i / length)
+  }
+}
+
+function variation(samples, start) {
+  let peak = 0
+  for (let i = start + 1; i < start + 8; i++) {
+    peak = Math.max(peak, Math.abs(samples[i] - samples[i - 1]))
+  }
+  return peak
+}
+
 export function playback(button) {
   let context
   try {
@@ -24,6 +43,7 @@ export function playback(button) {
   let muted = false
   let skipped = false
   let previous = 0
+  let slope = 0
   function label() {
     button.textContent = muted || context.state !== 'running' ? '音声を再生' : '消音'
   }
@@ -99,15 +119,10 @@ export function playback(button) {
       const samples = buffer.getChannelData(0)
       const view = new DataView(data)
       for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768
-      if (skipped && start === next) {
-        // 上限で捨てた区間の前後は波形がつながらないため、2msかけて次の音に移る。
-        const length = fade * buffer.sampleRate
-        for (let i = 0; i < length; i++) {
-          samples[i] = previous + (samples[i] - previous) * (i / length)
-        }
-      }
+      if (start === next) join(samples, previous, slope, skipped)
       skipped = false
       previous = samples[samples.length - 1]
+      slope = variation(samples, samples.length - 8)
       const source = context.createBufferSource()
       source.buffer = buffer
       source.connect(envelope)
