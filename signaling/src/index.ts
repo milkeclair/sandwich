@@ -4,7 +4,7 @@ import { clean } from "./clean";
 import { directory } from "./directory";
 import { notify } from "./notify";
 import { pending } from "./pending";
-import { Registration } from "./registration";
+import { type Registry, registration } from "./registration";
 import type { Entry } from "./routes";
 import { type Env, worker } from "./worker";
 
@@ -20,8 +20,9 @@ export default worker;
 
 // biome-ignore lint/plugin: Cloudflare の RPC には既定の HTTP ハンドラーと同じ入口から DurableObject の派生クラスを公開する必要がある。
 export class Room extends DurableObject<Env> {
-	private registration = new Registration(this.ctx, () =>
-		this.env.ROOMS.getByName("devices"),
+	private registration = registration(
+		this.ctx,
+		(): Registry => this.env.ROOMS.getByName("devices"),
 	);
 	private registry?: ReturnType<typeof directory>;
 	private get directory() {
