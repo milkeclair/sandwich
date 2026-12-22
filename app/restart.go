@@ -29,8 +29,8 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 	case "sandwich:ready":
 		restarted, resume := update.Ready()
 		feed := update.Configured()
-		if resume && !state.stopped() {
-			state.prepareListening()
+		if resume && !state.host.Stopped() {
+			state.host.Listen()
 			if feed.URL == "" {
 				win.ExecJS("window.startListening?.()")
 			} else {
@@ -47,7 +47,7 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 				win.ExecJS("window.scheduleUpdate?.(false)")
 			}
 		}
-		if !restarted && !state.stopped() {
+		if !restarted && !state.host.Stopped() {
 			win.ExecJS("window.startListening?.()")
 		}
 	case "sandwich:check":
@@ -55,7 +55,7 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 		ctx, cancel := context.WithCancel(context.Background())
 		updates.cancel = cancel
 		updates.answer = make(chan string, 1)
-		feed := update.Configured().WithAccess(state.origin, state.devices.Cached)
+		feed := update.Configured().WithAccess(state.origin, state.host.Devices.Cached)
 		go check(ctx, feed, win, state.app, updates.answer)
 	case "sandwich:apply", "sandwich:resume", "sandwich:later":
 		select {

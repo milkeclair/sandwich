@@ -79,6 +79,10 @@ func main() {
 		endpoint = configured(file, endpoint)
 	}
 	state := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
+	if endpoint != "" {
+		state.useEndpoint(endpoint)
+		state.host.Listen()
+	}
 	app := application.New(application.Options{
 		Name:              "sandwich",
 		Mac:               application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
@@ -92,7 +96,6 @@ func main() {
 			state.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 		}
 	} else {
-		state.useEndpoint(endpoint)
 		if runtime.GOOS == "android" {
 			mobile.Store(state)
 		}

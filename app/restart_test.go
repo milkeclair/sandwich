@@ -21,18 +21,18 @@ func updateReceiver(t *testing.T, resume string, stopped bool) (bool, []string) 
 	state.useEndpoint(target)
 	defer state.shutdown()
 	if stopped {
-		if err := state.setPaused(true); err != nil {
+		if err := state.host.SetPaused(true); err != nil {
 			t.Fatal(err)
 		}
 	}
 	win := &listeningWindow{}
 	checked := false
 	synctest.Test(t, func(_ *testing.T) {
-		state.signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+		state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 			checked = true
 			return nil, nil
 		}
-		state.prepareListening()
+		state.host.Listen()
 		state.receive(win, "sandwich:test:ready", nil)
 		synctest.Wait()
 	})

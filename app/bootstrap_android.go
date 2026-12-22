@@ -70,7 +70,7 @@ func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, 
 	if state := mobile.Load(); state != nil {
 		state.lock.Lock()
 		defer state.lock.Unlock()
-		if state.busy() {
+		if state.host.Busy() {
 			return 0
 		}
 		state.useEndpoint(next)
@@ -145,7 +145,11 @@ func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C
 		return 0
 	}
 	state.lock.Lock()
-	feed := update.Configured().WithAccess(state.origin, state.devices.Cached)
+	if state.host.Devices == nil {
+		state.lock.Unlock()
+		return 0
+	}
+	feed := update.Configured().WithAccess(state.origin, state.host.Devices.Cached)
 	state.lock.Unlock()
 	digest, err := feed.Download(context.Background(), C.GoString(path))
 	if err != nil || digest == "" {

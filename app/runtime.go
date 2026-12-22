@@ -6,41 +6,30 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/application/receiver"
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
-	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
-	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type runtimeState struct {
-	paused                     bool
 	lock                       sync.Mutex
 	tray                       trayStatus
 	removeHook                 func()
 	updates                    updater
 	pulse                      heartbeat
-	session                    host.Session
+	host                       receiver.Host
 	viewer                     viewer.Session
-	devices                    *wailsapi.Devices
-	signals                    *signaling.Client
 	app                        *application.App
 	token, file, setup, origin string
 }
 
 func (state *runtimeState) shutdown() {
-	state.session.Stop()
 	state.lock.Lock()
 	defer state.lock.Unlock()
 	state.updates.stop()
 	state.pulse.stop()
 	state.viewer.Close()
-	if state.signals != nil {
-		state.signals.Close()
-	}
-	if state.devices != nil {
-		state.devices.Close()
-	}
+	state.host.Close()
 }
 
 func (state *runtimeState) receive(win application.Window, msg string, origin *application.OriginInfo) {
@@ -50,7 +39,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		state.configure(win, msg)
 		return
 	}
-	if !allowed(origin, runtime.GOOS, state.token, msg) {
+	if state.host.Session == nil || !allowed(origin, runtime.GOOS, state.token, msg) {
 		return
 	}
 	if state.token != "" {
@@ -64,7 +53,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		return
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
-		state.signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
+		state.host.Signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
 		return
 	}
 	if state.token != "" && state.handleOutput(win, msg) {
@@ -72,8 +61,8 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	}
 	if msg == "sandwich:logout" {
 		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
-		saved := state.setPaused(true) == nil
-		success := state.signals.Logout() == nil
+		saved := state.host.SetPaused(true) == nil
+		success := state.host.Signals.Logout() == nil
 		win.ExecJS("window.logoutReply?.(" + strconv.FormatBool(success) + "," + strconv.FormatBool(saved) + ")")
 		return
 	}
@@ -96,24 +85,24 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	}
 	var start func(string) bool
 	if runtime.GOOS == "android" {
-		start = state.devices.StartHost
+		start = state.host.Devices.StartHost
 	}
-	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), start, func(reply string) {
+	state.host.Session.Receive(strings.TrimPrefix(msg, "sandwich:"), start, func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
 	})
 }
 
 func (state *runtimeState) deviceMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
-		data, local := state.devices.Handle(raw, state.session.Busy())
+		data, local := state.host.Devices.Handle(raw, state.host.Session.Busy())
 		win.ExecJS("window.deviceReply?.(" + data + ")")
 		if local != "" {
-			state.signals.Begin(local)
+			state.host.Signals.Begin(local)
 		}
 		return true
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
-		devices, busy, claim := state.devices, state.session.Busy(), state.signals.ClaimEnrollment
+		devices, busy, claim := state.host.Devices, state.host.Session.Busy(), state.host.Signals.ClaimEnrollment
 		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy, claim) + ")") }()
 		return true
 	}

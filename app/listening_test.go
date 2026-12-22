@@ -46,7 +46,7 @@ func TestManualResume(t *testing.T) {
 	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
 	state.useEndpoint(target)
 	defer state.shutdown()
-	state.signals.Receiver = nil
+	state.host.Signals.Receiver = nil
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:stopListening", nil)
 	state.receive(win, "sandwich:test:startup", nil)
@@ -55,21 +55,23 @@ func TestManualResume(t *testing.T) {
 	}
 	state.receive(win, "sandwich:test:enableListening", nil)
 	next := runtimeState{file: state.file}
-	if next.stopped() || len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
+	next.useEndpoint(target)
+	defer next.shutdown()
+	if next.host.Stopped() || len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
 		t.Fatalf("手動再開: %v", win.calls)
 	}
 }
 
 func TestInvalidMarker(t *testing.T) {
 	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	if err := os.Mkdir(state.stopFile(), privateDir); err != nil {
+	if err := os.Mkdir(filepath.Join(filepath.Dir(state.file), "receiving-stopped"), privateDir); err != nil {
 		t.Fatal(err)
 	}
 	state.useEndpoint(target)
 	defer state.shutdown()
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:enableListening", nil)
-	if !state.stopped() || len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(false)" {
+	if !state.host.Stopped() || len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(false)" {
 		t.Fatalf("停止設定の異常: %v", win.calls)
 	}
 }
@@ -90,7 +92,7 @@ func TestStopWriteFailure(t *testing.T) {
 	if err := os.Remove(dir); err != nil {
 		t.Fatal(err)
 	}
-	if !state.stopped() {
+	if !state.host.Stopped() {
 		t.Fatal("保存失敗後に受信が再開された")
 	}
 }
@@ -120,7 +122,7 @@ func TestResumeWithoutWindow(t *testing.T) {
 		state.useEndpoint(target)
 		defer state.shutdown()
 		checks := 0
-		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+		state.host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			checks++
 			<-ctx.Done()
 			return nil, ctx.Err()
@@ -143,7 +145,7 @@ func TestVerifySkipsResume(t *testing.T) {
 		state := runtimeState{token: "test", file: file}
 		state.useEndpoint(target)
 		defer state.shutdown()
-		state.signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+		state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 			t.Error("本人確認の指定時に端末鍵だけで受信を再開した")
 			return nil, nil
 		}

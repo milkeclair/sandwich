@@ -57,8 +57,8 @@ func TestSwitchEndpoint(t *testing.T) {
 	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	state.useEndpoint(target)
 	defer state.shutdown()
-	previous := state.devices
-	if !state.changeEndpoint("https://next.example") || previous == state.devices {
+	previous := state.host.Devices
+	if !state.changeEndpoint("https://next.example") || previous == state.host.Devices {
 		t.Fatal("登録先が分離されていない")
 	}
 	if configured(state.file, target) != "https://next.example/" {
