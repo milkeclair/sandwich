@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { copyText } from "./clipboard";
+import { copyText } from "./copyText";
 import { replies } from "./replies";
 import { available as hasSamples } from "./samples/available";
 import { clear as clearSamples } from "./samples/clear";

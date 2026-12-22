@@ -1,5 +1,6 @@
 import { version } from "../../../../signaling/src/release";
-import { clipboard, copyText } from "../clipboard";
+import { clipboard } from "../clipboard";
+import { copyText } from "../copyText";
 import { logExport } from "../Diagnostics";
 import { parseId } from "./parseId";
 import { query } from "./query";
