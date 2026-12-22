@@ -70,3 +70,13 @@ it('初回描画が完了したら遠隔操作中と表示する', async () => {
   host.native('active')
   expect(screen.getByText('遠隔操作中 · F12 で切断')).toBeTruthy()
 })
+
+it('仲介通信の切断後に共有期限が切れたら、新しい受付を開始する', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  host.event('close', 'failed')
+  host.native('expired')
+  await vi.waitFor(() => expect(host.connections).toHaveLength(2))
+})

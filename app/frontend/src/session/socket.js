@@ -23,13 +23,14 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
     const session = { ws, role, resume, nonce }
     session.halt = (reason) => {
       if (state.current !== session) return
-      state.listening = false
+      const pause = role !== 'host' || reason !== 'expired'
+      if (pause) state.listening = false
       session.stop = '{"kind":"stop","expired":true}'
       const text =
         reason === 'revoked'
           ? '端末の登録が失効したため接続を終了しました。'
           : '端末登録を確認できないため接続を終了しました。'
-      finish(text, { pause: true, level: 'エラー' })
+      finish(text, { pause, level: 'エラー' })
     }
     session.viewerRevoked = () => {
       if (state.current !== session) return
