@@ -18,9 +18,9 @@ final class LogExport {
         this.bridge = bridge;
     }
 
-    void choose(String text) {
+    void choose(String text, String name) {
         if (pending != null) return;
-        if (text.isEmpty() || text.indexOf(0) >= 0) {
+        if (text.isEmpty() || text.length() > 1024 * 1024 || text.indexOf(0) >= 0) {
             reply("failed");
             return;
         }
@@ -28,7 +28,7 @@ final class LogExport {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_TITLE, "sandwich.log");
+            .putExtra(Intent.EXTRA_TITLE, name);
         try {
             activity.startActivityForResult(intent, REQUEST);
         } catch (android.content.ActivityNotFoundException | SecurityException e) {

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clipboard } from './clipboard'
 import { Diagnostics, logExport, record } from './Diagnostics'
+import { addSample, samples } from './samples'
 
 function log() {
   return document.querySelector('pre')?.textContent
@@ -167,4 +168,22 @@ describe('診断ログ', () => {
     vi.runAllTimers()
     expect(await create.mock.calls[0][0].text()).toBe(log())
   })
+})
+
+it('性能ログの保存では状態履歴を含めず数値だけを渡す', () => {
+  const postMessage = vi.fn()
+  logExport({ postMessage })
+  act(() => {
+    record('受付中')
+    addSample({ fps: 30 })
+  })
+  fireEvent.click(screen.getByRole('button', { name: '性能ログを保存' }))
+  expect(postMessage).toHaveBeenCalledWith('sandwich:metrics:' + samples())
+  act(() => window.saveReply?.('saved'))
+})
+
+it('クリアすると性能ログも破棄する', () => {
+  act(() => addSample({ fps: 60 }))
+  fireEvent.click(screen.getByRole('button', { name: 'クリア' }))
+  expect(samples()).toBe('')
 })

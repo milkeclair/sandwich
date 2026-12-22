@@ -7,10 +7,19 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+const (
+	logLimit     = 256 * 1024
+	metricsLimit = 1024 * 1024
+)
+
 func (state *runtimeState) handleOutput(win application.Window, msg string) bool {
 	if text, ok := strings.CutPrefix(msg, "sandwich:save:"); ok {
 		// 保存先を選んでいる間も、接続と切断のメッセージを処理する。
-		go state.saveLog(win, text)
+		go state.saveLog(win, text, "sandwich.log", logLimit)
+		return true
+	}
+	if text, ok := strings.CutPrefix(msg, "sandwich:metrics:"); ok {
+		go state.saveLog(win, text, "sandwich.jsonl", metricsLimit)
 		return true
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:copy:"); ok {
@@ -22,14 +31,14 @@ func (state *runtimeState) handleOutput(win application.Window, msg string) bool
 	return false
 }
 
-func (state *runtimeState) saveLog(win application.Window, text string) {
-	choose := state.app.Dialog.SaveFile().AttachToWindow(win).SetFilename("sandwich.log").PromptForSingleSelection
-	result := exportLog(text, choose)
+func (state *runtimeState) saveLog(win application.Window, text, name string, limit int) {
+	choose := state.app.Dialog.SaveFile().AttachToWindow(win).SetFilename(name).PromptForSingleSelection
+	result := exportLog(text, limit, choose)
 	win.ExecJS("window.saveReply?.('" + result + "')")
 }
 
-func exportLog(text string, choose func() (string, error)) string {
-	if text == "" || len(text) > 256*1024 || strings.ContainsRune(text, 0) {
+func exportLog(text string, limit int, choose func() (string, error)) string {
+	if text == "" || len(text) > limit || strings.ContainsRune(text, 0) {
 		return "failed"
 	}
 	path, err := choose()

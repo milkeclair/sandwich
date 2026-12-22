@@ -69,10 +69,16 @@ public final class MainActivity extends Activity {
     }
 
     private void receive(String body) {
-        if (body == null || body.length() > 55000) return;
+        if (body == null) return;
+        String metrics = "sandwich:metrics:";
+        if (body.startsWith(metrics)) {
+            logs.choose(body.substring(metrics.length()), "sandwich.jsonl");
+            return;
+        }
+        if (body.length() > 55000) return;
         String save = "sandwich:save:";
         if (body.startsWith(save)) {
-            logs.choose(body.substring(save.length()));
+            logs.choose(body.substring(save.length()), "sandwich.log");
             return;
         }
         String prefix = "sandwich:endpoint:";
