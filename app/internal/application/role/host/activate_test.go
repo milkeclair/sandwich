@@ -28,3 +28,16 @@ func TestRegistrationOrder(t *testing.T) {
 		t.Fatal("同じ接続の登録後に共有開始が通知されない")
 	}
 }
+
+func TestSharingOrder(t *testing.T) {
+	var sharing string
+	host := Session{
+		Register: func(context.Context, string) error { return nil },
+		Sharing:  func(id string) { sharing = id },
+	}
+	host.activate(t.Context(), testID, func(_, _ string) {
+		if sharing != testID {
+			t.Fatal("共有中の接続を通知する前に画面へ応答した")
+		}
+	})
+}

@@ -31,6 +31,9 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 	if reason := s.activate(ctx, sessionID, notify); reason != "" {
 		return reason
 	}
+	if s.Sharing != nil {
+		defer s.Sharing("")
+	}
 	view := selection{Layout: screens, Generation: 1}
 	stopAudio := shareAudio(ctx, sound)
 	defer stopAudio()

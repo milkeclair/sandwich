@@ -15,10 +15,8 @@ func (s *Session) Receive(raw string, start func(string) bool, reply func(string
 		s.Begin(msg.ID, start, reply)
 		return
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if msg.Kind == "stop" && s.id == msg.ID {
-		s.interrupt()
+	if msg.Kind == "stop" {
+		s.Disconnect(msg.ID)
 	}
 }
 

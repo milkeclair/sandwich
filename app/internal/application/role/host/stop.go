@@ -24,3 +24,12 @@ func (s *Session) interrupt() {
 		s.cancel()
 	}
 }
+
+// Disconnect は切断操作の対象がまだ接続中のときだけ停止する。
+func (s *Session) Disconnect(local string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if local != "" && s.id == local {
+		s.interrupt()
+	}
+}

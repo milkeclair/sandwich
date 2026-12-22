@@ -22,6 +22,7 @@ type desktop struct {
 
 // Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
+	Sharing  func(string)
 	Offer    func(string, string) bool
 	Register func(context.Context, string) error
 	mu       sync.Mutex
@@ -138,14 +139,17 @@ func (s *Session) Renew(valid bool) {
 	}
 }
 
-func (s *Session) activate(ctx context.Context, id string, notify func(string, string)) string {
-	if s.Register == nil || s.Register(ctx, id) != nil {
+func (s *Session) activate(ctx context.Context, local string, notify func(string, string)) string {
+	if s.Register == nil || s.Register(ctx, local) != nil {
 		const reason = "端末を登録できません。"
 		notify("blocked", reason)
 		return reason
 	}
 	if ctx.Err() != nil {
 		return end
+	}
+	if s.Sharing != nil {
+		s.Sharing(local)
 	}
 	notify("active", "")
 	return ""
