@@ -21,7 +21,7 @@ function linux(
 		}, connectionTimeoutMs);
 		session.peer = linuxViewer(sdp, {
 			post: (raw) => bridge.postMessage(raw),
-			sign: (answer) => describe(session, "answer", answer),
+			sign: (answer) => describe(session, answer),
 			open: (channel) => receive(session, channel),
 			end: (message, kind) => {
 				if (connection.current !== session) {
@@ -135,7 +135,7 @@ export function peer(connection, options) {
 		}
 
 		if (session === connection.current) {
-			await options.describe(session, "answer", peer.localDescription.sdp);
+			await options.describe(session, peer.localDescription.sdp);
 		}
 	}
 
