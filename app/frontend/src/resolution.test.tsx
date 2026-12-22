@@ -78,3 +78,18 @@ it('選んだ固定解像度を保存する', () => {
   fireEvent.change(resolution, { target: { value: '1080' } })
   expect(request.mock.lastCall?.at(-1)).toEqual({ resolution: '1080', fps: 30 })
 })
+it('キーを押している間は自動調整で入力を解除しない', () => {
+  const { session, adapt, transmit } = viewer()
+  Object.assign(session, { keys: new Set(['ArrowDown']) })
+  adapt(session, { limit: 0, suggested: 720 })
+  expect(transmit).not.toHaveBeenCalled()
+})
+it('キーを離した後は新しい調整の提案を受け付ける', () => {
+  const { session, adapt, transmit } = viewer()
+  const keys = new Set(['ArrowDown'])
+  Object.assign(session, { keys })
+  adapt(session, { limit: 0, suggested: 720 })
+  keys.clear()
+  adapt(session, { limit: 0, suggested: 900 })
+  expect(transmit.mock.calls).toEqual([['reset'], ['select', { screen: 1, limit: 900 }]])
+})
