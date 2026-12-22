@@ -41,7 +41,6 @@ export function devices(bridge: Bridge) {
       | 'invite'
       | 'reveal'
       | 'consent'
-      | 'authorize'
       | 'discard'
       | 'seal'
       | 'verify'
