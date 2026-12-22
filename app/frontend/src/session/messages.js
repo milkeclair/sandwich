@@ -3,6 +3,8 @@ import { comparisons } from "./comparison";
 import { query } from "./query";
 import { statusText } from "./status";
 
+const resumeTimeoutMs = 15000;
+
 export function messages(
 	state,
 	{
@@ -142,7 +144,7 @@ export function messages(
 								if (state.current === session) {
 									finish("再接続の待機時間を過ぎました。");
 								}
-							}, 15000);
+							}, resumeTimeoutMs);
 						} else {
 							session.waiting = true;
 							query("#home").hidden = false;

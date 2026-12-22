@@ -1,5 +1,7 @@
 type Bridge = { postMessage: (message: string) => void };
 
+const copyTimeoutMs = 5000;
+
 declare global {
 	interface Window {
 		copyReply?: (seq: number, success: boolean) => void;
@@ -35,7 +37,7 @@ export function copyText(text: string) {
 				reject(Error());
 			}
 		}
-		const timer = setTimeout(() => finish(false), 5000);
+		const timer = setTimeout(() => finish(false), copyTimeoutMs);
 		pending.set(seq, finish);
 		try {
 			bridge.postMessage("sandwich:copy:" + JSON.stringify({ seq, text }));

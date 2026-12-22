@@ -1,10 +1,13 @@
 import { useState, useSyncExternalStore } from "react";
-
 import { copyText } from "./clipboard";
 import { available as hasSamples } from "./samples/available";
 import { clear as clearSamples } from "./samples/clear";
 import { subscribe as observeSamples } from "./samples/subscribe";
 import { text as samples } from "./samples/text";
+
+const entryLimit = 200;
+const messageLimit = 160;
+const revokeDelayMs = 1000;
 
 type Result = "saved" | "cancelled" | "failed";
 declare global {
@@ -55,8 +58,9 @@ export function record(message: string, severity?: Entry["level"]) {
 		(/失敗|できません|タイムアウト|権限|途切れ|拒否/.test(message)
 			? "エラー"
 			: "情報");
-	const text = new Date().toLocaleTimeString() + " " + message.slice(0, 160);
-	update([...entries.slice(-199), { level, text }]);
+	const text =
+		new Date().toLocaleTimeString() + " " + message.slice(0, messageLimit);
+	update([...entries.slice(1 - entryLimit), { level, text }]);
 }
 
 export function Diagnostics({ className }: { className: string }) {
@@ -126,7 +130,7 @@ export function Diagnostics({ className }: { className: string }) {
 		);
 		link.download = metrics ? "sandwich.jsonl" : "sandwich.log";
 		link.click();
-		setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+		setTimeout(() => URL.revokeObjectURL(link.href), revokeDelayMs);
 	}
 
 	return (

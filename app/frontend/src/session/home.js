@@ -5,6 +5,9 @@ import { parseId } from "./parseId";
 import { query } from "./query";
 import { statusText } from "./status";
 
+const onlineTimeoutMs = 30000;
+const cancellationMs = 15000;
+
 export function bindTray(bridge) {
 	return (mode) => {
 		const end = query("#end");
@@ -54,10 +57,10 @@ export function bindHome(
 			return connect("host", undefined, undefined, verify);
 		}
 
-		waitOnline(30000, verify);
+		waitOnline(onlineTimeoutMs, verify);
 	}
 
-	function waitOnline(delay, verify = false) {
+	function waitOnline(delayMs, verify = false) {
 		const waiting = { role: "host", cancel };
 		state.opening = waiting;
 		tray("offline");
@@ -65,7 +68,7 @@ export function bindHome(
 		query("#end").hidden = false;
 		statusText("ネットワークの接続を待っています。");
 		// WebView の判定と Go の通信可否が異なる場合もあるため、通知だけに頼らない。
-		const timer = delay && setTimeout(resume, delay);
+		const timer = delayMs && setTimeout(resume, delayMs);
 		window.addEventListener("online", resume);
 		function cancel() {
 			clearTimeout(timer);
@@ -148,7 +151,7 @@ export function bindHome(
 		) {
 			state.cancelled = {
 				...state.current.device,
-				until: performance.now() + 15000,
+				until: performance.now() + cancellationMs,
 			};
 		}
 

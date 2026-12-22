@@ -1,6 +1,14 @@
 import { closeMessage } from "./closeMessage";
 import { query } from "./query";
 
+const pulseMs = 900;
+const monitorLimit = 64;
+const standardFps = 30;
+const highFps = 60;
+const frameLimit = 16_777_216;
+
+const microsecondsPerMs = 1000;
+
 export function channel(
 	state,
 	{ token, platform, video, fps, adapt, activate, play, retry, finish },
@@ -21,7 +29,7 @@ export function channel(
 			window.sandwichPulse = pulse;
 		}
 
-		session.pulse = setInterval(pulse, 900);
+		session.pulse = setInterval(pulse, pulseMs);
 		session.generation = 1;
 		session.screen = 0;
 		channel.binaryType = "arraybuffer";
@@ -66,7 +74,7 @@ export function channel(
 						if (
 							!Number.isInteger(header.count) ||
 							header.count < 1 ||
-							header.count > 64 ||
+							header.count > monitorLimit ||
 							!Number.isFinite(header.encode)
 						) {
 							throw Error();
@@ -74,7 +82,7 @@ export function channel(
 
 						if (
 							header.generation === session.generation &&
-							(header.fps === 30 || header.fps === 60)
+							(header.fps === standardFps || header.fps === highFps)
 						) {
 							if (session.screen !== header.screen) {
 								return;
@@ -106,10 +114,10 @@ export function channel(
 					if (
 						!Number.isInteger(header.size) ||
 						header.size < 1 ||
-						header.size > 16777216 ||
+						header.size > frameLimit ||
 						!Number.isInteger(header.count) ||
 						header.count < 1 ||
-						header.count > 64
+						header.count > monitorLimit
 					) {
 						throw Error();
 					}
@@ -156,7 +164,7 @@ export function channel(
 						metrics.counters.decode += performance.now() - started;
 
 						if (Number.isFinite(encoding)) {
-							metrics.counters.encode = encoding / 1000;
+							metrics.counters.encode = encoding / microsecondsPerMs;
 						}
 					}
 

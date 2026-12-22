@@ -2,6 +2,10 @@ import { linuxViewer } from "../viewer";
 import { closeMessage } from "./closeMessage";
 import { statusText } from "./status";
 
+const connectionTimeoutMs = 25000;
+const gatheringTimeoutMs = 5000;
+const microsecondsPerMs = 1000;
+
 export function peer(
 	state,
 	{ video, bridge, activate, watch, receive, retry, finish, describe },
@@ -14,7 +18,7 @@ export function peer(
 					"Linuxで映像を開始できません。通信とGStreamerの構成を確認してください。",
 				);
 			}
-		}, 25000);
+		}, connectionTimeoutMs);
 		session.peer = linuxViewer(sdp, {
 			post: (raw) => bridge.postMessage(raw),
 			sign: (answer) => describe(session, "answer", answer),
@@ -73,7 +77,7 @@ export function peer(
 						session.metrics.counters.encode =
 							session.header.encode < 0
 								? undefined
-								: session.header.encode / 1000;
+								: session.header.encode / microsecondsPerMs;
 					}
 
 					activate(session, { screen: index, count: session.header.count });
@@ -114,7 +118,7 @@ export function peer(
 					"操作を開始できません。両端末のアプリと通信状態を確認してください。",
 				);
 			}
-		}, 25000);
+		}, connectionTimeoutMs);
 		peer.onconnectionstatechange = () => {
 			if (session !== state.current) {
 				return;
@@ -149,7 +153,7 @@ export function peer(
 
 		if (peer.iceGatheringState !== "complete") {
 			await new Promise((resolve) => {
-				const timer = setTimeout(resolve, 5000);
+				const timer = setTimeout(resolve, gatheringTimeoutMs);
 				peer.onicegatheringstatechange = () => {
 					if (peer.iceGatheringState === "complete") {
 						clearTimeout(timer);

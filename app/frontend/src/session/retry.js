@@ -3,6 +3,8 @@ import { query } from "./query";
 import { screenUnavailable } from "./screenUnavailable";
 import { statusText } from "./status";
 
+const msPerSecond = 1000;
+
 export function recovery(state, { request, connect, finish }) {
 	return async function retry(session, reason = "lost") {
 		if (state.current !== session) {
@@ -70,7 +72,7 @@ export function recovery(state, { request, connect, finish }) {
 						desktopOnly,
 					},
 				);
-			}, seconds * 1000);
+			}, seconds * msPerSecond);
 		} catch {
 			if (state.pendingRetry === pending) {
 				finish("再接続の登録情報を確認できません。");

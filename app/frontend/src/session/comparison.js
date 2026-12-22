@@ -2,14 +2,14 @@ import { query } from "./query";
 import { statusText } from "./status";
 
 export function comparisons(state, { request, finish, tray, approve }) {
-	function show(code, viewer) {
+	function show(code, role) {
 		if (!/^[0-9]{3} [0-9]{3} [0-9]{3}$/.test(code)) {
 			throw Error();
 		}
 
 		query("#digits").textContent = code;
 		query("#comparison").hidden = false;
-		query("#match").hidden = !viewer;
+		query("#match").hidden = role !== "viewer";
 	}
 
 	async function matched(session) {
@@ -56,7 +56,7 @@ export function comparisons(state, { request, finish, tray, approve }) {
 
 		if (msg.type === "hostKey" && role === "viewer") {
 			if (msg.compare) {
-				show(msg.code, true);
+				show(msg.code, role);
 				statusText("相手の画面と確認コードを見比べてください。");
 			} else {
 				await matched(session);
@@ -81,7 +81,7 @@ export function comparisons(state, { request, finish, tray, approve }) {
 			query("#share").textContent = compare ? "一致して許可" : "接続を許可";
 
 			if (compare) {
-				show(code, false);
+				show(code, role);
 			}
 
 			tray("request");

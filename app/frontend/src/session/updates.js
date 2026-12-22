@@ -1,6 +1,8 @@
 import { query } from "./query";
 import { statusText } from "./status";
 
+const updateIntervalMs = 21_600_000;
+
 export function bindUpdates(state, { token, home, bridge, finish, connect }) {
 	if (token || window.sandwichAndroid) {
 		let checking = false;
@@ -53,7 +55,7 @@ export function bindUpdates(state, { token, home, bridge, finish, connect }) {
 				check();
 			}
 
-			setInterval(check, 6 * 60 * 60 * 1000);
+			setInterval(check, updateIntervalMs);
 		};
 		window.prepareUpdate = () => {
 			if (!checking || applying) {

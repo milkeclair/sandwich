@@ -19,6 +19,8 @@ import { socket } from "./session/socket";
 import { statusText } from "./session/status";
 import { bindUpdates } from "./session/updates";
 
+const prefix = "sandwich:";
+
 export function startApp(token, platform) {
 	const video = query("canvas");
 	const monitor = query("#monitor");
@@ -32,8 +34,8 @@ export function startApp(token, platform) {
 	const bridge = handler && {
 		postMessage(raw) {
 			const message =
-				token && raw.startsWith("sandwich:")
-					? `sandwich:${token}:${raw.slice(9)}`
+				token && raw.startsWith(prefix)
+					? `${prefix}${token}:${raw.slice(prefix.length)}`
 					: raw;
 			handler.postMessage(message);
 		},
