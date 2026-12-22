@@ -62,6 +62,11 @@ func pendingRDP(t *testing.T) *session.Exchange {
 
 func desktopLink(t *testing.T) *peer.Link {
 	t.Helper()
+	return checkedLink(t, func(context.Context, pairing.Device) (bool, error) { return true, nil })
+}
+
+func checkedLink(t *testing.T, allowed func(context.Context, pairing.Device) (bool, error)) *peer.Link {
+	t.Helper()
 	local, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +79,7 @@ func desktopLink(t *testing.T) *peer.Link {
 	target.Binding = strings.Repeat("c", 64)
 	desktop, err := peer.NewLink(t.Context(), peer.Recovery{
 		Purpose: authentication.RDP, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
-		Self: pairing.FromKey(local), Target: target, Allowed: func(context.Context, pairing.Device) (bool, error) { return true, nil },
+		Self: pairing.FromKey(local), Target: target, Allowed: allowed,
 	})
 	if err != nil {
 		t.Fatal(err)

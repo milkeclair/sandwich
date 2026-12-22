@@ -86,5 +86,9 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 		if !session.IsLease(data) {
 			return "invalid"
 		}
+		// 仲介先は端末内で取り消された自動許可を把握できない。
+		if desktop.Recheck(ctx) != nil {
+			return "approval_required"
+		}
 	}
 }
