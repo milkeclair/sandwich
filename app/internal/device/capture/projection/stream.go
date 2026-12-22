@@ -9,13 +9,21 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-// Stream は現在の共有セッションに限り最新の画像を保持する。
-type Stream struct {
-	mu               sync.Mutex
-	display          capture.Display
+type buffers struct {
+	latest, reading *image.RGBA
+}
+
+type lifecycle struct {
 	started, updated bool
 	ready, done      chan struct{}
-	latest, reading  *image.RGBA
+}
+
+// Stream は現在の共有セッションに限り最新の画像を保持する。
+type Stream struct {
+	buffers
+	lifecycle
+	mu      sync.Mutex
+	display capture.Display
 }
 
 // Prepare はOSの同意後に寸法だけを登録します。

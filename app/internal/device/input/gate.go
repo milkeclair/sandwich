@@ -11,15 +11,23 @@ const (
 	buttonEvent = "button"
 )
 
+type order struct {
+	ID  string
+	Seq int
+}
+
+type action struct {
+	X, Y int
+	Code string
+	Down bool
+}
+
 // Event は同じ接続内で順序付けられた操作です。
 type Event struct {
+	order
+	action
 	Kind    string
 	Monitor uint32
-	ID      string
-	Seq     int
-	X, Y    int
-	Code    string
-	Down    bool
 }
 type device interface {
 	safe() bool
@@ -28,18 +36,26 @@ type device interface {
 	release()
 }
 
-// Gate は承認済み接続の入力を処理し、通信が途切れると押下を解除します。
-type Gate struct {
-	mu       sync.Mutex
-	driver   device
-	blocked  string
+type sequence struct {
 	queue    map[int]Event
-	active   string
 	next     int
 	deadline time.Time
-	stopped  bool
 	expired  bool
-	reply    func(string)
+}
+
+type ownership struct {
+	blocked string
+	active  string
+	stopped bool
+}
+
+// Gate は承認済み接続の入力を処理し、通信が途切れると押下を解除します。
+type Gate struct {
+	sequence
+	ownership
+	mu     sync.Mutex
+	driver device
+	reply  func(string)
 }
 
 const (
