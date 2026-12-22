@@ -2,6 +2,7 @@ package main
 
 import (
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -70,12 +71,10 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		return
 	}
 	if msg == "sandwich:logout" {
+		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
+		saved := state.setPaused(true) == nil
 		success := state.signals.Logout() == nil
-		if success {
-			win.ExecJS("window.logoutReply?.(true)")
-		} else {
-			win.ExecJS("window.logoutReply?.(false)")
-		}
+		win.ExecJS("window.logoutReply?.(" + strconv.FormatBool(success) + "," + strconv.FormatBool(saved) + ")")
 		return
 	}
 	if msg == "sandwich:releases" {

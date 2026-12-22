@@ -105,13 +105,15 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     enroll.hidden = true
     bridge.postMessage('sandwich:logout')
   }
-  window.logoutReply = (ok) => {
+  window.logoutReply = (ok, saved) => {
     if (state.current || state.opening) return
-    statusText(
-      ok
-        ? 'このアプリの認証情報を削除しました。ブラウザのログイン状態は維持されます。'
-        : '認証情報を削除できません。',
-    )
+    const result = ok ? 'アプリからログアウトしました。' : 'ログイン情報を削除できません。'
+    if (saved) statusText(result + '受信を停止しました。')
+    else
+      statusText(
+        result + '停止設定を保存できず、次回起動時に受信が再開する可能性があります。',
+        'エラー',
+      )
   }
   const settings = $('#settings')
   const endpoint = $('#endpoint')

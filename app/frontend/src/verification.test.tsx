@@ -47,3 +47,11 @@ it('所有者が明示した場合だけ本人確認を伴う受信開始をGo�
   await Reflect.apply(button.onclick, button, [{ isTrusted: true }])
   expect(events.at(-1)).toBe('verifyListening')
 })
+
+it('ログアウトしても次回起動時の受信停止を保存できなかった場合は案内する', () => {
+  setup()
+  const reply = Reflect.get(window, 'logoutReply')
+  if (typeof reply !== 'function') throw Error()
+  reply(true, false)
+  expect(screen.getByText(/ログアウトしました。停止設定を保存できず/)).toBeTruthy()
+})
