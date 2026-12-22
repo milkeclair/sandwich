@@ -49,7 +49,7 @@ func (f *output) awaitFrame(ctx context.Context, deadline, ticks <-chan time.Tim
 			}
 			continue
 		case <-f.sender.wait:
-			if ctx.Err() != nil || f.sender.flush() != nil {
+			if f.sender.flush(ctx) != nil {
 				return end
 			}
 			if !f.resume() {

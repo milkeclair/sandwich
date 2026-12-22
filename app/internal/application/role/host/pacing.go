@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"time"
 
 	"github.com/pion/rtp"
@@ -52,17 +53,20 @@ func (p *pacer) stop() {
 	}
 }
 
-func (p *pacer) send(stream *videoTrack, data []byte, captured time.Time, elapsed time.Duration, metrics *measurements) error {
+func (p *pacer) send(ctx context.Context, stream *videoTrack, data []byte, captured time.Time, elapsed time.Duration, metrics *measurements) error {
 	p.start = time.Now()
 	p.metrics, p.encode, p.size = metrics, elapsed, len(data)
 	p.stream = stream
 	p.packets = stream.split(data, captured)
-	return p.flush()
+	return p.flush(ctx)
 }
 
-func (p *pacer) flush() error {
+func (p *pacer) flush(ctx context.Context) error {
 	p.wait = nil
 	for len(p.packets) > 0 {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		packet := p.packets[0]
 		if pause := p.budget.reserve(time.Now(), packet.MarshalSize(), p.bps); pause > 0 {
 			if p.timer == nil {
