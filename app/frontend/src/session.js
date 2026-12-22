@@ -49,7 +49,7 @@ export function startApp(token, platform) {
   const retry = recovery(state, { request, connect, finish })
   const receive = channel(state, { token, platform, video, fps, ...output, retry, finish })
   const viewer = peer(state, { video, bridge, ...output, receive, retry, finish, describe })
-  const host = bindHost(state, { bridge, tray, request, finish, retry, describe })
+  const host = bindHost(state, { bridge, tray, request, finish, retry })
   const listen = messages(state, { updates, platform, request, tray, finish, ...host, ...viewer })
   const actions = bindHome(state, { token, bridge, updates, transmit, tray, connect, finish })
   const start = socket(state, { bridge, tray, retry, finish, listen, ...actions })

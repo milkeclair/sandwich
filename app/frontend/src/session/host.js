@@ -1,6 +1,6 @@
 import { $, showPartner, statusText } from './status'
 
-export function bindHost(state, { bridge, tray, request, finish, retry, describe }) {
+export function bindHost(state, { bridge, tray, request, finish, retry }) {
   $('#share').onclick = (e) => {
     if (
       !e.isTrusted ||
@@ -49,11 +49,6 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
     switch (reply.kind) {
       case 'blocked':
         session.blockReason = reply.value
-        break
-      case 'offer':
-        describe(session, 'offer', reply.value).catch(() => {
-          if (state.current === session) finish('接続情報に署名できません。')
-        })
         break
       case 'active':
         tray('sharing')
