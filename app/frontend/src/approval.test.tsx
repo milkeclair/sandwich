@@ -41,7 +41,7 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
           window.signalReply?.({
             ID,
             Kind: 'message',
-            Data: JSON.stringify({ type: 'ready' }),
+            Data: JSON.stringify({ type: 'ready', nonce: crypto.randomUUID() }),
           })
           window.signalReply?.({
             ID,

@@ -1,0 +1,66 @@
+package signaling
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"github.com/coder/websocket"
+	"github.com/google/uuid"
+	"github.com/milkeclair/sandwich/app/internal/application/session"
+)
+
+type challenge struct {
+	Type    string
+	Nonce   string
+	Lease   bool
+	Version string
+}
+
+// 署名は要求を受け取った通信に直接返す。再試行間で共有する送信待ち行列には入れない。
+func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, path, name string) (string, string) {
+	wait, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	kind, data, err := socket.Read(wait)
+	if err != nil {
+		return "", closeReason(err)
+	}
+	var msg challenge
+	if kind != websocket.MessageText || !flow.Receive(data) || json.Unmarshal(data, &msg) != nil || msg.Type != "challenge" {
+		return "", "invalid"
+	}
+	if !msg.Lease {
+		return "", "unsupported"
+	}
+	id, host := strings.CutPrefix(path, "/v2/host/")
+	if !host || c.SignHost == nil {
+		return "", "invalid"
+	}
+	key, signature, err := c.SignHost(wait, id, msg.Nonce)
+	if err != nil || wait.Err() != nil {
+		return "", "storage"
+	}
+	local := uuid.NewString()
+	proof, err := json.Marshal(map[string]any{
+		"type": "proof", "nonce": local, "name": name, "lease": true,
+		"key": key, "signature": signature, "viewerRevocation": true,
+	})
+	if err != nil || !flow.Send(string(proof)) {
+		return "", "invalid"
+	}
+	if socket.Write(wait, websocket.MessageText, proof) != nil {
+		return "", "failed"
+	}
+	kind, data, err = socket.Read(wait)
+	if err != nil {
+		return "", closeReason(err)
+	}
+	if kind != websocket.MessageText || !flow.Receive(data) || wait.Err() != nil {
+		return "", "invalid"
+	}
+	ready, err := json.Marshal(map[string]string{"type": "ready", "nonce": local, "version": msg.Version})
+	if err != nil {
+		return "", "invalid"
+	}
+	return string(ready), ""
+}

@@ -8,10 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
-
-	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 
 	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/db"
@@ -31,30 +30,6 @@ type Devices struct {
 	store      pairing.Store
 	key        ed25519.PrivateKey
 	closed     bool
-}
-type request struct {
-	Exchange    exchange                   `json:"exchange"`
-	Description authentication.Description `json:"description"`
-	Seq         int                        `json:"seq"`
-	Action      string                     `json:"action"`
-	Challenge   string                     `json:"challenge"`
-	Device      pairing.Device             `json:"device"`
-}
-type result struct {
-	Retry      *session.RetryPlan   `json:"retry,omitempty"`
-	Owned      []signaling.Owned    `json:"owned,omitempty"`
-	Proof      authentication.Proof `json:"proof"`
-	Ready      bool                 `json:"ready"`
-	Compare    bool                 `json:"compare"`
-	Code       string               `json:"code"`
-	Commitment string               `json:"commitment"`
-	Automatic  bool                 `json:"automatic"`
-	Seq        int                  `json:"seq"`
-	Failed     bool                 `json:"failed"`
-	Self       pairing.Device       `json:"self"`
-	Devices    []pairing.Entry      `json:"devices"`
-	Signature  string               `json:"signature"`
-	Known      bool                 `json:"known"`
 }
 
 const (
@@ -158,6 +133,9 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 		err = req.Description.Verify(d.origin, res.Self, req.Device)
 		d.comparison.verified = err == nil
 	case "sign":
+		if !strings.HasPrefix(req.Challenge, "viewer/") {
+			return pairing.ErrKey
+		}
 		res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
 	case "known", "retry":
 		return d.lookup(ctx, req, res)

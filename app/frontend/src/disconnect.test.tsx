@@ -13,7 +13,7 @@ describe('仲介先からの切断通知', () => {
     const host = await listening()
     host.event('retry', '1')
     host.event('open')
-    host.event('message', JSON.stringify({ type: 'challenge', nonce: crypto.randomUUID() }))
+    host.event('close', 'unsupported')
     expect(
       screen.getByText('端末登録の確認に対応した仲介サーバーに更新してください。'),
     ).toBeTruthy()
@@ -26,7 +26,7 @@ describe('仲介先からの切断通知', () => {
       'message',
       JSON.stringify({ type: 'challenge', lease: false, nonce: crypto.randomUUID() }),
     )
-    expect(host.pending).toHaveLength(1)
+    expect(host.pending).toHaveLength(0)
   })
   it('承認期限切れを診断ログのエラーに表示する', async () => {
     const host = await listening()
@@ -73,10 +73,7 @@ describe('仲介先からの切断通知', () => {
     host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
     await screen.findByText('60秒以内に応答してください。')
     host.event('close', 'ended')
-    host.challenge()
-    host.reply(host.pending[1], false, 'fresh')
-    await Promise.resolve()
-    host.event('message', '{"type":"ready"}')
+    host.ready()
     expect(screen.getByText(/受付中 · まだ画面は送信していません/)).toBeTruthy()
   })
 

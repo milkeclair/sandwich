@@ -14,59 +14,30 @@ describe('デスクトップのトレイ', () => {
     const { sent } = await listening('darwin', 'test')
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     document.dispatchEvent(new Event('visibilitychange'))
-    expect(sent).toEqual(['first'])
+    expect(sent).toEqual([])
   })
 
   it('トレイから受付を止めると通信を閉じる', async () => {
     const { sent } = await listening('windows', 'test')
     window.stopSession?.()
-    expect(sent).toEqual(['first', 'close'])
+    expect(sent).toEqual(['close'])
   })
 })
 
-async function reconnect() {
-  const host = await listening()
-  host.event('retry', '1')
-  host.challenge()
-  host.event('retry', '2')
-  host.challenge()
-  return host
-}
-
 describe('受付の再接続', () => {
-  it('前回の署名が遅れて届いても最新の署名だけを送る', async () => {
-    const { sent, pending, reply } = await reconnect()
-    reply(pending[1], false, 'stale')
-    reply(pending[2], false, 'latest')
-    await Promise.resolve()
-    expect(sent).toEqual(['first', 'latest'])
+  it('受付の再開時に画面から端末鍵の署名を要求しない', async () => {
+    const host = await listening()
+    host.event('retry', '1')
+    host.ready()
+    expect(host.pending).toHaveLength(0)
   })
-
-  it('前回の署名に失敗しても新しい接続を切断しない', async () => {
-    const { sent, pending, reply } = await reconnect()
-    reply(pending[1], true, '')
-    reply(pending[2], false, 'latest')
-    await Promise.resolve()
-    expect(sent).toEqual(['first', 'latest'])
-  })
-
-  it('現在の署名に失敗した場合は接続を終了する', async () => {
-    const { sent, pending, reply } = await reconnect()
-    reply(pending[2], true, '')
-    await Promise.resolve()
-    expect(sent).toEqual(['first', 'close'])
-  })
-
-  it('Androidで本人確認から戻ったときに切断済みの署名依頼を再開しない', async () => {
-    const { event, challenge, pending } = await listening('android')
-    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
-    event('retry', '1')
-    event('login')
-    challenge()
-    event('retry', '2')
-    hidden.mockReturnValue(false)
-    document.dispatchEvent(new Event('visibilitychange'))
-    expect(pending).toHaveLength(1)
+  it('Androidで本人確認中に画面が隠れていても受付完了を反映する', async () => {
+    const host = await listening('android')
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    host.event('retry', '1')
+    host.event('login')
+    host.ready()
+    expect(screen.getByText('受付中 · まだ画面は送信していません')).toBeTruthy()
   })
 })
 async function resumedHost() {
@@ -79,16 +50,10 @@ async function resumedHost() {
   vi.useFakeTimers()
   host.native('lost')
   await vi.advanceTimersByTimeAsync(1000)
-  host.challenge()
-  host.reply(host.pending[1], false, 'second')
-  await Promise.resolve()
-  host.event('message', '{"type":"ready"}')
+  host.ready()
   host.event('retry', '1')
   await vi.advanceTimersByTimeAsync(1000)
-  host.challenge()
-  host.reply(host.pending[2], false, 'third')
-  await Promise.resolve()
-  host.event('message', '{"type":"ready"}')
+  host.ready()
   return { host, request }
 }
 
@@ -104,10 +69,7 @@ it('再接続待ちの仲介通信が復旧したら古い待機期限で共有�
 it('直前の相手が15秒戻らない場合は通常の受付に戻る', async () => {
   const { host } = await resumedHost()
   await vi.advanceTimersByTimeAsync(15000)
-  host.challenge()
-  host.reply(host.pending[3], false, 'fresh')
-  await Promise.resolve()
-  host.event('message', '{"type":"ready"}')
+  host.ready()
   expect(screen.getByText(/受付中 · まだ画面/)).toBeTruthy()
 })
 
@@ -119,10 +81,7 @@ it('再接続の取り消し後は相手を限定せず通常の受信に戻る'
   host.native('lost')
   window.stopSession?.()
   await screen.findByText('接続中…')
-  host.challenge()
-  host.reply(host.pending[1], false, 'fresh')
-  await Promise.resolve()
-  host.event('message', '{"type":"ready"}')
+  host.ready()
   expect(screen.getByText(/受付中 · まだ画面/)).toBeTruthy()
 })
 
@@ -131,7 +90,7 @@ it('受付の再試行待ちに回線が戻ると同じ通信に一度だけ通�
   host.event('retry', '60')
   window.dispatchEvent(new Event('online'))
   window.dispatchEvent(new Event('online'))
-  expect(host.sent).toEqual(['first', 'online'])
+  expect(host.sent).toEqual(['online'])
 })
 
 it('受付を停止した後の回線復帰は通知しない', async () => {
@@ -139,7 +98,7 @@ it('受付を停止した後の回線復帰は通知しない', async () => {
   host.event('retry', '60')
   window.stopSession?.()
   window.dispatchEvent(new Event('online'))
-  expect(host.sent).toEqual(['first', 'close'])
+  expect(host.sent).toEqual(['close'])
 })
 
 it('直前の相手への再接続中に仲介通信が途切れた場合は再接続の取消と表示する', async () => {

@@ -40,3 +40,21 @@ func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 	}
 	return &signaling.Receiver{Device: device, Sign: sign}, nil
 }
+
+// SignHost はこの端末の受付に対する確認要求だけを署名する。
+func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return "", "", err
+	}
+	if err := d.open(); err != nil {
+		return "", "", err
+	}
+	self := authentication.Identity(d.key)
+	if self.ID != target || !receiverNonce.MatchString(nonce) {
+		return "", "", pairing.ErrKey
+	}
+	signature, err := authentication.Sign(d.key, d.origin, "host/"+target+"/"+nonce)
+	return self.Key, signature, err
+}
