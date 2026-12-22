@@ -8,7 +8,6 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
-	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 type source interface {
@@ -19,10 +18,8 @@ type source interface {
 type video struct {
 	source
 	codec     string
-	tracks    []*webrtc.TrackLocalStaticSample
+	tracks    []*videoTrack
 	requests  []atomic.Bool
-	next      []time.Time
-	previous  int
 	refreshed time.Time
 	interval  time.Duration
 	fps       int
@@ -42,12 +39,11 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 		return senderVideo, nil
 	}
 	senderVideo.setRate(normalFPS)
-	senderVideo.next = make([]time.Time, count)
 	senderVideo.requests = make([]atomic.Bool, count)
 	capability := webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: videoClock, SDPFmtpLine: "profile-id=0"}
 	// 遅れて届く切替前の映像を識別するため、モニターごとにトラックを分ける。
 	for index := range count {
-		track, err := webrtc.NewTrackLocalStaticSample(capability, "screen-"+strconv.Itoa(index), "desktop-"+strconv.Itoa(index))
+		track, err := webrtc.NewTrackLocalStaticRTP(capability, "screen-"+strconv.Itoa(index), "desktop-"+strconv.Itoa(index))
 		if err != nil {
 			return nil, err
 		}
@@ -55,7 +51,7 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 		if err != nil {
 			return nil, err
 		}
-		senderVideo.tracks = append(senderVideo.tracks, track)
+		senderVideo.tracks = append(senderVideo.tracks, newTrack(track))
 		go feedback(sender, &senderVideo.requests[index])
 	}
 	return senderVideo, nil
@@ -83,27 +79,6 @@ func (v *video) refresh(index int) {
 	}
 	v.refreshed = time.Now()
 	v.keyframe()
-}
-
-func (v *video) gap(index int, now time.Time) time.Duration {
-	next := v.next[index]
-	switched := v.previous != index
-	v.previous = index
-	v.next[index] = now.Add(v.interval)
-	if !switched || next.IsZero() || !now.After(next) {
-		return 0
-	}
-	return now.Sub(next)
-}
-
-func (v *video) write(index int, data []byte) error {
-	if pause := v.gap(index, time.Now()); pause > 0 {
-		// 空のサンプルで休止分を進め、受信側が復帰後の映像を遅着と判定するのを防ぐ。
-		if err := v.tracks[index].WriteSample(media.Sample{Duration: pause}); err != nil {
-			return err
-		}
-	}
-	return v.tracks[index].WriteSample(media.Sample{Data: data, Duration: v.interval})
 }
 
 func (v *video) setRate(fps int) bool {
