@@ -22,16 +22,17 @@ type desktop struct {
 
 // Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
-	Sharing  func(string)
-	Offer    func(string, string) bool
-	Register func(context.Context, string) error
-	mu       sync.Mutex
-	id       string
-	cancel   context.CancelFunc
-	answer   chan string
-	stopped  bool
-	lease    *time.Timer
-	halt     string
+	Sharing   func(string)
+	Displayed func(string)
+	Offer     func(string, string) bool
+	Register  func(context.Context, string) error
+	mu        sync.Mutex
+	id        string
+	cancel    context.CancelFunc
+	answer    chan string
+	stopped   bool
+	lease     *time.Timer
+	halt      string
 }
 type message struct{ Kind, ID string }
 
