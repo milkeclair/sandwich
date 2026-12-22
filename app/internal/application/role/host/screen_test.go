@@ -111,7 +111,7 @@ func TestResetAfterRemoval(t *testing.T) {
 	}
 }
 
-func TestWheelOnSameLayout(t *testing.T) {
+func TestWheelSameLayout(t *testing.T) {
 	view := displays()
 	view.shown = true
 	desk := desktop{screens: func() capture.Layout { return displays().Layout }}

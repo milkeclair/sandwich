@@ -65,7 +65,7 @@ func TestDesktopStopped(t *testing.T) {
 	}
 }
 
-func TestTrayStopBeforeWindow(t *testing.T) {
+func TestStopBeforeWindow(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	desktop := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	desktop.tray.display = func(string) {}
@@ -115,7 +115,7 @@ func TestMissingReceiverTray(t *testing.T) {
 	}
 }
 
-func TestTrayStopAfterSharing(t *testing.T) {
+func TestStopAfterSharing(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	desktop := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	desktop.tray.display = func(string) {}

@@ -56,7 +56,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 	return viewer, req
 }
 
-func TestViewerWithdrawBeforeMatch(t *testing.T) {
+func TestWithdrawBeforeMatch(t *testing.T) {
 	viewer, req := pendingViewer(t)
 	if err := viewer.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestViewerWithdrawBeforeMatch(t *testing.T) {
 	}
 }
 
-func TestViewerWithdrawBeforeDisplay(t *testing.T) {
+func TestWithdrawBeforeDisplay(t *testing.T) {
 	viewer, req := pendingViewer(t)
 
 	ctx := t.Context()

@@ -47,7 +47,7 @@ func TestTrayKeepsDisconnect(t *testing.T) {
 	}
 }
 
-func TestTrayStopDuringCleanup(t *testing.T) {
+func TestStopDuringCleanup(t *testing.T) {
 	tray := trayStatus{display: func(string) {}}
 	tray.share("previous")
 	tray.startup("listening")

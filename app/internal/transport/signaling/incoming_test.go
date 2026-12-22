@@ -24,7 +24,7 @@ func TestUnexpectedViewer(t *testing.T) {
 	}
 }
 
-func TestHostKeyFromUI(t *testing.T) {
+func TestUIHostKey(t *testing.T) {
 	app := New("https://example.org/")
 	link := &connection{id: "12345678-1234-4234-9234-123456789012", host: true, out: make(chan string, 1)}
 	app.active = link

@@ -98,7 +98,7 @@ func TestEndAfterAttach(t *testing.T) {
 	})
 }
 
-func TestStaleEndBeforeWindow(t *testing.T) {
+func TestStaleWindowEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, _, send := sharingHost(t, func() { t.Error("別の共有の終了通知で受付を開始した") })
 		send(`{"kind":"end","id":"previous"}`)

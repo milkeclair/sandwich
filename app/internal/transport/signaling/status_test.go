@@ -6,7 +6,7 @@ import (
 	"testing/synctest"
 )
 
-func TestStartupStatusAfterEnd(t *testing.T) {
+func TestEndedStartupStatus(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, _, send := sharingHost(t, func() {})
 		var mode string
