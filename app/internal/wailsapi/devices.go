@@ -60,6 +60,10 @@ func (d *Devices) Close() {
 }
 
 func (d *Devices) open() error {
+	return d.load(true)
+}
+
+func (d *Devices) load(allowCreate bool) error {
 	if d.closed {
 		return keystore.ErrLocked
 	}
@@ -70,13 +74,17 @@ func (d *Devices) open() error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	if err = os.MkdirAll(dir, privateDir); err != nil {
+	create, err := missing(path)
+	if err != nil || (create && !allowCreate) {
 		return err
 	}
-	create, err := missing(path)
-	if err != nil {
-		return err
+	dir := filepath.Dir(path)
+	open := db.OpenExisting
+	if create {
+		if err = os.MkdirAll(dir, privateDir); err != nil {
+			return err
+		}
+		open = db.Open
 	}
 	key, err := keystore.Load(dir, create)
 	if err != nil {
@@ -85,7 +93,7 @@ func (d *Devices) open() error {
 	// OSの鍵利用確認にかかる時間をDBの制限時間に含めない。
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	conn, err := db.Open(ctx, path)
+	conn, err := open(ctx, path)
 	if err != nil {
 		clear(key)
 		return err
