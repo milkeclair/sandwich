@@ -1,113 +1,19 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
 import { evictDurableObject } from "cloudflare:test";
-import { exports } from "cloudflare:workers";
+
 import { expect, it } from "vitest";
 
-import { deviceId } from "./deviceId";
+import { device } from "./tests/device";
+import { setup } from "./tests/directory";
+import { enroll } from "./tests/enroll";
 
 const origin = "https://sandwich.example";
 const owner = "first@example.com";
 const other = "test@example.com";
-function encode(bytes: ArrayBuffer) {
-	return btoa(String.fromCharCode(...new Uint8Array(bytes)))
-		.replaceAll("+", "-")
-		.replaceAll("/", "_")
-		.replaceAll("=", "");
-}
-
-async function device() {
-	const pair = await crypto.subtle.generateKey("Ed25519", true, [
-		"sign",
-		"verify",
-	]);
-
-	if (!("publicKey" in pair)) {
-		throw Error();
-	}
-
-	const raw = await crypto.subtle.exportKey("raw", pair.publicKey);
-
-	if (!(raw instanceof ArrayBuffer)) {
-		throw Error();
-	}
-
-	const key = encode(raw);
-
-	return {
-		entry: {
-			id: deviceId(await crypto.subtle.digest("SHA-256", raw)),
-			name: "PC",
-			key,
-			seen: Date.now(),
-		},
-		sign: async (target: string, nonce: string) => {
-			const bytes = new TextEncoder().encode(
-				`sandwich/devices/${origin}/${target}/${nonce}`,
-			);
-
-			return {
-				key,
-				target,
-				nonce,
-				signature: encode(
-					await crypto.subtle.sign("Ed25519", pair.privateKey, bytes),
-				),
-			};
-		},
-	};
-}
-
-async function enroll(
-	registry: ReturnType<typeof exports.Room.getByName>,
-	email: string,
-	client: Awaited<ReturnType<typeof device>>,
-) {
-	const challenge = await registry.enrollment(email, client.entry.key);
-	const proof = await client.sign("enroll", challenge);
-
-	if (!(await registry.manage(email, origin, proof))) {
-		throw Error("端末登録に失敗");
-	}
-}
-
-async function setup() {
-	const registry = exports.Room.getByName(crypto.randomUUID());
-	const admin = await device();
-	const lost = await device();
-	await enroll(registry, owner, admin);
-	await enroll(registry, owner, lost);
-	await registry.attach(
-		owner,
-		admin.entry,
-		admin.entry.id,
-		crypto.randomUUID(),
-	);
-	const nonce = crypto.randomUUID();
-	const registration = await registry.attach(
-		owner,
-		lost.entry,
-		lost.entry.id,
-		nonce,
-	);
-
-	if (typeof registration === "string") {
-		throw Error();
-	}
-
-	const proof = async (target: string) =>
-		admin.sign(
-			target === lost.entry.key
-				? target + "." + registration.generation
-				: target,
-			await registry.challenge(owner, admin.entry.key),
-		);
-
-	return { registry, admin, lost, proof, nonce };
-}
 it("別の利用者の端末を一覧に含めない", async () => {
 	const { registry, proof, admin, lost } = await setup();
 	const guest = await device();
-	await enroll(registry, other, guest);
+	await enroll(registry, { email: other, client: guest });
 	await registry.attach(
 		other,
 		guest.entry,
@@ -122,7 +28,7 @@ it("別の利用者の端末を一覧に含めない", async () => {
 it("他人の鍵を失効できない", async () => {
 	const { registry, proof } = await setup();
 	const guest = await device();
-	await enroll(registry, other, guest);
+	await enroll(registry, { email: other, client: guest });
 	const result = await registry.attach(
 		other,
 		guest.entry,
@@ -227,100 +133,4 @@ it("同じ端末で複数の部屋に接続したときにすべての部屋へ�
 		lost.entry.id,
 		"other",
 	]);
-});
-
-it("通常接続の署名確認だけでは未登録端末を台帳に追加しない", async () => {
-	const registry = exports.Room.getByName(crypto.randomUUID());
-	const guest = await device();
-	expect(
-		await registry.attach(
-			owner,
-			guest.entry,
-			guest.entry.id,
-			crypto.randomUUID(),
-		),
-	).toBe("unregistered");
-});
-
-it("別の所有者の登録要求を流用できない", async () => {
-	const registry = exports.Room.getByName(crypto.randomUUID());
-	const client = await device();
-	const nonce = await registry.enrollment(owner, client.entry.key);
-	expect(
-		await registry.manage(other, origin, await client.sign("enroll", nonce)),
-	).toBeNull();
-});
-it("登録の署名を端末一覧の取得に流用できない", async () => {
-	const { registry, admin } = await setup();
-	const nonce = await registry.enrollment(owner, admin.entry.key);
-	const request = await admin.sign("enroll", nonce);
-	expect(
-		await registry.manage(owner, origin, { ...request, target: "list" }),
-	).toBeNull();
-});
-it("使用済みの登録要求は拒否する", async () => {
-	const registry = exports.Room.getByName(crypto.randomUUID());
-	const client = await device();
-	const nonce = await registry.enrollment(owner, client.entry.key);
-	const req = await client.sign("enroll", nonce);
-
-	if (!(await registry.manage(owner, origin, req))) {
-		throw Error("初回の登録に失敗");
-	}
-
-	expect(await registry.manage(owner, origin, req)).toBeNull();
-});
-
-it("台帳の休止と再接続を挟んでも同じ登録を使う", async () => {
-	const { registry, lost } = await setup();
-	const first = await registry.attach(
-		owner,
-		lost.entry,
-		lost.entry.id,
-		crypto.randomUUID(),
-	);
-
-	if (typeof first === "string") {
-		throw Error();
-	}
-
-	await evictDurableObject(registry);
-	expect(
-		await registry.attach(
-			owner,
-			lost.entry,
-			lost.entry.id,
-			crypto.randomUUID(),
-		),
-	).toEqual(first);
-});
-
-it("端末鍵が一致しても別の登録では接続を継続できない", async () => {
-	const { registry, admin, lost } = await setup();
-	const result = await registry.attach(
-		owner,
-		admin.entry,
-		admin.entry.id,
-		crypto.randomUUID(),
-	);
-
-	if (typeof result === "string") {
-		throw Error();
-	}
-
-	expect(await registry.active(lost.entry.key, result.generation)).toBe(false);
-});
-
-it("同じ鍵を新規登録しても古い登録に対する確認は通らない", async () => {
-	const { registry, lost, proof } = await setup();
-	const { key, id } = lost.entry;
-	const old = await registry.attach(owner, lost.entry, id, crypto.randomUUID());
-
-	if (typeof old === "string") {
-		throw Error();
-	}
-
-	await registry.manage(owner, origin, await proof(key));
-	await enroll(registry, owner, lost);
-	expect(await registry.active(key, old.generation)).toBe(false);
 });

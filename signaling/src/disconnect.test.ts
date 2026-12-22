@@ -8,6 +8,7 @@ import {
 } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { directory } from "./directory";
+import { closed } from "./tests/closed";
 import { waiting } from "./tests/waiting";
 
 it("同じ鍵でも古い接続への失効通知は現在の受付を閉じない", async () => {
@@ -25,13 +26,9 @@ it("同じ鍵でも古い接続への失効通知は現在の受付を閉じな�
 
 it("失効時の接続に一致する受付を終了する", async () => {
 	const { room, ws, key, nonce } = await waiting();
-	const closed = new Promise<string>((resolve) => {
-		ws.addEventListener("close", (event) => resolve(event.reason), {
-			once: true,
-		});
-	});
+	const reason = closed(ws);
 	await room.disconnect(key, nonce);
-	expect(await closed).toBe("revoked");
+	expect(await reason).toBe("revoked");
 	ws.close();
 });
 
@@ -48,11 +45,7 @@ it("登録削除直後に通知が中断しても台帳の再起動後に古い�
 		}
 
 		const request = await proof(lost.key + "." + device.generation);
-		const closed = new Promise<string>((resolve) => {
-			lost.ws.addEventListener("close", (event) => resolve(event.reason), {
-				once: true,
-			});
-		});
+		const reason = closed(lost.ws);
 		// 失効の確定後、通知処理へ進む前に呼び出し元が終了する。
 		await runInDurableObject(registry, async (_room, ctx) => {
 			const result = await directory(ctx.storage).manage(email, {
@@ -70,7 +63,7 @@ it("登録削除直後に通知が中断しても台帳の再起動後に古い�
 			throw Error("通知を再試行できない");
 		}
 
-		expect(await closed).toBe("revoked");
+		expect(await reason).toBe("revoked");
 	} finally {
 		admin.ws.close();
 		lost.ws.close();

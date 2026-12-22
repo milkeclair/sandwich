@@ -1,57 +1,13 @@
 import { exports } from "cloudflare:workers";
-import { deviceId } from "../deviceId";
-import { receive } from "./waiting";
+import { credentials } from "./credentials";
+import { receive } from "./receive";
 
-function encode(bytes: ArrayBuffer) {
-	return btoa(String.fromCharCode(...new Uint8Array(bytes)))
-		.replaceAll("+", "-")
-		.replaceAll("/", "_")
-		.replaceAll("=", "");
-}
-
-export async function receiver(
-	enroll = "enroll-host",
-	owner = "first@example.com",
+const origin = "https://sandwich.example";
+function directory(
+	owner: string,
+	{ key, sign }: Pick<Awaited<ReturnType<typeof credentials>>, "key" | "sign">,
 ) {
-	const pair = await crypto.subtle.generateKey("Ed25519", true, [
-		"sign",
-		"verify",
-	]);
-
-	if (!("publicKey" in pair)) {
-		throw Error();
-	}
-
-	const raw = await crypto.subtle.exportKey("raw", pair.publicKey);
-
-	if (!(raw instanceof ArrayBuffer)) {
-		throw Error();
-	}
-
-	const key = encode(raw);
-	const id = deviceId(await crypto.subtle.digest("SHA-256", raw));
 	const registry = exports.Room.getByName("devices");
-	const room = exports.Room.getByName("v2:" + id);
-	const origin = "https://sandwich.example";
-
-	const url = origin + "/v2/resume";
-	const headers = {
-		Origin: origin,
-		"X-Device-Key": key,
-		"CF-Connecting-IP": "192.0.2.1",
-	};
-	const { privateKey } = pair;
-
-	async function sign(message: string) {
-		return encode(
-			await crypto.subtle.sign(
-				"Ed25519",
-				privateKey,
-				new TextEncoder().encode(message),
-			),
-		);
-	}
-
 	async function manage(target: string) {
 		const nonce = target.startsWith("enroll")
 			? await registry.enrollment(owner, key)
@@ -73,10 +29,6 @@ export async function receiver(
 		return result.devices;
 	}
 
-	if (enroll) {
-		await manage(enroll);
-	}
-
 	async function change(role: string) {
 		const device = (await manage("list")).find((entry) => entry.key === key);
 
@@ -85,6 +37,53 @@ export async function receiver(
 		}
 
 		await manage(role + "." + device.generation);
+	}
+
+	return { registry, change, manage };
+}
+
+async function confirm(
+	ws: WebSocket,
+	{ id, key, sign }: Awaited<ReturnType<typeof credentials>>,
+) {
+	const challenge = receive(ws);
+	ws.accept();
+	const { nonce } = JSON.parse(await challenge);
+	const signature = await sign(
+		["sandwich/registration/v1", origin, "host", id, nonce].join("/"),
+	);
+	const ready = receive(ws);
+	ws.send(
+		JSON.stringify({
+			type: "proof",
+			signature,
+			key,
+			nonce: crypto.randomUUID(),
+			lease: true,
+		}),
+	);
+
+	return { ready };
+}
+
+export async function receiver(
+	enroll = "enroll-host",
+	owner = "first@example.com",
+) {
+	const client = await credentials();
+	const { key, id, sign } = client;
+	const room = exports.Room.getByName("v2:" + id);
+
+	const url = origin + "/v2/resume";
+	const headers = {
+		Origin: origin,
+		"X-Device-Key": key,
+		"CF-Connecting-IP": "192.0.2.1",
+	};
+	const { registry, manage, change } = directory(owner, client);
+
+	if (enroll) {
+		await manage(enroll);
 	}
 
 	async function proof(target = id) {
@@ -113,34 +112,13 @@ export async function receiver(
 		return exports.default.fetch(url, { headers: requestHeaders });
 	}
 
-	async function confirm(ws: WebSocket) {
-		const challenge = receive(ws);
-		ws.accept();
-		const { nonce } = JSON.parse(await challenge);
-		const signature = await sign(
-			["sandwich/registration/v1", origin, "host", id, nonce].join("/"),
-		);
-		const ready = receive(ws);
-		ws.send(
-			JSON.stringify({
-				type: "proof",
-				signature,
-				key,
-				nonce: crypto.randomUUID(),
-				lease: true,
-			}),
-		);
-
-		return { ready };
-	}
-
 	return {
 		proof,
 		connect,
 		registry,
 		key,
 		room,
-		confirm,
+		confirm: (ws: WebSocket) => confirm(ws, client),
 		change,
 		manage,
 		origin,

@@ -4,15 +4,8 @@ const forbidden = 403;
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
+import { closed } from "./tests/closed";
 import { receiver } from "./tests/resume";
-
-function closed(ws: WebSocket) {
-	return new Promise<string>((resolve) => {
-		ws.addEventListener("close", (event) => resolve(event.reason), {
-			once: true,
-		});
-	});
-}
 
 it("未登録の端末は自分を登録できない", async () => {
 	const host = await receiver("");

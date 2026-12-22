@@ -4,46 +4,21 @@ const generationLength = 32;
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
+import { credentials } from "./tests/credentials";
 
 const owner = "first@example.com";
 const origin = "https://sandwich.example";
 
-function encode(bytes: ArrayBuffer) {
-	return btoa(String.fromCharCode(...new Uint8Array(bytes)))
-		.replaceAll("+", "-")
-		.replaceAll("/", "_")
-		.replaceAll("=", "");
-}
-
 async function setup() {
 	const registry = exports.Room.getByName(crypto.randomUUID());
-	const pair = await crypto.subtle.generateKey("Ed25519", true, [
-		"sign",
-		"verify",
-	]);
-
-	if (!("publicKey" in pair)) {
-		throw Error();
-	}
-
-	const raw = await crypto.subtle.exportKey("raw", pair.publicKey);
-
-	if (!(raw instanceof ArrayBuffer)) {
-		throw Error();
-	}
-
-	const key = encode(raw);
-	const { privateKey } = pair;
+	const { key, sign: signMessage } = await credentials();
 	async function sign(target: string) {
 		const nonce =
 			target !== "enroll" && target !== "enroll-host"
 				? await registry.challenge(owner, key)
 				: await registry.enrollment(owner, key);
-		const bytes = new TextEncoder().encode(
+		const signature = await signMessage(
 			["sandwich/devices", origin, target, nonce].join("/"),
-		);
-		const signature = encode(
-			await crypto.subtle.sign("Ed25519", privateKey, bytes),
 		);
 
 		return { key, target, nonce, signature };
@@ -52,7 +27,7 @@ async function setup() {
 	async function list() {
 		const response = await registry.manage(owner, origin, await sign("list"));
 
-		if (!response || response.devices.length !== 1) {
+		if (response?.devices.length !== 1) {
 			throw Error("登録した端末が見つからない");
 		}
 

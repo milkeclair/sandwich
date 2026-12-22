@@ -1,5 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { closed } from "./tests/closed";
 
 const forbidden = 403;
 const normalClose = 1_000;
@@ -61,12 +62,10 @@ describe("仲介先の振り分け", () => {
 		}
 
 		socket.accept();
-		const closed = new Promise<void>((resolve) => {
-			socket.addEventListener("close", () => resolve(), { once: true });
-		});
+		const disconnected = closed(socket);
 
 		socket.close(normalClose);
-		await closed;
+		await disconnected;
 		const next = await room.fetch(url, { headers });
 		next.webSocket?.accept();
 		next.webSocket?.close(normalClose);
