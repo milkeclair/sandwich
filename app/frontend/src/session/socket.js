@@ -102,6 +102,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         denied: '仲介先へのアクセスが拒否されました。接続先とアクセス設定を確認してください。',
         login: '本人確認を完了できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
+        approval_required: '接続先で承認が必要です。相手が応答できるときに接続してください。',
         rejected: '接続が拒否されました。',
         ended: closeMessage(session, '相手が切断しました。'),
       }
@@ -109,7 +110,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         role === 'host' &&
         session.pending &&
         !session.token &&
-        ['ended', 'timeout'].includes(e.reason)
+        ['ended', 'timeout', 'approval_required'].includes(e.reason)
       ) {
         // 仲介先は承認待ちの取り消しでも両端のWebSocketを閉じる。古い許可要求は引き継がない。
         if (e.reason === 'timeout') record(reasons.timeout, 'エラー')
