@@ -18,6 +18,7 @@ type Panel struct {
 	mu          sync.Mutex
 	cancel      context.CancelFunc
 	closed      bool
+	login       *challenge
 	inputs      chan Command
 	request     chan struct{}
 	pending     map[int]action
@@ -96,6 +97,10 @@ func (p *Panel) Close() {
 
 func (p *Panel) stop() {
 	p.closed = true
+	if p.login != nil && p.login.token != "" {
+		p.login.token = ""
+		close(p.login.ready)
+	}
 	if p.cancel != nil {
 		p.cancel()
 	}
