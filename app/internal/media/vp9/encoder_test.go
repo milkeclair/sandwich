@@ -3,9 +3,11 @@
 package vp9
 
 import (
+	"bytes"
 	"image"
 	"image/draw"
 	"testing"
+	"time"
 
 	"github.com/pion/rtp/codecs/vp9"
 )
@@ -102,5 +104,20 @@ func TestColorSpace(t *testing.T) {
 	config := header.ColorConfig
 	if config == nil || config.ColorSpace != bt601 || config.ColorRange {
 		t.Fatalf("I420 の BT.601 限定レンジと異なる色設定です。%+v", config)
+	}
+}
+
+func TestMeasuredFrame(t *testing.T) {
+	var plain, measured Encoder
+	defer plain.Close()
+	defer measured.Close()
+	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	var conversion time.Duration
+	data := measured.Compress(frame, 60, &conversion)
+	if conversion <= 0 || len(data) == 0 {
+		t.Fatal("色変換を計測できない")
+	}
+	if !bytes.Equal(data, plain.Encode(frame, 60)) {
+		t.Fatal("色変換の計測で映像が変わった")
 	}
 }
