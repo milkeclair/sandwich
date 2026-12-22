@@ -46,7 +46,7 @@ func TestPanelMissingLease(t *testing.T) {
 	view, link := panelLink(t)
 	win := &listeningWindow{}
 	view.window = win
-	err := view.run(t.Context(), state, state.host.Signals, link, "pc.example", nil)
+	err := view.run(t.Context(), state, state.host.Signals, link, nil)
 	if !errors.Is(err, rdp.ErrStream) || len(win.calls) != 0 {
 		t.Fatal("期限のない接続で画面を開始しました", err)
 	}
@@ -60,7 +60,7 @@ func TestPanelUnverified(t *testing.T) {
 		t.Error("照合前に認証画面が開きました")
 		return rdp.Account{}, rdp.ErrLogin
 	}
-	err := view.display(t.Context(), state, state.host.Signals, link, "pc.example", prompt)
+	err := view.display(t.Context(), state, state.host.Signals, link, prompt)
 	if !errors.Is(err, pairing.ErrKey) || state.panel != nil {
 		t.Fatal("照合のない接続を終了できません", err)
 	}
