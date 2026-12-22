@@ -1,10 +1,12 @@
 import styles from './App.module.css'
 import { Diagnostics } from './Diagnostics'
+import { Login } from './Login'
 import { Resolution } from './Resolution'
 import viewer from './Viewer.module.css'
 export function App() {
   return (
     <>
+      <Login />
       <header>
         <h1>🥪 sandwich</h1>
         <button type="button" id="updates">

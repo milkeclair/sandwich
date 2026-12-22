@@ -1,0 +1,30 @@
+.login {
+  width: min(92vw, 410px);
+  padding: 24px;
+  color: inherit;
+  border: 1px solid #dbe1dd;
+  border-radius: 16px;
+}
+.login::backdrop {
+  background: #102b2466;
+}
+.login p {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  color: #49605a;
+}
+.login label {
+  display: block;
+  margin-top: 16px;
+}
+.login input {
+  letter-spacing: normal;
+}
+.login section {
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+.login button[type="button"] {
+  color: #18352d;
+  background: white;
+}
