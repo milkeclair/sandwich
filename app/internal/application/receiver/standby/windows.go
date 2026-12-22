@@ -18,9 +18,9 @@ func Run(ctx context.Context, file, origin string) error {
 	if !batch() {
 		return os.ErrPermission
 	}
-	return listen(ctx, file, origin, available, func(devices *wailsapi.Devices) *signaling.Recovery {
+	return listen(ctx, listener{file: file, origin: origin, check: available, configure: func(devices *wailsapi.Devices) *signaling.Recovery {
 		return &signaling.Recovery{Offer: devices.OfferRDP, Serve: recovery.Windows}
-	})
+	}})
 }
 
 func available() error {

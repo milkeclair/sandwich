@@ -34,12 +34,12 @@ func Run(ctx context.Context, file, origin string) error {
 		}
 		return err
 	}
-	return listen(ctx, file, origin, check, func(devices *wailsapi.Devices) *signaling.Recovery {
+	return listen(ctx, listener{file: file, origin: origin, check: check, configure: func(devices *wailsapi.Devices) *signaling.Recovery {
 		return &signaling.Recovery{
 			Offer: devices.OfferVNC,
 			Serve: func(run context.Context, link *peer.Link) {
 				recovery.WayVNC(run, link, socket)
 			},
 		}
-	})
+	}})
 }

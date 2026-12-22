@@ -15,7 +15,13 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func guard(file, origin string, check func() error) func() error {
+type endpointGuard struct {
+	file, origin string
+	check        func() error
+}
+
+func guard(endpoint endpointGuard) func() error {
+	file, origin, check := endpoint.file, endpoint.origin, endpoint.check
 	marker := filepath.Join(filepath.Dir(file), "receiving-stopped")
 
 	return func() error {
@@ -41,18 +47,38 @@ func guard(file, origin string, check func() error) func() error {
 	}
 }
 
-func listen(ctx context.Context, file, origin string, check func() error, configure func(*wailsapi.Devices) *signaling.Recovery) error {
-	available := guard(file, origin, check)
+type listener struct {
+	endpointGuard
+	configure func(*wailsapi.Devices) *signaling.Recovery
+}
+
+func listen(ctx context.Context, config listener) error {
+	available := guard(config.endpointGuard)
 	if err := prepare(ctx, available); err != nil {
 		return err
 	}
 
-	devices, err := wailsapi.OpenStandby(ctx, origin)
+	devices, err := wailsapi.OpenStandby(ctx, config.origin)
 	if err != nil {
 		return err
 	}
 	defer devices.Close()
 
+	if err := checkRegistration(ctx, devices); err != nil {
+		return err
+	}
+
+	signals := signaling.New(config.origin)
+	signals.Receiver = devices.Standby
+	signals.SignHost = devices.SignHost
+	signals.Inspect = devices.InspectRecovery
+	signals.CanShare = func() bool { return available() == nil }
+	signals.Recovery = config.configure(devices)
+
+	return wait(ctx, signals, available)
+}
+
+func checkRegistration(ctx context.Context, devices *wailsapi.Devices) error {
 	registration, err := devices.Standby(ctx)
 	if err != nil {
 		return err
@@ -66,14 +92,7 @@ func listen(ctx context.Context, file, origin string, check func() error, config
 		return signaling.ErrRegistration
 	}
 
-	signals := signaling.New(origin)
-	signals.Receiver = devices.Standby
-	signals.SignHost = devices.SignHost
-	signals.Inspect = devices.InspectRecovery
-	signals.CanShare = func() bool { return available() == nil }
-	signals.Recovery = configure(devices)
-
-	return wait(ctx, signals, available)
+	return nil
 }
 
 // OS起動時にはサービスと画面が順に用意される。待つ間は通常アプリの受付を占有しない。

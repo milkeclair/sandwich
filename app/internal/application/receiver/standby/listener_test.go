@@ -20,18 +20,18 @@ func TestStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := listen(t.Context(), endpoint(t, dir), origin, func() error {
+	err := listen(t.Context(), listener{file: endpoint(t, dir), origin: origin, check: func() error {
 		t.Fatal("停止中に標準RDPを照会しました")
 
 		return nil
-	}, nil)
+	}, configure: nil})
 	if !errors.Is(err, os.ErrPermission) {
 		t.Fatal(err)
 	}
 }
 
 func TestDisabled(t *testing.T) {
-	err := listen(t.Context(), endpoint(t, t.TempDir()), origin, func() error { return rdphost.ErrDisabled }, nil)
+	err := listen(t.Context(), listener{file: endpoint(t, t.TempDir()), origin: origin, check: func() error { return rdphost.ErrDisabled }, configure: nil})
 	if !errors.Is(err, rdphost.ErrDisabled) {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestMissingRegistration(t *testing.T) {
 	t.Setenv("AppData", dir)
 	file := endpoint(t, dir)
 
-	err := listen(t.Context(), file, origin, func() error { return nil }, nil)
+	err := listen(t.Context(), listener{file: file, origin: origin, check: func() error { return nil }, configure: nil})
 	if !errors.Is(err, signaling.ErrRegistration) {
 		t.Fatal(err)
 	}

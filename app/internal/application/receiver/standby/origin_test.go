@@ -29,7 +29,7 @@ func TestEquivalentOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := listen(t.Context(), file, origin, func() error { return rdphost.ErrDisabled }, nil)
+	err := listen(t.Context(), listener{file: file, origin: origin, check: func() error { return rdphost.ErrDisabled }, configure: nil})
 	if !errors.Is(err, rdphost.ErrDisabled) {
 		t.Fatal("同じ仲介先を別の設定と判定しました", err)
 	}
@@ -40,7 +40,7 @@ func TestChangedOrigin(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		changed := false
 
-		err := listen(t.Context(), file, origin, func() error {
+		err := listen(t.Context(), listener{file: file, origin: origin, check: func() error {
 			if changed {
 				return rdphost.ErrSignedIn
 			}
@@ -52,7 +52,7 @@ func TestChangedOrigin(t *testing.T) {
 			changed = true
 
 			return rdphost.ErrStopped
-		}, nil)
+		}, configure: nil})
 		if !errors.Is(err, os.ErrPermission) {
 			t.Fatal("設定変更後にも以前の仲介先で起動を続けました", err)
 		}
@@ -62,13 +62,13 @@ func TestChangedOrigin(t *testing.T) {
 func TestRemovedOrigin(t *testing.T) {
 	file := endpoint(t, t.TempDir())
 	synctest.Test(t, func(t *testing.T) {
-		err := listen(t.Context(), file, origin, func() error {
+		err := listen(t.Context(), listener{file: file, origin: origin, check: func() error {
 			if err := os.Remove(file); err != nil {
 				t.Fatal(err)
 			}
 
 			return rdphost.ErrStopped
-		}, nil)
+		}, configure: nil})
 		if !errors.Is(err, os.ErrPermission) {
 			t.Fatal("設定削除後にも起動を続けました", err)
 		}
@@ -77,7 +77,7 @@ func TestRemovedOrigin(t *testing.T) {
 
 func TestMonitorOrigin(t *testing.T) {
 	file := endpoint(t, t.TempDir())
-	available := guard(file, origin, func() error { return nil })
+	available := guard(endpointGuard{file: file, origin: origin, check: func() error { return nil }})
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()

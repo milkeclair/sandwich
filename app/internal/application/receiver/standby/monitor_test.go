@@ -79,7 +79,7 @@ func TestMonitorUnknownSettings(t *testing.T) {
 
 func TestStopBeforeRelay(t *testing.T) {
 	dir := t.TempDir()
-	available := guard(endpoint(t, dir), origin, func() error { return nil })
+	available := guard(endpointGuard{file: endpoint(t, dir), origin: origin, check: func() error { return nil }})
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
