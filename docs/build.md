@@ -23,6 +23,12 @@ bash build/package.sh ../dist
 
 Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCrash)$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。受信処理が異常終了した場合も検査します。
 
+### MacからWindowsへの復旧接続の検査
+
+通常のビルド手順で画面と映像ライブラリを用意した後、`app/` で `bash build/rdp-macos.sh` を実行します。CMake、Perl、pkg-config が必要です。初回は OpenSSL と FreeRDP のソースを取得します。
+
+検査用に Info.plist と同じ最低対応 OS で静的ライブラリを作り、ライセンス通知、リンク時の警告、復旧機能のテストを確認します。通常の配布版ではまだ有効になりません。
+
 ### Linux
 
 - libvpx・libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11、GdkPixbuf と開発用パッケージを用意します。
