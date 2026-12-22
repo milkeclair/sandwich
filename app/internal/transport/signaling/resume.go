@@ -54,6 +54,8 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 	defer func() { _ = res.Body.Close() }()
 	switch res.StatusCode {
 	case http.StatusOK:
+	case http.StatusRequestTimeout:
+		return "failed"
 	case http.StatusTooManyRequests:
 		return link.limited(res)
 	default:
