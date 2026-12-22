@@ -37,8 +37,8 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 		return "", "invalid"
 	}
 	key, signature, err := c.SignHost(wait, id, msg.Nonce)
-	if err != nil || wait.Err() != nil {
-		return "", "storage"
+	if reason := signatureFailure(wait, err, "storage"); reason != "" {
+		return "", reason
 	}
 	local := uuid.NewString()
 	proof, err := json.Marshal(map[string]any{

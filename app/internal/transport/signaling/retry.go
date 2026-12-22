@@ -2,6 +2,7 @@ package signaling
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -54,4 +55,19 @@ func (c *Client) waitRetry(ctx context.Context, link *connection, flow *session.
 	case <-time.After(delay):
 	}
 	return true
+}
+
+// 署名中に試行期限を迎えた場合は、次の試行で新しい要求を取得する。
+// 登録の失効や鍵の不一致は、期限と重なっても再試行しない。
+func signatureFailure(ctx context.Context, err error, failure string) string {
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "failed"
+	}
+	return failure
 }
