@@ -22,18 +22,17 @@ func (desktop *runtimeState) openWindow() {
 
 	desktop.window = win
 	if runtime.GOOS != osAndroid {
-		desktop.tray.attach(attachTray(desktop.app, win, func() {
-			desktop.stopTray(win)
-		}))
+		desktop.tray.attach(desktop.attachTray(win))
 	}
 }
 
-func attachTray(app *application.App, win *application.WebviewWindow, disconnect func()) func(string) {
+func (desktop *runtimeState) attachTray(win *application.WebviewWindow) func(string) {
+	app := desktop.app
 	tray := app.SystemTray.New()
 	menu := app.NewMenu()
 	title := menu.Add(appName).SetEnabled(false)
 	menu.Add("ウィンドウを表示").OnClick(func(*application.Context) { showWindow(win) })
-	stop := menu.Add("切断").SetEnabled(false).OnClick(func(*application.Context) { disconnect() })
+	stop := menu.Add("切断").SetEnabled(false).OnClick(func(*application.Context) { desktop.stopTray(win) })
 	menu.AddSeparator()
 	menu.Add("終了").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetIcon(trayIcon).SetMenu(menu)
