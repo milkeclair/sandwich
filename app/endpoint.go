@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -56,6 +57,7 @@ func (state *runtimeState) useEndpoint(next string) {
 	}
 	state.session.Register = devices.RegisterViewer
 	if runtime.GOOS != "android" {
+		signals.CanApprove = input.CanApprove
 		signals.Start = func(local string, reply func(string)) {
 			state.session.Begin(local, devices.StartHost, reply)
 		}

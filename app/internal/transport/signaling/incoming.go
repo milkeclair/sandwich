@@ -49,6 +49,18 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 	if err != nil || ctx.Err() != nil {
 		return "", "invalid"
 	}
+	if msg.Type == "viewerKey" && !result.Automatic && c.CanApprove != nil && !c.CanApprove() {
+		const reject = `{"type":"reject","reason":"approval_required"}`
+		if !flow.Send(reject) {
+			return "", "invalid"
+		}
+		if socket.Write(ctx, websocket.MessageText, []byte(reject)) != nil {
+			return "", "failed"
+		}
+		// 操作側から既に届いている照合完了を次の承認に進めない。
+		_ = socket.Close(websocket.StatusNormalClosure, "")
+		return "", "approval_required"
+	}
 	if msg.Type == "answer" {
 		if c.Answer == nil || !c.Answer(link.nonce, msg.SDP) {
 			return "", "invalid"
