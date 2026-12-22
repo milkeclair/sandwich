@@ -24,16 +24,18 @@ type Client struct {
 	paused        bool
 	credential    string
 	store         Vault
+	Receiver      func(context.Context) (*Receiver, error)
 	Registration  func(bool)
 	ViewerRevoked func()
 }
 type connection struct {
-	lease  *time.Timer
-	host   bool
-	id     string
-	cancel context.CancelFunc
-	out    chan string
-	online chan struct{}
+	receiver *Receiver
+	lease    *time.Timer
+	host     bool
+	id       string
+	cancel   context.CancelFunc
+	out      chan string
+	online   chan struct{}
 }
 type (
 	command struct{ ID, Action, Path, Data string }
@@ -141,7 +143,11 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		c.mu.Unlock()
 		notify("close", reason)
 	}()
-	if key == "" {
+	if err := c.prepare(ctx, link, path); err != nil {
+		reason = "storage"
+		return
+	}
+	if link.receiver == nil && key == "" {
 		c.mu.Lock()
 		var err error
 		key, err = c.restore()

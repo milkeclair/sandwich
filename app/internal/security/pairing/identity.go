@@ -47,3 +47,32 @@ func (s Store) ReplaceIdentity(ctx context.Context, previous, sealed []byte) err
 	}
 	return transaction.Commit()
 }
+
+//go:embed queries/receiver.sql
+var receiver string
+
+//go:embed queries/reception.sql
+var reception string
+
+// Receiver は起動後に他のプロセスで鍵を交換した場合も受信を拒否する。
+func (s Store) Receiver(ctx context.Context, sealed []byte) (bool, error) {
+	var enabled bool
+	err := s.DB.QueryRowContext(ctx, receiver, sealed).Scan(&enabled)
+	return enabled, err
+}
+
+// SetReceiver は仲介先で照合した端末鍵に限って受付の再開方法を保存する。
+func (s Store) SetReceiver(ctx context.Context, sealed []byte, enabled bool) error {
+	result, err := s.DB.ExecContext(ctx, reception, enabled, sealed)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return ErrKey
+	}
+	return nil
+}

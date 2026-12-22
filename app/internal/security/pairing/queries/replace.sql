@@ -1,1 +1,1 @@
-UPDATE identity SET sealed = ? WHERE id = 1 AND sealed IS ?;
+UPDATE identity SET sealed = ?, receiver = 0 WHERE id = 1 AND sealed IS ?;

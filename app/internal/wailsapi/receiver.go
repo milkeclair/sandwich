@@ -1,0 +1,42 @@
+package wailsapi
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"regexp"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+)
+
+var receiverNonce = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$")
+
+// Receiver は受信登録済みの端末に限り、再開のたびに現在の登録で署名する。
+func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.open(); err != nil {
+		return nil, err
+	}
+	enabled, err := d.store.Receiver(ctx, d.sealed)
+	if err != nil || !enabled {
+		return nil, err
+	}
+	device := authentication.Identity(d.key)
+	sign := func(ctx context.Context, nonce string) (string, error) {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.closed || !receiverNonce.MatchString(nonce) || authentication.Identity(d.key) != device {
+			return "", pairing.ErrKey
+		}
+		enabled, err := d.store.Receiver(ctx, d.sealed)
+		if err != nil || !enabled {
+			return "", pairing.ErrKey
+		}
+		message := "sandwich/resume/v1/" + d.origin + device.ID + "/" + nonce
+		return base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, []byte(message))), nil
+	}
+	return &signaling.Receiver{Device: device, Sign: sign}, nil
+}
