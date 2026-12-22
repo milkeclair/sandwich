@@ -10,7 +10,7 @@ export function recovery(state, { request, connect, finish }) {
     finish('再接続を確認しています…', { reconnecting: true })
     $('#home').hidden = true
     $('#end').hidden = false
-    const pending = { timer: undefined }
+    const pending = { role: session.role, timer: undefined }
     state.pendingRetry = pending
     try {
       const { known, retry } = await request('retry', device, undefined, undefined, {
