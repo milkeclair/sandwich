@@ -8,38 +8,97 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"golang.org/x/sys/unix"
 )
 
-// Dial は操作側からアドレスやポートを受け取らない。
-func Dial(ctx context.Context) (net.Conn, error) {
+// Socket は一度の復旧受付で共有するWayVNCの接続先。
+type Socket struct {
+	file *os.File
+}
+
+// Open は受付中に同じパスが次の画面に使われても元のソケットを識別できるようにする。
+func Open() (*Socket, error) {
+	path, err := socketPath()
+	if err != nil {
+		return nil, err
+	}
+	fd, err := unix.Open(path, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	socket := &Socket{file: os.NewFile(uintptr(fd), path)}
+	if err := socket.Check(); err != nil {
+		socket.Close()
+		return nil, err
+	}
+	return socket, nil
+}
+
+// Close は進行中の中継が終了した後に呼ぶ。
+func (s *Socket) Close() { _ = s.file.Close() }
+
+// Check は受付中の画面が終了した場合もエラーを返す。
+func (s *Socket) Check() error {
+	path, err := socketPath()
+	if err != nil {
+		return err
+	}
+	current, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	pinned, err := s.file.Stat()
+	if err != nil {
+		return err
+	}
+	if current.Mode()&os.ModeSocket == 0 || !os.SameFile(current, pinned) {
+		return os.ErrPermission
+	}
+	return nil
+}
+
+func socketPath() (string, error) {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	uid := os.Geteuid()
 	if uid == 0 || !filepath.IsAbs(dir) {
-		return nil, os.ErrPermission
+		return "", os.ErrPermission
 	}
 	var stat unix.Stat_t
 	if err := unix.Lstat(dir, &stat); err != nil {
-		return nil, err
+		return "", err
 	}
 	if stat.Mode&unix.S_IFMT != unix.S_IFDIR || stat.Mode&0o777 != 0o700 || stat.Uid != uint32(uid) {
-		return nil, os.ErrPermission
+		return "", os.ErrPermission
 	}
 	path := filepath.Join(dir, "sandwich-wayvnc.sock")
 	if err := unix.Lstat(path, &stat); err != nil {
-		return nil, err
+		return "", err
 	}
 	if stat.Mode&unix.S_IFMT != unix.S_IFSOCK || stat.Uid != uint32(uid) {
-		return nil, os.ErrPermission
+		return "", os.ErrPermission
 	}
+	return path, nil
+}
+
+// Dial はパスの再解決で別の画面に接続しないよう、保持した記述子を使う。
+func (s *Socket) Dial(ctx context.Context) (net.Conn, error) {
+	if err := s.Check(); err != nil {
+		return nil, err
+	}
+	path := "/proc/self/fd/" + strconv.FormatUint(uint64(s.file.Fd()), 10)
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "unix", path)
 	if err != nil {
 		return nil, err
 	}
 	// ソケットの検査後に待受プロセスが替わる場合もあるので、実際の接続相手を確認する。
-	if err := checkPeer(conn.(*net.UnixConn), uint32(uid)); err != nil {
+	if err := checkPeer(conn.(*net.UnixConn), uint32(os.Geteuid())); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	if err := s.Check(); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
