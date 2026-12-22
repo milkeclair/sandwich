@@ -16,7 +16,7 @@ type comparison struct {
 	reply                      *authentication.Reply
 	viewer                     bool
 	known, automatic           bool
-	started                    bool
+	manual, started            bool
 	receipt                    string
 	checked, allowed, verified bool
 }
@@ -96,9 +96,18 @@ func (d *Devices) approval(ctx context.Context, req request, res *result) error 
 		res.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
 		check.allowed = true
 	case "checked":
-		return check.verify(data.Proof.Signature)
+		if err := check.verify(data.Proof.Signature); err != nil {
+			return err
+		}
+		res.Ready = check.ready()
+	case "consent":
+		if check.viewer || check.receipt == "" || check.manual || check.automatic || check.allowed {
+			return pairing.ErrKey
+		}
+		check.manual = true
+		res.Ready = check.ready()
 	case "authorize":
-		if check.viewer || !check.checked || check.allowed {
+		if !check.ready() {
 			return pairing.ErrKey
 		}
 		if err := d.recheck(ctx); err != nil {
@@ -164,7 +173,6 @@ func (d *Devices) confirm(ctx context.Context, req request, res *result) error {
 	if err != nil {
 		return err
 	}
-	check.receipt = data.Proof.Signature
 	res.Known, err = d.store.Known(ctx, req.Device)
 	if err != nil {
 		return err
@@ -176,6 +184,7 @@ func (d *Devices) confirm(ctx context.Context, req request, res *result) error {
 			return err
 		}
 	}
+	check.receipt = data.Proof.Signature
 	check.known, check.automatic = res.Known, res.Automatic
 	return nil
 }

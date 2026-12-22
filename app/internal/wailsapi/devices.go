@@ -41,6 +41,7 @@ type request struct {
 type result struct {
 	Owned      []signaling.Owned    `json:"owned,omitempty"`
 	Proof      authentication.Proof `json:"proof"`
+	Ready      bool                 `json:"ready"`
 	Compare    bool                 `json:"compare"`
 	Code       string               `json:"code"`
 	Commitment string               `json:"commitment"`
@@ -137,7 +138,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	switch req.Action {
 	case "list":
 		res.Devices, err = d.store.List(ctx)
-	case "invite", "accept", "reveal", "compare", "matched", "checked", "authorize", "discard":
+	case "invite", "accept", "reveal", "compare", "matched", "checked", "consent", "authorize", "discard":
 		err = d.compare(ctx, req, res)
 	case "seal":
 		if !d.comparison.permits(req) {

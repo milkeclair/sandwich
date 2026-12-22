@@ -14,7 +14,7 @@ import (
 
 const testBinding = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
-func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
+func beforeCheck(t *testing.T, automatic bool) (*Devices, request) {
 	t.Helper()
 	const (
 		origin = "https://example.org/"
@@ -52,10 +52,16 @@ func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 	req.Action = "checked"
 	confirm := comparison{receipt: proof.Signature}
 	req.Exchange.Proof.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(viewer, confirm.confirmation()))
-	if err := host.dispatch(ctx, req, &result{}, true); err != nil {
+	return host, req
+}
+
+func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
+	t.Helper()
+	host, req := beforeCheck(t, automatic)
+	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
-	return host, request{Action: "authorize", Device: device, Exchange: exchange{Local: local}}
+	return host, request{Action: "authorize", Device: req.Device, Exchange: exchange{Local: req.Exchange.Local}}
 }
 
 func TestWithdrawApproval(t *testing.T) {
@@ -70,6 +76,7 @@ func TestWithdrawApproval(t *testing.T) {
 
 func TestForgetBeforeApproval(t *testing.T) {
 	host, req := pendingHost(t, false)
+	consent(t, host, req)
 	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +94,7 @@ func TestKeepApproval(t *testing.T) {
 
 func TestManualApproval(t *testing.T) {
 	host, req := pendingHost(t, false)
+	consent(t, host, req)
 	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
