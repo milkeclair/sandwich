@@ -8,6 +8,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/application/receiver"
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -102,6 +103,14 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 }
 
 func (state *runtimeState) deviceMessage(win application.Window, msg string) bool {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:recovery:"); ok {
+		if runtime.GOOS == "windows" && state.window != nil && state.window == win {
+			local := state.host.Stopped() && !state.host.Busy() && input.CanApprove()
+			data := state.host.Devices.Grants(raw, local)
+			win.ExecJS("window.deviceReply?.(" + data + ")")
+		}
+		return true
+	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
 		data, local := state.host.Devices.Handle(raw, state.host.Session.Busy())
 		win.ExecJS("window.deviceReply?.(" + data + ")")
