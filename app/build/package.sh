@@ -15,7 +15,7 @@ cmp ui/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"
 case "$(go env GOOS)" in
 windows)
     flags="$flags -H windowsgui"
-    go build -p 1 -trimpath -tags production -ldflags "$flags" -o "$dest/sandwich.exe" .
+    bash build/rdp-windows.sh "$dest/sandwich.exe" "$flags"
     ;;
 darwin)
     if [[ ${2:-} == --intermediate ]]; then
