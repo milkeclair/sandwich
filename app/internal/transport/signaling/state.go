@@ -24,6 +24,7 @@ func (c *Client) SetPaused(paused bool) {
 	defer c.mu.Unlock()
 	c.paused = paused
 	if paused {
+		c.status(c.startup, "idle")
 		c.cancelStartup()
 	}
 	if paused && c.active != nil && c.active.host {
@@ -76,7 +77,10 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 	if link.incoming && (ended || requestEnded(reason)) {
 		c.cancelStartup()
 		c.startListening()
-	} else if ended {
+		return
+	}
+	c.status(link.startup, "idle")
+	if ended {
 		c.cancelStartup()
 	} else {
 		c.startup.notify("close", reason)

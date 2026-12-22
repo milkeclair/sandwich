@@ -27,6 +27,7 @@ type Client struct {
 	paused        bool
 	credential    string
 	store         Vault
+	StartupStatus func(string)
 	Start         func(string, func(string))
 	CancelPending func(string)
 	Answer        func(string, string) bool
