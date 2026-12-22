@@ -141,7 +141,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
           acknowledge()
           break
         case 'stats':
-          if (msg.request === request) finishStats?.(new Map([['pair', JSON.parse(msg.value)]]))
+          if (msg.request === request) finishStats?.(new Map(Object.entries(JSON.parse(msg.value))))
           break
         case 'lost':
           receiver.end('端末間の通信が途切れました。', msg.kind)

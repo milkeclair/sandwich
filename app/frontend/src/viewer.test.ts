@@ -70,7 +70,7 @@ describe('Linuxの通信統計', () => {
     const report = viewer.getStats()
     const query = request()
     await Promise.resolve()
-    window.viewerReply?.({ ...query, value: '{"bytesReceived":100}' })
+    window.viewerReply?.({ ...query, value: '{"pair":{"bytesReceived":100}}' })
     expect((await report).get('pair')).toEqual({ bytesReceived: 100 })
     viewer.close()
   })
@@ -80,8 +80,8 @@ describe('Linuxの通信統計', () => {
     const old = request()
     const second = viewer.getStats()
     const current = request()
-    window.viewerReply?.({ ...old, value: '{"bytesReceived":120}' })
-    window.viewerReply?.({ ...current, value: '{"bytesReceived":180}' })
+    window.viewerReply?.({ ...old, value: '{"pair":{"bytesReceived":120}}' })
+    window.viewerReply?.({ ...current, value: '{"pair":{"bytesReceived":180}}' })
     await first
     expect((await second).get('pair')).toEqual({ bytesReceived: 180 })
     viewer.close()
@@ -164,4 +164,16 @@ describe('Linuxの再生音', () => {
     expect(audio).not.toHaveBeenCalled()
     viewer.close()
   })
+})
+
+it('Linuxの経路と映像の統計を一緒に受け取る', async () => {
+  const { viewer, request } = connect()
+  const pending = viewer.getStats()
+  const stats = {
+    pair: { type: 'candidate-pair', bytesReceived: 3000 },
+    video: { type: 'inbound-rtp', trackIdentifier: 'screen-1', packetsReceived: 2 },
+  }
+  window.viewerReply?.({ ...request(), kind: 'stats', value: JSON.stringify(stats) })
+  expect(await pending).toEqual(new Map(Object.entries(stats)))
+  viewer.close()
 })
