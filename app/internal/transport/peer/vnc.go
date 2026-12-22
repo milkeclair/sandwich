@@ -22,6 +22,8 @@ func (link *Link) OpenVNC(ctx context.Context) (VNCConn, error) {
 // VNCConn はTLSで扱える復旧用の通信路。
 type VNCConn interface {
 	net.Conn
+	SendName(context.Context, string) error
+	ReadName(context.Context) (string, error)
 	// CloseWrite はWayVNCの最終応答を届けてから送信を終える。
 	CloseWrite() error
 }
@@ -70,4 +72,18 @@ func (c *vncConn) CloseWrite() error {
 	c.write.Lock()
 	defer c.write.Unlock()
 	return c.channel.Close()
+}
+
+// SendName はWayVNCから届く先頭のデータを送る前に一度呼ぶ。
+func (c *vncConn) SendName(ctx context.Context, name string) error {
+	c.write.Lock()
+	defer c.write.Unlock()
+	return c.sendName(ctx, name)
+}
+
+// ReadName は証明書の照合名だけを受け取り、RFBの開始行を残す。
+func (c *vncConn) ReadName(ctx context.Context) (string, error) {
+	c.read.Lock()
+	defer c.read.Unlock()
+	return c.receiveName(ctx)
 }

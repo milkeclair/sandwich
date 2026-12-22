@@ -6,11 +6,14 @@ import (
 	"net"
 	"sync"
 	"time"
-
-	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
-func relay(ctx context.Context, remote peer.VNCConn, local net.Conn) {
+type sender interface {
+	io.ReadWriteCloser
+	CloseWrite() error
+}
+
+func relay(ctx context.Context, remote sender, local net.Conn) {
 	const drainTimeout = 3 * time.Second
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
