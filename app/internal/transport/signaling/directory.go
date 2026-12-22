@@ -48,7 +48,7 @@ func (d Directory) post(ctx context.Context, path string, payload []byte, result
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", strings.TrimSuffix(d.Origin, "/"))
 	req.Header.Set("X-Device-Key", authentication.Identity(d.Key).Key)
-	req.AddCookie(&http.Cookie{Name: "CF_Authorization", Value: d.Ticket})
+	req.AddCookie(&http.Cookie{Name: "CF_Authorization", Value: d.Ticket, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 
 	response, err := client.Do(req)
 	if err != nil {
