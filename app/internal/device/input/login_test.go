@@ -58,6 +58,8 @@ func desktopProperties() map[string]dbus.Variant {
 	return map[string]dbus.Variant{
 		"User":  dbus.MakeVariant([]any{uint32(1000), dbus.ObjectPath("/org/freedesktop/login1/user/_1000")}),
 		"Class": dbus.MakeVariant("user"),
+		"State": dbus.MakeVariant("active"),
+		"Seat":  dbus.MakeVariant([]any{"seat0", dbus.ObjectPath("/org/freedesktop/login1/seat/seat0")}),
 		"Id":    dbus.MakeVariant("1"), "Type": dbus.MakeVariant("wayland"),
 		"Active": dbus.MakeVariant(true), "LockedHint": dbus.MakeVariant(false), "Remote": dbus.MakeVariant(false),
 	}
@@ -98,5 +100,37 @@ func TestDesktopLockScreen(t *testing.T) {
 	props["Class"] = dbus.MakeVariant("lock-screen")
 	if authorized(props, "1", 1000) {
 		t.Fatal("ロック画面を通常の共有先と判定しました")
+	}
+}
+
+func TestDesktopUnseated(t *testing.T) {
+	props := desktopProperties()
+	props["Seat"] = dbus.MakeVariant([]any{"", dbus.ObjectPath("/")})
+	if authorized(props, "1", 1000) {
+		t.Fatal("現地の画面に紐づかないセッションを許可しました")
+	}
+}
+
+func TestDesktopMissingSeat(t *testing.T) {
+	props := desktopProperties()
+	delete(props, "Seat")
+	if authorized(props, "1", 1000) {
+		t.Fatal("座席を確認せずに許可しました")
+	}
+}
+
+func TestDesktopClosing(t *testing.T) {
+	props := desktopProperties()
+	props["State"] = dbus.MakeVariant("closing")
+	if authorized(props, "1", 1000) {
+		t.Fatal("終了中のセッションを許可しました")
+	}
+}
+
+func TestDesktopInvalidSeat(t *testing.T) {
+	props := desktopProperties()
+	props["Seat"] = dbus.MakeVariant([]any{"seat0", dbus.ObjectPath("/")})
+	if authorized(props, "1", 1000) {
+		t.Fatal("座席の参照先がありません")
 	}
 }

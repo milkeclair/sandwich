@@ -53,7 +53,19 @@ func localSession(bus *dbus.Conn) bool {
 
 func authorized(props map[string]dbus.Variant, id string, uid uint32) bool {
 	class, _ := props["Class"].Value().(string)
-	if class != "user" {
+	state, _ := props["State"].Value().(string)
+	if class != "user" || state != "active" {
+		return false
+	}
+	// 現地の画面がログイン待ちでも、座席のないセッションは Active=true になり得る。
+	var seat struct {
+		ID   string
+		Path dbus.ObjectPath
+	}
+	if props["Seat"].Value() == nil || props["Seat"].Store(&seat) != nil {
+		return false
+	}
+	if seat.ID == "" || !seat.Path.IsValid() || seat.Path == "/" {
 		return false
 	}
 	var owner struct {
