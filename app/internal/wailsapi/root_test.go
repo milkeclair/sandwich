@@ -14,6 +14,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/db"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 func TestMissingRoot(t *testing.T) {
@@ -86,7 +87,7 @@ func TestEnrollmentAfterStartup(t *testing.T) {
 	if err := devices.open(); err != nil {
 		t.Fatal(err)
 	}
-	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, true); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: devices.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	devices.Close()

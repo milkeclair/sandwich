@@ -15,7 +15,7 @@ func approved(t *testing.T) Store {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), sample, true); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,7 +66,7 @@ func TestOldApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), sample, true); !errors.Is(err, ErrKey) {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: true}); !errors.Is(err, ErrKey) {
 		t.Fatal("古い一覧から許可できた", err)
 	}
 }

@@ -15,7 +15,7 @@ func TestRecoveryRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetReceiver(ctx, next, true); err != nil {
+	if err := store.SetReceiver(ctx, Reception{Sealed: next, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -23,7 +23,7 @@ func TestRecoveryRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(ctx, sample, true); err != nil {
+	if err := store.SetApproval(ctx, Approval{Device: sample, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +44,7 @@ func TestRecoveryBinding(t *testing.T) {
 	ctx := t.Context()
 
 	store := approved(t)
-	if err := store.SetReceiver(ctx, nil, true); err != nil {
+	if err := store.SetReceiver(ctx, Reception{Sealed: nil, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +59,7 @@ func TestRecoveryBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(ctx, next, true); err != nil {
+	if err := store.SetApproval(ctx, Approval{Device: next, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -72,7 +72,7 @@ func TestRecoveryDefault(t *testing.T) {
 	ctx := t.Context()
 
 	store := approved(t)
-	if err := store.SetReceiver(ctx, nil, true); err != nil {
+	if err := store.SetReceiver(ctx, Reception{Sealed: nil, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 

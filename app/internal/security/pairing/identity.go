@@ -70,9 +70,14 @@ func (s Store) Receiver(ctx context.Context, sealed []byte) (bool, error) {
 	return enabled, err
 }
 
+type Reception struct {
+	Sealed  []byte
+	Enabled bool
+}
+
 // SetReceiver は仲介先で照合した端末鍵に限って受付の再開方法を保存する。
-func (s Store) SetReceiver(ctx context.Context, sealed []byte, enabled bool) error {
-	result, err := s.DB.ExecContext(ctx, reception, enabled, sealed)
+func (s Store) SetReceiver(ctx context.Context, setting Reception) error {
+	result, err := s.DB.ExecContext(ctx, reception, setting.Enabled, setting.Sealed)
 	if err != nil {
 		return err
 	}

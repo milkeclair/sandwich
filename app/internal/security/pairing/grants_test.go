@@ -11,7 +11,7 @@ func granted(t *testing.T) Store {
 	t.Helper()
 
 	store := approved(t)
-	if err := store.SetReceiver(t.Context(), nil, true); err != nil {
+	if err := store.SetReceiver(t.Context(), Reception{Sealed: nil, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -31,7 +31,7 @@ func another(t *testing.T, store Store) Device {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), device, true); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: device, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -71,11 +71,11 @@ func TestRecoveryApproval(t *testing.T) {
 	ctx := t.Context()
 
 	store := granted(t)
-	if err := store.SetApproval(ctx, sample, false); err != nil {
+	if err := store.SetApproval(ctx, Approval{Device: sample, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(ctx, sample, true); err != nil {
+	if err := store.SetApproval(ctx, Approval{Device: sample, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,11 +88,11 @@ func TestRecoveryReceiver(t *testing.T) {
 	ctx := t.Context()
 
 	store := granted(t)
-	if err := store.SetReceiver(ctx, nil, false); err != nil {
+	if err := store.SetReceiver(ctx, Reception{Sealed: nil, Enabled: false}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := store.SetReceiver(ctx, nil, true); err != nil {
+	if err := store.SetReceiver(ctx, Reception{Sealed: nil, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -145,7 +145,7 @@ func TestRecoveryWithoutReceiver(t *testing.T) {
 
 func TestRecoveryManual(t *testing.T) {
 	store := granted(t)
-	if err := store.SetApproval(t.Context(), sample, false); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 

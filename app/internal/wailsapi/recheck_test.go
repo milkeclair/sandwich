@@ -79,7 +79,7 @@ func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 
 func TestWithdrawApproval(t *testing.T) {
 	host, req := beforeCheck(t, true)
-	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -151,7 +151,7 @@ func registeredHost(ctx context.Context, setup hostSetup) (*Devices, ed25519.Pri
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetApproval(ctx, device, setup.automatic); err != nil {
+	if err := host.profile.store.SetApproval(ctx, pairing.Approval{Device: device, Automatic: setup.automatic}); err != nil {
 		t.Fatal(err)
 	}
 

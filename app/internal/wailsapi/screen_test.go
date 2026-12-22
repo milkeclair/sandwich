@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 func screenHost(t *testing.T) (*Devices, request, portal.Selection) {
@@ -60,7 +61,7 @@ func TestScreenOrigin(t *testing.T) {
 
 func TestScreenRevoked(t *testing.T) {
 	host, req, selection := screenHost(t)
-	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 

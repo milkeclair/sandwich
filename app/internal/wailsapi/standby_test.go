@@ -25,7 +25,7 @@ func TestStandbySelected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetApproval(ctx, device, true); err != nil {
+	if err := host.profile.store.SetApproval(ctx, pairing.Approval{Device: device, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -43,7 +43,7 @@ func TestRecoveryUnselected(t *testing.T) {
 	ctx := t.Context()
 
 	host, viewer := registeredHost(t.Context(), hostSetup{test: t, automatic: true})
-	if err := host.profile.store.SetReceiver(ctx, host.profile.sealed, true); err != nil {
+	if err := host.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: host.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,7 +64,7 @@ func TestRecoverySelected(t *testing.T) {
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
 
-	if err := host.profile.store.SetReceiver(ctx, host.profile.sealed, true); err != nil {
+	if err := host.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: host.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 

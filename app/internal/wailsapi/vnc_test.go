@@ -76,7 +76,7 @@ func TestVNCApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 

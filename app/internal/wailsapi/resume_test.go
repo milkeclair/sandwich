@@ -42,7 +42,7 @@ func TestStandbyRemaining(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetApproval(ctx, other, true); err != nil {
+	if err := host.profile.store.SetApproval(ctx, pairing.Approval{Device: other, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 

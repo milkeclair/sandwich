@@ -89,7 +89,7 @@ func TestApprovalKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), sample, true); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -107,7 +107,7 @@ func TestForgotten(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), sample, true); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 

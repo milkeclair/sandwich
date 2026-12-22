@@ -128,18 +128,23 @@ var approval string
 //go:embed queries/automatic.sql
 var automatic string
 
+type Approval struct {
+	Device    Device
+	Automatic bool
+}
+
 // SetApproval は登録済みの相手だけに自動許可を設定します。
-func (s Store) SetApproval(ctx context.Context, device Device, enabled bool) error {
-	if !device.Bound() {
+func (s Store) SetApproval(ctx context.Context, setting Approval) error {
+	if !setting.Device.Bound() {
 		return ErrKey
 	}
 
-	key, err := device.decode()
+	key, err := setting.Device.decode()
 	if err != nil {
 		return err
 	}
 
-	result, err := s.DB.ExecContext(ctx, approval, enabled, device.ID, key, device.Binding)
+	result, err := s.DB.ExecContext(ctx, approval, setting.Automatic, setting.Device.ID, key, setting.Device.Binding)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 const sampleNonce = "12345678-1234-4234-9234-123456789012"
@@ -26,7 +28,7 @@ func registeredReceiver(t *testing.T) *Devices {
 		t.Fatal(err)
 	}
 
-	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, true); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: devices.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +69,7 @@ func TestReceiverDisabled(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, false); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: devices.profile.sealed, Enabled: false}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -95,7 +97,7 @@ func TestReceiverStaleWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := devices.profile.store.SetReceiver(t.Context(), before, true); err == nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: before, Enabled: true}); err == nil {
 		t.Fatal("別の端末鍵の受信設定を書き換えた")
 	}
 }

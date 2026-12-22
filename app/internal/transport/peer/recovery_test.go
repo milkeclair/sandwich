@@ -63,7 +63,7 @@ func devices(t *testing.T) (endpoint, endpoint) {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetApproval(t.Context(), host.setup.Target, true); err != nil {
+	if err := host.store.SetApproval(t.Context(), pairing.Approval{Device: host.setup.Target, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -159,7 +159,7 @@ func TestRevoked(t *testing.T) {
 
 func TestManualApproval(t *testing.T) {
 	host, _ := devices(t)
-	if err := host.store.SetApproval(t.Context(), host.setup.Target, false); err != nil {
+	if err := host.store.SetApproval(t.Context(), pairing.Approval{Device: host.setup.Target, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 

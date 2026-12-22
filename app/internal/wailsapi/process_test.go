@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 func TestProcessResume(t *testing.T) {
@@ -81,7 +82,7 @@ func testRegistration(t *testing.T) (string, string) {
 	if err := devices.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, true); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: devices.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	key := authentication.Identity(devices.profile.key).Key

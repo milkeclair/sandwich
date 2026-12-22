@@ -6,6 +6,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
@@ -26,7 +27,7 @@ func trustedViewer(t *testing.T, host *Devices) ed25519.PrivateKey {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetApproval(t.Context(), device, true); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: device, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 

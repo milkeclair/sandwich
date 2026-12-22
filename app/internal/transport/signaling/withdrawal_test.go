@@ -79,11 +79,11 @@ func registeredLink(t *testing.T, path string) *peer.Link {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(ctx, target, true); err != nil {
+	if err := store.SetApproval(ctx, pairing.Approval{Device: target, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := store.SetReceiver(ctx, nil, true); err != nil {
+	if err := store.SetReceiver(ctx, pairing.Reception{Sealed: nil, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 

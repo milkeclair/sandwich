@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
@@ -127,7 +128,7 @@ func TestIncomingWithdrawn(t *testing.T) {
 		t.Fatal("自動許可に進めない", err)
 	}
 
-	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -147,7 +147,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, reply *result, busy
 			return pairing.ErrKey
 		}
 
-		err = d.profile.store.SetApproval(ctx, req.Device, req.Action == "auto")
+		err = d.profile.store.SetApproval(ctx, pairing.Approval{Device: req.Device, Automatic: req.Action == "auto"})
 	case "register", "video":
 		return d.viewerSettings(ctx, req, reply)
 	case "revoke":

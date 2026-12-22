@@ -6,6 +6,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
@@ -73,7 +74,7 @@ func (d *Devices) manage(req management, reply *result) error {
 			return err
 		}
 
-		return d.profile.store.SetReceiver(ctx, d.profile.sealed, true)
+		return d.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: d.profile.sealed, Enabled: true})
 	}
 
 	if req.Action == actionEnroll {
@@ -86,7 +87,7 @@ func (d *Devices) manage(req management, reply *result) error {
 			return err
 		}
 
-		return d.profile.store.SetReceiver(ctx, d.profile.sealed, enabled)
+		return d.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: d.profile.sealed, Enabled: enabled})
 	}
 
 	reply.Owned, err = directory.Manage(ctx, req.Device)
@@ -94,7 +95,7 @@ func (d *Devices) manage(req management, reply *result) error {
 		// 変更応答だけが失われた場合は、本人確認後の一覧で保存状態を直す。
 		for _, entry := range reply.Owned {
 			if entry.Device == reply.Self {
-				return d.profile.store.SetReceiver(ctx, d.profile.sealed, entry.Receiver)
+				return d.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: d.profile.sealed, Enabled: entry.Receiver})
 			}
 		}
 	}

@@ -1,6 +1,10 @@
 package wailsapi
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+)
 
 func approvedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
@@ -59,7 +63,7 @@ func TestRemovedStart(t *testing.T) {
 
 func TestWithdrawnStart(t *testing.T) {
 	host, req := approvedHost(t)
-	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 

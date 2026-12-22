@@ -14,7 +14,7 @@ func checkedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
 
 	host, req, _ := incomingHost(t.Context(), t, true)
-	if err := host.profile.store.SetReceiver(t.Context(), host.profile.sealed, true); err != nil {
+	if err := host.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: host.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +67,7 @@ func TestOfferOtherConnection(t *testing.T) {
 
 func TestOfferWithdrawal(t *testing.T) {
 	host, req := checkedHost(t)
-	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -131,7 +131,7 @@ func TestOfferApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err = host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err = host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,7 +155,7 @@ func TestOfferRegistration(t *testing.T) {
 		t.Fatal("有効な受信登録で復旧できません", err)
 	}
 
-	if err := host.profile.store.SetReceiver(ctx, host.profile.sealed, false); err != nil {
+	if err := host.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: host.profile.sealed, Enabled: false}); err != nil {
 		t.Fatal(err)
 	}
 

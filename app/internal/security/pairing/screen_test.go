@@ -13,7 +13,7 @@ func savedScreen(t *testing.T) Store {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), sample, true); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -40,11 +40,11 @@ func TestSingleUse(t *testing.T) {
 
 func TestScreenWithdrawal(t *testing.T) {
 	store := savedScreen(t)
-	if err := store.SetApproval(t.Context(), sample, false); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), sample, true); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: sample, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -63,7 +63,7 @@ func TestScreenReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetApproval(t.Context(), other, true); err != nil {
+	if err := store.SetApproval(t.Context(), Approval{Device: other, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 

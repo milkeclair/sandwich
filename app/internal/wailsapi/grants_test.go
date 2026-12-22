@@ -28,7 +28,7 @@ func grantHost(t *testing.T) (*Devices, selection) {
 	t.Helper()
 
 	host, viewer := registeredHost(t.Context(), hostSetup{test: t, automatic: true})
-	if err := host.profile.store.SetReceiver(t.Context(), host.profile.sealed, true); err != nil {
+	if err := host.profile.store.SetReceiver(t.Context(), pairing.Reception{Sealed: host.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +97,7 @@ func TestGrantsStaleHost(t *testing.T) {
 
 func TestGrantsManual(t *testing.T) {
 	host, req := grantHost(t)
-	if err := host.profile.store.SetApproval(t.Context(), req.Device.Selected[0], false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device.Selected[0], Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
 

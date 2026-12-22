@@ -27,7 +27,7 @@ func sharedRegistration(t *testing.T) (*Devices, *Devices) {
 	if err := owner.rotate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.profile.store.SetReceiver(ctx, owner.profile.sealed, true); err != nil {
+	if err := owner.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: owner.profile.sealed, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	viewer := pairing.FromKey(make(ed25519.PublicKey, ed25519.PublicKeySize))
@@ -35,7 +35,7 @@ func sharedRegistration(t *testing.T) (*Devices, *Devices) {
 	if err := owner.profile.store.Register(ctx, viewer); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.profile.store.SetApproval(ctx, viewer, true); err != nil {
+	if err := owner.profile.store.SetApproval(ctx, pairing.Approval{Device: viewer, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 	req := selection{Action: "recovery-save"}
