@@ -71,3 +71,13 @@ func TestLateDisconnect(t *testing.T) {
 		t.Fatal("以前の切断要求で現在の共有が止まった")
 	}
 }
+
+func TestRefusalUnlocked(t *testing.T) {
+	var s Session
+	s.Begin(testID, func(string) bool { return false }, func(string) {
+		if !s.mu.TryLock() {
+			t.Fatal("再受付の通知中に共有状態を読み出せない")
+		}
+		s.mu.Unlock()
+	})
+}
