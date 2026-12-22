@@ -30,7 +30,7 @@ func newDevice() device {
 }
 
 func (*keyboard) safe() bool {
-	stop, _, _ := state.Call(0x7b)
+	stop, _, _ := state.Call(windows.VK_F12)
 	if stop&0x8000 != 0 {
 		return false
 	}
@@ -43,10 +43,11 @@ func CanApprove() bool {
 	if handle == 0 {
 		return false
 	}
-	defer closeDesktop.Call(handle)
+	defer func() { _, _, _ = closeDesktop.Call(handle) }()
 	var name [128]uint16
 	var size uint32
-	ok, _, _ := desktopInfo.Call(handle, 2, uintptr(unsafe.Pointer(&name[0])), unsafe.Sizeof(name), uintptr(unsafe.Pointer(&size)))
+	const objectName = 2
+	ok, _, _ := desktopInfo.Call(handle, objectName, uintptr(unsafe.Pointer(&name[0])), unsafe.Sizeof(name), uintptr(unsafe.Pointer(&size)))
 	if ok == 0 || windows.UTF16ToString(name[:]) != "Default" {
 		return false
 	}
@@ -86,11 +87,28 @@ func key(code uint16, down bool) bool {
 }
 
 var special = map[string]uint16{
-	"Backspace": 8, "Tab": 9, "Enter": 13, "ShiftLeft": 16, "ShiftRight": 16,
-	"ControlLeft": 17, "ControlRight": 17, "Escape": 27, "Space": 32, "PageUp": 33,
-	"PageDown": 34, "End": 35, "Home": 36, "ArrowLeft": 37, "ArrowUp": 38,
-	"ArrowRight": 39, "ArrowDown": 40, "Delete": 46, "Comma": 188, "Period": 190,
-	"Minus": 189, "Slash": 191,
+	"Backspace":    windows.VK_BACK,
+	"Tab":          windows.VK_TAB,
+	"Enter":        windows.VK_RETURN,
+	"ShiftLeft":    windows.VK_SHIFT,
+	"ShiftRight":   windows.VK_SHIFT,
+	"ControlLeft":  windows.VK_CONTROL,
+	"ControlRight": windows.VK_CONTROL,
+	"Escape":       windows.VK_ESCAPE,
+	"Space":        windows.VK_SPACE,
+	"PageUp":       windows.VK_PRIOR,
+	"PageDown":     windows.VK_NEXT,
+	"End":          windows.VK_END,
+	"Home":         windows.VK_HOME,
+	"ArrowLeft":    windows.VK_LEFT,
+	"ArrowUp":      windows.VK_UP,
+	"ArrowRight":   windows.VK_RIGHT,
+	"ArrowDown":    windows.VK_DOWN,
+	"Delete":       windows.VK_DELETE,
+	"Comma":        windows.VK_OEM_COMMA,
+	"Period":       windows.VK_OEM_PERIOD,
+	"Minus":        windows.VK_OEM_MINUS,
+	"Slash":        windows.VK_OEM_2,
 }
 
 func lookup(code string) uint16 {
@@ -103,48 +121,55 @@ func lookup(code string) uint16 {
 	return special[code]
 }
 
-func (k *keyboard) apply(e Event) bool {
-	switch e.Kind {
+const (
+	leftDown   uint32 = 2
+	rightDown  uint32 = 8
+	upFactor          = 2
+	mouseWheel        = 0x800
+)
+
+func (k *keyboard) apply(event Event) bool {
+	switch event.Kind {
 	case "focus":
-		enumWindows.Call(focusWindow, uintptr(e.Monitor))
+		_, _, _ = enumWindows.Call(focusWindow, uintptr(event.Monitor))
 		return true
 	case "key":
-		code := lookup(e.Code)
-		if code == 0 || (!e.Down && !k.keys[code]) {
+		code := lookup(event.Code)
+		if code == 0 || (!event.Down && !k.keys[code]) {
 			return true
 		}
-		if !key(code, e.Down) {
+		if !key(code, event.Down) {
 			return false
 		}
-		k.keys[code] = e.Down
+		k.keys[code] = event.Down
 		return true
 	case "button":
-		flag := uint32(2)
-		if e.Code == "right" {
-			flag = 8
-		} else if e.Code != "left" {
+		flag := leftDown
+		if event.Code == "right" {
+			flag = rightDown
+		} else if event.Code != "left" {
 			return false
 		}
-		if !e.Down && !k.buttons[flag] {
+		if !event.Down && !k.buttons[flag] {
 			return true
 		}
 		action := flag
-		if !e.Down {
-			action *= 2
+		if !event.Down {
+			action *= upFactor
 		}
 		if !mouse(action, 0) {
 			return false
 		}
-		k.buttons[flag] = e.Down
+		k.buttons[flag] = event.Down
 		return true
 	case "move":
-		ok, _, _ := cursor.Call(uintptr(e.X), uintptr(e.Y))
+		ok, _, _ := cursor.Call(uintptr(event.X), uintptr(event.Y))
 		return ok != 0
 	case "wheel":
-		if e.Y != 120 && e.Y != -120 {
+		if event.Y != 120 && event.Y != -120 {
 			return false
 		}
-		return mouse(0x800, uint32(e.Y))
+		return mouse(mouseWheel, uint32(event.Y))
 	}
 	return false
 }
@@ -157,7 +182,7 @@ func (k *keyboard) release() {
 	}
 	for flag, down := range k.buttons {
 		if down {
-			mouse(flag*2, 0)
+			mouse(flag*upFactor, 0)
 		}
 	}
 	clear(k.keys)
