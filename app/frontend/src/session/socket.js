@@ -1,6 +1,6 @@
 import { record } from '../Diagnostics'
 import { identifier, connect as signal } from '../signaling'
-import { $, closeMessage, statusText } from './status'
+import { $, closeMessage, screenUnavailable, statusText } from './status'
 
 export function socket(state, { bridge, tray, retry, finish, listen, waitOnline }) {
   function start(role, id, resume, verify = false) {
@@ -87,7 +87,11 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
         return
       }
-      if (resume && ['unavailable', 'failed', 'busy'].includes(e.reason))
+      if (
+        resume &&
+        (['unavailable', 'failed', 'busy'].includes(e.reason) ||
+          (resume.desktopOnly && e.reason === 'screen_unavailable'))
+      )
         return retry(session, e.reason)
       if (role === 'host' && !session.device && e.reason === 'failed' && !navigator.onLine) {
         // 再試行を使い切った後はタイマーを張り直さず、回線の復帰だけを待つ。
@@ -109,8 +113,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         login: '本人確認を完了できませんでした。もう一度お試しください。',
         timeout: '承認の期限が切れました。',
         approval_required: '接続先で承認が必要です。相手が応答できるときに接続してください。',
-        screen_unavailable:
-          '接続先で共有できる画面がありません。ログイン状態と画面ロックを確認してください。',
+        screen_unavailable: screenUnavailable,
         rejected: '接続が拒否されました。',
         ended: closeMessage(session, '相手が切断しました。'),
       }

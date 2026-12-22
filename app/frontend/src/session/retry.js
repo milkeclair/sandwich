@@ -1,10 +1,13 @@
-import { $, closeMessage, statusText } from './status'
+import { $, closeMessage, screenUnavailable, statusText } from './status'
 
 export function recovery(state, { request, connect, finish }) {
   return async function retry(session, reason = 'lost') {
     if (state.current !== session) return
     const device = session.resume?.device ?? session.device
-    const message = closeMessage(session, '通信が途切れたため終了しました。')
+    const message =
+      reason === 'screen_unavailable'
+        ? screenUnavailable
+        : closeMessage(session, '通信が途切れたため終了しました。')
     if (!device || (!session.active && !session.resume)) return finish(message)
 
     finish('再接続を確認しています…', { reconnecting: true })
