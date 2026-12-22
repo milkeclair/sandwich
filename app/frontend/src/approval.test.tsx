@@ -29,8 +29,6 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
         devices: [],
         automatic: false,
         known,
-        compare: !known,
-        code: '123 456 789',
         signature: '',
       })
     } else if (raw.startsWith('sandwich:signal:')) {
@@ -54,17 +52,21 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
               nonce: crypto.randomUUID(),
             }),
           })
+          window.signalReply?.({
+            ID,
+            Kind: 'message',
+            Data: JSON.stringify({
+              type: 'viewerKey',
+              known,
+              automatic: false,
+              compare: !known,
+              code: '123 456 789',
+            }),
+          })
         })
       }
       if (Action === 'close') operations.push('close')
-      if (Action === 'send') {
-        const { type } = JSON.parse(Data)
-        if (type === 'hostKey') {
-          queueMicrotask(() =>
-            window.signalReply?.({ ID, Kind: 'message', Data: '{"type":"viewerKey"}' }),
-          )
-        } else operations.push(type)
-      }
+      if (Action === 'send') operations.push(JSON.parse(Data).type)
     }
   }
   vi.stubGlobal('chrome', { webview: { postMessage } })

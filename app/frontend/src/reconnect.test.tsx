@@ -43,7 +43,15 @@ describe('受付の再接続', () => {
 async function resumedHost() {
   const host = await listening('windows', 'test', true)
   const request = () =>
-    host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+    host.event(
+      'message',
+      JSON.stringify({
+        type: 'request',
+        device,
+        binding: 'a'.repeat(64),
+        nonce: crypto.randomUUID(),
+      }),
+    )
   request()
   await screen.findByText('端末間の通信を確立しています…')
   host.native('active')
@@ -153,4 +161,14 @@ it('受付の再試行中はトレイにも受信停止の状態を伝える', a
 it('直前の相手を待つ間はトレイに再接続中と伝える', async () => {
   const { host } = await resumedHost()
   expect(host.modes.at(-1)).toBe('resuming')
+})
+
+it('再接続を待つ場合は直前の相手と登録世代をGoに渡す', async () => {
+  const { host } = await resumedHost()
+  expect(host.expected.at(-1)).toEqual({ ...device, binding: 'a'.repeat(64) })
+})
+it('再接続の待機期限を過ぎると相手の指定を解除する', async () => {
+  const { host } = await resumedHost()
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(host.expected.at(-1)).toBeUndefined()
 })

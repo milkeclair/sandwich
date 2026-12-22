@@ -29,13 +29,7 @@ export function comparisons(state, { request, finish, tray, approve }) {
   async function exchange(session, msg) {
     const { device, role, ws } = session
     const data = { local: session.nonce, remote: session.remote, proof: msg }
-    if (msg.type === 'request') {
-      const { proof } = await request('accept', device, undefined, undefined, {
-        ...data,
-        commitment: msg.commitment,
-      })
-      if (state.current === session) ws.send(JSON.stringify({ type: 'hostKey', ...proof }))
-    } else if (msg.type === 'hostKey' && role === 'viewer') {
+    if (msg.type === 'hostKey' && role === 'viewer') {
       const result = await request('reveal', device, undefined, undefined, data)
       if (state.current !== session) return
       ws.send(JSON.stringify({ type: 'viewerKey', ...result.proof }))
@@ -44,14 +38,7 @@ export function comparisons(state, { request, finish, tray, approve }) {
         statusText('相手の画面と確認コードを見比べてください。')
       } else await matched(session)
     } else if (msg.type === 'viewerKey' && role === 'host') {
-      const { known, automatic, compare, code } = await request(
-        'compare',
-        device,
-        undefined,
-        undefined,
-        data,
-      )
-      if (state.current !== session) return
+      const { known, automatic, compare, code } = msg
       $('#waiting').hidden = true
       if (automatic) return
       $('#identity').textContent = [
@@ -69,8 +56,7 @@ export function comparisons(state, { request, finish, tray, approve }) {
       $('#prompt').hidden = false
       statusText('60秒以内に応答してください。')
     } else if (msg.type === 'checked' && role === 'host') {
-      const { ready } = await request('checked', device, undefined, undefined, data)
-      if (state.current === session && ready) await approve(session)
+      if (state.current === session && msg.ready) await approve(session)
     } else throw Error()
   }
   return exchange

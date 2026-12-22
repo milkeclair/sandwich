@@ -120,15 +120,11 @@ export function messages(
             session.device = msg.device
             session.email = msg.email
             session.name = msg.name
-            await exchange(session, msg)
             break
           case 'viewerKey':
-            session.comparing = exchange(session, msg)
-            await session.comparing
-            break
           case 'checked':
-            await session.comparing
-            if (state.current === session) await exchange(session, msg)
+            if (role !== 'host' || !session.pending) throw Error()
+            await exchange(session, msg)
             break
           case 'hostKey':
             if (!session.owner) throw Error()

@@ -27,20 +27,18 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   const sent: string[] = []
   const pending: number[] = []
   const connections: string[] = []
+  const expected: unknown[] = []
   let ID = ''
-  function reply(seq: number, failed: boolean, signature: string, ready = false, retry = false) {
+  function reply(seq: number, retry: boolean) {
     window.deviceReply?.({
       retry: retry ? { attempt: 1, seconds: 1, limit: 3 } : undefined,
-      ready,
       seq,
-      failed,
+      failed: false,
       self,
       devices: [],
       known: automatic,
-      compare: !automatic,
-      code: '123 456 789',
       automatic,
-      signature,
+      signature: '',
     })
   }
   function postMessage(raw: string) {
@@ -53,22 +51,18 @@ export async function listening(platform = 'windows', token = '', automatic = fa
     if (raw.startsWith('sandwich:devices:')) {
       const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
       if (action === 'sign') pending.push(seq)
-      else reply(seq, false, '', automatic && action === 'checked', action === 'retry')
+      else reply(seq, action === 'retry')
     }
     if (raw.startsWith('sandwich:signal:')) {
       const command = JSON.parse(raw.slice('sandwich:signal:'.length))
       if (command.Action === 'connect') {
         ID = command.ID
         connections.push(ID)
+        expected.push(command.Expected)
       }
       if (command.Action === 'send') {
         const message = JSON.parse(command.Data)
-        if (message.type === 'hostKey') {
-          queueMicrotask(() => {
-            event('message', '{"type":"viewerKey"}')
-            if (automatic) event('message', '{"type":"checked"}')
-          })
-        } else sent.push(message.signature)
+        sent.push(message.signature)
       }
       if (command.Action === 'online') sent.push('online')
       if (command.Action === 'close') sent.push('close')
@@ -83,7 +77,22 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   startApp(token, platform)
   window.startListening?.()
   await screen.findByText('接続中…')
-  const event = (Kind: string, Data = '') => window.signalReply?.({ ID, Kind, Data })
+  function event(Kind: string, Data = '') {
+    window.signalReply?.({ ID, Kind, Data })
+    if (Kind === 'message' && JSON.parse(Data).type === 'request') {
+      event(
+        'message',
+        JSON.stringify({
+          type: 'viewerKey',
+          known: automatic,
+          automatic,
+          compare: !automatic,
+          code: '123 456 789',
+        }),
+      )
+      if (automatic) event('message', JSON.stringify({ type: 'checked', ready: true }))
+    }
+  }
   function ready() {
     event('open')
     event('message', JSON.stringify({ type: 'ready', nonce: crypto.randomUUID() }))
@@ -92,7 +101,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   function native(kind: string) {
     window.sandwichReply?.({ id: session, kind })
   }
-  return { connections, sent, pending, event, ready, modes, native }
+  return { expected, connections, sent, pending, event, ready, modes, native }
 }
 
 declare global {
