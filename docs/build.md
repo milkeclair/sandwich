@@ -52,7 +52,9 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 - 操作側は WebCodecs と GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
 - 端末鍵は Secret Service に保存します。ホストにはロック状態を通知する systemd-logind、Wayland、XDG Desktop Portal の ScreenCast と PipeWire が必要です。Hyprland は仮想キーボードとポインター、ほかの環境は RemoteDesktop を使います。ポータルで選択したモニターを共有します。
 
-ログイン前の `--standby` で既存の復旧登録を読むには、専用の非 root ユーザー、`StateDirectoryMode=0700` の `StateDirectory` と同じ場所を指す `XDG_CONFIG_HOME`、`LoadCredentialEncrypted` で渡す `sandwich-recovery`（32 バイト）が必要です。鍵や登録の欠落時は受付を停止します。サービスの導入と初回登録は別途必要です。
+ログイン前の `--standby` は開発中です。通常版と復旧サービスは同じ非 root ユーザー、同じ `XDG_CONFIG_HOME`（サービスの `StateDirectory`、権限 0700）を使います。登録 DB を複製すると許可の撤回や受信停止がもう一方に届きません。ログイン画面は別のユーザーで動かします。
+
+復旧側は `LoadCredentialEncrypted` の `sandwich-recovery-<接続先の登録ディレクトリ名>` から署名用の保管鍵だけを読みます。旧形式の `sandwich-recovery` は使えません。初回の鍵の設定とサービス導入は未実装です。
 
 統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域を使い、別プロセスで受信登録を復元し、再開要求の署名を登録時の公開鍵で検証します。
 
