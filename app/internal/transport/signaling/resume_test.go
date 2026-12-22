@@ -106,3 +106,22 @@ func TestResumeViewer(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestResumeInterrupted(t *testing.T) {
+	result := receiverAttempt(t, func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Length", "48")
+		_, _ = writer.Write([]byte(`{"nonce":"1234`))
+	})
+	if result.Kind != "retry" || result.Data != "1" {
+		t.Fatalf("応答の途中で切断した後の通知 %v", result)
+	}
+}
+
+func TestResumeMalformed(t *testing.T) {
+	result := receiverAttempt(t, func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = writer.Write([]byte(`{"nonce":"1234`))
+	})
+	if result.Kind != "close" || result.Data != "denied" {
+		t.Fatalf("不正な応答を受信した後の通知 %v", result)
+	}
+}

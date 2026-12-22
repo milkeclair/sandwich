@@ -64,7 +64,10 @@ func (c *Client) resume(ctx context.Context, receiver *Receiver, headers http.He
 	const limit = 256
 	var challenge struct{ Nonce string }
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if err != nil || len(data) > limit || json.Unmarshal(data, &challenge) != nil {
+	if err != nil {
+		return "failed"
+	}
+	if len(data) > limit || json.Unmarshal(data, &challenge) != nil {
 		return "denied"
 	}
 	signature, err := receiver.Sign(ctx, challenge.Nonce)
