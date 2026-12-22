@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/deviceid"
 )
 
@@ -25,6 +27,7 @@ type Client struct {
 	paused        bool
 	credential    string
 	store         Vault
+	Inspect       func(context.Context, string, Incoming) (authentication.Proof, Decision, error)
 	SignHost      func(context.Context, string, string) (string, string, error)
 	Receiver      func(context.Context) (*Receiver, error)
 	Registration  func(bool)
@@ -86,6 +89,9 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		return
 	}
 	if cmd.Action == "send" && len(cmd.Data) <= messageLimit {
+		if link.host && !session.HostCommand(cmd.Data) {
+			return
+		}
 		select {
 		case link.out <- cmd.Data:
 		default:
@@ -104,7 +110,7 @@ func (c *Client) connect(cmd command, open func(string) error, reply func(string
 		return
 	}
 
-	if start := c.startup; start != nil && start.path == cmd.Path && cmd.Data == "" {
+	if start := c.startup; start != nil && start.path == cmd.Path && cmd.Data == "" && cmd.Expected == nil {
 		c.startup = nil
 		if c.active != nil {
 			c.active.id = cmd.ID
@@ -120,7 +126,7 @@ func (c *Client) connect(cmd command, open func(string) error, reply func(string
 		c.active.cancel()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &connection{name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
+	s := &connection{expected: cmd.Expected, name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 	c.enrollment = ""
 	c.active = s
 	go c.run(ctx, s, cmd.Path, "", open, reply)

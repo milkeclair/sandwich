@@ -3,9 +3,13 @@ package signaling
 import (
 	"context"
 	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 type connection struct {
+	nonce    string
+	expected *pairing.Device
 	receiver *Receiver
 	startup  *startup
 	lease    *time.Timer
@@ -18,6 +22,9 @@ type connection struct {
 	online   chan struct{}
 }
 type (
-	command struct{ ID, Action, Path, Data, Name string }
-	event   struct{ ID, Kind, Data string }
+	command struct {
+		ID, Action, Path, Data, Name string
+		Expected                     *pairing.Device
+	}
+	event struct{ ID, Kind, Data string }
 )
