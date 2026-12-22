@@ -56,6 +56,7 @@ func (state *runtimeState) useEndpoint(next string) {
 		return err == nil && signals.SendOffer(local, sdp, signature)
 	}
 	state.session.Register = devices.RegisterViewer
+	state.session.Displayed = devices.Displayed
 	if runtime.GOOS != "android" {
 		signals.CanApprove = input.CanApprove
 		signals.Start = func(local string, reply func(string)) {
