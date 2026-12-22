@@ -1,0 +1,85 @@
+package peer
+
+import (
+	"context"
+	"crypto/ed25519"
+	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/pion/webrtc/v4"
+)
+
+// Offer は受信側が作成した接続情報だけに署名する。
+func (link *Link) Offer(ctx context.Context, key ed25519.PrivateKey) (authentication.Description, error) {
+	if link.conn.LocalDescription() != nil {
+		return authentication.Description{}, pairing.ErrKey
+	}
+	offer, err := Offer(ctx, link.conn)
+	if err != nil {
+		return authentication.Description{}, err
+	}
+	return link.seal(ctx, key, offer)
+}
+
+func (link *Link) seal(ctx context.Context, key ed25519.PrivateKey, desc *webrtc.SessionDescription) (authentication.Description, error) {
+	if err := link.recovery.check(ctx); err != nil {
+		return authentication.Description{}, err
+	}
+	return link.recovery.sign(key, desc)
+}
+
+// Answer は操作側が接続先を確認してから応答を作成する。
+func (link *Link) Answer(ctx context.Context, key ed25519.PrivateKey, offer authentication.Description) (authentication.Description, error) {
+	if err := link.accept(ctx, offer, webrtc.SDPTypeOffer); err != nil {
+		return authentication.Description{}, err
+	}
+	answer, err := link.conn.CreateAnswer(nil)
+	if err != nil {
+		return authentication.Description{}, err
+	}
+	ready := webrtc.GatheringCompletePromise(link.conn)
+	if err = link.conn.SetLocalDescription(answer); err != nil {
+		return authentication.Description{}, err
+	}
+	timer := time.NewTimer(gatherTimeout)
+	defer timer.Stop()
+	select {
+	case <-ready:
+	case <-timer.C:
+	case <-ctx.Done():
+		return authentication.Description{}, ctx.Err()
+	case <-link.done:
+		return authentication.Description{}, ErrClosed
+	}
+	signed, err := link.seal(ctx, key, link.conn.LocalDescription())
+	link.accepted = err == nil
+	return signed, err
+}
+
+// Accept は受信側で今回の要求に対応する応答を検証する。
+func (link *Link) Accept(ctx context.Context, answer authentication.Description) error {
+	if link.conn.SignalingState() != webrtc.SignalingStateHaveLocalOffer {
+		return pairing.ErrKey
+	}
+	if err := link.accept(ctx, answer, webrtc.SDPTypeAnswer); err != nil {
+		return err
+	}
+	link.accepted = true
+	return nil
+}
+
+func (link *Link) accept(ctx context.Context, desc authentication.Description, kind webrtc.SDPType) error {
+	recovery := link.recovery
+	if link.conn.RemoteDescription() != nil || desc.Type != kind.String() || desc.Local != recovery.Remote || desc.Remote != recovery.Local {
+		return pairing.ErrKey
+	}
+	desc.Local, desc.Remote = recovery.Local, recovery.Remote
+	if err := desc.Verify(recovery.Purpose, recovery.Origin, recovery.Self, recovery.Target); err != nil {
+		return err
+	}
+	if err := recovery.check(ctx); err != nil {
+		return err
+	}
+	return link.conn.SetRemoteDescription(webrtc.SessionDescription{Type: kind, SDP: desc.SDP})
+}
