@@ -58,15 +58,30 @@ func (d *Devices) manage(req management, res *result) error {
 	res.Self = authentication.Identity(d.key)
 	directory := signaling.Directory{Origin: d.origin, Key: d.key, Ticket: ticket}
 	if req.Action == "enroll-host" {
-		return directory.EnrollHost(ctx)
+		if err := directory.EnrollHost(ctx); err != nil {
+			return err
+		}
+		return d.store.SetReceiver(ctx, d.sealed, true)
 	}
 	if req.Action == "enroll" {
 		return directory.Enroll(ctx)
 	}
 	if req.Action == "enable-host" || req.Action == "disable-host" {
-		return directory.SetReceiver(ctx, req.Device, req.Action == "enable-host")
+		enabled := req.Action == "enable-host"
+		if err := directory.SetReceiver(ctx, req.Device, enabled); err != nil {
+			return err
+		}
+		return d.store.SetReceiver(ctx, d.sealed, enabled)
 	}
 	res.Owned, err = directory.Manage(ctx, req.Device)
+	if err == nil && req.Action == "owned" {
+		// 変更応答だけが失われた場合は、本人確認後の一覧で保存状態を直す。
+		for _, entry := range res.Owned {
+			if entry.Device == res.Self {
+				return d.store.SetReceiver(ctx, d.sealed, entry.Receiver)
+			}
+		}
+	}
 	return err
 }
 
