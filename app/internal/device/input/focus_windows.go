@@ -46,6 +46,6 @@ func selectWindow(window, target uintptr) uintptr {
 	if result != 0 || hidden != 0 {
 		return 1
 	}
-	activateWindow.Call(window)
+	_, _, _ = activateWindow.Call(window)
 	return 0
 }
