@@ -53,3 +53,25 @@ func TestTrayStopDuringCleanup(t *testing.T) {
 		t.Fatal("停止した受付が共有終了後に表示された")
 	}
 }
+
+func TestTrayAttach(t *testing.T) {
+	var tray trayStatus
+	tray.startup("starting")
+	tray.startup("listening")
+	var calls []string
+	tray.attach(func(mode string) { calls = append(calls, mode) })
+	if len(calls) != 1 || calls[0] != "listening" {
+		t.Fatal("受付中だけを表示する必要がある", calls)
+	}
+}
+
+func TestTrayAttachSharing(t *testing.T) {
+	var tray trayStatus
+	tray.share("current")
+	tray.startup("listening")
+	var shown string
+	tray.attach(func(mode string) { shown = mode })
+	if shown != "sharing" {
+		t.Fatal("共有中の切断操作が使えない", shown)
+	}
+}

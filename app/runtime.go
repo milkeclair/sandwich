@@ -83,7 +83,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		}
 		return
 	}
-	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && state.tray.display != nil {
+	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && runtime.GOOS != "android" {
 		state.trayMessage(win, mode)
 		return
 	}

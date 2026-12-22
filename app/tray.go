@@ -21,23 +21,22 @@ func showWindow(win application.Window) {
 func (state *runtimeState) prepareListening() {
 	// 更新後は画面が起動を通知してから、更新前の受付状態に戻す。
 	if runtime.GOOS != "android" && os.Getenv("SANDWICH_RESTART") != "1" && !state.stopped() {
-		if state.tray.display != nil {
-			state.signals.StartupStatus = state.tray.startup
-		}
+		state.signals.StartupStatus = state.tray.startup
 		state.signals.Listen()
 	}
 }
 
 func (state *runtimeState) openWindow() {
-	win := state.app.Window.NewWithOptions(windowOptions(state.token))
-	if runtime.GOOS == "android" {
-		return
+	if runtime.GOOS != "android" {
+		state.session.Sharing = state.tray.share
+		state.prepareListening()
 	}
-	state.tray.display = attachTray(state.app, win, func() {
-		state.stopTray(win)
-	})
-	state.session.Sharing = state.tray.share
-	state.prepareListening()
+	win := state.app.Window.NewWithOptions(windowOptions(state.token))
+	if runtime.GOOS != "android" {
+		state.tray.attach(attachTray(state.app, win, func() {
+			state.stopTray(win)
+		}))
+	}
 }
 
 func attachTray(app *application.App, win *application.WebviewWindow, disconnect func()) func(string) {
