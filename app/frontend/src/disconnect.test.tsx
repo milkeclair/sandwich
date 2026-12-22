@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { device, listening } from './listener'
+import { device, dial, listening } from './listener'
 
 describe('仲介先からの切断通知', () => {
   it('未登録の通知でこの端末の登録ボタンを表示する', async () => {
@@ -163,12 +163,7 @@ it('ホスト側の共有停止が先に届いても受付を一度だけ再開�
 it('発信への切り替え後に受信停止が通知されても発信は維持する', async () => {
   const host = await listening('windows', 'test')
   host.ready()
-  const code = document.querySelector('#code')
-  const join = document.querySelector('#join')
-  if (!(code instanceof HTMLInputElement) || !join) throw Error('発信欄がありません')
-  fireEvent.change(code, { target: { value: device.id } })
-  fireEvent.click(join)
-  await screen.findByText('接続中…')
+  await dial()
   window.listeningStopped?.()
   expect(host.sent).toEqual(['close'])
 })
@@ -183,14 +178,20 @@ it('現地で承認できなかった要求を次の受付に引き継がない'
 
 it('操作側には現地の承認が必要だと案内する', async () => {
   const host = await listening('windows', 'test')
-  const code = document.querySelector('#code')
-  const join = document.querySelector('#join')
-  if (!(code instanceof HTMLInputElement) || !join) throw Error('発信欄がありません')
-  fireEvent.change(code, { target: { value: device.id } })
-  fireEvent.click(join)
-  await screen.findByText('接続中…')
+  await dial()
   act(() => host.event('close', 'approval_required'))
   expect(
     screen.getByText('接続先で承認が必要です。相手が応答できるときに接続してください。'),
+  ).toBeTruthy()
+})
+
+it('操作側には共有できる画面がないことを案内する', async () => {
+  const host = await listening('windows', 'test')
+  await dial()
+  act(() => host.event('close', 'screen_unavailable'))
+  expect(
+    screen.getByText(
+      '接続先で共有できる画面がありません。ログイン状態と画面ロックを確認してください。',
+    ),
   ).toBeTruthy()
 })

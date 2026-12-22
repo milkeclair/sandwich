@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { App } from './App'
 import { startApp } from './session.js'
@@ -123,4 +123,13 @@ declare global {
     stopSession?: () => void
     listeningStopped?: () => void
   }
+}
+
+export async function dial() {
+  const code = document.querySelector('#code')
+  const join = document.querySelector('#join')
+  if (!(code instanceof HTMLInputElement) || !join) throw Error('発信欄がありません')
+  fireEvent.change(code, { target: { value: device.id } })
+  fireEvent.click(join)
+  await screen.findByText('接続中…')
 }
