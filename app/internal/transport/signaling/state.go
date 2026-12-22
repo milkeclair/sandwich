@@ -74,7 +74,9 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 	}
 	// 画面が古い着信を読み出す前に、次の受付か終了通知に切り替える。
 	ended := reason == "timeout" || reason == "ended"
-	if link.incoming && (ended || requestEnded(reason)) {
+	// 着信前の仕様不一致で再試行を繰り返したり、進行中の共有と受付を重ねたりしない。
+	invalidRequest := reason == "invalid" && !link.startup.sharing()
+	if link.incoming && (ended || requestEnded(reason) || invalidRequest) {
 		c.cancelStartup()
 		c.startListening()
 		return

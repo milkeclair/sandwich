@@ -85,3 +85,43 @@ func TestPausedViewerRevoked(t *testing.T) {
 		synctest.Wait()
 	})
 }
+
+func TestInvalidHandshake(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, link := pendingHost(t, func() { t.Error("着信前の通信エラーで受付を繰り返した") })
+		link.incoming = false
+		client.finish(link, "invalid", link.startup.notify)
+		synctest.Wait()
+	})
+}
+
+func TestInvalidSharing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, link := pendingHost(t, func() { t.Error("共有の終了前に新しく受付を開始した") })
+		link.startup.notify("starting", "current")
+		client.finish(link, "invalid", link.startup.notify)
+		synctest.Wait()
+	})
+}
+
+func TestInvalidAttached(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, link := pendingHost(t, func() { t.Error("画面への引き継ぎ後に再び受付を開始した") })
+		client.startup = nil
+		link.startup.attach("current", func(string) {})
+		client.finish(link, "invalid", link.startup.notify)
+		synctest.Wait()
+	})
+}
+
+func TestInvalidIncoming(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		checks := 0
+		client, link := pendingHost(t, func() { checks++ })
+		client.finish(link, "invalid", link.startup.notify)
+		synctest.Wait()
+		if checks != 1 {
+			t.Fatal("無効な着信を破棄した後の受信登録の確認回数", checks)
+		}
+	})
+}
