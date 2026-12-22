@@ -32,7 +32,7 @@ func (d *Devices) Directory(raw string, busy bool, claim func(string) bool) stri
 }
 
 func (d *Devices) manage(req management, res *result) error {
-	if (req.Action != "owned" && req.Action != "disable" && !req.enrolling()) || (req.Action == "disable") != (req.Device != (signaling.Owned{})) {
+	if !req.valid() {
 		return signaling.ErrAccess
 	}
 	d.mu.Lock()
@@ -63,10 +63,24 @@ func (d *Devices) manage(req management, res *result) error {
 	if req.Action == "enroll" {
 		return directory.Enroll(ctx)
 	}
+	if req.Action == "enable-host" || req.Action == "disable-host" {
+		return directory.SetReceiver(ctx, req.Device, req.Action == "enable-host")
+	}
 	res.Owned, err = directory.Manage(ctx, req.Device)
 	return err
 }
 
 func (req management) enrolling() bool {
 	return req.Action == "enroll" || req.Action == "enroll-host"
+}
+
+func (req management) valid() bool {
+	switch req.Action {
+	case "owned", "enroll", "enroll-host":
+		return req.Device == (signaling.Owned{})
+	case "disable", "enable-host", "disable-host":
+		return req.Device != (signaling.Owned{})
+	default:
+		return false
+	}
 }

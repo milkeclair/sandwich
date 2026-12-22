@@ -11,6 +11,7 @@ const action = z
       z.literal('list'),
       z.literal('enroll'),
       z.literal('enroll-host'),
+      z.string().regex(/^(host|viewer)\.[a-f0-9]{32}$/),
       z.string().regex(/^[A-Za-z0-9_-]{43}\.[a-f0-9]{32}$/),
     ]),
     nonce: z.uuid(),
@@ -136,6 +137,19 @@ export class Directory {
       return { devices, rooms: [], target }
     }
     const [subject, generation] = target.split('.')
+    if (subject === 'host' || subject === 'viewer') {
+      const receiver = subject === 'host' ? 1 : 0
+      const changed = this.sql.exec(
+        'UPDATE devices SET receiver=? WHERE owner=? AND key=? AND generation=? AND receiver<>? RETURNING key',
+        receiver,
+        owner,
+        key,
+        generation,
+        receiver,
+      )
+      if (!changed.toArray().length) return null
+      return { devices: [], rooms: [], target }
+    }
     if (subject === key) return null
     const result = this.storage.transactionSync(() => this.remove(owner, subject, generation))
     if (result?.rooms.length) await this.storage.setAlarm(Date.now() + 5000)

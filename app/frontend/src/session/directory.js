@@ -10,7 +10,8 @@ export function bindDirectory(state, home, request, invalidate) {
   function available() {
     return !state.opening && (!state.current || state.current.waiting)
   }
-  $('#owned').onclick = async () => {
+  $('#owned').onclick = load
+  async function load() {
     if (!available() || home.inert) return
     invalidate()
     clear()
@@ -31,8 +32,11 @@ export function bindDirectory(state, home, request, invalidate) {
         info.append(document.createElement('br'), time)
         if (device.receiver) time.append(' · 受信登録済み')
         row.append(info)
-        if (device.key === self.key) row.append('この端末')
-        else bindRemoval(row, device, current)
+        if (device.key === self.key) {
+          info.append(' · この端末')
+          if (device.generation && typeof device.receiver === 'boolean')
+            bindReceiver(row, device, current)
+        } else bindRemoval(row, device, current)
         peers.append(row)
       }
     } catch {
@@ -40,6 +44,27 @@ export function bindDirectory(state, home, request, invalidate) {
         peers.textContent = '一覧を取得できません。受信を開始して本人確認の状態を確認してください。'
     } finally {
       home.inert = false
+    }
+  }
+  function bindReceiver(row, device, current) {
+    const button = document.createElement('button')
+    button.textContent = device.receiver ? '受信登録を解除' : '受信用に登録'
+    row.append(button)
+    button.onclick = async (event) => {
+      if (!event.isTrusted || !available() || home.inert || button.disabled || revision !== current)
+        return
+      button.disabled = true
+      home.inert = true
+      try {
+        await request(device.receiver ? 'disable-host' : 'enable-host', device)
+      } catch {
+        if (available() && revision === current)
+          statusText('受信登録の変更結果を確認できません。一覧を再取得してください。')
+        return
+      } finally {
+        home.inert = false
+      }
+      if (revision === current) await load()
     }
   }
   function bindRemoval(row, device, current) {

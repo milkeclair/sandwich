@@ -33,6 +33,8 @@ export function devices(bridge: Bridge) {
     action:
       | 'enroll'
       | 'enroll-host'
+      | 'enable-host'
+      | 'disable-host'
       | 'owned'
       | 'disable'
       | 'matched'
@@ -85,6 +87,8 @@ export function devices(bridge: Bridge) {
         bridge.postMessage(
           (action === 'owned' ||
           action === 'disable' ||
+          action === 'enable-host' ||
+          action === 'disable-host' ||
           action === 'enroll' ||
           action === 'enroll-host'
             ? 'sandwich:directory:'

@@ -23,7 +23,7 @@ async function setup() {
   const { privateKey } = pair
   async function sign(target: string) {
     const nonce =
-      target === 'list'
+      target !== 'enroll' && target !== 'enroll-host'
         ? await registry.challenge(owner, key)
         : await registry.enrollment(owner, key)
     const data = new TextEncoder().encode(['sandwich/devices', origin, target, nonce].join('/'))
@@ -77,4 +77,43 @@ it('旧台帳を移行しても既存の所有者に受信再開を付与しな�
   })
   await evictDurableObject(registry)
   expect(await list()).toMatchObject({ receiver: false, generation: 'original' })
+})
+
+it('操作側から受信用に変更しても同じ端末登録を維持する', async () => {
+  const { registry, sign, list } = await setup()
+  await registry.manage(owner, origin, await sign('enroll'))
+  const before = await list()
+  await registry.manage(owner, origin, await sign('host.' + before.generation))
+  expect(await list()).toEqual({ ...before, receiver: true })
+})
+
+it('受信登録だけを解除できる', async () => {
+  const { registry, sign, list } = await setup()
+  await registry.manage(owner, origin, await sign('enroll-host'))
+  const before = await list()
+  await registry.manage(owner, origin, await sign('viewer.' + before.generation))
+  expect(await list()).toEqual({ ...before, receiver: false })
+})
+
+it('古い世代の受信登録を拒否する', async () => {
+  const { registry, sign } = await setup()
+  await registry.manage(owner, origin, await sign('enroll'))
+  expect(await registry.manage(owner, origin, await sign('host.' + '0'.repeat(32)))).toBeNull()
+})
+
+it('受信登録の変更要求は再利用できない', async () => {
+  const { registry, sign, list } = await setup()
+  await registry.manage(owner, origin, await sign('enroll'))
+  const generation = (await list()).generation
+  const proof = await sign('host.' + generation)
+  if (!(await registry.manage(owner, origin, proof))) throw Error()
+  await registry.manage(owner, origin, await sign('viewer.' + generation))
+  expect(await registry.manage(owner, origin, proof)).toBeNull()
+})
+
+it('本人確認した所有者が異なる場合は受信登録を拒否する', async () => {
+  const { registry, sign, list } = await setup()
+  await registry.manage(owner, origin, await sign('enroll'))
+  const proof = await sign('host.' + (await list()).generation)
+  expect(await registry.manage('other@example.com', origin, proof)).toBeNull()
 })
