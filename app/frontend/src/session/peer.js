@@ -18,11 +18,6 @@ export function peer(
 		session.peer = linuxViewer(sdp, {
 			post: (raw) => bridge.postMessage(raw),
 			sign: (answer) => describe(session, "answer", answer),
-			audio: (packet) => {
-				if (session === state.current) {
-					state.sound?.play(packet);
-				}
-			},
 			open: (channel) => receive(session, channel),
 			end: (message, kind) => {
 				if (state.current !== session) {
@@ -37,45 +32,52 @@ export function peer(
 					finish(message);
 				}
 			},
-			draw(frame, index, generation, elapsed, received) {
-				if (
-					session !== state.current ||
-					session.generation !== generation ||
-					session.screen !== index ||
-					session.header?.generation !== generation ||
-					(session.header.width !== undefined &&
-						(session.header.width !== frame.displayWidth ||
-							session.header.height !== frame.displayHeight))
-				) {
-					return;
-				}
+			media: {
+				audio: (packet) => {
+					if (session === state.current) {
+						state.sound?.play(packet);
+					}
+				},
+				draw(frame, { screen: index, generation, elapsed, received }) {
+					if (
+						session !== state.current ||
+						session.generation !== generation ||
+						session.screen !== index ||
+						session.header?.generation !== generation ||
+						(session.header.width !== undefined &&
+							(session.header.width !== frame.displayWidth ||
+								session.header.height !== frame.displayHeight))
+					) {
+						return;
+					}
 
-				if (
-					video.width !== frame.displayWidth ||
-					video.height !== frame.displayHeight
-				) {
-					video.width = frame.displayWidth;
-					video.height = frame.displayHeight;
-				}
-				// WebKitGTK の仮想画面では既定の描画経路で復号後の待ちが増える。
+					if (
+						video.width !== frame.displayWidth ||
+						video.height !== frame.displayHeight
+					) {
+						video.width = frame.displayWidth;
+						video.height = frame.displayHeight;
+					}
+					// WebKitGTK の仮想画面では既定の描画経路で復号後の待ちが増える。
 
-				video
-					.getContext("2d", { willReadFrequently: true })
-					.drawImage(frame, 0, 0);
+					video
+						.getContext("2d", { willReadFrequently: true })
+						.drawImage(frame, 0, 0);
 
-				if (session.metrics) {
-					session.metrics.source.track = "screen-" + index;
-					session.metrics.counters.frames++;
-					session.metrics.counters.received += received;
-					session.metrics.counters.decoded++;
-					session.metrics.counters.decode += elapsed;
-					session.metrics.counters.encode =
-						session.header.encode < 0
-							? undefined
-							: session.header.encode / 1000;
-				}
+					if (session.metrics) {
+						session.metrics.source.track = "screen-" + index;
+						session.metrics.counters.frames++;
+						session.metrics.counters.received += received;
+						session.metrics.counters.decoded++;
+						session.metrics.counters.decode += elapsed;
+						session.metrics.counters.encode =
+							session.header.encode < 0
+								? undefined
+								: session.header.encode / 1000;
+					}
 
-				activate(session, { screen: index, count: session.header.count });
+					activate(session, { screen: index, count: session.header.count });
+				},
 			},
 		});
 	}

@@ -9,25 +9,25 @@ export type Reply = {
 export type Receiver = {
 	post: (message: string) => void;
 	sign: (sdp: string) => Promise<void>;
-	audio: (packet: ArrayBuffer) => void;
+	media: Media;
 	open: (channel: Channel) => void;
+	end: (message: string, kind?: "lost" | "end") => void;
+};
+export type Media = {
+	audio: (packet: ArrayBuffer) => void;
 	draw: (
 		frame: VideoFrame,
-		screen: number,
-		generation: number,
-		elapsed: number,
-		received: number,
+		timing: {
+			screen: number;
+			generation: number;
+			elapsed: number;
+			received: number;
+		},
 	) => void;
-	end: (message: string, kind?: "lost" | "end") => void;
 };
 export type Channel = {
 	readyState: string;
 	bufferedAmount: number;
 	send: (raw: string) => void;
-	onmessage?: (event: { data: string }) => void;
+	onmessage?: (event: Record<"data", string>) => void;
 };
-declare global {
-	interface Window {
-		viewerReply?: (reply: Reply) => void;
-	}
-}
