@@ -133,9 +133,9 @@ func (x *Exchange) Retry() time.Duration {
 		return 0
 	}
 
-	seconds := [...]time.Duration{1, 2, 4, 8, 16, 30, 60}
+	seconds := [...]int{1, 2, 4, 8, 16, 30, 60}
 
-	delay := seconds[x.retries] * time.Second
+	delay := time.Duration(seconds[x.retries]) * time.Second
 	if x.retries < len(seconds)-1 {
 		x.retries++
 	}
