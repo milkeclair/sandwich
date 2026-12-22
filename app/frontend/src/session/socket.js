@@ -26,10 +26,6 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       session.stop = '{"kind":"stop","expired":true}'
       finish('操作側の端末登録が失効したため共有を終了しました。')
     }
-    session.renew = () => {
-      clearTimeout(session.lease)
-      session.lease = setTimeout(() => session.halt('expired'), 120000)
-    }
     state.current = session
     tray(resume ? 'resuming' : role === 'host' ? 'starting' : 'connecting')
     $('#home').hidden = true
@@ -65,7 +61,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         $('#enroll').hidden = false
         return
       }
-      if (e.reason === 'revoked') return session.halt(e.reason)
+      if (e.reason === 'revoked' || e.reason === 'expired') return session.halt(e.reason)
       // 手動切断でも仲介側の終了通知が先に届くため、操作の終了は端末間の通信で判断する。
       if (session.active && e.reason === 'ended') {
         record('仲介用の通信が終了しました。', '情報')

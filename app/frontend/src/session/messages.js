@@ -37,9 +37,6 @@ export function messages(
           clearTimeout(session.wait)
         }
         switch (msg.type) {
-          case 'lease':
-            session.renew()
-            break
           case 'challenge': {
             if (msg.lease !== true) {
               state.listening = false

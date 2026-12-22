@@ -143,7 +143,6 @@ export function startApp(token, platform) {
       $('#metrics').textContent = ''
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
       if (session.token) host.native(session, 'stop')
-      clearTimeout(session.lease)
       clearTimeout(session.timer)
       clearTimeout(session.wait)
       if (!reconnecting && session.channel?.readyState === 'open') {

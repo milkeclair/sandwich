@@ -76,7 +76,7 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		write(attempt, link, socket, flow, cancel)
+		c.write(attempt, link, socket, flow, cancel, notify)
 	}()
 	defer func() { cancel(); <-done }()
 	notify("open", "")
@@ -93,24 +93,28 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 			return "invalid"
 		}
 		if session.IsLease(data) {
-			c.mu.Lock()
-			if c.active == link && c.Registration != nil {
-				c.Registration(true)
-			}
-			c.mu.Unlock()
+			c.renew(link, notify)
+			continue
 		}
 		notify("message", string(data))
 	}
 	return "failed"
 }
 
-func write(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, cancel context.CancelFunc) {
+func (c *Client) write(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, cancel context.CancelFunc, notify func(string, string)) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case data := <-link.out:
-			if !flow.Send(data) || socket.Write(ctx, websocket.MessageText, []byte(data)) != nil {
+			if !flow.Send(data) {
+				cancel()
+				return
+			}
+			if !link.host && session.IsAnswer(data) {
+				c.renew(link, notify)
+			}
+			if socket.Write(ctx, websocket.MessageText, []byte(data)) != nil {
 				cancel()
 				return
 			}

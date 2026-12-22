@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
@@ -32,7 +33,7 @@ type Session struct {
 type message struct{ Kind, ID, SDP string }
 
 const (
-	leaseDuration  = 2 * time.Minute
+	leaseDuration  = session.LeaseDuration
 	signalBuffer   = 8
 	inputBuffer    = 128
 	connectTimeout = 30 * time.Second

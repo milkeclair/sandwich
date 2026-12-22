@@ -19,6 +19,7 @@ type Client struct {
 	transport     http.RoundTripper
 	login         func(context.Context, string, func(string) error) (string, error)
 	active        *connection
+	viewing       *connection
 	unregistered  bool
 	paused        bool
 	credential    string
@@ -27,6 +28,7 @@ type Client struct {
 	ViewerRevoked func()
 }
 type connection struct {
+	lease  *time.Timer
 	host   bool
 	id     string
 	cancel context.CancelFunc
@@ -53,6 +55,7 @@ func New(origin string) *Client { return &Client{origin: origin, login: authoriz
 func (c *Client) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.stopViewing()
 	if c.active != nil {
 		c.active.cancel()
 		c.active = nil
@@ -77,6 +80,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 	}
 	defer c.mu.Unlock()
 	if cmd.Action == "connect" && route.MatchString(cmd.Path) {
+		c.stopViewing()
 		if c.active != nil {
 			c.active.cancel()
 		}
@@ -86,6 +90,9 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		c.active = s
 		go c.run(ctx, s, cmd.Path, "", open, reply)
 		return
+	}
+	if cmd.Action == "close" && c.viewing != nil && c.viewing.id == cmd.ID {
+		c.stopViewing()
 	}
 	link := c.active
 	if link == nil || cmd.ID != link.id {
