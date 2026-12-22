@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
@@ -25,7 +26,7 @@ func listen(ctx context.Context, file, origin string, check func() error, serve 
 		}
 		return check()
 	}
-	if err := available(); err != nil {
+	if err := prepare(ctx, available); err != nil {
 		return err
 	}
 	devices := wailsapi.NewDevices(origin)
@@ -47,6 +48,26 @@ func listen(ctx context.Context, file, origin string, check func() error, serve 
 	signals.CanShare = func() bool { return available() == nil }
 	signals.Recovery = &signaling.Recovery{Offer: devices.OfferRDP}
 	return wait(ctx, signals, available, serve)
+}
+
+// OS起動時にはサービスと画面が順に用意される。待つ間は通常アプリの受付を占有しない。
+func prepare(ctx context.Context, available func() error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	err := available()
+	for _, delay := range [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second} {
+		if !errors.Is(err, rdphost.ErrStopped) && !errors.Is(err, errSwitching) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+			err = available()
+		}
+	}
+	return err
 }
 
 func wait(ctx context.Context, signals *signaling.Client, available func() error, serve func(context.Context, *peer.Link)) error {
