@@ -1,6 +1,8 @@
 package host
 
 import (
+	"slices"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 )
@@ -16,6 +18,7 @@ type command struct {
 type selection struct {
 	Layout            capture.Layout
 	Index, Generation int
+	shown             bool
 }
 
 func (s *selection) change(c command) bool {
@@ -24,6 +27,7 @@ func (s *selection) change(c command) bool {
 	}
 	s.Index = c.Screen
 	s.Generation++
+	s.shown = false
 	return true
 }
 
@@ -44,4 +48,51 @@ func (s selection) event(cmd command) (input.Event, bool) {
 		return input.Event{}, false
 	}
 	return event, true
+}
+
+func (f *output) control(cmd command, view *selection, desk desktop, apply func(input.Event)) string {
+	screens := view.Layout
+	if cmd.Kind == "alive" {
+		apply(input.Event{Kind: "alive"})
+		return ""
+	}
+	if cmd.Kind == "shown" {
+		if view.shown || f.last == nil || cmd.Generation != view.Generation || cmd.Screen != view.Index {
+			return ""
+		}
+		if !slices.Equal(screens, desk.screens()) {
+			return end
+		}
+		view.shown = true
+		if view.Generation > 1 {
+			apply(input.Event{Kind: "focus", Monitor: screens[view.Index].ID})
+		}
+		return ""
+	}
+	if cmd.Kind == "select" {
+		apply(input.Event{Kind: "reset"})
+		if !view.shown || !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
+			return end
+		}
+		f.last = nil
+		f.video.reset()
+		return ""
+	}
+	if !view.shown {
+		return ""
+	}
+	event, ok := view.event(cmd)
+	if !ok {
+		return ""
+	}
+	if event.Kind == "move" || event.Kind == "button" {
+		if !slices.Equal(screens, desk.screens()) {
+			return "画面構成が変わりました。再接続してください。"
+		}
+	}
+	if event.Kind == "button" && event.Down {
+		apply(input.Event{Kind: "move", Monitor: event.Monitor, X: event.X, Y: event.Y})
+	}
+	apply(event)
+	return ""
 }

@@ -103,38 +103,6 @@ type output struct {
 	sent  time.Time
 }
 
-func (f *output) control(cmd command, view *selection, desk desktop, apply func(input.Event)) string {
-	screens := view.Layout
-	if cmd.Kind == "alive" {
-		apply(input.Event{Kind: "alive"})
-		return ""
-	}
-	if cmd.Kind == "select" {
-		apply(input.Event{Kind: "reset"})
-		if !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
-			return end
-		}
-		f.last = nil
-		f.video.reset()
-		apply(input.Event{Kind: "focus", Monitor: screens[view.Index].ID})
-		return ""
-	}
-	event, ok := view.event(cmd)
-	if !ok {
-		return ""
-	}
-	if event.Kind == "move" || event.Kind == "button" {
-		if !slices.Equal(screens, desk.screens()) {
-			return "画面構成が変わりました。再接続してください。"
-		}
-	}
-	if event.Kind == "button" && event.Down {
-		apply(input.Event{Kind: "move", Monitor: event.Monitor, X: event.X, Y: event.Y})
-	}
-	apply(event)
-	return ""
-}
-
 func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view selection, desk desktop) string {
 	if ctx.Err() != nil {
 		return end
