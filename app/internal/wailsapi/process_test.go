@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"os"
 	"os/exec"
 	"testing"
@@ -22,6 +23,52 @@ func TestProcessResume(t *testing.T) {
 		verifyResume(t, origin, os.Getenv(public))
 		return
 	}
+	origin, key := testRegistration(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestProcessResume$")
+	// 子プロセスには照合用の公開鍵だけを渡し、秘密鍵はOSの保管先から復元させる。
+	cmd.Env = append(os.Environ(), server+"="+origin, public+"="+key)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("別プロセスで受信登録を復元できない: %v %s", err, out)
+	}
+}
+
+func TestReceiverCrash(t *testing.T) {
+	const server = "SANDWICH_TEST_CRASH_ORIGIN"
+	const interrupted = 42
+	if origin := os.Getenv(server); origin != "" {
+		devices := NewDevices(origin)
+		receiver, err := devices.Receiver(t.Context())
+		if err != nil || receiver == nil {
+			t.Fatal("終了前に受信登録を確保できない", err)
+		}
+		// 正常終了時のDB切断や排他解除に依存していないことを確認する。
+		os.Exit(interrupted)
+	}
+	origin, key := testRegistration(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestReceiverCrash$")
+	cmd.Env = append(os.Environ(), server+"="+origin)
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != interrupted {
+		t.Fatalf("受信中のプロセス終了を再現できない: %v %s", err, out)
+	}
+	verifyResume(t, origin, key)
+}
+
+func testRegistration(t *testing.T) (string, string) {
+	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("AppData", dir)
@@ -38,20 +85,7 @@ func TestProcessResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := authentication.Identity(devices.key).Key
-	devices.Close()
-
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestProcessResume$")
-	// 子プロセスには照合用の公開鍵だけを渡し、秘密鍵はOSの保管先から復元させる。
-	cmd.Env = append(os.Environ(), server+"="+origin, public+"="+key)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("別プロセスで受信登録を復元できない: %v %s", err, out)
-	}
+	return origin, key
 }
 
 func verifyResume(t *testing.T, origin, expected string) {
