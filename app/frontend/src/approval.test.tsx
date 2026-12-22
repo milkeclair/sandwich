@@ -181,7 +181,8 @@ it('共有開始には承認を受けた接続と同じIDを使う', async () =>
     { current: session },
     { bridge, request, tray: vi.fn(), describe: vi.fn(), finish: vi.fn(), retry: vi.fn() },
   )
-  await approve(session)
+  approve(session)
+  expect(request).not.toHaveBeenCalled()
   expect(bridge.postMessage).toHaveBeenCalledWith(
     'sandwich:' + JSON.stringify({ kind: 'allow', id: nonce }),
   )

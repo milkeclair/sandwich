@@ -22,18 +22,15 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
     const { ready } = await request('consent', session.device, undefined, undefined, {
       local: session.nonce,
     })
-    if (ready) await approve(session)
+    if (ready) approve(session)
   }
-  async function approve(session) {
+  function approve(session) {
     if (session !== state.current || session.role !== 'host' || session.token || !session.device)
       return
     $('#prompt').hidden = true
-    const local = session.nonce
-    await request('authorize', session.device, undefined, undefined, { local })
-    if (session !== state.current || session.nonce !== local) return
     $('#comparison').hidden = true
     $('#digits').textContent = ''
-    session.token = local
+    session.token = session.nonce
     tray('connecting')
     native(session, 'allow')
 

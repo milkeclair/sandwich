@@ -4,15 +4,11 @@ import "testing"
 
 func approvedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
-	host, req := pendingHost(t, true)
-	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
-		t.Fatal(err)
-	}
-	return host, req
+	return pendingHost(t, true)
 }
 
 func TestPendingStart(t *testing.T) {
-	host, req := pendingHost(t, true)
+	host, req := beforeCheck(t, true)
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("承認前に開始した")
 	}

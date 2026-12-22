@@ -39,7 +39,7 @@ func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, requ
 	}
 	check := comparison{receipt: reveal.Signature}
 	signature := ed25519.Sign(viewer, check.confirmation())
-	req := request{Device: device, Action: "authorize", Exchange: exchange{Local: sampleNonce}}
+	req := request{Device: device, Action: "consent", Exchange: exchange{Local: sampleNonce}}
 	req.Exchange.Proof.Signature = base64.RawURLEncoding.EncodeToString(signature)
 	return host, req, decision
 }
@@ -69,9 +69,6 @@ func TestIncomingCancelled(t *testing.T) {
 	if err != nil || !decision.Ready {
 		t.Fatal("登録済みの端末を確認できない", err)
 	}
-	if err := host.dispatch(ctx, req, &result{}, true); err != nil {
-		t.Fatal(err)
-	}
 	cancel()
 	if host.StartHost(sampleNonce) {
 		t.Fatal("取り消した通信の許可で共有を開始した")
@@ -100,7 +97,52 @@ func TestIncomingWithdrawn(t *testing.T) {
 	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.dispatch(t.Context(), req, &result{}, true); err == nil {
+	if host.StartHost(sampleNonce) {
 		t.Fatal("撤回後に以前の自動許可で共有を承認した")
+	}
+}
+
+func TestIncomingAutomatic(t *testing.T) {
+	host, req, _ := incomingHost(t.Context(), t, true)
+	_, _, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
+	if err != nil || !host.StartHost(sampleNonce) {
+		t.Fatal("画面の追加要求なしで自動許可を確定できない", err)
+	}
+}
+
+func TestIncomingConsent(t *testing.T) {
+	host, req, _ := incomingHost(t.Context(), t, false)
+	_, decision, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
+	if err != nil || decision.Ready {
+		t.Fatal("手動許可の待機に失敗した", err)
+	}
+	raw, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var res result
+	if json.Unmarshal([]byte(host.Handle(string(raw), true)), &res) != nil || res.Failed || !res.Ready || !host.StartHost(sampleNonce) {
+		t.Fatal("画面からの許可で共有を開始できない")
+	}
+}
+
+func TestConcurrentConsent(t *testing.T) {
+	ctx := t.Context()
+	host, req, _ := incomingHost(ctx, t, false)
+	raw, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := make(chan string, 1)
+	go func() {
+		reply <- host.Handle(string(raw), true)
+	}()
+	_, decision, err := host.Inspect(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
+	var res result
+	if json.Unmarshal([]byte(<-reply), &res) != nil || res.Failed || err != nil {
+		t.Fatal("双方の確認を受理できない", err)
+	}
+	if decision.Ready == res.Ready {
+		t.Fatal("双方の確認のうち最後の一方だけが開始を通知する必要がある")
 	}
 }
