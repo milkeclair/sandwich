@@ -46,3 +46,11 @@ func TestGrantRemote(t *testing.T) {
 		t.Fatal("遠隔セッションで復旧許可を変更できました")
 	}
 }
+
+func TestGrantUnseated(t *testing.T) {
+	props := desktopProperties()
+	props["Seat"] = dbus.MakeVariant([]any{"", dbus.ObjectPath("/")})
+	if canGrant(props, "1", 1000) {
+		t.Fatal("座席のないセッションで復旧許可を変更できました")
+	}
+}
