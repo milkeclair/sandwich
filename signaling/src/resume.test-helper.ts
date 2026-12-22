@@ -1,9 +1,9 @@
 import { exports } from "cloudflare:workers";
-import { deviceID } from "./identity";
+import { deviceId } from "./deviceId";
 import { receive } from "./waiting.test-helper";
 
-function encode(data: ArrayBuffer) {
-	return btoa(String.fromCharCode(...new Uint8Array(data)))
+function encode(bytes: ArrayBuffer) {
+	return btoa(String.fromCharCode(...new Uint8Array(bytes)))
 		.replaceAll("+", "-")
 		.replaceAll("/", "_")
 		.replaceAll("=", "");
@@ -29,7 +29,7 @@ export async function receiver(
 	}
 
 	const key = encode(raw);
-	const id = deviceID(await crypto.subtle.digest("SHA-256", raw));
+	const id = deviceId(await crypto.subtle.digest("SHA-256", raw));
 	const registry = exports.Room.getByName("devices");
 	const room = exports.Room.getByName("v2:" + id);
 	const origin = "https://sandwich.example";
@@ -88,13 +88,16 @@ export async function receiver(
 	}
 
 	async function proof(target = id) {
-		const res = await exports.default.fetch(url, { method: "POST", headers });
+		const response = await exports.default.fetch(url, {
+			method: "POST",
+			headers,
+		});
 
-		if (!res.ok) {
-			throw Error("要求発行に失敗 " + res.status);
+		if (!response.ok) {
+			throw Error("要求発行に失敗 " + response.status);
 		}
 
-		const { nonce } = await res.json<{ nonce: string }>();
+		const { nonce } = await response.json<{ nonce: string }>();
 
 		return {
 			...headers,
@@ -106,8 +109,8 @@ export async function receiver(
 		};
 	}
 
-	function connect(data: HeadersInit) {
-		return exports.default.fetch(url, { headers: data });
+	function connect(requestHeaders: HeadersInit) {
+		return exports.default.fetch(url, { headers: requestHeaders });
 	}
 
 	async function confirm(ws: WebSocket) {

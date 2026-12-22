@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { decode, deviceID } from "./identity";
+import { decode } from "./decode";
+import { deviceId } from "./deviceId";
+import { encoded } from "./encoded";
 import { migrate } from "./migration";
-import { encoded } from "./negotiation";
 import { Recovery } from "./recovery";
 
 const challengeMs = 30_000;
@@ -124,7 +125,7 @@ export class Directory {
 			false,
 			["verify"],
 		);
-		const data = new TextEncoder().encode(
+		const bytes = new TextEncoder().encode(
 			"sandwich/devices/" + origin + "/" + target + "/" + nonce,
 		);
 
@@ -133,14 +134,14 @@ export class Directory {
 				"Ed25519",
 				publicKey,
 				decode(signature),
-				data,
+				bytes,
 			))
 		) {
 			return null;
 		}
 
 		if (target === "enroll" || target === "enroll-host") {
-			const id = deviceID(await crypto.subtle.digest("SHA-256", decode(key)));
+			const id = deviceId(await crypto.subtle.digest("SHA-256", decode(key)));
 			const now = Date.now();
 			const issued = this.sql.exec(
 				"DELETE FROM enrollments WHERE owner=? AND key=? AND nonce=? AND issued>? RETURNING key",

@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { decode, deviceID } from "./identity";
-import { encoded } from "./negotiation";
+import { decode } from "./decode";
+import { deviceId } from "./deviceId";
+import { encoded } from "./encoded";
 
 const challengeMs = 30_000;
 const challengeLimit = 256;
@@ -94,7 +95,7 @@ async function verify(origin: string, input: unknown) {
 		false,
 		["verify"],
 	);
-	const id = deviceID(await crypto.subtle.digest("SHA-256", raw));
+	const id = deviceId(await crypto.subtle.digest("SHA-256", raw));
 	const message = new TextEncoder().encode(
 		["sandwich/resume/v1", origin, id, nonce].join("/"),
 	);

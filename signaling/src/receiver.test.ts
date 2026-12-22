@@ -8,8 +8,8 @@ import { expect, it } from "vitest";
 const owner = "first@example.com";
 const origin = "https://sandwich.example";
 
-function encode(data: ArrayBuffer) {
-	return btoa(String.fromCharCode(...new Uint8Array(data)))
+function encode(bytes: ArrayBuffer) {
+	return btoa(String.fromCharCode(...new Uint8Array(bytes)))
 		.replaceAll("+", "-")
 		.replaceAll("/", "_")
 		.replaceAll("=", "");
@@ -39,24 +39,24 @@ async function setup() {
 			target !== "enroll" && target !== "enroll-host"
 				? await registry.challenge(owner, key)
 				: await registry.enrollment(owner, key);
-		const data = new TextEncoder().encode(
+		const bytes = new TextEncoder().encode(
 			["sandwich/devices", origin, target, nonce].join("/"),
 		);
 		const signature = encode(
-			await crypto.subtle.sign("Ed25519", privateKey, data),
+			await crypto.subtle.sign("Ed25519", privateKey, bytes),
 		);
 
 		return { key, target, nonce, signature };
 	}
 
 	async function list() {
-		const res = await registry.manage(owner, origin, await sign("list"));
+		const response = await registry.manage(owner, origin, await sign("list"));
 
-		if (!res || res.devices.length !== 1) {
+		if (!response || response.devices.length !== 1) {
 			throw Error("登録した端末が見つからない");
 		}
 
-		return res.devices[0];
+		return response.devices[0];
 	}
 
 	return { registry, sign, list };

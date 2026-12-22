@@ -13,8 +13,8 @@ function closed(ws: WebSocket) {
 it("承認画面を使えない場合は操作側に現地での承認を案内する", async () => {
 	const host = await waiting();
 	const viewer = await waiting();
-	const res = await host.room.fetch(host.url, { headers: viewer.headers });
-	const ws = res.webSocket;
+	const response = await host.room.fetch(host.url, { headers: viewer.headers });
+	const ws = response.webSocket;
 
 	if (!ws) {
 		throw Error("操作側の接続に失敗");
@@ -73,8 +73,8 @@ it("承認画面を使えない場合は操作側に現地での承認を案内�
 it("照合後にホストの画面を使えないことを操作側に伝える", async () => {
 	const host = await waiting();
 	const viewer = await waiting();
-	const res = await host.room.fetch(host.url, { headers: viewer.headers });
-	const ws = res.webSocket;
+	const response = await host.room.fetch(host.url, { headers: viewer.headers });
+	const ws = response.webSocket;
 
 	if (!ws) {
 		throw Error("操作側の接続に失敗");

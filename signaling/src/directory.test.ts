@@ -3,7 +3,7 @@ import { evictDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 
-import { deviceID } from "./identity";
+import { deviceId } from "./deviceId";
 
 const origin = "https://sandwich.example";
 const owner = "first@example.com";
@@ -35,7 +35,7 @@ async function device() {
 
 	return {
 		entry: {
-			id: deviceID(await crypto.subtle.digest("SHA-256", raw)),
+			id: deviceId(await crypto.subtle.digest("SHA-256", raw)),
 			name: "PC",
 			key,
 			seen: Date.now(),
@@ -114,8 +114,8 @@ it("別の利用者の端末を一覧に含めない", async () => {
 		guest.entry.id,
 		crypto.randomUUID(),
 	);
-	const res = await registry.manage(owner, origin, await proof("list"));
-	expect(res?.devices.map((d) => d.key).sort()).toEqual(
+	const response = await registry.manage(owner, origin, await proof("list"));
+	expect(response?.devices.map((device) => device.key).sort()).toEqual(
 		[admin.entry.key, lost.entry.key].sort(),
 	);
 });

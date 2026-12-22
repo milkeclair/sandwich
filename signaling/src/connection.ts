@@ -18,6 +18,6 @@ export type State = {
 	lease?: boolean;
 	viewerRevocation?: boolean;
 };
-export function state(ws: WebSocket): State {
+export function readSession(ws: WebSocket): State {
 	return ws.deserializeAttachment();
 }

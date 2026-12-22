@@ -117,13 +117,13 @@ it("受信登録を解除すると待機中の受付も終了する", async () =
 
 it("再開用の証明だけで操作側の接続は開始できない", async () => {
 	const host = await receiver();
-	const res = await exports.default.fetch(
+	const response = await exports.default.fetch(
 		host.origin + "/v2/viewer/" + host.id,
 		{
 			headers: await host.proof(),
 		},
 	);
-	expect(res.status).toBe(forbidden);
+	expect(response.status).toBe(forbidden);
 });
 
 it("端末登録を削除した後は発行済みの要求でも再開できない", async () => {
@@ -178,13 +178,15 @@ it("再開の署名では端末一覧を取得できない", async () => {
 });
 
 it("配備後の確認は受付枠を作らず入口の識別情報だけを返す", async () => {
-	const res = await exports.default.fetch("https://sandwich.example/v2/resume");
-	expect(res.headers.get("Sandwich-Resume")).toBe("v1");
+	const response = await exports.default.fetch(
+		"https://sandwich.example/v2/resume",
+	);
+	expect(response.headers.get("Sandwich-Resume")).toBe("v1");
 });
 
 it("末尾にスラッシュを追加した経路は本人確認の対象に残す", async () => {
-	const res = await exports.default.fetch(
+	const response = await exports.default.fetch(
 		"https://sandwich.example/v2/resume/",
 	);
-	expect(res.status).toBe(forbidden);
+	expect(response.status).toBe(forbidden);
 });

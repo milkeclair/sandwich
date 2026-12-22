@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { encoded } from "./encoded";
 
 const sdpLimit = 50_000;
 
@@ -11,8 +12,6 @@ export type Stage =
 	| "pending"
 	| "offered"
 	| "active";
-export const encoded = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
 const hostKey = z.object({
 	type: z.literal("hostKey"),
@@ -34,8 +33,7 @@ const description = z.object({
 });
 
 export function advance(
-	role: "host" | "viewer",
-	stage: Stage,
+	{ role, stage }: { role: "host" | "viewer"; stage: Stage },
 	msg: unknown,
 ): [Stage, object] {
 	if (role === "host" && stage === "introduced") {

@@ -1,5 +1,5 @@
+import { encoded } from "./encoded";
 import type { Room } from "./index";
-import { encoded } from "./negotiation";
 
 const bodyLimit = 1_024;
 
@@ -38,13 +38,13 @@ export async function management(
 		);
 	}
 
-	const data = await request.json<{ key?: string }>().catch(() => null);
+	const payload = await request.json<{ key?: string }>().catch(() => null);
 
-	if (data?.key !== key.data) {
+	if (payload?.key !== key.data) {
 		return new Response(null, { status: 400 });
 	}
 
-	const result = await registry.manage(email, url.origin, data);
+	const result = await registry.manage(email, url.origin, payload);
 
 	if (!result) {
 		return new Response(null, { status: 403 });

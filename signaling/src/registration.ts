@@ -1,4 +1,4 @@
-import { type State, state } from "./connection";
+import { readSession, type State } from "./connection";
 import { verifyDevice } from "./identity";
 import type { Room } from "./index";
 import { advance } from "./negotiation";
@@ -20,9 +20,9 @@ export class Registration {
 	) {}
 	disconnect(key: string, nonce: string) {
 		for (const ws of this.ctx.getWebSockets()) {
-			const s = state(ws);
+			const session = readSession(ws);
 
-			if (s.device?.key === key && s.nonce === nonce) {
+			if (session.device?.key === key && session.nonce === nonce) {
 				this.end(ws, "revoked");
 			}
 		}
@@ -48,14 +48,14 @@ export class Registration {
 
 		if (
 			this.get(role) ||
-			(role === "viewer" && host && state(host).stage !== "waiting")
+			(role === "viewer" && host && readSession(host).stage !== "waiting")
 		) {
 			return new Response(null, { status: 409 });
 		}
 
 		const pair = new WebSocketPair();
 		const ws = pair[1];
-		const s: State = {
+		const session: State = {
 			role,
 			target,
 			email,
@@ -67,70 +67,75 @@ export class Registration {
 		const permission = request.headers.get("X-Receiver-Permission");
 
 		if (permission) {
-			s.permission = permission;
-			s.receiverKey = request.headers.get("X-Receiver-Key") ?? "";
+			session.permission = permission;
+			session.receiverKey = request.headers.get("X-Receiver-Key") ?? "";
 		}
 
 		this.ctx.acceptWebSocket(ws, [role]);
-		ws.serializeAttachment(s);
-		await this.ctx.storage.setAlarm(s.expires);
-		send(ws, { type: "challenge", nonce: s.nonce, version, lease: true });
+		ws.serializeAttachment(session);
+		await this.ctx.storage.setAlarm(session.expires);
+		send(ws, { type: "challenge", nonce: session.nonce, version, lease: true });
 
 		return new Response(null, { status: 101, webSocket: pair[0] });
 	}
-	private async verify(ws: WebSocket, s: State, raw: unknown) {
-		const { id, proof: m } = await verifyDevice(raw, s);
+	private async verify(ws: WebSocket, session: State, raw: unknown) {
+		const { id, proof } = await verifyDevice(raw, session);
 
 		if (
-			s.expires <= Date.now() ||
-			state(ws).stage !== "challenge" ||
-			this.get(s.role) !== ws
+			session.expires <= Date.now() ||
+			readSession(ws).stage !== "challenge" ||
+			this.get(session.role) !== ws
 		) {
 			throw Error();
 		}
 
 		if (
-			s.role === "host" ? id !== s.target : id === s.target || !m.commitment
+			session.role === "host"
+				? id !== session.target
+				: id === session.target || !proof.commitment
 		) {
 			throw Error();
 		}
 
-		if (s.permission && (s.receiverKey !== m.key || s.role !== "host")) {
+		if (
+			session.permission &&
+			(session.receiverKey !== proof.key || session.role !== "host")
+		) {
 			throw Error();
 		}
 
-		s.lease = m.lease;
-		s.viewerRevocation = m.viewerRevocation;
-		s.device = { id, key: m.key };
-		ws.serializeAttachment(s);
+		session.lease = proof.lease;
+		session.viewerRevocation = proof.viewerRevocation;
+		session.device = { id, key: proof.key };
+		ws.serializeAttachment(session);
 		const result = await this.registry().attach(
-			s.email,
-			{ ...s.device, name: m.name ?? "", seen: Date.now() },
-			s.target,
-			s.nonce,
-			s.permission,
+			session.email,
+			{ ...session.device, name: proof.name ?? "", seen: Date.now() },
+			session.target,
+			session.nonce,
+			session.permission,
 		);
 
 		if (typeof result === "string") {
 			return this.end(ws, result);
 		}
 
-		s.generation = result.generation;
+		session.generation = result.generation;
 
 		if (
-			s.expires <= Date.now() ||
+			session.expires <= Date.now() ||
 			ws.readyState !== 1 ||
-			state(ws).stage !== "challenge"
+			readSession(ws).stage !== "challenge"
 		) {
 			throw Error();
 		}
 
-		s.session = m.nonce;
+		session.session = proof.nonce;
 
-		if (s.role === "host") {
-			s.expires = 0;
-			s.stage = "waiting";
-			ws.serializeAttachment(s);
+		if (session.role === "host") {
+			session.expires = 0;
+			session.stage = "waiting";
+			ws.serializeAttachment(session);
 			send(ws, { type: "ready" });
 
 			return;
@@ -142,7 +147,7 @@ export class Registration {
 			throw Error();
 		}
 
-		const owner = state(host);
+		const owner = readSession(host);
 
 		if (owner.stage !== "waiting" || !owner.device || !owner.generation) {
 			throw Error();
@@ -154,7 +159,7 @@ export class Registration {
 			return this.end(ws, "denied");
 		}
 
-		if (!(await this.valid(s))) {
+		if (!(await this.valid(session))) {
 			return this.end(ws, "revoked");
 		}
 
@@ -162,14 +167,14 @@ export class Registration {
 			throw Error();
 		}
 
-		const binding = [owner.generation, s.generation].sort().join("");
-		owner.partner = s.nonce;
-		s.partner = owner.nonce;
-		owner.stage = s.stage = "introduced";
-		owner.expires = s.expires = Date.now() + approvalMs;
+		const binding = [owner.generation, session.generation].sort().join("");
+		owner.partner = session.nonce;
+		session.partner = owner.nonce;
+		owner.stage = session.stage = "introduced";
+		owner.expires = session.expires = Date.now() + approvalMs;
 		host.serializeAttachment(owner);
-		ws.serializeAttachment(s);
-		await this.ctx.storage.setAlarm(s.expires);
+		ws.serializeAttachment(session);
+		await this.ctx.storage.setAlarm(session.expires);
 		send(ws, {
 			type: "owner",
 			binding,
@@ -179,62 +184,69 @@ export class Registration {
 		send(host, {
 			type: "request",
 			binding,
-			commitment: m.commitment,
-			device: s.device,
-			email: s.email,
-			nonce: s.session,
-			name: m.name,
+			commitment: proof.commitment,
+			device: session.device,
+			email: session.email,
+			nonce: session.session,
+			name: proof.name,
 		});
 	}
-	private valid(s: State) {
+	private valid(session: State) {
 		return (
-			s.device &&
-			s.generation &&
-			this.registry().active(s.device.key, s.generation, s.permission)
+			session.device &&
+			session.generation &&
+			this.registry().active(
+				session.device.key,
+				session.generation,
+				session.permission,
+			)
 		);
 	}
 	async message(ws: WebSocket, raw: string | ArrayBuffer) {
 		try {
-			const s = state(ws);
+			const session = readSession(ws);
 
 			if (
 				typeof raw !== "string" ||
 				raw.length > messageLimit ||
-				(s.expires && s.expires <= Date.now())
+				(session.expires && session.expires <= Date.now())
 			) {
 				throw Error();
 			}
 
 			const msg = JSON.parse(raw);
 
-			if (s.stage === "challenge") {
-				return await this.verify(ws, s, msg);
+			if (session.stage === "challenge") {
+				return await this.verify(ws, session, msg);
 			}
 
-			const other = this.get(s.role === "host" ? "viewer" : "host");
+			const other = this.get(session.role === "host" ? "viewer" : "host");
 
 			if (!other) {
 				throw Error();
 			}
 
-			const peer = state(other);
+			const peer = readSession(other);
 
 			if (
-				s.partner !== peer.nonce ||
-				peer.partner !== s.nonce ||
-				s.stage !== peer.stage ||
-				!s.device ||
+				session.partner !== peer.nonce ||
+				peer.partner !== session.nonce ||
+				session.stage !== peer.stage ||
+				!session.device ||
 				!peer.device
 			) {
 				throw Error();
 			}
 
 			if (
-				s.role === "host" &&
-				(s.stage === "pending" || s.stage === "comparing") &&
+				session.role === "host" &&
+				(session.stage === "pending" || session.stage === "comparing") &&
 				msg.type === "reject"
 			) {
-				if (s.stage === "pending" && msg.reason === "screen_unavailable") {
+				if (
+					session.stage === "pending" &&
+					msg.reason === "screen_unavailable"
+				) {
 					return this.end(ws, "screen_unavailable");
 				}
 
@@ -244,10 +256,13 @@ export class Registration {
 				);
 			}
 
-			const [next, signal] = advance(s.role, s.stage, msg);
+			const [next, signal] = advance(
+				{ role: session.role, stage: session.stage },
+				msg,
+			);
 
 			if (next === "offered" || next === "active") {
-				if (!(await this.valid(s))) {
+				if (!(await this.valid(session))) {
 					return this.end(ws, "revoked");
 				}
 
@@ -258,19 +273,19 @@ export class Registration {
 				if (
 					ws.readyState !== 1 ||
 					other.readyState !== 1 ||
-					state(ws).stage !== s.stage
+					readSession(ws).stage !== session.stage
 				) {
 					throw Error();
 				}
 			}
 
-			s.stage = peer.stage = next;
+			session.stage = peer.stage = next;
 
 			if (next === "active") {
-				s.expires = peer.expires = 0;
+				session.expires = peer.expires = 0;
 			}
 
-			ws.serializeAttachment(s);
+			ws.serializeAttachment(session);
 			other.serializeAttachment(peer);
 			send(other, signal);
 
@@ -282,13 +297,16 @@ export class Registration {
 		}
 	}
 	end(ws: WebSocket, reason = "ended") {
-		const s = state(ws);
-		const other = this.get(s.role === "host" ? "viewer" : "host");
+		const session = readSession(ws);
+		const other = this.get(session.role === "host" ? "viewer" : "host");
 
-		if (other && !(s.stage === "challenge" && s.role === "viewer")) {
-			const peer = state(other);
+		if (
+			other &&
+			!(session.stage === "challenge" && session.role === "viewer")
+		) {
+			const peer = readSession(other);
 
-			if (peer.nonce === s.partner && peer.partner === s.nonce) {
+			if (peer.nonce === session.partner && peer.partner === session.nonce) {
 				const lost =
 					reason === "revoked" && peer.role === "host" && peer.viewerRevocation;
 				other.close(normalClose, lost ? "viewer_revoked" : reason);
@@ -298,32 +316,36 @@ export class Registration {
 		ws.close(normalClose, reason);
 	}
 	async close(ws: WebSocket) {
-		const s = state(ws);
+		const session = readSession(ws);
 		this.end(ws);
 
-		if (s.device) {
-			await this.registry().leave(s.device.key, s.target, s.nonce);
+		if (session.device) {
+			await this.registry().leave(
+				session.device.key,
+				session.target,
+				session.nonce,
+			);
 		}
 	}
 	async alarm() {
 		const sockets = this.ctx.getWebSockets();
 
 		for (const ws of sockets) {
-			const s = state(ws);
+			const session = readSession(ws);
 
-			if (s.expires && s.expires <= Date.now()) {
+			if (session.expires && session.expires <= Date.now()) {
 				this.end(ws, "timeout");
 			}
 
-			const waiting = s.stage === "waiting" && s.permission;
+			const waiting = session.stage === "waiting" && session.permission;
 
 			if (
 				waiting ||
-				(s.stage === "active" && sockets.length === 2 && s.device)
+				(session.stage === "active" && sockets.length === 2 && session.device)
 			) {
 				await this.ctx.storage.setAlarm(Date.now() + renewalMs);
 
-				if (!(await this.valid(s))) {
+				if (!(await this.valid(session))) {
 					return this.end(ws, "revoked");
 				}
 			}
@@ -334,9 +356,9 @@ export class Registration {
 		}
 
 		for (const ws of sockets) {
-			const s = state(ws);
+			const session = readSession(ws);
 
-			if (s.lease && s.stage === "active" && ws.readyState === 1) {
+			if (session.lease && session.stage === "active" && ws.readyState === 1) {
 				send(ws, { type: "lease" });
 			}
 		}

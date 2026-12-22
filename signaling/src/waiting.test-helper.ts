@@ -1,8 +1,8 @@
 import { exports } from "cloudflare:workers";
-import { deviceID } from "./identity";
+import { deviceId } from "./deviceId";
 
-function encode(data: ArrayBuffer) {
-	return btoa(String.fromCharCode(...new Uint8Array(data)))
+function encode(bytes: ArrayBuffer) {
+	return btoa(String.fromCharCode(...new Uint8Array(bytes)))
 		.replaceAll("+", "-")
 		.replaceAll("/", "_")
 		.replaceAll("=", "");
@@ -33,7 +33,7 @@ export async function waiting() {
 	}
 
 	const key = encode(raw);
-	const id = deviceID(await crypto.subtle.digest("SHA-256", raw));
+	const id = deviceId(await crypto.subtle.digest("SHA-256", raw));
 	const room = exports.Room.getByName("v2:" + id);
 	const origin = "https://sandwich.example";
 	const headers = {
@@ -45,11 +45,11 @@ export async function waiting() {
 	const registry = exports.Room.getByName("devices");
 	const email = headers["X-Verified-Email"];
 	const token = await registry.enrollment(email, key);
-	const data = new TextEncoder().encode(
+	const bytes = new TextEncoder().encode(
 		"sandwich/devices/" + origin + "/enroll/" + token,
 	);
 	const signed = encode(
-		await crypto.subtle.sign("Ed25519", pair.privateKey, data),
+		await crypto.subtle.sign("Ed25519", pair.privateKey, bytes),
 	);
 
 	const registered = await registry.manage(email, origin, {
@@ -97,11 +97,11 @@ export async function waiting() {
 
 	const proof = async (target: string) => {
 		const nonce = await registry.challenge(email, key);
-		const data = new TextEncoder().encode(
+		const bytes = new TextEncoder().encode(
 			["sandwich/devices", origin, target, nonce].join("/"),
 		);
 		const signature = encode(
-			await crypto.subtle.sign("Ed25519", pair.privateKey, data),
+			await crypto.subtle.sign("Ed25519", pair.privateKey, bytes),
 		);
 
 		return { key, nonce, target, signature };

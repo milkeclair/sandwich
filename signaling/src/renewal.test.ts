@@ -14,8 +14,8 @@ function closed(ws: WebSocket) {
 it("共有中に操作側の所有者が許可対象から外れると次の確認で共有を止める", async () => {
 	const host = await waiting();
 	const viewer = await waiting();
-	const res = await host.room.fetch(host.url, { headers: viewer.headers });
-	const ws = res.webSocket;
+	const response = await host.room.fetch(host.url, { headers: viewer.headers });
+	const ws = response.webSocket;
 
 	if (!ws) {
 		throw Error("操作側の接続に失敗");
@@ -92,8 +92,8 @@ it("共有中に操作側の所有者が許可対象から外れると次の確�
 it("待機中にホストが許可対象から外れた場合は操作側に再試行を促さない", async () => {
 	const host = await waiting();
 	const viewer = await waiting();
-	const res = await host.room.fetch(host.url, { headers: viewer.headers });
-	const ws = res.webSocket;
+	const response = await host.room.fetch(host.url, { headers: viewer.headers });
+	const ws = response.webSocket;
 
 	if (!ws) {
 		throw Error("操作側の接続に失敗");

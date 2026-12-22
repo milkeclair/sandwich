@@ -1,5 +1,5 @@
+import { encoded } from "./encoded";
 import type { Room } from "./index";
-import { encoded } from "./negotiation";
 
 export async function resume(
 	request: Request,

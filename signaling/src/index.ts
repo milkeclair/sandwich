@@ -113,8 +113,8 @@ export class Room extends DurableObject<Env> {
 	issue(key: string) {
 		return this.directory.recovery.issue(key);
 	}
-	async redeem(origin: string, data: unknown) {
-		const result = await this.directory.recovery.redeem(origin, data);
+	async redeem(origin: string, payload: unknown) {
+		const result = await this.directory.recovery.redeem(origin, payload);
 
 		return result && allowed(this.env.EMAIL, result.owner) ? result : null;
 	}
@@ -153,9 +153,9 @@ export class Room extends DurableObject<Env> {
 	challenge(owner: string, key: string) {
 		return this.directory.challenge(owner, key);
 	}
-	async manage(owner: string, origin: string, data: unknown) {
+	async manage(owner: string, origin: string, payload: unknown) {
 		const result = await this.directory
-			.manage(owner, origin, data)
+			.manage(owner, origin, payload)
 			.catch(() => null);
 
 		if (result?.rooms.length) {
