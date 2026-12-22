@@ -22,6 +22,8 @@ type connection struct {
 	receiver   *Receiver
 	startup    *startup
 	lease      *time.Timer
+	endView    context.CancelFunc
+	expired    bool
 	name       string
 	host       bool
 	request    requestPhase

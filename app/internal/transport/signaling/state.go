@@ -49,6 +49,9 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 		return
 	}
 	c.active = nil
+	if c.viewing == link && reason != "failed" && reason != "ended" && reason != "unavailable" {
+		c.stopViewing()
+	}
 	switch reason {
 	case "unregistered":
 		if link.receiver == nil {
