@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { bindDesktop } from './session/desktop'
@@ -9,7 +9,7 @@ function open() {
   vi.useFakeTimers()
   const { container } = render(<App />)
   const video = container.querySelector('canvas')
-  const dialog = container.querySelector('dialog')
+  const dialog = container.querySelector<HTMLDialogElement>('#windowsLogin')
   if (!video || !dialog) throw Error('復旧画面がありません')
   dialog.showModal = () => {
     dialog.open = true
@@ -78,10 +78,10 @@ it('認証を一度だけローカルの処理に渡し遠隔入力へ送らな�
 })
 
 it('取り消しには入力を含めない', () => {
-  const { receive, prompt, postMessage } = open()
+  const { receive, prompt, postMessage, dialog } = open()
   receive(prompt)
   fireEvent.change(screen.getByLabelText('パスワード'), { target: { value: 'fixture' } })
-  fireEvent.click(screen.getByText('キャンセル'))
+  fireEvent.click(within(dialog).getByText('キャンセル'))
   expect(postMessage.mock.calls).toEqual([
     ['sandwich:desktop:login:' + JSON.stringify({ id: 'local', token: 'one', cancel: true })],
   ])
