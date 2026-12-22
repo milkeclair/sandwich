@@ -104,8 +104,8 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 
 func (state *runtimeState) deviceMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:recovery:"); ok {
-		if runtime.GOOS == "windows" && state.window != nil && state.window == win {
-			local := state.host.Stopped() && !state.host.Busy() && input.CanApprove()
+		if (runtime.GOOS == "windows" || runtime.GOOS == "linux") && state.window != nil && state.window == win {
+			local := state.host.Stopped() && !state.host.Busy() && input.CanGrant()
 			data := state.host.Devices.Grants(raw, local)
 			win.ExecJS("window.deviceReply?.(" + data + ")")
 		}
