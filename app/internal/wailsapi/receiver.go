@@ -17,7 +17,7 @@ var receiverNonce = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[8
 func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if err := d.open(); err != nil {
+	if err := d.load(false); err != nil || d.store.DB == nil {
 		return nil, err
 	}
 	enabled, err := d.store.Receiver(ctx, d.sealed)
