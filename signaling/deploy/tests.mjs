@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { verify } from "./routes.mjs";
 import {
 	application,
 	bind,
@@ -7,7 +8,6 @@ import {
 	settings,
 	verifyPolicy,
 } from "./settings.mjs";
-import { verify } from "./verify.mjs";
 
 const env = {
 	SANDWICH_DOMAIN: "desk.example.org",
