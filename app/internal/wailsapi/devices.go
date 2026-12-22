@@ -19,15 +19,17 @@ import (
 
 // Devices は接続中の登録変更を制限する画面側の窓口です。
 type Devices struct {
-	comparison comparison
-	recovery   session.Recovery
-	mu         sync.Mutex
-	origin     string
-	tickets    keystore.Tickets
-	sealed     []byte
-	store      pairing.Store
-	key        ed25519.PrivateKey
-	closed     bool
+	comparison  comparison
+	recovery    session.Recovery
+	mu          sync.Mutex
+	origin      string
+	tickets     keystore.Tickets
+	sealed      []byte
+	store       pairing.Store
+	key         ed25519.PrivateKey
+	closed      bool
+	reservation *os.File
+	handoff     bool
 }
 
 const (
@@ -36,7 +38,9 @@ const (
 )
 
 // NewDevices は接続先ごとに登録先を分離します。
-func NewDevices(origin string) *Devices { return &Devices{origin: origin} }
+func NewDevices(origin string) *Devices {
+	return &Devices{origin: origin, handoff: os.Getenv("SANDWICH_RESTART") == "1"}
+}
 
 // Close はデータベースを閉じて端末鍵を消去します。
 func (d *Devices) Close() {
@@ -49,6 +53,10 @@ func (d *Devices) Close() {
 	}
 	clear(d.key)
 	clear(d.tickets.Key)
+	if d.reservation != nil {
+		_ = d.reservation.Close()
+		d.reservation = nil
+	}
 }
 
 func (d *Devices) open() error {

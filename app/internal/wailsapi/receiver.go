@@ -24,6 +24,9 @@ func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 	if err != nil || !enabled {
 		return nil, err
 	}
+	if err := d.reserve(ctx); err != nil {
+		return nil, err
+	}
 	device := authentication.Identity(d.key)
 	sign := func(ctx context.Context, nonce string) (string, error) {
 		d.mu.Lock()
@@ -57,6 +60,9 @@ func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, s
 	self := authentication.Identity(d.key)
 	if self.ID != target || !receiverNonce.MatchString(nonce) {
 		return "", "", pairing.ErrKey
+	}
+	if err := d.reserve(ctx); err != nil {
+		return "", "", err
 	}
 	signature, err := authentication.Sign(d.key, d.origin, "host/"+target+"/"+nonce)
 	return self.Key, signature, err

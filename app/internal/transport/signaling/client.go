@@ -3,6 +3,7 @@ package signaling
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -152,6 +153,9 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 	}()
 	if err := c.prepare(ctx, link, path); err != nil {
 		reason = "storage"
+		if errors.Is(err, ErrInUse) {
+			reason = "in_use"
+		}
 		return
 	}
 	if link.receiver == nil && key == "" {

@@ -66,6 +66,9 @@ func signatureFailure(ctx context.Context, err error, failure string) string {
 	if err == nil {
 		return ""
 	}
+	if errors.Is(err, ErrInUse) {
+		return "in_use"
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "failed"
 	}
