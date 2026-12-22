@@ -1,0 +1,90 @@
+package vnc
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"encoding/binary"
+	"errors"
+	"io"
+	"net"
+	"strings"
+	"unicode/utf8"
+)
+
+// Prompt は照合済みの名前を表示し、今回だけ使うパスワードの所有権を渡す。
+type Prompt func(context.Context, string) (user string, password []byte, err error)
+
+// Connect は登録先に対応する証明書をOSの信頼ストアで検証する。
+// 成功後は呼び出し側が画面終了時に元の接続を閉じる。
+func Connect(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*Display, error) {
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	display, err := login(ctx, conn, host, prompt)
+	if err != nil || ctx.Err() != nil {
+		_ = conn.Close()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, err
+	}
+	return display, nil
+}
+
+func login(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*Display, error) {
+	if host == "" || prompt == nil {
+		return nil, ErrSecurity
+	}
+	if err := negotiate(conn); err != nil {
+		return nil, err
+	}
+	secure := tls.Client(conn, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
+	if err := secure.HandshakeContext(ctx); err != nil {
+		var invalid *tls.CertificateVerificationError
+		if errors.As(err, &invalid) {
+			return nil, ErrCertificate
+		}
+		return nil, ErrSecurity
+	}
+	if err := submit(ctx, secure, host, prompt); err != nil {
+		return nil, err
+	}
+	var result [4]byte
+	if _, err := io.ReadFull(secure, result[:]); err != nil {
+		return nil, err
+	}
+	if binary.BigEndian.Uint32(result[:]) != 0 {
+		return nil, ErrLogin
+	}
+	return start(secure)
+}
+
+func submit(ctx context.Context, secure io.Writer, host string, prompt Prompt) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	user, password, err := prompt(ctx, host)
+	defer clear(password)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+	if err != nil || !valid(user, password) {
+		return ErrLogin
+	}
+	data := make([]byte, 8+len(user)+len(password))
+	defer clear(data)
+	binary.BigEndian.PutUint32(data[:4], uint32(len(user)))
+	binary.BigEndian.PutUint32(data[4:8], uint32(len(password)))
+	copy(data[8:], user)
+	copy(data[8+len(user):], password)
+	return write(secure, data)
+}
+
+func valid(user string, password []byte) bool {
+	const limit = 4096
+	return len(user) <= limit && strings.TrimSpace(user) != "" && utf8.ValidString(user) && !strings.ContainsRune(user, 0) &&
+		len(password) > 0 && len(password) <= limit && utf8.Valid(password) && bytes.IndexByte(password, 0) < 0
+}

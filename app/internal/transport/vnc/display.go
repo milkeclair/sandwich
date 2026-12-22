@@ -21,8 +21,8 @@ type Display struct {
 	last       *image.RGBA
 }
 
-// Start はRFBの認証が完了した後に呼び出す。既存の操作端末を切断しない。
-func Start(stream io.ReadWriter) (*Display, error) {
+// start はRFBの認証が完了した後に呼び出す。既存の操作端末を切断しない。
+func start(stream io.ReadWriter) (*Display, error) {
 	if err := write(stream, []byte{1}); err != nil {
 		return nil, err
 	}
