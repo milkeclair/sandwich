@@ -3,6 +3,8 @@ package main
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
 func TestFirstRun(t *testing.T) {
@@ -28,19 +30,19 @@ func TestOverride(t *testing.T) {
 }
 
 func TestInsecure(t *testing.T) {
-	if address("http://example.com") != "" {
+	if signaling.Address("http://example.com") != "" {
 		t.Fatal("HTTPを許可")
 	}
 }
 
 func TestCredentials(t *testing.T) {
-	if address("https://a:b@example.com/") != "" {
+	if signaling.Address("https://a:b@example.com/") != "" {
 		t.Fatal("認証情報入りURLを許可")
 	}
 }
 
 func TestPath(t *testing.T) {
-	if address("https://example.com/page") != "" {
+	if signaling.Address("https://example.com/page") != "" {
 		t.Fatal("パス付きURLを許可")
 	}
 }

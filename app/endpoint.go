@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -25,7 +26,7 @@ func (state *runtimeState) configure(win application.Window, msg string) {
 	if !ok {
 		return
 	}
-	next := address(raw)
+	next := signaling.Address(raw)
 	if next == "" || save(state.file, next) != nil {
 		win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
 		return
@@ -48,7 +49,7 @@ func (state *runtimeState) useEndpoint(next string) {
 }
 
 func (state *runtimeState) changeEndpoint(raw string) bool {
-	next := address(raw)
+	next := signaling.Address(raw)
 	if next == "" || state.host.Busy() {
 		return false
 	}

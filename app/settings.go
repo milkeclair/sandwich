@@ -2,10 +2,10 @@ package main
 
 import (
 	_ "embed"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
+
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
 //go:embed ui/setup.html
@@ -16,24 +16,10 @@ const (
 	privateFile = 0o600
 )
 
-func address(value string) string {
-	raw := strings.TrimSpace(value)
-	target, err := url.Parse(raw)
-	if err != nil || target.Hostname() == "" || target.User != nil || target.Opaque != "" || strings.ContainsAny(raw, "?#%\\") || strings.Trim(target.Path, "/") != "" || len(target.Path) > 1 {
-		return ""
-	}
-	if target.Scheme != "https" && target.Scheme != "wss" {
-		return ""
-	}
-	host := strings.ToLower(target.Host)
-	host = strings.TrimSuffix(host, ":443")
-	return "https://" + host + "/"
-}
-
 func configured(file, preset string) string {
 	raw, err := os.ReadFile(file)
 	if os.IsNotExist(err) {
-		target := address(preset)
+		target := signaling.Address(preset)
 		if target == "" || save(file, target) != nil {
 			return ""
 		}
@@ -42,7 +28,7 @@ func configured(file, preset string) string {
 	if err != nil {
 		return ""
 	}
-	return address(string(raw))
+	return signaling.Address(string(raw))
 }
 
 func save(file, target string) error {
