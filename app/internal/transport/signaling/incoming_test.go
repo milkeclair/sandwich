@@ -3,6 +3,7 @@ package signaling
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
@@ -38,5 +39,59 @@ func TestRejectFromUI(t *testing.T) {
 	app.Handle(`{"Action":"send","ID":"12345678-1234-4234-9234-123456789012","Data":"{\"type\":\"reject\"}"}`, nil, nil)
 	if len(link.out) != 1 {
 		t.Fatal("画面から着信を拒否できない")
+	}
+}
+
+func TestAutomaticWithoutScreen(t *testing.T) {
+	client := New("https://example.org/")
+	client.CanApprove = func() bool {
+		t.Fatal("自動許可の相手に現地での承認を要求した")
+		return false
+	}
+	client.Inspect = func(context.Context, string, Incoming) (authentication.Proof, Decision, error) {
+		return authentication.Proof{}, Decision{Automatic: true}, nil
+	}
+	_, reason := client.incoming(t.Context(), &connection{}, nil, nil, []byte(`{"type":"viewerKey"}`))
+	if reason != "" {
+		t.Fatal(reason)
+	}
+}
+
+func TestUnsignedWithoutScreen(t *testing.T) {
+	client := New("https://example.org/")
+	client.CanApprove = func() bool {
+		t.Fatal("署名検証に失敗した相手に対して画面状態を調べた")
+		return false
+	}
+	client.Inspect = func(context.Context, string, Incoming) (authentication.Proof, Decision, error) {
+		return authentication.Proof{}, Decision{}, ErrAccess
+	}
+	_, reason := client.incoming(t.Context(), &connection{}, nil, nil, []byte(`{"type":"viewerKey"}`))
+	if reason != "invalid" {
+		t.Fatal(reason)
+	}
+}
+
+func TestApprovalRequiredRearms(t *testing.T) {
+	client := New("https://example.org/")
+	defer client.Close()
+	_, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	start := &startup{cancel: cancel}
+	start.notify("message", `{"type":"request"}`)
+	client.startup = start
+	client.active = &connection{startup: start, cancel: cancel, host: true, incoming: true}
+	restarted := make(chan struct{})
+	client.Receiver = func(context.Context) (*Receiver, error) {
+		close(restarted)
+		return nil, nil
+	}
+	client.finish(client.active, "approval_required", func(string, string) {
+		t.Fatal("承認できない着信を起動中の画面に渡した")
+	})
+	select {
+	case <-restarted:
+	case <-time.After(time.Second):
+		t.Fatal("次の受付を開始しなかった")
 	}
 }

@@ -34,6 +34,11 @@ func (*keyboard) safe() bool {
 	if stop&0x8000 != 0 {
 		return false
 	}
+	return CanApprove()
+}
+
+// CanApprove は通常のデスクトップで承認画面を操作できるか確認する。
+func CanApprove() bool {
 	handle, _, _ := desktop.Call(0, 0, 1)
 	if handle == 0 {
 		return false

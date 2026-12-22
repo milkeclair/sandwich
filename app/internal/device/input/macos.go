@@ -67,6 +67,9 @@ const (
 	wheelStep = 120
 )
 
+// CanApprove はコンソールで承認画面を操作できるか確認する。
+func CanApprove() bool { return C.unlocked() != 0 }
+
 func newDevice() device {
 	return &keyboard{keys: make(map[string]bool), buttons: make(map[string]bool)}
 }
@@ -77,7 +80,7 @@ func (k *keyboard) safe() bool {
 		k.reason = "このMacでシステム設定の「プライバシーとセキュリティ」から、sandwichの画面収録を許可してください。"
 	case C.AXIsProcessTrusted() == 0:
 		k.reason = "このMacでシステム設定の「プライバシーとセキュリティ」から、sandwichのアクセシビリティを許可してください。"
-	case C.unlocked() == 0:
+	case !CanApprove():
 		k.reason = "このMacでログイン状態と画面ロックを確認してください。"
 	case bool(C.CGEventSourceKeyState(C.kCGEventSourceStateHIDSystemState, stopKey)):
 		k.reason = "F12で画面共有を中止しました。"
