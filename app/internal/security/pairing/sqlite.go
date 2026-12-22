@@ -28,6 +28,7 @@ type (
 	Entry struct {
 		Device
 		Automatic bool `json:"automatic"`
+		Recovery  bool `json:"recovery,omitempty"`
 	}
 )
 
@@ -95,11 +96,11 @@ func (s Store) List(ctx context.Context) ([]Entry, error) {
 	for rows.Next() {
 		var deviceID, binding string
 		var key []byte
-		var enabled bool
-		if err := rows.Scan(&deviceID, &key, &binding, &enabled); err != nil {
+		var enabled, selected bool
+		if err := rows.Scan(&deviceID, &key, &binding, &enabled, &selected); err != nil {
 			return nil, err
 		}
-		devices = append(devices, Entry{Device: Device{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key)}, Automatic: enabled})
+		devices = append(devices, Entry{Device: Device{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key)}, Automatic: enabled, Recovery: selected})
 	}
 	return devices, rows.Err()
 }
