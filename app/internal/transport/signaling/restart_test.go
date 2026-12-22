@@ -63,3 +63,25 @@ func TestStartupHandshake(t *testing.T) {
 	link.incoming = false
 	client.finish(link, "timeout", link.startup.notify)
 }
+
+func TestStartupViewerRevoked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		checks := 0
+		client, link := pendingHost(t, func() { checks++ })
+		link.startup.notify("starting", "previous")
+		client.finish(link, "viewer_revoked", link.startup.notify)
+		synctest.Wait()
+		if checks != 1 {
+			t.Fatal("操作端末の失効後の受信登録の確認回数", checks)
+		}
+	})
+}
+
+func TestPausedViewerRevoked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, link := pendingHost(t, func() { t.Error("受信停止後に受付が復活した") })
+		client.SetPaused(true)
+		client.finish(link, "viewer_revoked", link.startup.notify)
+		synctest.Wait()
+	})
+}

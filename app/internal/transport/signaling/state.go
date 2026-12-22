@@ -72,12 +72,17 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 		return
 	}
 	// 画面が古い着信を読み出す前に、次の受付か終了通知に切り替える。
-	if reason == "timeout" || reason == "ended" || (link.incoming && (reason == "failed" || reason == "approval_required")) {
+	ended := reason == "timeout" || reason == "ended"
+	if link.incoming && (ended || requestEnded(reason)) {
 		c.cancelStartup()
-		if link.incoming {
-			c.startListening()
-		}
+		c.startListening()
+	} else if ended {
+		c.cancelStartup()
 	} else {
 		c.startup.notify("close", reason)
 	}
+}
+
+func requestEnded(reason string) bool {
+	return reason == "failed" || reason == "approval_required" || reason == "viewer_revoked"
 }
