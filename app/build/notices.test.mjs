@@ -48,6 +48,12 @@ test('Linuxだけが復旧接続を使う構成でもFreeRDPの通知を含め�
   assert.equal(text.split(notice).length - 1, 1)
 })
 
+test('Windowsだけが復旧接続を使う構成でもFreeRDPの通知を含める', (t) => {
+  const text = generate(t, 'windows', 'production && freerdp')
+  const notice = readFileSync(join(app, 'build/licenses/rdp.txt'), 'utf8')
+  assert.equal(text.split(notice).length - 1, 1)
+})
+
 test('通常ビルドで複数のOSが使うFreeRDPの通知を一度だけ含める', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'sandwich-mac-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
