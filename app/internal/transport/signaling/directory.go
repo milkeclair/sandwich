@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
@@ -46,7 +47,7 @@ func (d Directory) post(ctx context.Context, path string, payload []byte, result
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", strings.TrimSuffix(d.Origin, "/"))
-	req.Header.Set("X-Device-Key", pairing.FromKey(d.Key.Public().(ed25519.PublicKey)).Key)
+	req.Header.Set("X-Device-Key", authentication.Identity(d.Key).Key)
 	req.AddCookie(&http.Cookie{Name: "CF_Authorization", Value: d.Ticket})
 
 	response, err := client.Do(req)
@@ -116,7 +117,7 @@ func (d Directory) signed(ctx context.Context, path, target string) ([]Owned, er
 	signature := ed25519.Sign(d.Key, []byte(message))
 
 	body, err := json.Marshal(map[string]string{
-		"key":          pairing.FromKey(d.Key.Public().(ed25519.PublicKey)).Key,
+		"key":          authentication.Identity(d.Key).Key,
 		nonceField:     challenge.Nonce,
 		"target":       target,
 		signatureField: base64.RawURLEncoding.EncodeToString(signature),
@@ -149,7 +150,7 @@ func (d Directory) SetReceiver(ctx context.Context, device Owned, enabled bool) 
 		return pairing.ErrKey
 	}
 
-	if device.Device != pairing.FromKey(d.Key.Public().(ed25519.PublicKey)) {
+	if device.Device != authentication.Identity(d.Key) {
 		return pairing.ErrKey
 	}
 
