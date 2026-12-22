@@ -27,6 +27,8 @@ type Client struct {
 	paused        bool
 	credential    string
 	store         Vault
+	Start         func(string, func(string))
+	CancelPending func(string)
 	Answer        func(string, string) bool
 	Inspect       func(context.Context, string, Incoming) (authentication.Proof, Decision, error)
 	SignHost      func(context.Context, string, string) (string, string, error)

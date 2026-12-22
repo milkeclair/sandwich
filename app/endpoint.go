@@ -55,6 +55,12 @@ func (state *runtimeState) useEndpoint(next string) {
 		return err == nil && signals.SendOffer(local, sdp, signature)
 	}
 	state.session.Register = devices.RegisterViewer
+	if runtime.GOOS != "android" {
+		signals.Start = func(local string, reply func(string)) {
+			state.session.Begin(local, devices.StartHost, reply)
+		}
+	}
+	signals.CancelPending = state.session.CancelPending
 	state.signals.Answer = state.session.Answer
 	state.signals.Inspect = state.devices.Inspect
 	state.signals.SignHost = state.devices.SignHost

@@ -3,6 +3,7 @@ package signaling
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sync"
 )
 
@@ -91,4 +92,18 @@ func (s *startup) send(msg event) {
 	msg.ID = s.id
 	data, _ := json.Marshal(msg)
 	s.reply(string(data))
+}
+
+// 仲介通信だけが先に終わった場合、画面は共有開始と切断の両方を順に受け取る。
+func (s *startup) keepSharing(reason string) bool {
+	if reason != "ended" && reason != "failed" && reason != "unavailable" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !slices.ContainsFunc(s.pending, func(msg event) bool { return msg.Kind == "starting" }) {
+		return false
+	}
+	s.pending = append(s.pending, event{Kind: "close", Data: reason})
+	return true
 }

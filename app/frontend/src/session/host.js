@@ -22,7 +22,7 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
     const { ready } = await request('consent', session.device, undefined, undefined, {
       local: session.nonce,
     })
-    if (ready) approve(session)
+    if (ready && window.sandwichAndroid) approve(session)
   }
   function approve(session) {
     if (session !== state.current || session.role !== 'host' || session.token || !session.device)
@@ -32,7 +32,7 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
     $('#digits').textContent = ''
     session.token = session.nonce
     tray('connecting')
-    native(session, 'allow')
+    if (window.sandwichAndroid) native(session, 'allow')
 
     statusText('端末間の通信を確立しています…')
   }

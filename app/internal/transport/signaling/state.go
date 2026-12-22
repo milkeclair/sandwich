@@ -68,6 +68,9 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 		return
 	}
 	defer c.mu.Unlock()
+	if c.startup.keepSharing(reason) {
+		return
+	}
 	// 画面が古い着信を読み出す前に、次の受付か終了通知に切り替える。
 	if reason == "timeout" || reason == "ended" {
 		c.cancelStartup()

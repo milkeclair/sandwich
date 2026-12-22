@@ -8,6 +8,7 @@ import (
 )
 
 type connection struct {
+	notify   func(string, string)
 	nonce    string
 	expected *pairing.Device
 	receiver *Receiver
