@@ -4,7 +4,13 @@
 
 ## 開発環境
 
-Go 1.27.5、CGO 用コンパイラ、Git、Bash、curl、tar、make、Node.js 26 LTS、npm を用意します。Windows x64 は MinGW の GCC・G++ と NASM、Mac は Command Line Tools、CMake、Perl、pkg-config が必要です。
+Go 1.27.5、CGO 用コンパイラ、Git、Bash、curl、tar、make、Node.js 26 LTS、npm を用意します。デスクトップ版には CMake、Perl、pkg-config、zlib の開発ファイルも必要です。Mac と Linux には shasum、Mac には Command Line Tools も用意します。
+
+Windows x64 は MSYS2 の UCRT64 シェルでビルドします。Windows 版 CMake を PATH に追加し、以下を導入します。
+
+```sh
+pacman -S --needed make perl mingw-w64-ucrt-x86_64-{gcc,nasm,make,pkgconf,zlib}
+```
 
 初回に `git config --local core.hooksPath .githooks` を実行します。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。golangci-lint 2.16.0、actionlint と下記の OS 依存も必要です。
 
@@ -29,12 +35,13 @@ Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCr
 
 対象端末に復旧を許可して受信を再開し、Windows 標準のリモートデスクトップとネットワークレベル認証を有効にしておく必要があります。現地でサインインすると復旧受付は正常終了します。
 
-### Mac・Linux から Windows への復旧接続
+### Windows への復旧接続
 
-ビルドには CMake、Perl、shasum、pkg-config、zlib の開発ファイルが必要です。OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。
+OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。
 
 署名や配布物の作成をせずに検査するには、画面と映像ライブラリを用意した後、`app/` で次のコマンドを実行します。実際の接続には Windows 側の復旧受付も必要です。
 
+- Windows は `bash build/rdp-windows.sh` で復旧用ライブラリの外部 DLL が不要なことを確認します。
 - Mac は `bash build/rdp-macos.sh` で Info.plist の最低対応 OS と照合します。
 - Linux は `bash build/rdp-linux.sh` で実行ファイルの共有ライブラリを通知一覧と照合します。
 
