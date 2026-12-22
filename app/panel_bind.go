@@ -22,4 +22,5 @@ func (state *runtimeState) bindDesktop() {
 		// 仲介用WebSocketの寿命とは分けて、登録期限と画面の終了で停止する。
 		_ = view.run(context.Background(), state, signals, link)
 	}
+	signals.ViewVNC = signals.ViewRDP
 }
