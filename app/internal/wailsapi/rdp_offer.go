@@ -46,9 +46,13 @@ func (d *Devices) claimIncoming(ctx context.Context, local string) (peer.Recover
 	}
 	// 通信候補の収集中に、同じ許可で通常共有を並行して開始させない。
 	d.comparison = comparison{}
+	store, sealed := d.store, slices.Clone(d.sealed)
 	setup := peer.Recovery{
 		Purpose: authentication.RDP, Origin: d.origin, Local: check.local, Remote: check.remote,
-		Self: authentication.Identity(d.key), Target: check.device, Allowed: d.store.Automatic,
+		Self: authentication.Identity(d.key), Target: check.device,
+		Allowed: func(ctx context.Context, target pairing.Device) (bool, error) {
+			return store.Recovery(ctx, sealed, target)
+		},
 	}
 	return setup, slices.Clone(d.key), nil
 }
