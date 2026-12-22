@@ -17,7 +17,7 @@ type challenge struct {
 	account rdp.Account
 }
 
-// Prompt はFreeRDPが証明書を検証した後に呼ぶ。応答を通常の入力キューには積まない。
+// Prompt は接続先の証明書を検証した後に呼ぶ。応答を通常の入力キューには積まない。
 func (p *Panel) Prompt(show func(string, string)) rdp.Prompt {
 	return func(ctx context.Context, host string) (rdp.Account, error) {
 		const timeout = 3 * time.Minute
