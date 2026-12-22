@@ -53,6 +53,7 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 		online := make(chan struct{})
 		c.mu.Lock()
 		link.online = online
+		c.status(link.startup, "starting")
 		c.mu.Unlock()
 		notify("retry", strconv.Itoa(int(delay/time.Second)))
 		select {

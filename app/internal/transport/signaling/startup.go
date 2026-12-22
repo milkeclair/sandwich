@@ -32,6 +32,7 @@ func (c *Client) startListening() {
 	ctx, cancel := context.WithCancel(context.Background())
 	start := &startup{cancel: cancel}
 	c.startup = start
+	c.status(start, "starting")
 	go c.listen(ctx, start)
 }
 
@@ -43,11 +44,13 @@ func (c *Client) listen(ctx context.Context, start *startup) {
 		return
 	}
 	if err != nil || receiver == nil || receiver.Sign == nil {
+		c.status(start, "idle")
 		c.cancelStartup()
 		c.mu.Unlock()
 		return
 	}
 	if _, err = receiver.Device.PublicKey(); err != nil {
+		c.status(start, "idle")
 		c.cancelStartup()
 		c.mu.Unlock()
 		return
@@ -57,6 +60,14 @@ func (c *Client) listen(ctx context.Context, start *startup) {
 	c.active = link
 	c.mu.Unlock()
 	c.run(ctx, link, start.path, "", nil, nil)
+}
+
+// 画面への引き継ぎと停止の後は、前の受付から届いた通知を無視する。
+// 呼び出し元がClient.muを保持する。
+func (c *Client) status(start *startup, mode string) {
+	if start != nil && c.startup == start && c.StartupStatus != nil {
+		c.StartupStatus(mode)
+	}
 }
 
 func (c *Client) cancelStartup() {

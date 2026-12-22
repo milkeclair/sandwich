@@ -64,6 +64,7 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 	}
 	c.mu.Lock()
 	link.nonce, link.notify = local, notify
+	c.status(link.startup, "listening")
 	c.mu.Unlock()
 	return string(ready), ""
 }
