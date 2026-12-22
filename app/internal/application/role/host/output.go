@@ -34,7 +34,9 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 	if s.Sharing != nil {
 		defer s.Sharing("")
 	}
-	view := selection{Layout: screens, Generation: 1}
+	deadline := time.NewTimer(connectTimeout)
+	defer deadline.Stop()
+	view := firstScreen(screens, deadline, notify)
 	stopAudio := shareAudio(ctx, sound)
 	defer stopAudio()
 	ticker := time.NewTicker(video.interval)
@@ -57,6 +59,8 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		select {
 		case <-ctx.Done():
 			return end
+		case <-deadline.C:
+			return "操作側で最初の画面の表示を確認できませんでした。"
 		case cmd := <-incoming:
 			if reason := handle(cmd); reason != "" {
 				return reason

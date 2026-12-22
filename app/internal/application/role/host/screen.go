@@ -2,6 +2,7 @@ package host
 
 import (
 	"slices"
+	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
@@ -19,6 +20,14 @@ type selection struct {
 	Layout            capture.Layout
 	Index, Generation int
 	shown             bool
+	first             func()
+}
+
+func firstScreen(screens capture.Layout, deadline *time.Timer, notify func(string, string)) selection {
+	return selection{Layout: screens, Generation: 1, first: func() {
+		deadline.Stop()
+		notify("active", "")
+	}}
 }
 
 func (s *selection) change(c command) bool {
@@ -64,6 +73,10 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 			return end
 		}
 		view.shown = true
+		if view.first != nil {
+			view.first()
+			view.first = nil
+		}
 		if view.Generation > 1 {
 			apply(input.Event{Kind: "focus", Monitor: screens[view.Index].ID})
 		}

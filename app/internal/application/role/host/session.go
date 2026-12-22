@@ -151,6 +151,6 @@ func (s *Session) activate(ctx context.Context, local string, notify func(string
 	if s.Sharing != nil {
 		s.Sharing(local)
 	}
-	notify("active", "")
+	notify("sharing", "")
 	return ""
 }

@@ -52,3 +52,21 @@ it('仲介通信が切れた後もGoの確認期限で接続を終了する', as
   host.event('close', 'expired')
   expect(screen.getByText('端末登録を確認できないため接続を終了しました。')).toBeTruthy()
 })
+
+it('初回描画の前も仲介終了で共有中の停止案内を消さない', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('sharing')
+  host.event('close', 'ended')
+  expect(screen.getByText('共有中・相手の画面表示を待っています · F12 で切断')).toBeTruthy()
+})
+
+it('初回描画が完了したら遠隔操作中と表示する', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('sharing')
+  host.native('active')
+  expect(screen.getByText('遠隔操作中 · F12 で切断')).toBeTruthy()
+})
