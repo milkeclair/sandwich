@@ -64,12 +64,12 @@ export function peer(
 					.drawImage(frame, 0, 0);
 
 				if (session.metrics) {
-					session.metrics.track = "screen-" + index;
-					session.metrics.frames++;
-					session.metrics.received += received;
-					session.metrics.decoded++;
-					session.metrics.decode += elapsed;
-					session.metrics.encode =
+					session.metrics.source.track = "screen-" + index;
+					session.metrics.counters.frames++;
+					session.metrics.counters.received += received;
+					session.metrics.counters.decoded++;
+					session.metrics.counters.decode += elapsed;
+					session.metrics.counters.encode =
 						session.header.encode < 0
 							? undefined
 							: session.header.encode / 1000;

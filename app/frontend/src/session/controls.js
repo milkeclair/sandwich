@@ -1,5 +1,5 @@
 import { recording } from "../Diagnostics";
-import { Metrics } from "../performance";
+import { createMetrics } from "../performance";
 import { append as addSample } from "../samples/append";
 import { query } from "./query";
 import { statusText } from "./status";
@@ -57,7 +57,7 @@ export function bindControls(
 		session.metrics = undefined;
 
 		if (measuring) {
-			const metrics = new Metrics(session.header?.codec ?? "JPEG");
+			const metrics = createMetrics(session.header?.codec ?? "JPEG");
 			session.metrics = metrics;
 
 			if (!output.hidden) {

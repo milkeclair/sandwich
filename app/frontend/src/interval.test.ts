@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { Metrics } from "./performance";
+import { createMetrics } from "./performance";
 
+const retransmissions = 3;
+const targetBps = 2500000;
 const video = {
 	type: "inbound-rtp",
 	id: "R01",
@@ -17,8 +19,8 @@ function reports(...entries: Record<string, unknown>[]) {
 }
 
 async function measured() {
-	const metrics = new Metrics("VP9");
-	metrics.track = "screen";
+	const metrics = createMetrics("VP9");
+	metrics.source.track = "screen";
 	await metrics.read(reports(video));
 
 	return metrics;
@@ -37,7 +39,7 @@ it("前回以降に受信した98個と失った2個から損失率を計算す�
 it("再送で受信した数は前回からの増分を記録する", async () => {
 	const metrics = await measured();
 	await metrics.read(reports({ ...video, retransmittedPacketsReceived: 9 }));
-	expect(metrics.sample?.retransmitted).toBe(3);
+	expect(metrics.sample?.retransmitted).toBe(retransmissions);
 });
 it("遅れて届いたパケットで累積損失が減った場合は未取得にする", async () => {
 	const metrics = await measured();
@@ -75,8 +77,8 @@ it("通信統計の読み取り失敗後に前のサンプルを返さない", a
 });
 
 it("受信側のログ項目をホスト側の送信値で上書きしない", async () => {
-	const metrics = new Metrics("VP9");
-	metrics.host = {
+	const metrics = createMetrics("VP9");
+	metrics.source.host = {
 		hostFrames: 20,
 		captureUsMean: 1200,
 		drawn: 12,
@@ -93,15 +95,41 @@ it("受信側のログ項目をホスト側の送信値で上書きしない", a
 	expect(metrics.sample).not.toHaveProperty("writeUsMean");
 });
 it("映像情報が届かなかった区間に前の集計を再掲しない", async () => {
-	const metrics = new Metrics("VP9");
-	metrics.host = { hostFrames: 30 };
+	const metrics = createMetrics("VP9");
+	metrics.source.host = { hostFrames: 30 };
 	await metrics.read(reports());
 	await metrics.read(reports());
 	expect(metrics.sample?.hostFrames).toBeUndefined();
 });
 it("ホストの目標帯域を実際の受信量と分けて記録する", async () => {
-	const metrics = new Metrics("VP9");
-	metrics.host = { hostFrames: 30, targetBps: 2500000 };
+	const metrics = createMetrics("VP9");
+	metrics.source.host = { hostFrames: 30, targetBps };
 	await metrics.read(reports());
-	expect(metrics.sample?.targetBps).toBe(2500000);
+	expect(metrics.sample?.targetBps).toBe(targetBps);
+});
+
+it("統計取得を待つ間に描画したフレームを次の区間だけで数える", async () => {
+	const metrics = createMetrics("VP9");
+	const pending = metrics.read(reports());
+	metrics.counters.frames++;
+	await pending;
+	expect(metrics.sample?.drawn).toBe(0);
+	await metrics.read(reports());
+	expect(metrics.sample?.drawn).toBe(1);
+});
+
+it("取得に失敗した区間をまたいで損失率を計算しない", async () => {
+	const metrics = await measured();
+	const failure = Error("統計の取得失敗");
+	await expect(
+		metrics.read({
+			getStats: async () => {
+				throw failure;
+			},
+		}),
+	).rejects.toBe(failure);
+	await metrics.read(
+		reports({ ...video, packetsReceived: 198, packetsLost: 27 }),
+	);
+	expect(metrics.sample?.packetLossPct).toBeUndefined();
 });

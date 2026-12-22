@@ -139,17 +139,18 @@ export function display(
 			video.getContext("2d").drawImage(image, 0, 0);
 
 			if (session.metrics) {
-				const m = session.metrics;
-				m.frames++;
-				m.track = track.id;
-				m.encode = header.encode < 0 ? undefined : header.encode / 1000;
+				const metrics = session.metrics;
+				metrics.counters.frames++;
+				metrics.source.track = track.id;
+				metrics.counters.encode =
+					header.encode < 0 ? undefined : header.encode / 1000;
 
 				if (meta) {
-					m.present(meta.presentedFrames);
+					metrics.present(meta.presentedFrames);
 
 					if (Number.isFinite(meta.processingDuration)) {
-						m.decoded++;
-						m.decode += meta.processingDuration * 1000;
+						metrics.counters.decoded++;
+						metrics.counters.decode += meta.processingDuration * 1000;
 					}
 				}
 			}

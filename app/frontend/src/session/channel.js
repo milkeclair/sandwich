@@ -81,7 +81,7 @@ export function channel(
 							}
 
 							if (session.metrics) {
-								session.metrics.host = header.metrics;
+								session.metrics.source.host = header.metrics;
 							}
 
 							fps.value = String(header.fps);
@@ -150,13 +150,13 @@ export function channel(
 
 					if (session.metrics) {
 						const metrics = session.metrics;
-						metrics.received += number - painted;
-						metrics.frames++;
-						metrics.decoded++;
-						metrics.decode += performance.now() - started;
+						metrics.counters.received += number - painted;
+						metrics.counters.frames++;
+						metrics.counters.decoded++;
+						metrics.counters.decode += performance.now() - started;
 
 						if (Number.isFinite(encoding)) {
-							metrics.encode = encoding / 1000;
+							metrics.counters.encode = encoding / 1000;
 						}
 					}
 
