@@ -31,7 +31,7 @@ static void stop(Encoder *e) {
     free(e);
 }
 
-static Encoder *start(int w, int h, int fps) {
+static Encoder *start(int w, int h, int fps, unsigned kbps) {
     vpx_codec_enc_cfg_t cfg;
     if (vpx_codec_enc_config_default(vpx_codec_vp9_cx(), &cfg, 0)) return NULL;
     cfg.g_w = w;
@@ -42,7 +42,7 @@ static Encoder *start(int w, int h, int fps) {
     cfg.g_timebase = (vpx_rational_t){1, fps};
     cfg.g_lag_in_frames = 0;
     cfg.kf_max_dist = 5 * fps;
-    cfg.rc_target_bitrate = 4000;
+    cfg.rc_target_bitrate = kbps;
     cfg.rc_min_quantizer = 4;
     cfg.rc_max_quantizer = 63;
     cfg.rc_undershoot_pct = 100;
@@ -65,6 +65,12 @@ static Encoder *start(int w, int h, int fps) {
         return NULL;
     }
     return e;
+}
+
+static int adjust(Encoder *e, unsigned kbps) {
+    vpx_codec_enc_cfg_t cfg = *e->codec.config.enc;
+    cfg.rc_target_bitrate = kbps;
+    return vpx_codec_enc_config_set(&e->codec, &cfg);
 }
 
 static int convert(Encoder *e, unsigned char *rgba, int stride) {
@@ -101,10 +107,10 @@ import (
 
 // Encoder は同一画面の差分を保持するため、同じ送信ループから使用する。
 type Encoder struct {
-	fps   int
-	codec *C.Encoder
-	size  image.Point
-	force C.int
+	fps, kbps int
+	codec     *C.Encoder
+	size      image.Point
+	force     C.int
 }
 
 // Close は切り替え前の画面を次の差分に使わないよう参照画像を破棄する。
@@ -120,25 +126,32 @@ func (e *Encoder) RequestKeyframe() { e.force = 1 }
 
 // Encode は寸法またはフレームレートの変更時にキーフレームから再開する。
 func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
-	return e.Compress(frame, fps, nil)
+	const initialKbps = 4000
+	return e.Compress(frame, fps, initialKbps, nil)
 }
 
 // Compress は計測時だけ色変換を独立して呼び出す。通常のフレームは一度のcgo呼び出しで処理する。
-func (e *Encoder) Compress(frame *image.RGBA, fps int, conversion *time.Duration) []byte {
-	if !valid(frame) || (fps != 30 && fps != 60) {
+func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Duration) []byte {
+	if kbps < 500 || kbps > 20000 || !valid(frame) || (fps != 30 && fps != 60) {
 		return nil
 	}
 	size := frame.Bounds().Size()
 	width, height := size.X, size.Y
 	if fps != e.fps || size != e.size {
 		e.Close()
-		e.codec = C.start(C.int(width), C.int(height), C.int(fps))
+		e.codec = C.start(C.int(width), C.int(height), C.int(fps), C.uint(kbps))
 		if e.codec == nil {
 			return nil
 		}
 		e.fps = fps
 		e.size = size
+	} else if e.kbps != kbps {
+		if C.adjust(e.codec, C.uint(kbps)) != 0 {
+			e.Close()
+			return nil
+		}
 	}
+	e.kbps = kbps
 	var length C.int
 	pixels := (*C.uchar)(unsafe.Pointer(&frame.Pix[0]))
 	stride := C.int(frame.Stride)
