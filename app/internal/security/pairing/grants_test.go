@@ -130,3 +130,10 @@ func TestRecoveryManual(t *testing.T) {
 		t.Fatal("手動許可の端末で復旧を許可できました", err)
 	}
 }
+
+func TestStandbyIdentity(t *testing.T) {
+	store := granted(t)
+	if ok, err := store.Standby(t.Context(), []byte("other")); err != nil || ok {
+		t.Fatal("異なる端末登録の復旧許可を使いました", err)
+	}
+}

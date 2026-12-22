@@ -16,12 +16,16 @@ var receiverNonce = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[8
 
 // Receiver は受信登録済みの端末に限り、再開のたびに現在の登録で署名する。
 func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
+	return d.receiver(ctx, pairing.Store.Receiver)
+}
+
+func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, context.Context, []byte) (bool, error)) (*signaling.Receiver, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err := d.load(false); err != nil || d.store.DB == nil {
 		return nil, err
 	}
-	enabled, err := d.store.Receiver(ctx, d.sealed)
+	enabled, err := allowed(d.store, ctx, d.sealed)
 	if err != nil || !enabled {
 		return nil, err
 	}
@@ -34,7 +38,7 @@ func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 			return nil, nil
 		}
 	}
-	if enabled, err = d.store.Receiver(ctx, d.sealed); err != nil || !enabled {
+	if enabled, err = allowed(d.store, ctx, d.sealed); err != nil || !enabled {
 		return nil, err
 	}
 	device := authentication.Identity(d.key)
@@ -44,7 +48,7 @@ func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 		if d.closed || !receiverNonce.MatchString(nonce) || authentication.Identity(d.key) != device {
 			return "", pairing.ErrKey
 		}
-		enabled, err := d.store.Receiver(ctx, d.sealed)
+		enabled, err := allowed(d.store, ctx, d.sealed)
 		if err != nil {
 			return "", err
 		}
