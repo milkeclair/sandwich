@@ -23,8 +23,8 @@ func (u *updater) stop() {
 }
 
 // handleUpdate は runtimeState のロック下で呼び出す。
-func (state *runtimeState) handleUpdate(msg string, win application.Window) bool {
-	updates := &state.updates
+func (desktop *runtimeState) handleUpdate(msg string, win application.Window) bool {
+	updates := &desktop.updates
 
 	switch msg {
 	case "sandwich:ready":
@@ -41,20 +41,20 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 			}
 		}
 
-		if (!restarted || resume) && !state.host.Stopped() {
+		if (!restarted || resume) && !desktop.host.Stopped() {
 			if resume {
-				state.host.Listen()
+				desktop.host.Listen()
 			}
 
-			state.attachReceiver(win)
+			desktop.attachReceiver(win)
 		}
 	case "sandwich:check":
 		updates.stop()
 		ctx, cancel := context.WithCancel(context.Background())
 		updates.cancel = cancel
 		updates.answer = make(chan string, 1)
-		feed := update.Configured().WithAccess(state.origin, state.host.Devices.Cached)
-		go check(ctx, feed, win, state.app, updates.answer)
+		feed := update.Configured().WithAccess(desktop.origin, desktop.host.Devices.Cached)
+		go check(ctx, feed, win, desktop.app, updates.answer)
 	case "sandwich:apply", "sandwich:resume", "sandwich:later":
 		select {
 		case updates.answer <- msg:

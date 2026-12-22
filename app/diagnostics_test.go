@@ -13,9 +13,9 @@ func TestExportLog(t *testing.T) {
 	const text = "情報 受付中\nエラー 接続失敗"
 	result := exportLog(text, logLimit, func() (string, error) { return path, nil })
 
-	data, err := os.ReadFile(path)
-	if err != nil || string(data) != text || result != "saved" {
-		t.Fatalf("%q %q %v", result, data, err)
+	contents, err := os.ReadFile(path)
+	if err != nil || string(contents) != text || result != "saved" {
+		t.Fatalf("%q %q %v", result, contents, err)
 	}
 }
 
@@ -55,8 +55,8 @@ func TestMetricsExport(t *testing.T) {
 	text := strings.Repeat(row, 900)
 	result := exportLog(text, metricsLimit, func() (string, error) { return path, nil })
 
-	data, err := os.ReadFile(path)
-	if result != "saved" || err != nil || string(data) != text {
+	contents, err := os.ReadFile(path)
+	if result != "saved" || err != nil || string(contents) != text {
 		t.Fatal("性能ログが欠落した", result, err)
 	}
 }

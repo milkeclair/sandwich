@@ -27,23 +27,23 @@ func (w *lookupWindow) ExecJS(script string) {
 
 func delayedKeyring(t *testing.T) (*runtimeState, *lookupWindow) {
 	t.Helper()
-	state := &runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	t.Cleanup(state.shutdown)
+	desktop := &runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	t.Cleanup(desktop.shutdown)
 	ready := time.Now().Add(time.Second)
-	state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+	desktop.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 		if time.Now().Before(ready) {
 			return nil, keystore.ErrUnavailable
 		}
 
 		return nil, nil
 	}
-	state.host.Listen()
+	desktop.host.Listen()
 	synctest.Wait()
 	win := &lookupWindow{started: make(chan struct{}, 2)}
-	state.receive(win, "sandwich:test:ready", nil)
+	desktop.receive(win, "sandwich:test:ready", nil)
 
-	return state, win
+	return desktop, win
 }
 
 func TestDelayedKeyring(t *testing.T) {
@@ -66,8 +66,8 @@ func TestDelayedKeyring(t *testing.T) {
 func TestStopDuringKeyring(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	synctest.Test(t, func(t *testing.T) {
-		state, win := delayedKeyring(t)
-		state.receive(win, "sandwich:test:stopListening", nil)
+		desktop, win := delayedKeyring(t)
+		desktop.receive(win, "sandwich:test:stopListening", nil)
 		time.Sleep(time.Minute)
 		synctest.Wait()
 

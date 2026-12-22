@@ -93,30 +93,30 @@ func main() {
 		return
 	}
 
-	state := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
-	if !state.launch(os.Args, endpoint) {
+	desktop := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
+	if !desktop.launch(os.Args, endpoint) {
 		return
 	}
 
 	app := application.New(application.Options{
 		Name:              "sandwich",
 		Mac:               application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
-		OnShutdown:        state.shutdown,
-		RawMessageHandler: state.receive,
+		OnShutdown:        desktop.shutdown,
+		RawMessageHandler: desktop.receive,
 	})
 
-	state.app = app
-	if state.origin == "" {
-		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
+	desktop.app = app
+	if desktop.origin == "" {
+		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", desktop.setup, 1)})
 		if runtime.GOOS == "darwin" {
-			state.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
+			desktop.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 		}
 	} else {
 		if runtime.GOOS == "android" {
-			mobile.Store(state)
+			mobile.Store(desktop)
 		}
 
-		state.openWindow()
+		desktop.openWindow()
 	}
 
 	if err := app.Run(); err != nil {

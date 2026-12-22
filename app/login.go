@@ -7,21 +7,21 @@ import (
 )
 
 // launch はOSのログイン項目から起動した場合に限り、初期設定と新規登録を開始しない。
-func (state *runtimeState) launch(args []string, preset string) bool {
+func (desktop *runtimeState) launch(args []string, preset string) bool {
 	if slices.Contains(args, "--on-login") {
 		if len(args) != 2 || args[1] != "--on-login" || runtime.GOOS == "android" || os.Getenv("SANDWICH_RESTART") == "1" {
 			return false
 		}
 
-		saved := configured(state.file, "")
+		saved := configured(desktop.file, "")
 		if saved == "" {
 			return false
 		}
 
-		state.useEndpoint(saved)
+		desktop.useEndpoint(saved)
 
-		if !state.host.Signals.Resume() {
-			state.host.Close()
+		if !desktop.host.Signals.Resume() {
+			desktop.host.Close()
 
 			return false
 		}
@@ -30,12 +30,12 @@ func (state *runtimeState) launch(args []string, preset string) bool {
 	}
 
 	if runtime.GOOS != "android" {
-		preset = configured(state.file, preset)
+		preset = configured(desktop.file, preset)
 	}
 
 	if preset != "" {
-		state.useEndpoint(preset)
-		state.host.Listen()
+		desktop.useEndpoint(preset)
+		desktop.host.Listen()
 	}
 
 	return true

@@ -21,10 +21,10 @@ func loginState(t *testing.T) *runtimeState {
 		t.Fatal("設定を隔離できません", err)
 	}
 
-	state := &runtimeState{file: filepath.Join(config, "sandwich", "endpoint")}
-	t.Cleanup(state.shutdown)
+	desktop := &runtimeState{file: filepath.Join(config, "sandwich", "endpoint")}
+	t.Cleanup(desktop.shutdown)
 
-	return state
+	return desktop
 }
 
 func mustRel(t *testing.T, root, dir string) string {
@@ -39,65 +39,65 @@ func mustRel(t *testing.T, root, dir string) string {
 }
 
 func TestLoginMissing(t *testing.T) {
-	state := loginState(t)
-	if state.launch([]string{"sandwich", "--on-login"}, target) {
+	desktop := loginState(t)
+	if desktop.launch([]string{"sandwich", "--on-login"}, target) {
 		t.Fatal("未設定の端末で画面を開きました")
 	}
 
-	if _, err := os.Stat(filepath.Dir(state.file)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Dir(desktop.file)); !os.IsNotExist(err) {
 		t.Fatal("未設定の端末に保存先を作りました")
 	}
 }
 
 func TestLoginUnregistered(t *testing.T) {
-	state := loginState(t)
-	if err := save(state.file, target); err != nil {
+	desktop := loginState(t)
+	if err := save(desktop.file, target); err != nil {
 		t.Fatal(err)
 	}
 
-	if state.launch([]string{"sandwich", "--on-login"}, "") {
+	if desktop.launch([]string{"sandwich", "--on-login"}, "") {
 		t.Fatal("受信登録のない端末で起動しました")
 	}
 
-	entries, err := os.ReadDir(filepath.Dir(state.file))
+	entries, err := os.ReadDir(filepath.Dir(desktop.file))
 	if err != nil || len(entries) != 1 || entries[0].Name() != "endpoint" {
 		t.Fatal("新規登録の保存先が作成されました", err)
 	}
 }
 
 func TestLoginPaused(t *testing.T) {
-	state := loginState(t)
-	if err := save(state.file, target); err != nil {
+	desktop := loginState(t)
+	if err := save(desktop.file, target); err != nil {
 		t.Fatal(err)
 	}
 
-	state.useEndpoint(target)
+	desktop.useEndpoint(target)
 
-	if err := state.host.SetPaused(true); err != nil {
+	if err := desktop.host.SetPaused(true); err != nil {
 		t.Fatal(err)
 	}
 
-	state.host.Close()
+	desktop.host.Close()
 
-	if state.launch([]string{"sandwich", "--on-login"}, "") {
+	if desktop.launch([]string{"sandwich", "--on-login"}, "") {
 		t.Fatal("受信停止中に起動しました")
 	}
 
-	if !state.host.Stopped() {
+	if !desktop.host.Stopped() {
 		t.Fatal("停止設定が解除されました")
 	}
 }
 
 func TestLoginManual(t *testing.T) {
-	state := loginState(t)
-	if !state.launch([]string{"sandwich"}, "") || state.origin != "" {
+	desktop := loginState(t)
+	if !desktop.launch([]string{"sandwich"}, "") || desktop.origin != "" {
 		t.Fatal("手動起動で初期設定に進めません")
 	}
 }
 
 func TestLoginArgs(t *testing.T) {
-	state := loginState(t)
-	if state.launch([]string{"sandwich", "--on-login", target}, "") || state.origin != "" {
+	desktop := loginState(t)
+	if desktop.launch([]string{"sandwich", "--on-login", target}, "") || desktop.origin != "" {
 		t.Fatal("引数で仲介先を指定できました")
 	}
 }

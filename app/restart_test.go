@@ -17,12 +17,12 @@ func updateReceiver(t *testing.T, resume string, stopped bool) (bool, []string) 
 	t.Setenv("SANDWICH_RESTART", "1")
 	t.Setenv("SANDWICH_RESUME", resume)
 	t.Setenv("SANDWICH_STAGE", "")
-	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	defer state.shutdown()
+	desktop := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
 
 	if stopped {
-		if err := state.host.SetPaused(true); err != nil {
+		if err := desktop.host.SetPaused(true); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -30,13 +30,13 @@ func updateReceiver(t *testing.T, resume string, stopped bool) (bool, []string) 
 	win := &listeningWindow{}
 	checked := false
 	synctest.Test(t, func(_ *testing.T) {
-		state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+		desktop.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 			checked = true
 
 			return nil, nil
 		}
-		state.host.Listen()
-		state.receive(win, "sandwich:test:ready", nil)
+		desktop.host.Listen()
+		desktop.receive(win, "sandwich:test:ready", nil)
 		synctest.Wait()
 	})
 

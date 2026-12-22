@@ -44,20 +44,20 @@ func TestStoppedRestart(t *testing.T) {
 
 func TestManualResume(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
-	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	defer state.shutdown()
-	state.host.Signals.Receiver = nil
+	desktop := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
+	desktop.host.Signals.Receiver = nil
 	win := &listeningWindow{}
-	state.receive(win, "sandwich:test:stopListening", nil)
-	state.receive(win, "sandwich:test:startup", nil)
+	desktop.receive(win, "sandwich:test:stopListening", nil)
+	desktop.receive(win, "sandwich:test:startup", nil)
 
 	if len(win.calls) != 0 {
 		t.Fatalf("停止中の起動: %v", win.calls)
 	}
 
-	state.receive(win, "sandwich:test:enableListening", nil)
-	next := runtimeState{file: state.file}
+	desktop.receive(win, "sandwich:test:enableListening", nil)
+	next := runtimeState{file: desktop.file}
 	next.useEndpoint(target)
 	defer next.shutdown()
 
@@ -67,33 +67,33 @@ func TestManualResume(t *testing.T) {
 }
 
 func TestInvalidMarker(t *testing.T) {
-	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	if err := os.Mkdir(filepath.Join(filepath.Dir(state.file), "receiving-stopped"), privateDir); err != nil {
+	desktop := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	if err := os.Mkdir(filepath.Join(filepath.Dir(desktop.file), "receiving-stopped"), privateDir); err != nil {
 		t.Fatal(err)
 	}
 
-	state.useEndpoint(target)
-	defer state.shutdown()
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
 	win := &listeningWindow{}
-	state.receive(win, "sandwich:test:enableListening", nil)
+	desktop.receive(win, "sandwich:test:enableListening", nil)
 
-	if !state.host.Stopped() || len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(false)" {
+	if !desktop.host.Stopped() || len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(false)" {
 		t.Fatalf("停止設定の異常: %v", win.calls)
 	}
 }
 
 func TestStopWriteFailure(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "settings")
-	state := runtimeState{token: "test", file: filepath.Join(dir, "endpoint")}
-	state.useEndpoint(target)
-	defer state.shutdown()
+	desktop := runtimeState{token: "test", file: filepath.Join(dir, "endpoint")}
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
 
 	if err := os.WriteFile(dir, nil, privateFile); err != nil {
 		t.Fatal(err)
 	}
 
 	win := &listeningWindow{}
-	state.receive(win, "sandwich:test:stopListening", nil)
+	desktop.receive(win, "sandwich:test:stopListening", nil)
 
 	if len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(true)" {
 		t.Fatalf("保存エラー: %v", win.calls)
@@ -103,25 +103,25 @@ func TestStopWriteFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !state.host.Stopped() {
+	if !desktop.host.Stopped() {
 		t.Fatal("保存失敗後に受信が再開された")
 	}
 }
 
 func TestVerifiedListening(t *testing.T) {
-	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	defer state.shutdown()
+	desktop := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
 	win := &listeningWindow{}
-	state.receive(win, "sandwich:test:stopListening", nil)
-	state.receive(win, "sandwich:test:verifyListening", nil)
+	desktop.receive(win, "sandwich:test:stopListening", nil)
+	desktop.receive(win, "sandwich:test:verifyListening", nil)
 
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.(true)" {
 		t.Fatalf("本人確認付きの受付を明示できない: %v", win.calls)
 	}
 
 	win.calls = nil
-	state.receive(win, "sandwich:test:startup", nil)
+	desktop.receive(win, "sandwich:test:startup", nil)
 
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
 		t.Fatal("通常起動でも本人確認が指定された")
@@ -132,20 +132,20 @@ func TestResumeWithoutWindow(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	file := filepath.Join(t.TempDir(), "endpoint")
 	synctest.Test(t, func(t *testing.T) {
-		state := runtimeState{token: "test", file: file}
-		state.useEndpoint(target)
-		defer state.shutdown()
+		desktop := runtimeState{token: "test", file: file}
+		desktop.useEndpoint(target)
+		defer desktop.shutdown()
 		checks := 0
-		state.host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+		desktop.host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			checks++
 			<-ctx.Done()
 
 			return nil, ctx.Err()
 		}
 		win := &listeningWindow{}
-		state.receive(win, "sandwich:test:stopListening", nil)
-		state.receive(win, "sandwich:test:enableListening", nil)
-		state.receive(win, "sandwich:test:enableListening", nil)
+		desktop.receive(win, "sandwich:test:stopListening", nil)
+		desktop.receive(win, "sandwich:test:enableListening", nil)
+		desktop.receive(win, "sandwich:test:enableListening", nil)
 		synctest.Wait()
 
 		if checks != 1 {
@@ -158,17 +158,17 @@ func TestVerifySkipsResume(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	file := filepath.Join(t.TempDir(), "endpoint")
 	synctest.Test(t, func(t *testing.T) {
-		state := runtimeState{token: "test", file: file}
-		state.useEndpoint(target)
-		defer state.shutdown()
-		state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+		desktop := runtimeState{token: "test", file: file}
+		desktop.useEndpoint(target)
+		defer desktop.shutdown()
+		desktop.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 			t.Error("本人確認の指定時に端末鍵だけで受信を再開した")
 
 			return nil, nil
 		}
 		win := &listeningWindow{}
-		state.receive(win, "sandwich:test:stopListening", nil)
-		state.receive(win, "sandwich:test:verifyListening", nil)
+		desktop.receive(win, "sandwich:test:stopListening", nil)
+		desktop.receive(win, "sandwich:test:verifyListening", nil)
 		synctest.Wait()
 	})
 }

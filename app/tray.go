@@ -17,13 +17,13 @@ func showWindow(win application.Window) {
 	win.Focus()
 }
 
-func (state *runtimeState) openWindow() {
-	win := state.app.Window.NewWithOptions(windowOptions(state.token))
+func (desktop *runtimeState) openWindow() {
+	win := desktop.app.Window.NewWithOptions(windowOptions(desktop.token))
 
-	state.window = win
+	desktop.window = win
 	if runtime.GOOS != "android" {
-		state.tray.attach(attachTray(state.app, win, func() {
-			state.stopTray(win)
+		desktop.tray.attach(attachTray(desktop.app, win, func() {
+			desktop.stopTray(win)
 		}))
 	}
 }
@@ -112,30 +112,30 @@ func trayTitle(mode string) string {
 	}
 }
 
-func (state *runtimeState) trayMessage(win application.Window, mode string) {
-	if receiving(mode) && state.host.Stopped() {
+func (desktop *runtimeState) trayMessage(win application.Window, mode string) {
+	if receiving(mode) && desktop.host.Stopped() {
 		return
 	}
 
-	state.tray.show(mode)
+	desktop.tray.show(mode)
 
 	if runtime.GOOS == "darwin" {
 		// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
-		state.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
+		desktop.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
 	}
 }
 
-func (state *runtimeState) stopTray(win application.Window) {
-	state.lock.Lock()
-	defer state.lock.Unlock()
+func (desktop *runtimeState) stopTray(win application.Window) {
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
 
-	if state.host.Session == nil {
+	if desktop.host.Session == nil {
 		return
 	}
 
-	local, mode := state.tray.current()
+	local, mode := desktop.tray.current()
 	if local != "" {
-		state.host.Session.Disconnect(local)
+		desktop.host.Session.Disconnect(local)
 
 		return
 	}
@@ -148,8 +148,8 @@ func (state *runtimeState) stopTray(win application.Window) {
 		return
 	}
 
-	err := state.host.SetPaused(true)
-	state.tray.show("idle")
+	err := desktop.host.SetPaused(true)
+	desktop.tray.show("idle")
 	win.ExecJS("window.listeningStopped?.()")
 
 	if err != nil {

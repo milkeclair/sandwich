@@ -32,64 +32,64 @@ type runtimeState struct {
 	token, file, setup, origin string
 }
 
-func (state *runtimeState) shutdown() {
-	state.lock.Lock()
-	defer state.lock.Unlock()
-	state.updates.stop()
-	state.pulse.stop()
-	state.closePanel()
-	state.viewer.Close()
-	state.host.Close()
+func (desktop *runtimeState) shutdown() {
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
+	desktop.updates.stop()
+	desktop.pulse.stop()
+	desktop.closePanel()
+	desktop.viewer.Close()
+	desktop.host.Close()
 }
 
-func (state *runtimeState) receive(win application.Window, msg string, origin *application.OriginInfo) {
-	state.lock.Lock()
-	defer state.lock.Unlock()
+func (desktop *runtimeState) receive(win application.Window, msg string, origin *application.OriginInfo) {
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
 
-	if state.origin == "" {
-		state.configure(win, msg)
+	if desktop.origin == "" {
+		desktop.configure(win, msg)
 
 		return
 	}
 
-	if state.host.Session == nil || !allowed(origin, runtime.GOOS, state.token, msg) {
+	if desktop.host.Session == nil || !allowed(origin, runtime.GOOS, desktop.token, msg) {
 		return
 	}
 
-	if state.token != "" {
-		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
+	if desktop.token != "" {
+		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+desktop.token+":")
 	}
 
-	if state.listeningMessage(msg, win) || state.endpointMessage(msg, win) || state.handleUpdate(msg, win) {
+	if desktop.listeningMessage(msg, win) || desktop.endpointMessage(msg, win) || desktop.handleUpdate(msg, win) {
 		return
 	}
 
-	if state.viewerMessage(win, msg) {
+	if desktop.viewerMessage(win, msg) {
 		return
 	}
 
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
-		state.host.Signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
+		desktop.host.Signals.Handle(raw, browser(desktop.app, win), func(payload string) { win.ExecJS("window.signalReply?.(" + payload + ")") })
 
 		return
 	}
 
-	if state.token != "" && state.handleOutput(win, msg) {
+	if desktop.token != "" && desktop.handleOutput(win, msg) {
 		return
 	}
 
 	if msg == "sandwich:logout" {
-		state.closePanel()
+		desktop.closePanel()
 		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
-		saved := state.host.SetPaused(true) == nil
-		success := state.host.Signals.Logout() == nil
+		saved := desktop.host.SetPaused(true) == nil
+		success := desktop.host.Signals.Logout() == nil
 		win.ExecJS("window.logoutReply?.(" + strconv.FormatBool(success) + "," + strconv.FormatBool(saved) + ")")
 
 		return
 	}
 
 	if msg == "sandwich:releases" {
-		if err := state.app.Browser.OpenURL(releases); err != nil {
+		if err := desktop.app.Browser.OpenURL(releases); err != nil {
 			win.ExecJS("document.getElementById('status').textContent='標準ブラウザを開けません。'")
 		}
 
@@ -97,7 +97,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	}
 
 	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && runtime.GOOS != "android" {
-		state.trayMessage(win, mode)
+		desktop.trayMessage(win, mode)
 
 		return
 	}
@@ -108,44 +108,44 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		return
 	}
 
-	if state.deviceMessage(win, msg) {
+	if desktop.deviceMessage(win, msg) {
 		return
 	}
 
 	var start func(string) bool
 	if runtime.GOOS == "android" {
-		start = state.host.Devices.StartHost
+		start = desktop.host.Devices.StartHost
 	}
 
-	state.host.Session.Receive(strings.TrimPrefix(msg, "sandwich:"), start, func(reply string) {
+	desktop.host.Session.Receive(strings.TrimPrefix(msg, "sandwich:"), start, func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
 	})
 }
 
-func (state *runtimeState) deviceMessage(win application.Window, msg string) bool {
+func (desktop *runtimeState) deviceMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:recovery:"); ok {
-		if (runtime.GOOS == "windows" || runtime.GOOS == "linux") && state.window != nil && state.window == win {
-			local := state.host.Stopped() && !state.host.Busy() && input.CanGrant()
-			data := state.host.Devices.Grants(raw, local)
-			win.ExecJS("window.deviceReply?.(" + data + ")")
+		if (runtime.GOOS == "windows" || runtime.GOOS == "linux") && desktop.window != nil && desktop.window == win {
+			local := desktop.host.Stopped() && !desktop.host.Busy() && input.CanGrant()
+			payload := desktop.host.Devices.Grants(raw, local)
+			win.ExecJS("window.deviceReply?.(" + payload + ")")
 		}
 
 		return true
 	}
 
 	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
-		data, local := state.host.Devices.Handle(raw, state.host.Session.Busy())
-		win.ExecJS("window.deviceReply?.(" + data + ")")
+		payload, local := desktop.host.Devices.Handle(raw, desktop.host.Session.Busy())
+		win.ExecJS("window.deviceReply?.(" + payload + ")")
 
 		if local != "" {
-			state.host.Signals.Begin(local)
+			desktop.host.Signals.Begin(local)
 		}
 
 		return true
 	}
 
 	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
-		devices, busy, claim := state.host.Devices, state.host.Session.Busy(), state.host.Signals.ClaimEnrollment
+		devices, busy, claim := desktop.host.Devices, desktop.host.Session.Busy(), desktop.host.Signals.ClaimEnrollment
 		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy, claim) + ")") }()
 
 		return true
@@ -155,30 +155,30 @@ func (state *runtimeState) deviceMessage(win application.Window, msg string) boo
 }
 
 // 呼び出し側でstate.lockを保持する。
-func (state *runtimeState) closePanel() {
-	if state.panel != nil {
-		state.panel.Close()
-		state.panel = nil
+func (desktop *runtimeState) closePanel() {
+	if desktop.panel != nil {
+		desktop.panel.Close()
+		desktop.panel = nil
 	}
 }
 
-func (state *runtimeState) viewerMessage(win application.Window, msg string) bool {
+func (desktop *runtimeState) viewerMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:desktop:"); ok {
-		if state.panel == nil || state.window == nil || state.window != win {
+		if desktop.panel == nil || desktop.window == nil || desktop.window != win {
 			return true
 		}
 
 		if reply, login := strings.CutPrefix(raw, "login:"); login {
-			state.panel.Login(reply)
+			desktop.panel.Login(reply)
 		} else {
-			state.panel.Handle(raw)
+			desktop.panel.Handle(raw)
 		}
 
 		return true
 	}
 
 	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
-		state.viewer.Handle(raw, func(data string) { win.ExecJS("window.viewerReply?.(" + data + ")") })
+		desktop.viewer.Handle(raw, func(payload string) { win.ExecJS("window.viewerReply?.(" + payload + ")") })
 
 		return true
 	}

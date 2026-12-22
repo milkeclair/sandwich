@@ -13,8 +13,8 @@ func browser(app *application.App, win application.Window) func(string) error {
 	open := app.Browser.OpenURL
 	if runtime.GOOS == "android" {
 		open = func(url string) error {
-			data, _ := json.Marshal(url)
-			win.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(data) + ")")
+			encoded, _ := json.Marshal(url)
+			win.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(encoded) + ")")
 
 			return nil
 		}
@@ -23,58 +23,58 @@ func browser(app *application.App, win application.Window) func(string) error {
 	return open
 }
 
-func (state *runtimeState) configure(win application.Window, msg string) {
-	raw, ok := strings.CutPrefix(msg, state.setup)
+func (desktop *runtimeState) configure(win application.Window, msg string) {
+	raw, ok := strings.CutPrefix(msg, desktop.setup)
 	if !ok {
 		return
 	}
 
 	next := signaling.Address(raw)
-	if next == "" || save(state.file, next) != nil {
+	if next == "" || save(desktop.file, next) != nil {
 		win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
 
 		return
 	}
 
-	state.useEndpoint(next)
-	state.host.Listen()
-	state.openWindow()
+	desktop.useEndpoint(next)
+	desktop.host.Listen()
+	desktop.openWindow()
 
-	if state.removeHook != nil {
-		state.removeHook()
-		state.removeHook = nil
+	if desktop.removeHook != nil {
+		desktop.removeHook()
+		desktop.removeHook = nil
 	}
 
 	win.Close()
 }
 
-func (state *runtimeState) useEndpoint(next string) {
-	state.closePanel()
-	state.origin = next
-	state.host.Configure(state.file, next, state.tray.startup, state.tray.share)
-	state.bindDesktop()
+func (desktop *runtimeState) useEndpoint(next string) {
+	desktop.closePanel()
+	desktop.origin = next
+	desktop.host.Configure(desktop.file, next, desktop.tray.startup, desktop.tray.share)
+	desktop.bindDesktop()
 }
 
-func (state *runtimeState) changeEndpoint(raw string) bool {
+func (desktop *runtimeState) changeEndpoint(raw string) bool {
 	next := signaling.Address(raw)
-	if next == "" || state.host.Busy() {
+	if next == "" || desktop.host.Busy() {
 		return false
 	}
 
-	if next == state.origin {
+	if next == desktop.origin {
 		return true
 	}
 
-	if save(state.file, next) != nil {
+	if save(desktop.file, next) != nil {
 		return false
 	}
 
-	state.useEndpoint(next)
+	desktop.useEndpoint(next)
 
 	return true
 }
 
-func (state *runtimeState) endpointMessage(msg string, win application.Window) bool {
+func (desktop *runtimeState) endpointMessage(msg string, win application.Window) bool {
 	raw, edit := strings.CutPrefix(msg, "sandwich:endpoint:")
 	if !edit && msg != "sandwich:endpoint" {
 		return false
@@ -83,12 +83,12 @@ func (state *runtimeState) endpointMessage(msg string, win application.Window) b
 	result := "null"
 	if edit {
 		result = "false"
-		if runtime.GOOS != "android" && state.changeEndpoint(raw) {
+		if runtime.GOOS != "android" && desktop.changeEndpoint(raw) {
 			result = "true"
 		}
 	}
 
-	value, _ := json.Marshal(state.origin)
+	value, _ := json.Marshal(desktop.origin)
 	win.ExecJS("window.endpointReply?.(" + string(value) + "," + result + ")")
 
 	return true

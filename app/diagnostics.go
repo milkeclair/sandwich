@@ -12,22 +12,22 @@ const (
 	metricsLimit = 1024 * 1024
 )
 
-func (state *runtimeState) handleOutput(win application.Window, msg string) bool {
+func (desktop *runtimeState) handleOutput(win application.Window, msg string) bool {
 	if text, ok := strings.CutPrefix(msg, "sandwich:save:"); ok {
 		// 保存先を選んでいる間も、接続と切断のメッセージを処理する。
-		go state.saveLog(win, text, "sandwich.log", logLimit)
+		go desktop.saveLog(win, text, "sandwich.log", logLimit)
 
 		return true
 	}
 
 	if text, ok := strings.CutPrefix(msg, "sandwich:metrics:"); ok {
-		go state.saveLog(win, text, "sandwich.jsonl", metricsLimit)
+		go desktop.saveLog(win, text, "sandwich.jsonl", metricsLimit)
 
 		return true
 	}
 
 	if raw, ok := strings.CutPrefix(msg, "sandwich:copy:"); ok {
-		if reply := copyReply(raw, state.app.Clipboard.SetText); reply != "" {
+		if reply := copyReply(raw, desktop.app.Clipboard.SetText); reply != "" {
 			win.ExecJS(reply)
 		}
 
@@ -37,8 +37,8 @@ func (state *runtimeState) handleOutput(win application.Window, msg string) bool
 	return false
 }
 
-func (state *runtimeState) saveLog(win application.Window, text, name string, limit int) {
-	choose := state.app.Dialog.SaveFile().AttachToWindow(win).SetFilename(name).PromptForSingleSelection
+func (desktop *runtimeState) saveLog(win application.Window, text, name string, limit int) {
+	choose := desktop.app.Dialog.SaveFile().AttachToWindow(win).SetFilename(name).PromptForSingleSelection
 	result := exportLog(text, limit, choose)
 	win.ExecJS("window.saveReply?.('" + result + "')")
 }
