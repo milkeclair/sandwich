@@ -90,5 +90,5 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 }
 
 func requestEnded(reason string) bool {
-	return reason == "failed" || reason == "approval_required" || reason == "viewer_revoked"
+	return reason == "failed" || reason == "approval_required" || reason == "screen_unavailable" || reason == "viewer_revoked"
 }

@@ -125,3 +125,15 @@ func TestInvalidIncoming(t *testing.T) {
 		}
 	})
 }
+
+func TestScreenUnavailable(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		checks := 0
+		client, link := pendingHost(t, func() { checks++ })
+		client.finish(link, "screen_unavailable", link.startup.notify)
+		synctest.Wait()
+		if checks != 1 {
+			t.Fatal("画面を共有できなかった後の受付再開回数", checks)
+		}
+	})
+}

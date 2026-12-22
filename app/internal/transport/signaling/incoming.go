@@ -49,17 +49,17 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 	if err != nil || ctx.Err() != nil {
 		return "", "invalid"
 	}
-	if msg.Type == "viewerKey" && !result.Automatic && c.CanApprove != nil && !c.CanApprove() {
-		const reject = `{"type":"reject","reason":"approval_required"}`
-		if !flow.Send(reject) {
+	if reason := c.unavailable(msg.Type, result); reason != "" {
+		data, _ := json.Marshal(map[string]string{"type": "reject", "reason": reason})
+		if !flow.Send(string(data)) {
 			return "", "invalid"
 		}
-		if socket.Write(ctx, websocket.MessageText, []byte(reject)) != nil {
+		if socket.Write(ctx, websocket.MessageText, data) != nil {
 			return "", "failed"
 		}
 		// 操作側から既に届いている照合完了を次の承認に進めない。
 		_ = socket.Close(websocket.StatusNormalClosure, "")
-		return "", "approval_required"
+		return "", reason
 	}
 	if msg.Type == "answer" {
 		if c.Answer == nil || !c.Answer(link.nonce, msg.SDP) {
@@ -91,4 +91,15 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		return "", "invalid"
 	}
 	return string(data), ""
+}
+
+func (c *Client) unavailable(kind string, result Decision) string {
+	if kind == "viewerKey" && !result.Automatic && c.CanApprove != nil && !c.CanApprove() {
+		return "approval_required"
+	}
+	// 照合中にロックや利用者切り替えが起きる場合がある。
+	if kind == "checked" && result.Ready && c.CanShare != nil && !c.CanShare() {
+		return "screen_unavailable"
+	}
+	return ""
 }
