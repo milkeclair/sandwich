@@ -47,7 +47,15 @@ func CanApprove() bool {
 	var name [128]uint16
 	var size uint32
 	ok, _, _ := desktopInfo.Call(handle, 2, uintptr(unsafe.Pointer(&name[0])), unsafe.Sizeof(name), uintptr(unsafe.Pointer(&size)))
-	return ok != 0 && windows.UTF16ToString(name[:]) == "Default"
+	if ok == 0 || windows.UTF16ToString(name[:]) != "Default" {
+		return false
+	}
+	// 切断されたセッションでも OpenInputDesktop は復帰先を返すことがある。
+	var session uint32
+	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil {
+		return false
+	}
+	return sameConsole(session, windows.WTSGetActiveConsoleSessionId())
 }
 
 // 64ビット版 INPUT の共用体は8バイト境界から始まる。
