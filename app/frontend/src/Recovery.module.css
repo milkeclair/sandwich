@@ -1,32 +1,32 @@
 .dialog {
-  width: min(92vw, 440px);
-  padding: 24px;
-  color: inherit;
-  border: 1px solid #dbe1dd;
-  border-radius: 16px;
+	width: min(92vw, 440px);
+	padding: 24px;
+	color: inherit;
+	border: 1px solid #dbe1dd;
+	border-radius: 16px;
 }
 .dialog::backdrop {
-  background: #102b2466;
+	background: #102b2466;
 }
 .dialog p {
-  margin: 10px 0;
-  color: #49605a;
+	margin: 10px 0;
+	color: #49605a;
 }
 .dialog label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 0;
 }
 .dialog input[type="checkbox"] {
-  width: 18px;
-  padding: 0;
-  height: 18px;
+	width: 18px;
+	padding: 0;
+	height: 18px;
 }
 .dialog section {
-  justify-content: flex-end;
+	justify-content: flex-end;
 }
 .dialog button:first-child {
-  color: #18352d;
-  background: white;
+	color: #18352d;
+	background: white;
 }

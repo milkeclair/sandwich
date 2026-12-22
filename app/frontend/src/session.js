@@ -1,198 +1,351 @@
-import { playback } from './audio.mjs'
-import { devices } from './devices'
-import { cancelMove } from './pointer.mjs'
-import { bindRecovery } from './Recovery'
-import { channel } from './session/channel'
-import { bindControls } from './session/controls'
-import { bindDesktop } from './session/desktop'
-import { bindDevices } from './session/devices'
-import { display } from './session/display'
-import { bindHome, bindTray } from './session/home'
-import { bindHost } from './session/host'
-import { bindInput } from './session/input'
-import { messages } from './session/messages'
-import { peer } from './session/peer'
-import { recovery } from './session/retry'
-import { socket } from './session/socket'
-import { $, statusText } from './session/status'
-import { bindUpdates } from './session/updates'
-import { identifier } from './signaling'
+import { playback } from "./audio.mjs";
+import { devices } from "./devices";
+import { cancelMove } from "./pointer.mjs";
+import { bindRecovery } from "./Recovery";
+import { channel } from "./session/channel";
+import { bindControls } from "./session/controls";
+import { bindDesktop } from "./session/desktop";
+import { bindDevices } from "./session/devices";
+import { display } from "./session/display";
+import { bindHome, bindTray } from "./session/home";
+import { bindHost } from "./session/host";
+import { bindInput } from "./session/input";
+import { messages } from "./session/messages";
+import { peer } from "./session/peer";
+import { recovery } from "./session/retry";
+import { socket } from "./session/socket";
+import { $, statusText } from "./session/status";
+import { bindUpdates } from "./session/updates";
+import { identifier } from "./signaling";
 
-export { closeMessage, parseID } from './session/status'
+export { closeMessage, parseID } from "./session/status";
 export function startApp(token, platform) {
-  const video = $('canvas')
-  const monitor = $('#monitor')
-  const fps = $('#fps')
-  const zoom = $('#zoom')
-  const handler =
-    window.sandwichAndroid ?? window.chrome?.webview ?? window.webkit?.messageHandlers?.external
-  const bridge = handler && {
-    postMessage(raw) {
-      const message =
-        token && raw.startsWith('sandwich:') ? `sandwich:${token}:${raw.slice(9)}` : raw
-      handler.postMessage(message)
-    },
-  }
-  const tray = bindTray(token ? bridge : undefined)
-  const updates = $('#updates')
-  const request = devices(bridge)
-  if (token && bridge && (platform === 'linux' || platform === 'windows'))
-    bindRecovery(request, platform)
-  const home = $('#home')
-  const state = {
-    current: null,
-    opening: undefined,
-    cancelled: undefined,
-    pendingRetry: undefined,
-    sound: undefined,
-    deferredCheck: undefined,
-  }
-  const view = { video, monitor, fps, zoom }
-  const transmit = bindInput(state, { video, finish })
-  const { scale, updateStats, adapt, restore } = bindControls(state, {
-    ...view,
-    transmit,
-    finish,
-    request,
-  })
-  const output = display(state, { ...view, tray, request, finish, updateStats, restore })
-  const retry = recovery(state, { request, connect, finish })
-  window.desktopReply = bindDesktop(state, { video, bridge, tray, finish, retry })
-  const receive = channel(state, { token, platform, video, fps, adapt, ...output, retry, finish })
-  const viewer = peer(state, { video, bridge, ...output, receive, retry, finish, describe })
-  const host = bindHost(state, { bridge, tray, request, finish, retry })
-  const listen = messages(state, { updates, platform, request, tray, finish, ...host, ...viewer })
-  const actions = bindHome(state, { token, bridge, updates, transmit, tray, connect, finish })
-  const start = socket(state, { bridge, tray, retry, finish, listen, ...actions })
-  bindDevices(state, { bridge, home, request, connect, finish })
-  window.startListening = actions.startListening
-  bindUpdates(state, { token, home, bridge, finish, connect })
-  if (window.sandwichAndroid) bridge?.postMessage('sandwich:startup')
+	const video = $("canvas");
+	const monitor = $("#monitor");
+	const fps = $("#fps");
+	const zoom = $("#zoom");
+	const handler =
+		window.sandwichAndroid ??
+		window.chrome?.webview ??
+		window.webkit?.messageHandlers?.external;
 
-  async function connect(role, target, resume, verify = false) {
-    if (role === 'viewer' && state.current?.waiting && !home.inert)
-      finish('発信に切り替えます。', { pause: true })
-    if (state.current || state.opening || home.inert) return
-    if (role === 'host') state.listening = true
-    if (role === 'viewer') $('#outcome').textContent = ''
-    const previous = state.cancelled
-    if (role === 'viewer') state.cancelled = undefined
-    const attempt = { role, resume }
-    state.opening = attempt
-    tray(resume ? 'resuming' : role === 'host' ? 'starting' : 'connecting')
-    if (role === 'viewer' && !resume) state.sound = playback($('#sound'))
-    $('#home').hidden = true
-    $('#end').hidden = false
-    statusText('端末鍵を確認中です。')
-    try {
-      const restarting = previous && previous.id === target && performance.now() < previous.until
-      const local = restarting ? identifier() : undefined
-      const { self, devices } = resume
-        ? await request('list')
-        : await request('begin', restarting ? previous : undefined, undefined, undefined, { local })
-      if (state.opening !== attempt) return
-      if (target === self.id) return finish('この端末自身には接続できません。')
-      if (resume) {
-        const { known } = await request('known', resume.device)
-        if (state.opening !== attempt) return
-        if (!known) return finish('登録が解除されたため再接続を中止しました。')
-      }
-      // 取り消した要求は再送しない。利用者が同じ登録先を選び直したときだけ受付再開を待つ。
-      const saved =
-        restarting &&
-        devices.find(
-          (item) =>
-            item.id === target && item.key === previous.key && item.binding === previous.binding,
-        )
-      start(role, target ?? self.id, saved ? { device: saved, local } : resume, verify)
-    } catch {
-      if (state.opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
-    } finally {
-      if (state.opening === attempt) state.opening = undefined
-    }
-  }
-  function finish(text, { reconnecting = false, pause = false, level } = {}) {
-    const interrupted = !!state.pendingRetry
-    clearTimeout(state.pendingRetry?.timer)
-    state.pendingRetry = undefined
-    tray(reconnecting ? 'resuming' : 'idle')
-    if (reconnecting) state.sound?.detach()
-    else {
-      state.sound?.close()
-      state.sound = undefined
-    }
-    const opening = state.opening
-    opening?.cancel?.()
-    state.opening = undefined
-    $('#remote').textContent = ''
-    $('#partner').hidden = true
-    const session = state.current
-    state.current = null
-    $('#comparison').hidden = true
-    $('#digits').textContent = ''
-    $('#match').hidden = true
-    if (session?.nonce && session.exchanging)
-      request('discard', undefined, undefined, undefined, { local: session.nonce }).catch(() => {})
-    if (session) {
-      cancelMove(session)
-      clearInterval(session.pulse)
-      delete window.sandwichPulse
-      clearInterval(session.stats)
-      $('#metrics').hidden = true
-      $('#metrics').textContent = ''
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
-      if (session.token) host.native(session, 'stop')
-      clearTimeout(session.timer)
-      clearTimeout(session.wait)
-      if (!reconnecting && session.channel?.readyState === 'open') {
-        try {
-          session.channel.send(session.stop ?? '{"kind":"stop"}')
-        } catch {}
-      }
-      for (const reader of session.readers?.values() ?? []) reader.cancel().catch(() => {})
-      for (const player of session.players?.values() ?? []) {
-        player.pause()
-        player.srcObject = null
-      }
-      session.peer?.close()
-      session.ws.close()
-    }
-    $('#rate').hidden = true
-    fps.value = '30'
-    $('#quality').hidden = true
-    $('#resolution').value = 'auto'
-    zoom.value = '100'
-    scale()
-    video.width = 0
-    monitor.replaceChildren()
-    video.hidden =
-      $('#end').hidden =
-      $('#waiting').hidden =
-      $('#prompt').hidden =
-      $('#tools').hidden =
-        true
-    actions.resetHome()
-    statusText(text, level)
-    if (reconnecting || pause) return
-    if (session) state.deferredCheck?.()
-    if (
-      state.listening &&
-      (interrupted ||
-        session?.device ||
-        (session ?? opening)?.resume ||
-        (session ?? opening)?.role === 'viewer')
-    ) {
-      $('#outcome').textContent = text
-      connect('host')
-    }
-  }
-  async function describe(session, type, sdp) {
-    const { signature } = await request('seal', session.device, undefined, {
-      type,
-      sdp,
-      local: session.nonce,
-      remote: session.remote,
-    })
-    if (state.current === session) session.ws.send(JSON.stringify({ type, sdp, signature }))
-  }
+	const bridge = handler && {
+		postMessage(raw) {
+			const message =
+				token && raw.startsWith("sandwich:")
+					? `sandwich:${token}:${raw.slice(9)}`
+					: raw;
+			handler.postMessage(message);
+		},
+	};
+	const tray = bindTray(token ? bridge : undefined);
+	const updates = $("#updates");
+	const request = devices(bridge);
+
+	if (token && bridge && (platform === "linux" || platform === "windows")) {
+		bindRecovery(request, platform);
+	}
+
+	const home = $("#home");
+	const state = {
+		current: null,
+		opening: undefined,
+		cancelled: undefined,
+		pendingRetry: undefined,
+		sound: undefined,
+		deferredCheck: undefined,
+	};
+	const view = { video, monitor, fps, zoom };
+	const transmit = bindInput(state, { video, finish });
+	const { scale, updateStats, adapt, restore } = bindControls(state, {
+		...view,
+		transmit,
+		finish,
+		request,
+	});
+
+	const output = display(state, {
+		...view,
+		tray,
+		request,
+		finish,
+		updateStats,
+		restore,
+	});
+	const retry = recovery(state, { request, connect, finish });
+	window.desktopReply = bindDesktop(state, {
+		video,
+		bridge,
+		tray,
+		finish,
+		retry,
+	});
+	const receive = channel(state, {
+		token,
+		platform,
+		video,
+		fps,
+		adapt,
+		...output,
+		retry,
+		finish,
+	});
+	const viewer = peer(state, {
+		video,
+		bridge,
+		...output,
+		receive,
+		retry,
+		finish,
+		describe,
+	});
+	const host = bindHost(state, { bridge, tray, request, finish, retry });
+	const listen = messages(state, {
+		updates,
+		platform,
+		request,
+		tray,
+		finish,
+		...host,
+		...viewer,
+	});
+	const actions = bindHome(state, {
+		token,
+		bridge,
+		updates,
+		transmit,
+		tray,
+		connect,
+		finish,
+	});
+
+	const start = socket(state, {
+		bridge,
+		tray,
+		retry,
+		finish,
+		listen,
+		...actions,
+	});
+	bindDevices(state, { bridge, home, request, connect, finish });
+	window.startListening = actions.startListening;
+	bindUpdates(state, { token, home, bridge, finish, connect });
+
+	if (window.sandwichAndroid) {
+		bridge?.postMessage("sandwich:startup");
+	}
+
+	async function connect(role, target, resume, verify = false) {
+		if (role === "viewer" && state.current?.waiting && !home.inert) {
+			finish("発信に切り替えます。", { pause: true });
+		}
+
+		if (state.current || state.opening || home.inert) {
+			return;
+		}
+
+		if (role === "host") {
+			state.listening = true;
+		}
+
+		if (role === "viewer") {
+			$("#outcome").textContent = "";
+		}
+
+		const previous = state.cancelled;
+
+		if (role === "viewer") {
+			state.cancelled = undefined;
+		}
+
+		const attempt = { role, resume };
+		state.opening = attempt;
+		tray(resume ? "resuming" : role === "host" ? "starting" : "connecting");
+
+		if (role === "viewer" && !resume) {
+			state.sound = playback($("#sound"));
+		}
+
+		$("#home").hidden = true;
+		$("#end").hidden = false;
+		statusText("端末鍵を確認中です。");
+		try {
+			const restarting =
+				previous &&
+				previous.id === target &&
+				performance.now() < previous.until;
+			const local = restarting ? identifier() : undefined;
+			const { self, devices } = resume
+				? await request("list")
+				: await request(
+						"begin",
+						restarting ? previous : undefined,
+						undefined,
+						undefined,
+						{ local },
+					);
+
+			if (state.opening !== attempt) {
+				return;
+			}
+
+			if (target === self.id) {
+				return finish("この端末自身には接続できません。");
+			}
+
+			if (resume) {
+				const { known } = await request("known", resume.device);
+
+				if (state.opening !== attempt) {
+					return;
+				}
+
+				if (!known) {
+					return finish("登録が解除されたため再接続を中止しました。");
+				}
+			}
+			// 取り消した要求は再送しない。利用者が同じ登録先を選び直したときだけ受付再開を待つ。
+
+			const saved =
+				restarting &&
+				devices.find(
+					(item) =>
+						item.id === target &&
+						item.key === previous.key &&
+						item.binding === previous.binding,
+				);
+			start(
+				role,
+				target ?? self.id,
+				saved ? { device: saved, local } : resume,
+				verify,
+			);
+		} catch {
+			if (state.opening === attempt) {
+				finish("OSの鍵保管と登録情報を確認してください。");
+			}
+		} finally {
+			if (state.opening === attempt) {
+				state.opening = undefined;
+			}
+		}
+	}
+
+	function finish(text, { reconnecting = false, pause = false, level } = {}) {
+		const interrupted = !!state.pendingRetry;
+		clearTimeout(state.pendingRetry?.timer);
+		state.pendingRetry = undefined;
+		tray(reconnecting ? "resuming" : "idle");
+
+		if (reconnecting) {
+			state.sound?.detach();
+		} else {
+			state.sound?.close();
+			state.sound = undefined;
+		}
+
+		const opening = state.opening;
+		opening?.cancel?.();
+		state.opening = undefined;
+		$("#remote").textContent = "";
+		$("#partner").hidden = true;
+		const session = state.current;
+		state.current = null;
+		$("#comparison").hidden = true;
+		$("#digits").textContent = "";
+		$("#match").hidden = true;
+
+		if (session?.nonce && session.exchanging) {
+			request("discard", undefined, undefined, undefined, {
+				local: session.nonce,
+			}).catch(() => {});
+		}
+
+		if (session) {
+			cancelMove(session);
+			clearInterval(session.pulse);
+			delete window.sandwichPulse;
+			clearInterval(session.stats);
+			$("#metrics").hidden = true;
+			$("#metrics").textContent = "";
+
+			if (document.fullscreenElement) {
+				document.exitFullscreen().catch(() => {});
+			}
+
+			if (session.token) {
+				host.native(session, "stop");
+			}
+
+			clearTimeout(session.timer);
+			clearTimeout(session.wait);
+
+			if (!reconnecting && session.channel?.readyState === "open") {
+				try {
+					session.channel.send(session.stop ?? '{"kind":"stop"}');
+				} catch {}
+			}
+
+			for (const reader of session.readers?.values() ?? []) {
+				reader.cancel().catch(() => {});
+			}
+
+			for (const player of session.players?.values() ?? []) {
+				player.pause();
+				player.srcObject = null;
+			}
+
+			session.peer?.close();
+			session.ws.close();
+		}
+
+		$("#rate").hidden = true;
+		fps.value = "30";
+		$("#quality").hidden = true;
+		$("#resolution").value = "auto";
+		zoom.value = "100";
+		scale();
+		video.width = 0;
+		monitor.replaceChildren();
+		video.hidden =
+			$("#end").hidden =
+			$("#waiting").hidden =
+			$("#prompt").hidden =
+			$("#tools").hidden =
+				true;
+		actions.resetHome();
+		statusText(text, level);
+
+		if (reconnecting || pause) {
+			return;
+		}
+
+		if (session) {
+			state.deferredCheck?.();
+		}
+
+		if (
+			state.listening &&
+			(interrupted ||
+				session?.device ||
+				(session ?? opening)?.resume ||
+				(session ?? opening)?.role === "viewer")
+		) {
+			$("#outcome").textContent = text;
+			connect("host");
+		}
+	}
+
+	async function describe(session, type, sdp) {
+		const { signature } = await request("seal", session.device, undefined, {
+			type,
+			sdp,
+			local: session.nonce,
+			remote: session.remote,
+		});
+
+		if (state.current === session) {
+			session.ws.send(JSON.stringify({ type, sdp, signature }));
+		}
+	}
 }

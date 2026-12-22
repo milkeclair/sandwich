@@ -1,9 +1,21 @@
 export function keyCode({ type, code, key, isComposing, metaKey, altKey }) {
-  // 修飾キーより先に押したキーの解放はホストにも届ける。
-  if (type === 'keydown' && (metaKey || altKey)) return ''
-  // WindowsのWebView2では、英数字を押しても物理キーのcodeが空になることがある。
-  if (code !== '' || isComposing) return code
-  if (/^[a-zA-Z]$/.test(key)) return `Key${key.toUpperCase()}`
-  if (/^[0-9]$/.test(key)) return `Digit${key}`
-  return ''
+	// 修飾キーより先に押したキーの解放はホストにも届ける。
+	if (type === "keydown" && (metaKey || altKey)) {
+		return "";
+	}
+	// WindowsのWebView2では、英数字を押しても物理キーのcodeが空になることがある。
+
+	if (code !== "" || isComposing) {
+		return code;
+	}
+
+	if (/^[a-zA-Z]$/.test(key)) {
+		return `Key${key.toUpperCase()}`;
+	}
+
+	if (/^[0-9]$/.test(key)) {
+		return `Digit${key}`;
+	}
+
+	return "";
 }

@@ -1,44 +1,47 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
-import { App } from './App'
-import { startApp } from './session.js'
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { App } from "./App";
+import { startApp } from "./session.js";
 
 afterEach(() => {
-  cleanup()
-  vi.unstubAllGlobals()
-  delete window.deviceReply
-})
+	cleanup();
+	vi.unstubAllGlobals();
+	delete window.deviceReply;
+});
 
-function launch(platform: string, token = 'test') {
-  vi.stubGlobal('webkit', { messageHandlers: { external: { postMessage: vi.fn() } } })
-  render(<App />)
-  startApp(token, platform)
-  return screen.getByText('復旧の許可')
+function launch(platform: string, token = "test") {
+	vi.stubGlobal("webkit", {
+		messageHandlers: { external: { postMessage: vi.fn() } },
+	});
+	render(<App />);
+	startApp(token, platform);
+
+	return screen.getByText("復旧の許可");
 }
 
-it('Linuxの同梱画面で復旧の許可を選べる', () => {
-  expect(launch('linux')).toHaveProperty('hidden', false)
-})
+it("Linuxの同梱画面で復旧の許可を選べる", () => {
+	expect(launch("linux")).toHaveProperty("hidden", false);
+});
 
-it('Windowsの同梱画面で復旧の許可を選べる', () => {
-  expect(launch('windows')).toHaveProperty('hidden', false)
-})
+it("Windowsの同梱画面で復旧の許可を選べる", () => {
+	expect(launch("windows")).toHaveProperty("hidden", false);
+});
 
-it('Linuxの同梱画面の識別子がなければ許可の設定を出さない', () => {
-  expect(launch('linux', '')).toHaveProperty('hidden', true)
-})
+it("Linuxの同梱画面の識別子がなければ許可の設定を出さない", () => {
+	expect(launch("linux", "")).toHaveProperty("hidden", true);
+});
 
-it('macOSでは復旧受付の設定を出さない', () => {
-  expect(launch('darwin')).toHaveProperty('hidden', true)
-})
+it("macOSでは復旧受付の設定を出さない", () => {
+	expect(launch("darwin")).toHaveProperty("hidden", true);
+});
 
-it('LinuxではWayVNCでの認証を案内する', () => {
-  launch('linux')
-  expect(screen.getByText(/WayVNCで認証/)).toBeTruthy()
-})
+it("LinuxではWayVNCでの認証を案内する", () => {
+	launch("linux");
+	expect(screen.getByText(/WayVNCで認証/)).toBeTruthy();
+});
 
-it('WindowsではWindowsでの認証を案内する', () => {
-  launch('windows')
-  expect(screen.getByText(/Windowsで認証/)).toBeTruthy()
-})
+it("WindowsではWindowsでの認証を案内する", () => {
+	launch("windows");
+	expect(screen.getByText(/Windowsで認証/)).toBeTruthy();
+});

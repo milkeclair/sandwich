@@ -1,71 +1,88 @@
-import { afterEach, expect, it, vi } from 'vitest'
-import { addSample, clearSamples, samples } from './samples'
+import { afterEach, expect, it, vi } from "vitest";
+import { addSample, clearSamples, samples } from "./samples";
 
 afterEach(() => {
-  clearSamples()
-  vi.restoreAllMocks()
-})
-it('900件を超えたら最も古い区間を除く', () => {
-  for (let index = 0; index <= 900; index++) addSample({ drawn: index })
-  const lines = samples().split('\n')
-  expect(lines).toHaveLength(900)
-  expect(JSON.parse(lines[0]).drawn).toBe(1)
-})
-it('中断後に記録を再開すると直近15分より前の区間を除く', () => {
-  vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(900001)
-  addSample({ fps: 10 })
-  addSample({ fps: 30 })
-  expect(samples().split('\n')).toHaveLength(1)
-})
-it('許可した計測項目以外と欠測値は保存しない', () => {
-  addSample({ id: 123456, ip: 12, drawn: 0, rttMs: NaN, rxKbps: undefined })
-  expect(JSON.parse(samples())).toEqual({ timeMs: expect.any(Number), drawn: 0 })
-})
-const sample = {
-  hostIntervalUs: 1000000,
-  hostFrames: 60,
-  hostBuffered: 0,
-  captureUsMean: 4100,
-  captureUsP95: 8200,
-  captureUsMax: 9200,
-  convertUsMean: 1200,
-  convertUsP95: 1800,
-  convertUsMax: 2200,
-  compressUsMean: 5000,
-  compressUsP95: 7000,
-  compressUsMax: 9000,
-  writeUsMean: 400,
-  writeUsP95: 800,
-  writeUsMax: 1000,
-  frameBytesMean: 20000,
-  frameBytesP95: 90000,
-  frameBytesMax: 200000,
-  width: 3840,
-  height: 2160,
-  targetFps: 60,
-  intervalMs: 1000.1,
-  fps: 59.9999,
-  drawn: 60,
-  decoded: 60,
-  drawLossPct: 0,
-  decodeMs: 12,
-  encodeMs: 5,
-  rttMs: 10,
-  rxKbps: 5000,
-  txKbps: 100,
-  jitterMs: 10,
-  received: 1000,
-  missing: 5,
-  retransmitted: 3,
-  packetLossPct: 0.5,
-}
+	clearSamples();
+	vi.restoreAllMocks();
+});
+it("900件を超えたら最も古い区間を除く", () => {
+	for (let index = 0; index <= 900; index++) {
+		addSample({ drawn: index });
+	}
 
-it('最大件数を保存上限内で出力できる', () => {
-  for (let i = 0; i < 900; i++) addSample(sample)
-  expect(new TextEncoder().encode(samples()).length).toBeLessThan(1024 * 1024)
-})
-it('極端に長い数値が続いても保存上限を超えない', () => {
-  const large = Object.fromEntries(Object.keys(sample).map((key) => [key, Number.MAX_VALUE]))
-  for (let i = 0; i < 900; i++) addSample(large)
-  expect(samples().length).toBeLessThanOrEqual(1024 * 1024)
-})
+	const lines = samples().split("\n");
+	expect(lines).toHaveLength(900);
+	expect(JSON.parse(lines[0]).drawn).toBe(1);
+});
+it("中断後に記録を再開すると直近15分より前の区間を除く", () => {
+	vi.spyOn(performance, "now")
+		.mockReturnValueOnce(0)
+		.mockReturnValueOnce(900001);
+	addSample({ fps: 10 });
+	addSample({ fps: 30 });
+	expect(samples().split("\n")).toHaveLength(1);
+});
+it("許可した計測項目以外と欠測値は保存しない", () => {
+	addSample({ id: 123456, ip: 12, drawn: 0, rttMs: NaN, rxKbps: undefined });
+	expect(JSON.parse(samples())).toEqual({
+		timeMs: expect.any(Number),
+		drawn: 0,
+	});
+});
+const sample = {
+	hostIntervalUs: 1000000,
+	hostFrames: 60,
+	hostBuffered: 0,
+	captureUsMean: 4100,
+	captureUsP95: 8200,
+	captureUsMax: 9200,
+	convertUsMean: 1200,
+	convertUsP95: 1800,
+	convertUsMax: 2200,
+	compressUsMean: 5000,
+	compressUsP95: 7000,
+	compressUsMax: 9000,
+	writeUsMean: 400,
+	writeUsP95: 800,
+	writeUsMax: 1000,
+	frameBytesMean: 20000,
+	frameBytesP95: 90000,
+	frameBytesMax: 200000,
+	width: 3840,
+	height: 2160,
+	targetFps: 60,
+	intervalMs: 1000.1,
+	fps: 59.9999,
+	drawn: 60,
+	decoded: 60,
+	drawLossPct: 0,
+	decodeMs: 12,
+	encodeMs: 5,
+	rttMs: 10,
+	rxKbps: 5000,
+	txKbps: 100,
+	jitterMs: 10,
+	received: 1000,
+	missing: 5,
+	retransmitted: 3,
+	packetLossPct: 0.5,
+};
+
+it("最大件数を保存上限内で出力できる", () => {
+	for (let i = 0; i < 900; i++) {
+		addSample(sample);
+	}
+
+	expect(new TextEncoder().encode(samples()).length).toBeLessThan(1024 * 1024);
+});
+it("極端に長い数値が続いても保存上限を超えない", () => {
+	const large = Object.fromEntries(
+		Object.keys(sample).map((key) => [key, Number.MAX_VALUE]),
+	);
+
+	for (let i = 0; i < 900; i++) {
+		addSample(large);
+	}
+
+	expect(samples().length).toBeLessThanOrEqual(1024 * 1024);
+});

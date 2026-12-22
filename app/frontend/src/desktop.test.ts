@@ -1,78 +1,86 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest'
-import { desktop } from './desktop'
+import { afterEach, expect, it, vi } from "vitest";
+import { desktop } from "./desktop";
 
 function open() {
-  vi.useFakeTimers()
-  const canvas = document.createElement('canvas')
-  const drawImage = vi.fn()
-  Object.defineProperty(canvas, 'getContext', { value: () => ({ drawImage }) })
-  const decode = vi.fn<() => Promise<void>>().mockResolvedValue()
-  Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: decode })
-  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(247)
-  vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(123)
-  const next = vi.fn()
-  const shown = vi.fn()
-  const failed = vi.fn()
-  const screen = desktop(canvas, { next, shown, failed })
-  vi.advanceTimersToNextFrame()
-  return { canvas, drawImage, decode, next, shown, failed, screen }
+	vi.useFakeTimers();
+	const canvas = document.createElement("canvas");
+	const drawImage = vi.fn();
+	Object.defineProperty(canvas, "getContext", { value: () => ({ drawImage }) });
+	const decode = vi.fn<() => Promise<void>>().mockResolvedValue();
+	Object.defineProperty(HTMLImageElement.prototype, "decode", {
+		configurable: true,
+		value: decode,
+	});
+	vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(
+		247,
+	);
+	vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(
+		123,
+	);
+	const next = vi.fn();
+	const shown = vi.fn();
+	const failed = vi.fn();
+	const screen = desktop(canvas, { next, shown, failed });
+	vi.advanceTimersToNextFrame();
+
+	return { canvas, drawImage, decode, next, shown, failed, screen };
 }
 
 afterEach(() => {
-  Reflect.deleteProperty(HTMLImageElement.prototype, 'decode')
-  vi.restoreAllMocks()
-  vi.useRealTimers()
-})
+	Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
+	vi.restoreAllMocks();
+	vi.useRealTimers();
+});
 
-const picture = { generation: 3, image: '/9j/2Q==' }
+const picture = { generation: 3, image: "/9j/2Q==" };
 
-it('描画後に初めて表示中の画面の世代を通知する', async () => {
-  const { canvas, screen, shown, drawImage } = open()
-  await screen.receive(picture)
-  expect([canvas.width, canvas.height]).toEqual([247, 123])
-  expect(drawImage).toHaveBeenCalledBefore(shown)
-  expect(shown).toHaveBeenCalledWith(3)
-})
+it("描画後に初めて表示中の画面の世代を通知する", async () => {
+	const { canvas, screen, shown, drawImage } = open();
+	await screen.receive(picture);
+	expect([canvas.width, canvas.height]).toEqual([247, 123]);
+	expect(drawImage).toHaveBeenCalledBefore(shown);
+	expect(shown).toHaveBeenCalledWith(3);
+});
 
-it('描画待ちの間は次の画像を要求しない', async () => {
-  const { next, decode, screen } = open()
-  let finish: (() => void) | undefined
-  decode.mockReturnValue(
-    new Promise<void>((resolve) => {
-      finish = resolve
-    }),
-  )
-  const drawing = screen.receive(picture)
-  vi.advanceTimersByTime(1000)
-  expect(next).toHaveBeenCalledTimes(1)
-  finish?.()
-  await drawing
-  vi.advanceTimersToNextFrame()
-  expect(next).toHaveBeenCalledTimes(2)
-})
+it("描画待ちの間は次の画像を要求しない", async () => {
+	const { next, decode, screen } = open();
+	let finish: (() => void) | undefined;
+	decode.mockReturnValue(
+		new Promise<void>((resolve) => {
+			finish = resolve;
+		}),
+	);
+	const drawing = screen.receive(picture);
+	vi.advanceTimersByTime(1000);
+	expect(next).toHaveBeenCalledTimes(1);
+	finish?.();
+	await drawing;
+	vi.advanceTimersToNextFrame();
+	expect(next).toHaveBeenCalledTimes(2);
+});
 
-it('復号中に切断したら前の画面を描かない', async () => {
-  const { screen, drawImage } = open()
-  const drawing = screen.receive(picture)
-  screen.close()
-  await drawing
-  expect(drawImage).not.toHaveBeenCalled()
-})
+it("復号中に切断したら前の画面を描かない", async () => {
+	const { screen, drawImage } = open();
+	const drawing = screen.receive(picture);
+	screen.close();
+	await drawing;
+	expect(drawImage).not.toHaveBeenCalled();
+});
 
-it('復号に失敗したら次の画像を要求せず終了する', async () => {
-  const { screen, decode, failed, next } = open()
-  decode.mockRejectedValue(Error())
-  await screen.receive(picture)
-  vi.advanceTimersToNextFrame()
-  expect(failed).toHaveBeenCalledOnce()
-  expect(next).toHaveBeenCalledOnce()
-})
+it("復号に失敗したら次の画像を要求せず終了する", async () => {
+	const { screen, decode, failed, next } = open();
+	decode.mockRejectedValue(Error());
+	await screen.receive(picture);
+	vi.advanceTimersToNextFrame();
+	expect(failed).toHaveBeenCalledOnce();
+	expect(next).toHaveBeenCalledOnce();
+});
 
-it('画面変更前の古い世代を表示しない', async () => {
-  const { screen, drawImage } = open()
-  await screen.receive(picture)
-  vi.advanceTimersToNextFrame()
-  await screen.receive({ ...picture, generation: 2 })
-  expect(drawImage).toHaveBeenCalledOnce()
-})
+it("画面変更前の古い世代を表示しない", async () => {
+	const { screen, drawImage } = open();
+	await screen.receive(picture);
+	vi.advanceTimersToNextFrame();
+	await screen.receive({ ...picture, generation: 2 });
+	expect(drawImage).toHaveBeenCalledOnce();
+});

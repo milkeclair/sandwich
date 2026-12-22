@@ -19,7 +19,9 @@ button{background:#165746;color:white;cursor:pointer}
 <script>
 document.querySelector('form').onsubmit = event => {
   event.preventDefault()
-  if (!event.isTrusted) return
+
+  if (!event.isTrusted) { return }
+
   const bridge = window.chrome?.webview ?? window.webkit?.messageHandlers?.external
   bridge.postMessage('setup:NONCE:' + document.querySelector('input').value)
 }
