@@ -11,7 +11,13 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+type desktopPanel interface {
+	Handle(string)
+	Close()
+}
+
 type runtimeState struct {
+	panel                      desktopPanel
 	lock                       sync.Mutex
 	tray                       trayStatus
 	removeHook                 func()
@@ -28,6 +34,7 @@ func (state *runtimeState) shutdown() {
 	defer state.lock.Unlock()
 	state.updates.stop()
 	state.pulse.stop()
+	state.closePanel()
 	state.viewer.Close()
 	state.host.Close()
 }
@@ -48,8 +55,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	if state.listeningMessage(msg, win) || state.endpointMessage(msg, win) || state.handleUpdate(msg, win) {
 		return
 	}
-	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
-		state.viewer.Handle(raw, func(data string) { win.ExecJS("window.viewerReply?.(" + data + ")") })
+	if state.viewerMessage(win, msg) {
 		return
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
@@ -60,6 +66,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		return
 	}
 	if msg == "sandwich:logout" {
+		state.closePanel()
 		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
 		saved := state.host.SetPaused(true) == nil
 		success := state.host.Signals.Logout() == nil
@@ -104,6 +111,28 @@ func (state *runtimeState) deviceMessage(win application.Window, msg string) boo
 	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
 		devices, busy, claim := state.host.Devices, state.host.Session.Busy(), state.host.Signals.ClaimEnrollment
 		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy, claim) + ")") }()
+		return true
+	}
+	return false
+}
+
+// 呼び出し側でstate.lockを保持する。
+func (state *runtimeState) closePanel() {
+	if state.panel != nil {
+		state.panel.Close()
+		state.panel = nil
+	}
+}
+
+func (state *runtimeState) viewerMessage(win application.Window, msg string) bool {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:desktop:"); ok {
+		if state.panel != nil {
+			state.panel.Handle(raw)
+		}
+		return true
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
+		state.viewer.Handle(raw, func(data string) { win.ExecJS("window.viewerReply?.(" + data + ")") })
 		return true
 	}
 	return false
