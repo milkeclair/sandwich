@@ -75,7 +75,7 @@ func TestNoCaptureBeforeAnswer(t *testing.T) {
 	defer cancel()
 	offered := false
 	session := Session{}
-	session.run(ctx, cancel, testID, make(chan message), func(raw string) {
+	session.run(ctx, cancel, testID, make(chan string), func(raw string) {
 		var reply struct{ Kind string }
 		if json.Unmarshal([]byte(raw), &reply) == nil && reply.Kind == "offer" {
 			offered = true

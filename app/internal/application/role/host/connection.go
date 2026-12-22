@@ -51,16 +51,16 @@ func outcome(cause error, expired bool) string {
 	return "end"
 }
 
-func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message, notify func(string, string)) string {
+func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, answer <-chan string, notify func(string, string)) string {
 	offer, err := peer.Offer(ctx, conn)
 	if err != nil || offer == nil {
 		return end
 	}
 	notify("offer", offer.SDP)
-	return await(ctx, conn, opened, messages)
+	return await(ctx, conn, opened, answer)
 }
 
-func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, messages <-chan message) string {
+func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, answer <-chan string) string {
 	timeout := time.NewTimer(connectTimeout)
 	defer timeout.Stop()
 	for {
@@ -69,11 +69,9 @@ func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struc
 			return end
 		case <-timeout.C:
 			return "直接接続できません。"
-		case m := <-messages:
-			if m.Kind == "answer" {
-				if conn.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: m.SDP}) != nil {
-					return end
-				}
+		case sdp := <-answer:
+			if conn.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: sdp}) != nil {
+				return end
 			}
 		case <-opened:
 			return ""

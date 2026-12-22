@@ -40,8 +40,8 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
     state.current.pending = false
     state.current.ws.send('{"type":"reject"}')
   }
-  function native(session, kind, props = {}) {
-    bridge.postMessage('sandwich:' + JSON.stringify({ ...props, kind, id: session.token }))
+  function native(session, kind) {
+    bridge.postMessage('sandwich:' + JSON.stringify({ kind, id: session.token }))
   }
   window.sandwichReply = (reply) => {
     const session = state.current

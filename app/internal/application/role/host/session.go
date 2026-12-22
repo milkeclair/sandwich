@@ -22,19 +22,18 @@ type desktop struct {
 
 // Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
-	mu       sync.Mutex
-	id       string
-	cancel   context.CancelFunc
-	messages chan message
-	stopped  bool
-	lease    *time.Timer
-	halt     string
+	mu      sync.Mutex
+	id      string
+	cancel  context.CancelFunc
+	answer  chan string
+	stopped bool
+	lease   *time.Timer
+	halt    string
 }
-type message struct{ Kind, ID, SDP string }
+type message struct{ Kind, ID string }
 
 const (
 	leaseDuration  = session.LeaseDuration
-	signalBuffer   = 8
 	inputBuffer    = 128
 	connectTimeout = 30 * time.Second
 	stopTimeout    = 500 * time.Millisecond
@@ -49,7 +48,7 @@ func (s *Session) Busy() bool {
 	return s.cancel != nil
 }
 
-// Receive は端末内の承認と接続応答をセッションIDで振り分けます。
+// Receive は端末内の承認と停止をセッションIDで振り分けます。
 func (s *Session) Receive(raw string, start func(string) bool, reply func(string)) {
 	var msg message
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
@@ -66,35 +65,15 @@ func (s *Session) Receive(raw string, start func(string) bool, reply func(string
 			return
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		s.id, s.cancel, s.messages = msg.ID, cancel, make(chan message, signalBuffer)
-		go s.run(ctx, cancel, msg.ID, s.messages, reply)
+		s.id, s.cancel, s.answer = msg.ID, cancel, make(chan string, 1)
+		go s.run(ctx, cancel, msg.ID, s.answer, reply)
 		return
 	}
 	if s.cancel == nil || s.id != msg.ID {
 		return
 	}
 	if msg.Kind == "stop" {
-		s.cancel()
-		return
-	}
-	if msg.Kind != "answer" {
-		return
-	}
-	if s.lease == nil {
-		sessionID := s.id
-		s.lease = time.AfterFunc(leaseDuration, func() {
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			if s.id == sessionID && s.cancel != nil && s.halt == "" {
-				s.halt = "expired"
-				s.cancel()
-			}
-		})
-	}
-	select {
-	case s.messages <- msg:
-	default:
-		s.cancel()
+		s.interrupt()
 	}
 }
 
@@ -115,7 +94,7 @@ func (s *Session) finish(cancel context.CancelFunc, result string) string {
 	return result
 }
 
-func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, messages <-chan message, reply func(string)) {
+func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, answer <-chan string, reply func(string)) {
 	notify := report(sessionID, reply)
 	result, reason := "end", "接続を終了しました。"
 	defer func() {
@@ -152,7 +131,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	ctx, interrupt := context.WithCancelCause(ctx)
 	defer interrupt(nil)
 	opened, incoming, stopped := listen(conn, channel, interrupt)
-	if reason = negotiate(ctx, conn, opened, messages, notify); reason != "" {
+	if reason = negotiate(ctx, conn, opened, answer, notify); reason != "" {
 		return
 	}
 	if failure := desk.activate(ctx, screens); failure != "" {
