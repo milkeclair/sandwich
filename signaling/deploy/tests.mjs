@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { verify } from "./routes.mjs";
-import {
-	application,
-	bind,
-	inspect,
-	settings,
-	verifyPolicy,
-} from "./settings.mjs";
+import "./tests/routes.mjs";
+import "./tests/bind.mjs";
+import { application } from "./application.mjs";
+import { inspect } from "./inspect.mjs";
+import { settings } from "./settings.mjs";
+import { verifyPolicy } from "./verifyPolicy.mjs";
 
 const env = {
 	SANDWICH_DOMAIN: "desk.example.org",
@@ -174,95 +172,5 @@ test("空白だけのポリシー名は拒否する", () => {
 	assert.throws(
 		() => settings({ ...existing, SANDWICH_POLICY: " " }),
 		/SANDWICH_POLICY/,
-	);
-});
-
-const withFiles = {
-	...deployed,
-	scripts: [{ id: name }, { id: "desk-files" }],
-};
-
-test("配布設定がない場合は従来の構成を維持する", () => {
-	assert.equal(bind(config, undefined, deployed), config);
-});
-
-test("指定した内部サービスだけをバインドする", () => {
-	assert.deepEqual(bind(config, "desk-files", withFiles).services, [
-		{ binding: "UPDATES", service: "desk-files" },
-	]);
-});
-
-test("仲介先を自身の配布先に指定できない", () => {
-	assert.throws(() => bind(config, name, deployed), /別の Worker/);
-});
-
-test("存在しない配布先を拒否する", () => {
-	assert.throws(() => bind(config, "unknown", deployed), /見つかりません/);
-});
-
-test("カスタムドメイン付きの配布先を拒否する", () => {
-	const domains = [{ service: "desk-files", hostname: "public.example.org" }];
-	assert.throws(
-		() => bind(config, "desk-files", { ...withFiles, domains }),
-		/カスタムドメイン/,
-	);
-});
-
-const resume = () =>
-	new Response(null, { status: 400, headers: { "Sandwich-Resume": "v1" } });
-
-const login = () =>
-	Response.redirect(
-		"https://team.cloudflareaccess.com/cdn-cgi/access/login/" + domain,
-	);
-
-test("受信再開の到達性検査はCookieを付けず転送を追わない", async () => {
-	const paths = [];
-	await verify(domain, async (url, options) => {
-		assert.equal(options.method, "GET");
-		assert.equal(options.credentials, "omit");
-		assert.equal(options.redirect, "manual");
-		const path = new URL(url).pathname;
-		paths.push(path);
-
-		return path === "/v2/resume" ? resume() : login();
-	});
-	assert.ok(paths.includes("/v2/resume/"));
-});
-
-test("本人確認が受信再開の経路にも適用されていれば停止する", async () => {
-	await assert.rejects(verify(domain, login), /受信再開/);
-});
-
-test("受信再開の応答はHTTPステータスだけでは判定しない", async () => {
-	await assert.rejects(
-		verify(domain, () => new Response(null, { status: 400 })),
-		/受信再開/,
-	);
-});
-
-test("所有端末一覧がAccessで保護されていなければ停止する", async () => {
-	await assert.rejects(
-		verify(domain, (url) => {
-			if (url.endsWith("/v2/devices")) {
-				return new Response(null, { status: 403 });
-			}
-
-			return url.endsWith("/v2/resume") ? resume() : login();
-		}),
-		/devices/,
-	);
-});
-
-test("更新情報が別のホストに転送されても本人確認成功としない", async () => {
-	await assert.rejects(
-		verify(domain, (url) => {
-			if (url.includes("/updates/")) {
-				return Response.redirect("https://other.example.org/");
-			}
-
-			return url.endsWith("/v2/resume") ? resume() : login();
-		}),
-		/updates/,
 	);
 });

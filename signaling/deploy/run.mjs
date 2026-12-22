@@ -1,13 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import {
-	application,
-	bind,
-	inspect,
-	settings,
-	verifyPolicy,
-} from "./settings.mjs";
+import { application } from "./application.mjs";
+import { bind } from "./bind.mjs";
+import { inspect } from "./inspect.mjs";
+import { settings } from "./settings.mjs";
+import { verifyPolicy } from "./verifyPolicy.mjs";
 
 const config = settings(process.env);
 const { domain, emails, name } = config;
@@ -23,7 +21,7 @@ if (!token) {
 	throw Error("CLOUDFLARE_API_TOKEN を設定してください");
 }
 
-async function api(path, body, method = body ? "POST" : "GET") {
+async function api(path, { body, method = "GET" } = {}) {
 	const response = await fetch("https://api.cloudflare.com/client/v4" + path, {
 		method,
 		redirect: "error",
@@ -33,20 +31,20 @@ async function api(path, body, method = body ? "POST" : "GET") {
 		},
 		body: JSON.stringify(body),
 	});
-	const data = await response.json();
+	const responseBody = await response.json();
 
-	if (!response.ok || !data.success) {
-		const codes = data.errors?.map((error) => error.code).join(", ");
+	if (!response.ok || !responseBody.success) {
+		const codes = responseBody.errors?.map((error) => error.code).join(", ");
 		throw Error(
 			`Cloudflare ${method} ${path.split("?")[0]} HTTP ${response.status} (${codes})`,
 		);
 	}
 
-	if (data.result_info?.total_pages > 1) {
+	if (responseBody.result_info?.total_pages > 1) {
 		throw Error("複数ページのため既存設定を照合できません");
 	}
 
-	return data.result;
+	return responseBody.result;
 }
 
 async function findZone() {
@@ -78,19 +76,29 @@ const apps = account + "/access/apps";
 const domains = account + "/workers/domains";
 const dns = "/zones/" + zone.id + "/dns_records?name=" + domain;
 
-const state = {
+const inventory = {
 	records: await api(dns),
 	domains: await api(domains),
 	scripts: await api(account + "/workers/scripts"),
 	apps: await api(apps + "?per_page=100"),
 };
-const existing = inspect(config, state);
+const existing = inspect(config, inventory);
 const template = JSON.parse(readFileSync("wrangler.json", "utf8"));
-const worker = bind({ ...template, name }, process.env.SANDWICH_UPDATES, state);
-const bound = state.domains.some((item) => item.hostname === domain);
+const worker = bind(
+	{ ...template, name },
+	{
+		service: process.env.SANDWICH_UPDATES,
+		scripts: inventory.scripts,
+		domains: inventory.domains,
+	},
+);
+const bound = inventory.domains.some((item) => item.hostname === domain);
 
 const target =
-	existing ?? (mode === "deploy" ? await api(apps, application(config)) : null);
+	existing ??
+	(mode === "deploy"
+		? await api(apps, { method: "POST", body: application(config) })
+		: null);
 
 if (target) {
 	verifyPolicy(await api(apps + "/" + target.id + "/policies"), config);
@@ -132,16 +140,15 @@ if (!bound) {
 		throw Error("配備中にホスト名の状態が変わりました。設定を確認してください");
 	}
 
-	await api(
-		domains,
-		{
+	await api(domains, {
+		method: "PUT",
+		body: {
 			hostname: domain,
 			service: name,
 			environment: "production",
 			zone_id: zone.id,
 		},
-		"PUT",
-	);
+	});
 }
 
 console.log("配備先 https://" + domain + "/");

@@ -1,4 +1,4 @@
-import { hostname } from "./settings.mjs";
+import { hostname } from "./hostname.mjs";
 
 const redirect = 302;
 const badRequest = 400;
