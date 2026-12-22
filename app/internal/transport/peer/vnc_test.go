@@ -146,3 +146,21 @@ func TestVNCNameCanceled(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestVNCTarget(t *testing.T) {
+	host, viewer := devices(t)
+	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
+	_, link := exchange(t, host, viewer)
+	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
+	defer cancel()
+	if _, err := link.OpenVNC(ctx); err != nil {
+		t.Fatal(err)
+	}
+	link.Close()
+	if target, ok := link.VNCTarget(viewer.setup.Local); !ok || target != host.setup.Self {
+		t.Fatal("照合済みの接続先を引き継げません")
+	}
+	if _, ok := link.VNCTarget(host.setup.Local); ok {
+		t.Fatal("別の接続に引き継ぎました")
+	}
+}
