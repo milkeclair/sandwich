@@ -133,3 +133,21 @@ func TestTrayEarlyResume(t *testing.T) {
 		t.Fatal("前の共有の後片付けで次の受付が消えた", mode)
 	}
 }
+
+func TestStartupWithoutTray(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	synctest.Test(t, func(t *testing.T) {
+		state.signals = signaling.New(target)
+		defer state.signals.Close()
+		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		state.prepareListening()
+		synctest.Wait()
+		if _, mode := state.tray.current(); mode != "starting" {
+			t.Fatalf("トレイの生成前に受付状態を保持できません %q", mode)
+		}
+	})
+}

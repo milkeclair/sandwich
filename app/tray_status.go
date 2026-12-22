@@ -10,6 +10,19 @@ type trayStatus struct {
 	display func(string)
 }
 
+func (t *trayStatus) attach(display func(string)) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.display = display
+	t.render()
+}
+
+func (t *trayStatus) render() {
+	if t.display != nil && t.mode != "" {
+		t.display(t.mode)
+	}
+}
+
 func (t *trayStatus) current() (string, string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -29,7 +42,7 @@ func (t *trayStatus) share(local string) {
 		t.mode = "sharing"
 	}
 	t.next = ""
-	t.display(t.mode)
+	t.render()
 }
 
 // 失効した操作端末の共有が終了するまで、新しい受付よりも切断操作を優先する。
@@ -41,7 +54,7 @@ func (t *trayStatus) startup(mode string) {
 		return
 	}
 	t.mode = mode
-	t.display(mode)
+	t.render()
 }
 
 func (t *trayStatus) show(mode string) {
@@ -50,6 +63,6 @@ func (t *trayStatus) show(mode string) {
 	// 画面が起動した時点で、共有開始と終了の両方が通知待ちの場合がある。
 	if t.local == "" && mode != "sharing" {
 		t.mode = mode
-		t.display(mode)
+		t.render()
 	}
 }
