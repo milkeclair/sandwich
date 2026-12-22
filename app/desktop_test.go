@@ -84,3 +84,52 @@ func TestPausedTray(t *testing.T) {
 	state.tray.display = func(string) { t.Fatal("停止済みの受付が再表示された") }
 	state.trayMessage(&listeningWindow{}, "listening")
 }
+
+func TestMissingReceiverTray(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	state.tray.display = func(string) {}
+	checksReceiver(t, &state)
+	if _, mode := state.tray.current(); mode != "idle" {
+		t.Fatal("受信未登録の確認後も接続中の表示が残った", mode)
+	}
+}
+
+func TestTrayStopAfterSharing(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	state.tray.display = func(string) {}
+	synctest.Test(t, func(t *testing.T) {
+		state.signals = signaling.New(target)
+		defer state.signals.Close()
+		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		state.prepareListening()
+		synctest.Wait()
+		state.tray.share("first")
+		state.tray.share("")
+		state.signals.StartupStatus("listening")
+		state.stopTray(&listeningWindow{})
+		synctest.Wait()
+		next := runtimeState{file: state.file}
+		if !next.stopped() {
+			t.Fatal("共有終了後に再開した受付をトレイから停止できない")
+		}
+	})
+}
+
+func TestTrayEarlyResume(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	state.tray.display = func(string) {}
+	checksReceiver(t, &state)
+	state.tray.share("previous")
+	state.signals.StartupStatus("starting")
+	state.signals.StartupStatus("listening")
+	state.tray.share("")
+	if _, mode := state.tray.current(); mode != "listening" {
+		t.Fatal("前の共有の後片付けで次の受付が消えた", mode)
+	}
+}

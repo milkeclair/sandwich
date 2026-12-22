@@ -6,6 +6,7 @@ type trayStatus struct {
 	mu      sync.Mutex
 	local   string
 	mode    string
+	next    string
 	display func(string)
 }
 
@@ -20,11 +21,27 @@ func (t *trayStatus) share(local string) {
 	defer t.mu.Unlock()
 	t.local = local
 	if local == "" {
-		t.mode = "idle"
+		t.mode = t.next
+		if t.mode == "" {
+			t.mode = "idle"
+		}
 	} else {
 		t.mode = "sharing"
 	}
+	t.next = ""
 	t.display(t.mode)
+}
+
+// 失効した操作端末の共有が終了するまで、新しい受付よりも切断操作を優先する。
+func (t *trayStatus) startup(mode string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.local != "" {
+		t.next = mode
+		return
+	}
+	t.mode = mode
+	t.display(mode)
 }
 
 func (t *trayStatus) show(mode string) {
