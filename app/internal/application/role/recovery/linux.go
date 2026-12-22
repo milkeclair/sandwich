@@ -12,7 +12,7 @@ import (
 )
 
 // WayVNC は両端がVNC用の接続を照合した後だけローカルの画面共有に接続する。
-func WayVNC(ctx context.Context, link *peer.Link) {
+func WayVNC(ctx context.Context, link *peer.Link, socket *wayvnc.Socket) {
 	defer link.Close()
 	const startTimeout = 15 * time.Second
 	start, cancel := context.WithTimeout(ctx, startTimeout)
@@ -25,7 +25,7 @@ func WayVNC(ctx context.Context, link *peer.Link) {
 	if err != nil {
 		return
 	}
-	local, err := wayvnc.Dial(start)
+	local, err := socket.Dial(start)
 	if err != nil {
 		return
 	}

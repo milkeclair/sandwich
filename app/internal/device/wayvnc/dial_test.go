@@ -34,7 +34,12 @@ func listen(t *testing.T, path string) {
 
 func TestLocal(t *testing.T) {
 	listen(t, runtimeDir(t))
-	conn, err := Dial(t.Context())
+	socket, err := Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	conn, err := socket.Dial(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +52,7 @@ func TestSharedDirectory(t *testing.T) {
 	if err := os.Chmod(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Dial(t.Context()); !errors.Is(err, os.ErrPermission) {
+	if _, err := Open(); !errors.Is(err, os.ErrPermission) {
 		t.Fatal(err)
 	}
 }
@@ -58,14 +63,14 @@ func TestSymlink(t *testing.T) {
 	if err := os.Symlink(path+".alt", path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Dial(t.Context()); !errors.Is(err, os.ErrPermission) {
+	if _, err := Open(); !errors.Is(err, os.ErrPermission) {
 		t.Fatal(err)
 	}
 }
 
 func TestNoRuntime(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	if _, err := Dial(t.Context()); !errors.Is(err, os.ErrPermission) {
+	if _, err := Open(); !errors.Is(err, os.ErrPermission) {
 		t.Fatal(err)
 	}
 }
@@ -73,12 +78,50 @@ func TestNoRuntime(t *testing.T) {
 func TestOtherUser(t *testing.T) {
 	path := runtimeDir(t)
 	listen(t, path)
-	conn, err := Dial(t.Context())
+	socket, err := Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	conn, err := socket.Dial(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
 	if err := checkPeer(conn.(*net.UnixConn), 0); !errors.Is(err, os.ErrPermission) {
+		t.Fatal(err)
+	}
+}
+
+func TestReplaced(t *testing.T) {
+	path := runtimeDir(t)
+	listen(t, path)
+	socket, err := Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	listen(t, path)
+	if _, err := socket.Dial(t.Context()); !errors.Is(err, os.ErrPermission) {
+		t.Fatal(err)
+	}
+}
+
+func TestRemoved(t *testing.T) {
+	path := runtimeDir(t)
+	listen(t, path)
+	socket, err := Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socket.Close()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := socket.Check(); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
 }
