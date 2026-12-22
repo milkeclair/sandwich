@@ -2,6 +2,7 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { bindInput } from "./session/input.js";
+import { linuxMedia } from "./session/linuxMedia";
 import { viewer } from "./tests/display";
 
 afterEach(() => {
@@ -146,4 +147,38 @@ it("通常画面の初回表示より前に発生したキーを新しい接続�
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+function linux() {
+	const header = { generation: 1, width: 640, height: 480, count: 2 };
+	const session = { header, generation: 1, screen: 0 };
+	const getContext = vi.fn(() => ({ drawImage: vi.fn() }));
+	const activate = vi.fn();
+	const media = linuxMedia(
+		{ current: session },
+		{ session, video: { getContext }, activate },
+	);
+
+	return { media, getContext, activate };
+}
+
+const frame = { displayWidth: 640, displayHeight: 480 };
+const sample = { generation: 1, screen: 0, elapsed: 1, received: 1 };
+
+it("LinuxではWebKitGTK向けの設定で描画する", () => {
+	const { media, getContext } = linux();
+	media.draw(frame, sample);
+	expect(getContext).toHaveBeenCalledWith("2d", { willReadFrequently: true });
+});
+
+it("Linuxで切替前のモニターの映像が届いても入力を有効にしない", () => {
+	const { media, activate } = linux();
+	media.draw(frame, { ...sample, screen: 1 });
+	expect(activate).not.toHaveBeenCalled();
+});
+
+it("Linuxで解像度の変更中に異なる寸法の映像を描画しない", () => {
+	const { media, getContext } = linux();
+	media.draw({ ...frame, displayWidth: frame.displayHeight }, sample);
+	expect(getContext).not.toHaveBeenCalled();
 });

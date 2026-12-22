@@ -1,3 +1,5 @@
+import { draw } from "./draw";
+
 const frameLimit = 16_777_216;
 const microsecondsPerMs = 1000;
 
@@ -10,15 +12,6 @@ function record(counters, { received, started, encoding }) {
 	if (Number.isFinite(encoding)) {
 		counters.encode = encoding / microsecondsPerMs;
 	}
-}
-
-function draw(video, bitmap) {
-	if (video.width !== bitmap.width || video.height !== bitmap.height) {
-		video.width = bitmap.width;
-		video.height = bitmap.height;
-	}
-
-	video.getContext("2d").drawImage(bitmap, 0, 0);
 }
 
 function renderer(connection, { session, video, activate }) {
@@ -54,7 +47,11 @@ function renderer(connection, { session, video, activate }) {
 			}
 
 			order.painted = number;
-			draw(video, bitmap);
+			draw(video, {
+				image: bitmap,
+				width: bitmap.width,
+				height: bitmap.height,
+			});
 			activate(session, { screen, count });
 		} finally {
 			bitmap.close();

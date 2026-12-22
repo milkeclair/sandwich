@@ -1,19 +1,19 @@
 import { linuxViewer } from "../viewer";
 import { closeMessage } from "./closeMessage";
+import { linuxMedia } from "./linuxMedia";
 import { statusText } from "./status";
 
 const connectionTimeoutMs = 25000;
 const gatheringTimeoutMs = 5000;
-const microsecondsPerMs = 1000;
 
-export function peer(
-	state,
-	{ video, bridge, activate, watch, receive, retry, finish, describe },
+function linux(
+	connection,
+	{ finish, bridge, describe, receive, retry, video, activate },
 ) {
-	function prepareLinux(session, sdp) {
+	return function prepareLinux(session, sdp) {
 		statusText("端末間の通信を確立しています…");
 		session.timer = setTimeout(() => {
-			if (state.current === session) {
+			if (connection.current === session) {
 				finish(
 					"Linuxで映像を開始できません。通信とGStreamerの構成を確認してください。",
 				);
@@ -24,7 +24,7 @@ export function peer(
 			sign: (answer) => describe(session, "answer", answer),
 			open: (channel) => receive(session, channel),
 			end: (message, kind) => {
-				if (state.current !== session) {
+				if (connection.current !== session) {
 					return;
 				}
 
@@ -36,57 +36,41 @@ export function peer(
 					finish(message);
 				}
 			},
-			media: {
-				audio: (packet) => {
-					if (session === state.current) {
-						state.sound?.play(packet);
-					}
-				},
-				draw(frame, { screen: index, generation, elapsed, received }) {
-					if (
-						session !== state.current ||
-						session.generation !== generation ||
-						session.screen !== index ||
-						session.header?.generation !== generation ||
-						(session.header.width !== undefined &&
-							(session.header.width !== frame.displayWidth ||
-								session.header.height !== frame.displayHeight))
-					) {
-						return;
-					}
 
-					if (
-						video.width !== frame.displayWidth ||
-						video.height !== frame.displayHeight
-					) {
-						video.width = frame.displayWidth;
-						video.height = frame.displayHeight;
-					}
-					// WebKitGTK の仮想画面では既定の描画経路で復号後の待ちが増える。
-
-					video
-						.getContext("2d", { willReadFrequently: true })
-						.drawImage(frame, 0, 0);
-
-					if (session.metrics) {
-						session.metrics.source.track = "screen-" + index;
-						session.metrics.counters.frames++;
-						session.metrics.counters.received += received;
-						session.metrics.counters.decoded++;
-						session.metrics.counters.decode += elapsed;
-						session.metrics.counters.encode =
-							session.header.encode < 0
-								? undefined
-								: session.header.encode / microsecondsPerMs;
-					}
-
-					activate(session, { screen: index, count: session.header.count });
-				},
-			},
+			media: linuxMedia(connection, { session, video, activate }),
 		});
-	}
+	};
+}
 
-	function prepare(session) {
+function changes(connection, { session, peer, retry, finish }) {
+	return () => {
+		if (session !== connection.current) {
+			return;
+		}
+
+		if (peer.connectionState === "connected" && !session.enabled) {
+			statusText("操作の準備中…");
+		}
+
+		if (
+			(session.active || session.resume) &&
+			["failed", "disconnected"].includes(peer.connectionState)
+		) {
+			return retry(session, peer.connectionState);
+		}
+
+		if (["failed", "disconnected", "closed"].includes(peer.connectionState)) {
+			finish(
+				session.active
+					? "通信が途切れたため終了しました。"
+					: closeMessage(session, "端末間の直接通信を確立できません。"),
+			);
+		}
+	};
+}
+
+function browser(connection, { watch, receive, finish, retry }) {
+	return function prepare(session) {
 		statusText("端末間の通信を確立しています…");
 		const peer = new RTCPeerConnection({
 			iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }],
@@ -94,79 +78,70 @@ export function peer(
 		session.peer = peer;
 		session.players = new Map();
 		session.readers = new Map();
-		peer.ontrack = (e) => {
-			if (session !== state.current) {
+		peer.ontrack = (event) => {
+			if (session !== connection.current) {
 				return;
 			}
 
-			if (e.track.kind === "audio") {
-				state.sound?.attach(e.track);
+			if (event.track.kind === "audio") {
+				connection.sound?.attach(event.track);
 			} else {
-				watch(session, e);
+				watch(session, event);
 			}
 		};
-		peer.ondatachannel = (e) => {
-			if (e.channel.label === "desktop" && !session.channel) {
-				receive(session, e.channel);
+		peer.ondatachannel = (event) => {
+			if (event.channel.label === "desktop" && !session.channel) {
+				receive(session, event.channel);
 			} else {
-				e.channel.close();
+				event.channel.close();
 			}
 		};
 		session.timer = setTimeout(() => {
-			if (state.current === session) {
+			if (connection.current === session) {
 				finish(
 					"操作を開始できません。両端末のアプリと通信状態を確認してください。",
 				);
 			}
 		}, connectionTimeoutMs);
-		peer.onconnectionstatechange = () => {
-			if (session !== state.current) {
-				return;
-			}
 
-			if (peer.connectionState === "connected") {
-				if (!session.enabled) {
-					statusText("操作の準備中…");
-				}
-			}
+		peer.onconnectionstatechange = changes(connection, {
+			session,
+			peer,
+			retry,
+			finish,
+		});
+	};
+}
 
-			if (
-				(session.active || session.resume) &&
-				["failed", "disconnected"].includes(peer.connectionState)
-			) {
-				return retry(session, peer.connectionState);
-			}
-
-			if (["failed", "disconnected", "closed"].includes(peer.connectionState)) {
-				finish(
-					session.active
-						? "通信が途切れたため終了しました。"
-						: closeMessage(session, "端末間の直接通信を確立できません。"),
-				);
+function gather(peer) {
+	return new Promise((resolve) => {
+		const timer = setTimeout(resolve, gatheringTimeoutMs);
+		peer.onicegatheringstatechange = () => {
+			if (peer.iceGatheringState === "complete") {
+				clearTimeout(timer);
+				resolve();
 			}
 		};
-	}
+	});
+}
 
+export function peer(connection, options) {
 	async function send(session) {
 		const peer = session.peer;
 		await peer.setLocalDescription();
 
 		if (peer.iceGatheringState !== "complete") {
-			await new Promise((resolve) => {
-				const timer = setTimeout(resolve, gatheringTimeoutMs);
-				peer.onicegatheringstatechange = () => {
-					if (peer.iceGatheringState === "complete") {
-						clearTimeout(timer);
-						resolve();
-					}
-				};
-			});
+			await gather(peer);
 		}
 
-		if (session === state.current) {
-			await describe(session, "answer", peer.localDescription.sdp);
+		if (session === connection.current) {
+			await options.describe(session, "answer", peer.localDescription.sdp);
 		}
 	}
 
-	return { prepareLinux, prepare, send };
+	return {
+		prepareLinux: linux(connection, options),
+		prepare: browser(connection, options),
+		send,
+	};
 }

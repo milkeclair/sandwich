@@ -1,3 +1,5 @@
+import { draw } from "./draw";
+
 const milliseconds = 1000;
 
 function record(metrics, { header, meta, trackId }) {
@@ -42,12 +44,7 @@ export function painter(
 			return;
 		}
 
-		if (video.width !== width || video.height !== height) {
-			video.width = width;
-			video.height = height;
-		}
-
-		video.getContext("2d").drawImage(image, 0, 0);
+		draw(video, { image, width, height });
 
 		if (session.metrics) {
 			record(session.metrics, { header, meta, trackId: track.id });
