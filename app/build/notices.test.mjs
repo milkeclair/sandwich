@@ -15,7 +15,12 @@ test('AndroidだけがFreeRDPを利用する場合も共通の通知に原文を
   const source = join(dir, 'rdp.go')
   writeFileSync(source, 'package main\n// #cgo pkg-config: freerdp3\nimport "C"\n')
   const overlay = join(dir, 'overlay.json')
-  writeFileSync(overlay, JSON.stringify({ Replace: { [join(app, 'notice_android.go')]: source } }))
+  // Macの依存だけで成功してしまうと、Androidの検出漏れを見落とす。
+  const replace = {
+    [join(app, 'internal/transport/rdp/client.go')]: '',
+    [join(app, 'notice_android.go')]: source,
+  }
+  writeFileSync(overlay, JSON.stringify({ Replace: replace }))
   const path = join(dir, 'notices.txt')
   execFileSync(process.execPath, ['build/notices.mjs', path], {
     cwd: app,
@@ -28,11 +33,11 @@ test('AndroidだけがFreeRDPを利用する場合も共通の通知に原文を
   assert.equal(output.split(`${notice}\n${apache}`).length - 1, 1)
 })
 
-test('Macの復旧用タグで実際のGo依存に含まれるFreeRDPを通知する', (t) => {
+test('通常ビルドの通知にMacのFreeRDPを含める', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'sandwich-mac-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const path = join(dir, 'notices.txt')
-  execFileSync(process.execPath, ['build/notices.mjs', path, '--mac-rdp'], { cwd: app })
+  execFileSync(process.execPath, ['build/notices.mjs', path], { cwd: app })
   const text = readFileSync(path, 'utf8')
   const notice = readFileSync(join(app, 'build/licenses/rdp.txt'), 'utf8')
   assert.equal(text.split(notice).length - 1, 1)
