@@ -13,8 +13,10 @@ export function recovery(state, { request, connect, finish }) {
     const pending = { role: session.role, timer: undefined }
     state.pendingRetry = pending
     try {
+      // 再試行中は通信ごとにnonceが変わるため、映像が届くまで元の接続を引き継ぐ。
+      const local = session.active ? session.nonce : session.resume.local
       const { known, retry } = await request('retry', device, undefined, undefined, {
-        local: session.nonce,
+        local,
         reason,
       })
       // 登録の照合中にも利用者が取り消せる。
@@ -26,7 +28,7 @@ export function recovery(state, { request, connect, finish }) {
       pending.timer = setTimeout(() => {
         if (state.pendingRetry !== pending) return
         state.pendingRetry = undefined
-        connect(session.role, session.role === 'viewer' ? device.id : undefined, { device })
+        connect(session.role, session.role === 'viewer' ? device.id : undefined, { device, local })
       }, seconds * 1000)
     } catch {
       if (state.pendingRetry === pending) finish('再接続の登録情報を確認できません。')

@@ -14,6 +14,7 @@ import { recovery } from './session/retry'
 import { socket } from './session/socket'
 import { $, statusText } from './session/status'
 import { bindUpdates } from './session/updates'
+import { identifier } from './signaling'
 
 export { closeMessage, parseID } from './session/status'
 export function startApp(token, platform) {
@@ -80,9 +81,10 @@ export function startApp(token, platform) {
     statusText('端末鍵を確認中です。')
     try {
       const restarting = previous && previous.id === target && performance.now() < previous.until
+      const local = restarting ? identifier() : undefined
       const { self, devices } = resume
         ? await request('list')
-        : await request('begin', restarting ? previous : undefined)
+        : await request('begin', restarting ? previous : undefined, undefined, undefined, { local })
       if (state.opening !== attempt) return
       if (target === self.id) return finish('この端末自身には接続できません。')
       if (resume) {
@@ -97,7 +99,7 @@ export function startApp(token, platform) {
           (item) =>
             item.id === target && item.key === previous.key && item.binding === previous.binding,
         )
-      start(role, target ?? self.id, saved ? { device: saved } : resume, verify)
+      start(role, target ?? self.id, saved ? { device: saved, local } : resume, verify)
     } catch {
       if (state.opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
     } finally {

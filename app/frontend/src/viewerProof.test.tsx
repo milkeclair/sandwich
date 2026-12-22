@@ -78,6 +78,7 @@ it('登録済み同士なら同じ発信の確認だけを送り、鍵は再送�
 function registered() {
   vi.useFakeTimers()
   const attempts: { at: number; ID: string; Path: string; Local: string }[] = []
+  const origins: string[] = []
   const self = { id: 'PQRT-ABCD-EFGH', key: 'local' }
   const retries = [
     { attempt: 1, seconds: 1, limit: 3 },
@@ -86,7 +87,9 @@ function registered() {
   ]
   function postMessage(raw: string) {
     if (raw.startsWith('sandwich:devices:')) {
-      const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
+      const { action, seq, exchange } = JSON.parse(raw.slice('sandwich:devices:'.length))
+      if (action === 'retry' || (action === 'begin' && exchange?.local))
+        origins.push(exchange?.local)
       window.deviceReply?.({
         seq,
         self,
@@ -119,18 +122,28 @@ function registered() {
     if (!current) throw Error('発信されていません')
     window.signalReply?.({ ID: current.ID, Kind, Data })
   }
-  return { attempts, choose, event }
+  return { attempts, choose, event, origins }
 }
 
 async function reconnect() {
-  const { attempts, choose, event } = registered()
+  const { attempts, choose, event, origins } = registered()
   await choose()
   event('message', JSON.stringify({ type: 'hostKey', device, nonce: 'remote', compare: false }))
   await vi.advanceTimersByTimeAsync(0)
   fireEvent.click(screen.getByRole('button', { name: '切断' }))
   await choose()
-  return { attempts, choose, event }
+  return { attempts, choose, event, origins }
 }
+
+it('手動で選び直した発信から始まる再試行を同じ接続としてGoに照会する', async () => {
+  const { origins, event } = await reconnect()
+  event('close', 'unavailable')
+  await vi.advanceTimersByTimeAsync(1000)
+  event('close', 'busy')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(origins[0]).toBeTruthy()
+  expect(origins).toEqual([origins[0], origins[0], origins[0]])
+})
 
 it('再試行中に相手が拒否したらその後の要求を送らない', async () => {
   const { attempts, event } = await reconnect()
