@@ -3,7 +3,7 @@ import { cancelMove } from '../pointer.mjs'
 import { login } from './login'
 import { $, showPartner, statusText } from './status'
 
-export function bindDesktop(state, { video, bridge, tray, finish }) {
+export function bindDesktop(state, { video, bridge, tray, finish, retry }) {
   return (msg) => {
     const session = state.current
     if (
@@ -29,6 +29,9 @@ export function bindDesktop(state, { video, bridge, tray, finish }) {
     } else if (msg.kind === 'picture') {
       void session.desktop?.receive(msg.picture)
     } else if (msg.kind === 'end' && session.desktop) {
+      if (session.channel?.readyState !== 'open') return
+      if (msg.reason === 'handoff' && session.active && session.protocol === 'vnc')
+        return retry(session)
       const message =
         msg.reason === 'certificate'
           ? session.system + 'の証明書を確認できません。'

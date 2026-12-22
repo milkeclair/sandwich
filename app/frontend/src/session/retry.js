@@ -23,12 +23,17 @@ export function recovery(state, { request, connect, finish }) {
       if (state.pendingRetry !== pending) return
       if (!known) return finish('登録が解除されたため再接続を中止しました。')
       if (!retry) return finish(message)
-      const { seconds, attempt, limit } = retry
-      statusText(`通信が途切れました。${seconds}秒後に再接続します（${attempt}/${limit}）。`)
+      const { seconds, attempt, limit, desktopOnly } = retry
+      const prefix = desktopOnly ? '通常画面の受付を待っています。' : '通信が途切れました。'
+      statusText(`${prefix}${seconds}秒後に再接続します（${attempt}/${limit}）。`)
       pending.timer = setTimeout(() => {
         if (state.pendingRetry !== pending) return
         state.pendingRetry = undefined
-        connect(session.role, session.role === 'viewer' ? device.id : undefined, { device, local })
+        connect(session.role, session.role === 'viewer' ? device.id : undefined, {
+          device,
+          local,
+          desktopOnly,
+        })
       }, seconds * 1000)
     } catch {
       if (state.pendingRetry === pending) finish('再接続の登録情報を確認できません。')

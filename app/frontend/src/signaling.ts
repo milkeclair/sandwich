@@ -22,6 +22,7 @@ export function connect(
   name = '',
   expected?: { id: string; key: string; binding?: string },
   local?: string,
+  desktopOnly = false,
 ) {
   const ID = identifier()
   const post = (Action: string, Data = '') =>
@@ -33,6 +34,7 @@ export function connect(
           Path: path,
           Data,
           Local: Action === 'connect' ? local : undefined,
+          DesktopOnly: Action === 'connect' && desktopOnly ? true : undefined,
           Expected: Action === 'connect' ? expected : undefined,
           Name: Action === 'connect' ? name : undefined,
         }),
