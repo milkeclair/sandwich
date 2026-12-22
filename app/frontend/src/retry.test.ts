@@ -81,12 +81,10 @@ it('通常画面を待つ間は次の接続にも同じ登録先と方式の制�
     listen: vi.fn(),
     waitOnline: vi.fn(),
   })
-  const request = vi
-    .fn()
-    .mockResolvedValue({
-      known: true,
-      retry: { seconds: 1, attempt: 1, limit: 3, desktopOnly: true },
-    })
+  const request = vi.fn().mockResolvedValue({
+    known: true,
+    retry: { seconds: 1, attempt: 1, limit: 3, desktopOnly: true },
+  })
   const retry = recovery(state, { request, connect, finish })
   try {
     await retry(current)
