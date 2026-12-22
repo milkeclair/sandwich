@@ -3,11 +3,14 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -39,9 +42,11 @@ func TestStoppedRestart(t *testing.T) {
 }
 
 func TestManualResume(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
 	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
 	state.useEndpoint(target)
 	defer state.shutdown()
+	state.signals.Receiver = nil
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:stopListening", nil)
 	state.receive(win, "sandwich:test:startup", nil)
@@ -105,4 +110,46 @@ func TestVerifiedListening(t *testing.T) {
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
 		t.Fatal("通常起動でも本人確認が指定された")
 	}
+}
+
+func TestResumeWithoutWindow(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	file := filepath.Join(t.TempDir(), "endpoint")
+	synctest.Test(t, func(t *testing.T) {
+		state := runtimeState{token: "test", file: file}
+		state.useEndpoint(target)
+		defer state.shutdown()
+		checks := 0
+		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+			checks++
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		win := &listeningWindow{}
+		state.receive(win, "sandwich:test:stopListening", nil)
+		state.receive(win, "sandwich:test:enableListening", nil)
+		state.receive(win, "sandwich:test:enableListening", nil)
+		synctest.Wait()
+		if checks != 1 {
+			t.Fatalf("画面の応答前に受信登録を確認した回数 %d", checks)
+		}
+	})
+}
+
+func TestVerifySkipsResume(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	file := filepath.Join(t.TempDir(), "endpoint")
+	synctest.Test(t, func(t *testing.T) {
+		state := runtimeState{token: "test", file: file}
+		state.useEndpoint(target)
+		defer state.shutdown()
+		state.signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+			t.Error("本人確認の指定時に端末鍵だけで受信を再開した")
+			return nil, nil
+		}
+		win := &listeningWindow{}
+		state.receive(win, "sandwich:test:stopListening", nil)
+		state.receive(win, "sandwich:test:verifyListening", nil)
+		synctest.Wait()
+	})
 }

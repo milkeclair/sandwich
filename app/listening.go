@@ -4,9 +4,21 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+func (state *runtimeState) prepareListening() {
+	// 更新後は画面が起動を通知してから、更新前の受付状態に戻す。
+	if runtime.GOOS == "android" || os.Getenv("SANDWICH_RESTART") == "1" || state.stopped() || state.session.Busy() {
+		return
+	}
+	if state.signals.StartupStatus == nil {
+		state.signals.StartupStatus = state.tray.startup
+	}
+	state.signals.Listen()
+}
 
 func (state *runtimeState) stopFile() string {
 	return filepath.Join(filepath.Dir(state.file), "receiving-stopped")
@@ -70,6 +82,7 @@ func (state *runtimeState) listeningMessage(msg string, win application.Window) 
 		} else if msg == "sandwich:verifyListening" {
 			win.ExecJS("window.startListening?.(true)")
 		} else {
+			state.prepareListening()
 			win.ExecJS("window.startListening?.()")
 		}
 	default:
