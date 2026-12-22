@@ -36,14 +36,14 @@ func (s *Scaler) Fit(frame *image.RGBA, limit int) *image.RGBA {
 	if limit == 0 || short <= limit {
 		return frame
 	}
-	w, h := (size.X*limit+short/2)/short, (size.Y*limit+short/2)/short
-	if s.buffer == nil || s.buffer.Rect.Size() != image.Pt(w, h) {
-		s.buffer = image.NewRGBA(image.Rect(0, 0, w, h))
+	width, height := (size.X*limit+short/2)/short, (size.Y*limit+short/2)/short
+	if s.buffer == nil || s.buffer.Rect.Size() != image.Pt(width, height) {
+		s.buffer = image.NewRGBA(image.Rect(0, 0, width, height))
 	}
 	dst := s.buffer
 	// 各チャンネルを独立して補間するため、RGBAのまま渡せる。
 	if C.ARGBScale((*C.uint8_t)(unsafe.Pointer(&frame.Pix[0])), C.int(frame.Stride), C.int(size.X), C.int(size.Y),
-		(*C.uint8_t)(unsafe.Pointer(&dst.Pix[0])), C.int(dst.Stride), C.int(w), C.int(h), C.kFilterBilinear) != 0 {
+		(*C.uint8_t)(unsafe.Pointer(&dst.Pix[0])), C.int(dst.Stride), C.int(width), C.int(height), C.kFilterBilinear) != 0 {
 		return nil
 	}
 	return dst
