@@ -24,7 +24,7 @@ type Host struct {
 func (h *Host) Configure(file, origin string, status, sharing func(string)) {
 	h.Close()
 	h.marker = filepath.Join(filepath.Dir(file), "receiving-stopped")
-	devices := wailsapi.NewDevices(origin)
+	devices := wailsapi.NewHostDevices(origin, h.marker)
 	signals := signaling.WithVault(origin, devices)
 	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
 	current := &host.Session{

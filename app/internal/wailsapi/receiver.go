@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
+	"os"
 	"regexp"
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
@@ -25,6 +26,15 @@ func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 		return nil, err
 	}
 	if err := d.reserve(ctx); err != nil {
+		return nil, err
+	}
+	// 占有を待つ間に前の受付が受信停止や登録解除を保存することがある。
+	if d.marker != "" {
+		if _, err := os.Lstat(d.marker); !os.IsNotExist(err) {
+			return nil, nil
+		}
+	}
+	if enabled, err = d.store.Receiver(ctx, d.sealed); err != nil || !enabled {
 		return nil, err
 	}
 	device := authentication.Identity(d.key)

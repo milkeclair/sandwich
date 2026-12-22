@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
@@ -15,6 +16,14 @@ const (
 	handoffLimit = 5 * time.Second
 	lockInterval = 100 * time.Millisecond
 )
+
+// NewHostDevices は通常画面の起動時に復旧用の受付から引き継ぐ。
+func NewHostDevices(origin, marker string) *Devices {
+	devices := NewDevices(origin)
+	devices.marker = marker
+	devices.handoff = devices.handoff || runtime.GOOS == "windows"
+	return devices
+}
 
 // 呼び出し元が d.mu を保持する。受信停止後も別プロセスが勝手に受付を
 // 再開しないよう、仲介接続の寿命ではなく端末登録を閉じるまで保持する。
@@ -28,7 +37,7 @@ func (d *Devices) reserve(ctx context.Context) error {
 	}
 	err = lockReceiver(file)
 	if d.handoff && errors.Is(err, signaling.ErrInUse) {
-		// 新版が起動成功を通知した後に旧版が終了する。
+		// 旧版の終了や現地サインインの検知が、通常画面の起動より遅れることがある。
 		err = waitReceiver(ctx, file)
 	}
 	d.handoff = false
