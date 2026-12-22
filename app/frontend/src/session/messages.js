@@ -4,7 +4,7 @@ import { $, statusText } from './status'
 
 export function messages(
   state,
-  { updates, platform, request, tray, finish, native, approve, prepare, prepareLinux, send },
+  { updates, platform, request, tray, finish, approve, prepare, prepareLinux, send },
 ) {
   const exchange = comparisons(state, { request, tray, finish, approve })
   async function verify(session, msg) {
@@ -145,11 +145,6 @@ export function messages(
             prepare(session)
             await session.peer.setRemoteDescription(msg)
             await send(session)
-            break
-          case 'answer':
-            if (!session.token) throw Error()
-            await verify(session, msg)
-            if (state.current === session) native(session, 'answer', { sdp: msg.sdp })
             break
         }
       } catch {

@@ -124,9 +124,8 @@ public final class MainActivity extends Activity {
                 } else {
                     requestAudio();
                 }
-            } else if (id.equals(session)) {
-                if ("stop".equals(kind)) end("共有を終了しました。");
-                else if ("answer".equals(kind) && pending == null) bridge.receive(body);
+            } else if (id.equals(session) && "stop".equals(kind)) {
+                end("共有を終了しました。");
             }
         } catch (JSONException e) { end("接続要求が不正です。"); }
     }
