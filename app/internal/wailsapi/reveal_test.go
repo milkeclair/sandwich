@@ -12,7 +12,7 @@ import (
 
 func invitation(t *testing.T) (*Devices, signaling.Owner, *authentication.Reply, authentication.Proof) {
 	t.Helper()
-	viewer, key := registeredHost(t, false)
+	viewer, key := registeredHost(t.Context(), hostSetup{test: t, automatic: false})
 	host := authentication.Identity(key)
 	host.Binding = testBinding
 	owner := signaling.Owner{Device: host, Nonce: "12345678-1234-4234-8234-123456789013"}

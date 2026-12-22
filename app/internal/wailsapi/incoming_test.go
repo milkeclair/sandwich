@@ -15,7 +15,7 @@ const viewerNonce = "12345678-1234-4234-9234-123456789013"
 
 func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, request, signaling.Decision) {
 	t.Helper()
-	host, viewer := registeredHost(t, true)
+	host, viewer := registeredHost(ctx, hostSetup{test: t, automatic: true})
 	req, decision := incomingRequest(ctx, t, host, viewer, sampleNonce, known)
 
 	return host, req, decision

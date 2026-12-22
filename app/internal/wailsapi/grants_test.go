@@ -27,7 +27,7 @@ func grantRequest(t *testing.T, host *Devices, req selection, allowed bool) resu
 func grantHost(t *testing.T) (*Devices, selection) {
 	t.Helper()
 
-	host, viewer := registeredHost(t, true)
+	host, viewer := registeredHost(t.Context(), hostSetup{test: t, automatic: true})
 	if err := host.store.SetReceiver(t.Context(), host.sealed, true); err != nil {
 		t.Fatal(err)
 	}

@@ -42,7 +42,7 @@ func TestStandbySelected(t *testing.T) {
 func TestRecoveryUnselected(t *testing.T) {
 	ctx := t.Context()
 
-	host, viewer := registeredHost(t, true)
+	host, viewer := registeredHost(t.Context(), hostSetup{test: t, automatic: true})
 	if err := host.store.SetReceiver(ctx, host.sealed, true); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestRecoveryUnselected(t *testing.T) {
 
 func TestRecoverySelected(t *testing.T) {
 	ctx := t.Context()
-	host, viewer := registeredHost(t, true)
+	host, viewer := registeredHost(t.Context(), hostSetup{test: t, automatic: true})
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
 

@@ -1,6 +1,7 @@
 package wailsapi
 
 import (
+	"context"
 	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
@@ -22,7 +23,7 @@ func beforeCheck(t *testing.T, automatic bool) (*Devices, request) {
 		remote = "12345678-1234-4234-8234-123456789013"
 	)
 	ctx := t.Context()
-	host, viewer := registeredHost(t, automatic)
+	host, viewer := registeredHost(ctx, hostSetup{test: t, automatic: automatic})
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
 	self := authentication.Identity(host.key)
@@ -116,9 +117,14 @@ func TestManualApproval(t *testing.T) {
 	}
 }
 
-func registeredHost(t *testing.T, automatic bool) (*Devices, ed25519.PrivateKey) {
+type hostSetup struct {
+	test      *testing.T
+	automatic bool
+}
+
+func registeredHost(ctx context.Context, setup hostSetup) (*Devices, ed25519.PrivateKey) {
+	t := setup.test
 	t.Helper()
-	ctx := t.Context()
 
 	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "devices.db"))
 	if err != nil {
@@ -145,7 +151,7 @@ func registeredHost(t *testing.T, automatic bool) (*Devices, ed25519.PrivateKey)
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetApproval(ctx, device, automatic); err != nil {
+	if err := host.store.SetApproval(ctx, device, setup.automatic); err != nil {
 		t.Fatal(err)
 	}
 

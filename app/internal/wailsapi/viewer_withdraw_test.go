@@ -14,7 +14,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 	const origin = "https://example.org/"
 	const local = "12345678-1234-4234-8234-123456789012"
 	const remote = "12345678-1234-4234-8234-123456789013"
-	viewer, key := registeredHost(t, false)
+	viewer, key := registeredHost(t.Context(), hostSetup{test: t, automatic: false})
 	host := authentication.Identity(key)
 	host.Binding = testBinding
 	self := authentication.Identity(viewer.key)
