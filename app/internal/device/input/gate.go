@@ -94,18 +94,18 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 }
 
 // Wails は受信ごとに goroutine を起動するため、到着順に実行すると解放が押下に先行し得る。
-func (g *Gate) ordered(e Event) bool {
-	if e.Seq < g.next || e.Seq-g.next >= 32 {
+func (g *Gate) ordered(event Event) bool {
+	if event.Seq < g.next || event.Seq-g.next >= 32 {
 		return false
 	}
-	g.queue[e.Seq] = e
+	g.queue[event.Seq] = event
 	for {
 		item, ok := g.queue[g.next]
 		if !ok {
 			return true
 		}
 		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
-		if item.Seq != e.Seq && !g.driver.safe() {
+		if item.Seq != event.Seq && !g.driver.safe() {
 			return false
 		}
 		delete(g.queue, g.next)
