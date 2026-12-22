@@ -8,15 +8,6 @@ package input
 
 void focusMonitor(uint32_t monitor);
 
-static int unlocked(void) {
- CFDictionaryRef session=CGSessionCopyCurrentDictionary();
- if(!session)return 0;
- int ok=CFDictionaryGetValue(session,kCGSessionOnConsoleKey)==kCFBooleanTrue &&
- CFDictionaryGetValue(session,CFSTR("CGSSessionScreenIsLocked"))!=kCFBooleanTrue;
- CFRelease(session);
- return ok;
-}
-
 static uint32_t focusedDisplay(void) {
  AXUIElementRef system=AXUIElementCreateSystemWide(),app=NULL,window=NULL;
  AXValueRef origin=NULL,size=NULL;
@@ -66,9 +57,6 @@ const (
 	stopKey   = 111
 	wheelStep = 120
 )
-
-// CanApprove はコンソールで承認画面を操作できるか確認する。
-func CanApprove() bool { return C.unlocked() != 0 }
 
 func newDevice() device {
 	return &keyboard{keys: make(map[string]bool), buttons: make(map[string]bool)}
