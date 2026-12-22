@@ -1,4 +1,4 @@
-//go:build cgo && (windows || (darwin && !ios) || (linux && !android))
+//go:build android || (cgo && (windows || (darwin && !ios) || linux))
 
 package codec
 
