@@ -54,26 +54,11 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		return frames.control(cmd, &view, desk, apply)
 	}
 	for {
-		select {
-		case <-ctx.Done():
-			return end
-		case <-deadline.C:
-			return "操作側で最初の画面の表示を確認できませんでした。"
-		case cmd := <-incoming:
-			if reason := handle(cmd); reason != "" {
-				return reason
-			}
-		case <-frames.sender.wait:
-			if ctx.Err() != nil || frames.sender.flush() != nil {
-				return end
-			}
-		case <-ticker.C:
-			if reason := beforeFrame(incoming, handle); reason != "" {
-				return reason
-			}
-			if reason := frames.draw(ctx, channel, view, desk); reason != "" {
-				return reason
-			}
+		if reason := frames.awaitFrame(ctx, deadline.C, ticker.C, incoming, handle); reason != "" {
+			return reason
+		}
+		if reason := frames.draw(ctx, channel, view, desk); reason != "" {
+			return reason
 		}
 	}
 }
@@ -93,17 +78,8 @@ func inputHandler(gate *input.Gate, sessionID string, cancel context.CancelFunc)
 	}
 }
 
-func beforeFrame(incoming <-chan command, handle func(command) string) string {
-	// 新着分まで待つと、マウスを動かし続ける間に描画が止まる。
-	for range len(incoming) {
-		if reason := handle(<-incoming); reason != "" {
-			return reason
-		}
-	}
-	return ""
-}
-
 type output struct {
+	pending bool
 	sender  pacer
 	load    pressure
 	size    resolution
@@ -121,7 +97,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	if !slices.Equal(screens, desk.screens()) {
 		return "画面構成が変わりました。再接続してください。"
 	}
-	if f.sender.wait != nil || channel.BufferedAmount() > maxBuffer {
+	if channel.BufferedAmount() > maxBuffer {
 		if f.metrics != nil {
 			f.metrics.skipped++
 		}
