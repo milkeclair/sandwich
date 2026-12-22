@@ -64,3 +64,19 @@ it('通信統計の読み取り失敗後に前のサンプルを返さない', a
     .catch(() => {})
   expect(metrics.sample).toBeUndefined()
 })
+
+it('受信側のログ項目をホスト側の送信値で上書きしない', async () => {
+  const metrics = new Metrics('VP9')
+  metrics.host = { hostFrames: 20, captureUsMean: 1200, drawn: 12, ip: 12345, writeUsMean: -1 }
+  await metrics.read(reports())
+  expect(metrics.sample).toMatchObject({ drawn: 0, hostFrames: 20, captureUsMean: 1200 })
+  expect(metrics.sample).not.toHaveProperty('ip')
+  expect(metrics.sample).not.toHaveProperty('writeUsMean')
+})
+it('映像情報が届かなかった区間に前の集計を再掲しない', async () => {
+  const metrics = new Metrics('VP9')
+  metrics.host = { hostFrames: 30 }
+  await metrics.read(reports())
+  await metrics.read(reports())
+  expect(metrics.sample?.hostFrames).toBeUndefined()
+})

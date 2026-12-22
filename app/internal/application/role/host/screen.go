@@ -10,7 +10,7 @@ import (
 
 type command struct {
 	Kind                     string
-	Expired                  bool
+	Expired, Enabled         bool
 	FPS                      int
 	Screen, Generation, X, Y int
 	Code                     string
@@ -91,6 +91,7 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 			return end
 		}
 		f.last = nil
+		f.metrics = nil
 		f.video.reset()
 		return ""
 	}

@@ -24,10 +24,15 @@ const (
 	refreshInterval = 500 * time.Millisecond
 )
 
-func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
+func screenIndex(track *webrtc.TrackRemote) (int, bool) {
 	name, ok := strings.CutPrefix(track.StreamID(), "desktop-")
 	index, err := strconv.Atoi(name)
-	if !ok || err != nil || index < 0 || index >= maxScreens {
+	return index, ok && err == nil && index >= 0 && index < maxScreens
+}
+
+func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
+	index, ok := screenIndex(track)
+	if !ok {
 		call.end()
 		return
 	}

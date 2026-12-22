@@ -13,16 +13,22 @@ function controls() {
   if (!video) throw Error()
   const peer = { getStats: vi.fn(async () => new Map()) }
   const session = { enabled: true, header: { codec: 'VP9', fps: 60 }, peer }
+  const transmit = vi.fn()
   const state = { current: session }
   const { updateStats } = bindControls(state, {
     video,
     zoom: container.querySelector('#zoom'),
     monitor: container.querySelector('#monitor'),
     fps: container.querySelector('#fps'),
-    transmit: vi.fn(),
+    transmit,
     finish: vi.fn(),
   })
-  return { peer, start: () => updateStats(session), stats: container.querySelector('#stats') }
+  return {
+    transmit,
+    peer,
+    start: () => updateStats(session),
+    stats: container.querySelector('#stats'),
+  }
 }
 afterEach(() => {
   if (recording()) fireEvent.click(screen.getByLabelText('この起動中に記録'))
@@ -58,4 +64,14 @@ it('性能の開閉を挟んでも記録の周期を変えない', async () => {
     await vi.advanceTimersByTimeAsync(1400)
   })
   expect(samples().split('\n')).toHaveLength(2)
+})
+it('性能を閉じると記録していないホストの計測も止まる', () => {
+  const view = controls()
+  if (!view.stats) throw Error()
+  fireEvent.click(view.stats)
+  fireEvent.click(view.stats)
+  expect(view.transmit.mock.calls).toEqual([
+    ['metrics', { enabled: true }],
+    ['metrics', { enabled: false }],
+  ])
 })

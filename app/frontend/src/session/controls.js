@@ -33,10 +33,13 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
       output.textContent = output.hidden ? '' : '計測中…'
       return
     }
+    const measuring = session.enabled && (!output.hidden || recording())
+    if (session.enabled && Boolean(session.metrics) !== measuring)
+      transmit('metrics', { enabled: measuring })
     clearInterval(session.stats)
     output.textContent = ''
     session.metrics = undefined
-    if (session.enabled && (!output.hidden || recording())) {
+    if (measuring) {
       const metrics = new Metrics(session.header?.codec ?? 'JPEG')
       session.metrics = metrics
       if (!output.hidden) output.textContent = '計測中…'

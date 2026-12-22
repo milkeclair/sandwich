@@ -19,9 +19,18 @@ type vp9Source struct {
 func newSource() (source, string) { return &vp9Source{frame: platform.Frame}, "VP9" }
 func (s *vp9Source) reset()       { s.encoder.Close() }
 func (s *vp9Source) keyframe()    { s.encoder.RequestKeyframe() }
-func (s *vp9Source) snapshot(m capture.Display, fps int) ([]byte, time.Duration) {
+func (s *vp9Source) snapshot(m capture.Display, fps int, measured *timings) ([]byte, time.Duration) {
+	var before time.Time
+	if measured != nil {
+		before = time.Now()
+	}
 	frame := s.frame(m)
 	start := time.Now()
-	data := s.encoder.Encode(frame, fps)
+	var conversion *time.Duration
+	if measured != nil {
+		measured.capture = start.Sub(before)
+		conversion = &measured.convert
+	}
+	data := s.encoder.Compress(frame, fps, conversion)
 	return data, time.Since(start)
 }

@@ -67,12 +67,17 @@ static Encoder *start(int w, int h, int fps) {
     return e;
 }
 
-static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int *length) {
+static int convert(Encoder *e, unsigned char *rgba, int stride) {
     vpx_image_t *img = &e->image;
     // libyuv の ABGR はリトルエンディアンのメモリ上では RGBA 順になる。
-    if (ABGRToI420(rgba, stride, img->planes[0], img->stride[0],
+    return ABGRToI420(rgba, stride, img->planes[0], img->stride[0],
         img->planes[1], img->stride[1], img->planes[2], img->stride[2],
-        img->d_w, img->d_h)) return NULL;
+        img->d_w, img->d_h);
+}
+
+static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int *length) {
+    vpx_image_t *img = &e->image;
+    if (rgba && convert(e, rgba, stride)) return NULL;
     if (vpx_codec_encode(&e->codec, img, e->index++, 1,
         force ? VPX_EFLAG_FORCE_KF : 0, VPX_DL_REALTIME)) return NULL;
     vpx_codec_iter_t it = NULL;
@@ -90,6 +95,7 @@ import "C"
 
 import (
 	"image"
+	"time"
 	"unsafe"
 )
 
@@ -114,6 +120,11 @@ func (e *Encoder) RequestKeyframe() { e.force = 1 }
 
 // Encode は寸法またはフレームレートの変更時にキーフレームから再開する。
 func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
+	return e.Compress(frame, fps, nil)
+}
+
+// Compress は計測時だけ色変換を独立して呼び出す。通常のフレームは一度のcgo呼び出しで処理する。
+func (e *Encoder) Compress(frame *image.RGBA, fps int, conversion *time.Duration) []byte {
 	if frame == nil || (fps != 30 && fps != 60) {
 		return nil
 	}
@@ -133,7 +144,18 @@ func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 		e.size = size
 	}
 	var length C.int
-	data := C.encode(e.codec, (*C.uchar)(unsafe.Pointer(&frame.Pix[0])), C.int(frame.Stride), e.force, &length)
+	pixels := (*C.uchar)(unsafe.Pointer(&frame.Pix[0]))
+	stride := C.int(frame.Stride)
+	if conversion != nil {
+		start := time.Now()
+		if C.convert(e.codec, pixels, stride) != 0 {
+			e.Close()
+			return nil
+		}
+		*conversion = time.Since(start)
+		pixels = nil
+	}
+	data := C.encode(e.codec, pixels, stride, e.force, &length)
 	if data == nil {
 		e.Close()
 		return nil

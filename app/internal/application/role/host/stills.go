@@ -11,7 +11,9 @@ import (
 
 type stills struct{}
 
-func newSource() (source, string)                                        { return stills{}, "" }
-func (stills) reset()                                                    {}
-func (stills) keyframe()                                                 {}
-func (stills) snapshot(d capture.Display, _ int) ([]byte, time.Duration) { return platform.Snapshot(d) }
+func newSource() (source, string) { return stills{}, "" }
+func (stills) reset()             {}
+func (stills) keyframe()          {}
+func (stills) snapshot(d capture.Display, _ int, _ *timings) ([]byte, time.Duration) {
+	return platform.Snapshot(d)
+}

@@ -46,14 +46,11 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		if ctx.Err() != nil {
 			return end
 		}
-		if cmd.Kind != "rate" {
-			return frames.control(cmd, &view, desk, apply)
+		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
+			frames.configure(cmd, view, ticker)
+			return ""
 		}
-		if cmd.Generation == view.Generation && video.setRate(cmd.FPS) {
-			ticker.Reset(video.interval)
-			frames.last = nil
-		}
-		return ""
+		return frames.control(cmd, &view, desk, apply)
 	}
 	for {
 		select {
@@ -102,9 +99,10 @@ func beforeFrame(incoming <-chan command, handle func(command) string) string {
 }
 
 type output struct {
-	video *video
-	last  []byte
-	sent  time.Time
+	video   *video
+	metrics *measurements
+	last    []byte
+	sent    time.Time
 }
 
 func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view selection, desk desktop) string {
@@ -116,10 +114,17 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 		return "画面構成が変わりました。再接続してください。"
 	}
 	if channel.BufferedAmount() > maxBuffer {
+		if f.metrics != nil {
+			f.metrics.skipped++
+		}
 		return ""
 	}
 	f.video.refresh(view.Index)
-	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps)
+	var timing *timings
+	if f.metrics != nil {
+		timing = &f.metrics.frame
+	}
+	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, timing)
 	if ctx.Err() != nil {
 		return end
 	}
@@ -130,17 +135,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 		return ""
 	}
 	if len(f.video.tracks) > 0 {
-		if f.last == nil || time.Since(f.sent) >= time.Second {
-			meta, _ := json.Marshal(map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(screens), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps})
-			if channel.SendText(string(meta)) != nil {
-				return end
-			}
-			f.last, f.sent = data, time.Now()
-		}
-		if f.video.write(view.Index, data) != nil {
-			return end
-		}
-		return ""
+		return f.sendVideo(channel, view, data, elapsed)
 	}
 	if bytes.Equal(data, f.last) && time.Since(f.sent) < time.Second {
 		return ""
@@ -165,4 +160,29 @@ func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, da
 		data = data[n:]
 	}
 	return true
+}
+
+func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []byte, elapsed time.Duration) string {
+	if f.last == nil || time.Since(f.sent) >= time.Second {
+		header := map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
+		if f.metrics != nil {
+			header["metrics"] = f.metrics.report(time.Now())
+		}
+		meta, _ := json.Marshal(header)
+		if channel.SendText(string(meta)) != nil {
+			return end
+		}
+		f.last, f.sent = data, time.Now()
+	}
+	var started time.Time
+	if f.metrics != nil {
+		started = time.Now()
+	}
+	if f.video.write(view.Index, data) != nil {
+		return end
+	}
+	if f.metrics != nil {
+		f.metrics.record(f.metrics.frame, elapsed, time.Since(started), len(data))
+	}
+	return ""
 }

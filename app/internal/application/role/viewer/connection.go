@@ -2,7 +2,6 @@ package viewer
 
 import (
 	"context"
-	"encoding/json"
 	"sync"
 	"time"
 
@@ -84,18 +83,4 @@ func (call *stream) listen(ctx context.Context) {
 func (call *stream) send(value string) bool {
 	channel := call.channel.Load()
 	return channel != nil && len(value) <= maxControl && channel.BufferedAmount() < maxMessage && channel.SendText(value) == nil
-}
-
-func (call *stream) stats(request uint64) {
-	for _, entry := range call.peer.GetStats() {
-		pair, ok := entry.(webrtc.ICECandidatePairStats)
-		if ok && pair.Nominated && pair.State == webrtc.StatsICECandidatePairStateSucceeded {
-			raw, err := json.Marshal(pair)
-			if err == nil {
-				call.emit(event{Kind: "stats", Request: request, Value: string(raw)})
-			}
-			return
-		}
-	}
-	call.emit(event{Kind: "stats", Request: request, Value: "{}"})
 }

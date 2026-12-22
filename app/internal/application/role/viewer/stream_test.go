@@ -31,7 +31,7 @@ func TestVP9(t *testing.T) {
 	exchange(t, webrtc.MimeTypeVP9, frame, frame)
 }
 
-func exchange(t *testing.T, mime string, frame, want []byte) {
+func exchange(t *testing.T, mime string, frame, want []byte) *webrtc.PeerConnection {
 	t.Helper()
 	left := loop(t)
 	right := loop(t)
@@ -74,6 +74,7 @@ func exchange(t *testing.T, mime string, frame, want []byte) {
 		t.Fatal(err)
 	}
 	verify(ctx, t, left, call, track, events, input, frame, want, mime)
+	return right
 }
 
 func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call *stream, track *webrtc.TrackLocalStaticSample, events <-chan event, input <-chan string, frame, want []byte, mime string) {
