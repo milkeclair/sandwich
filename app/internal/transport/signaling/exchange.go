@@ -80,6 +80,9 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 
 func (c *Client) read(attempt context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, notify func(string, string)) string {
 	var owner Owner
+	if !link.host {
+		link.notify = notify
+	}
 	waiting := link.host
 	for attempt.Err() == nil {
 		kind, data, err := readFrame(attempt, socket, waiting)
