@@ -14,12 +14,13 @@ import (
 type vp9Source struct {
 	frame   func(capture.Display) *image.RGBA
 	encoder vp9.Encoder
+	scaler  vp9.Scaler
 }
 
 func newSource() (source, string) { return &vp9Source{frame: platform.Frame}, "VP9" }
 func (s *vp9Source) reset()       { s.encoder.Close() }
 func (s *vp9Source) keyframe()    { s.encoder.RequestKeyframe() }
-func (s *vp9Source) snapshot(m capture.Display, fps int, measured *timings) ([]byte, time.Duration) {
+func (s *vp9Source) snapshot(m capture.Display, fps int, size *resolution, measured *timings) ([]byte, time.Duration) {
 	var before time.Time
 	if measured != nil {
 		before = time.Now()
@@ -31,6 +32,14 @@ func (s *vp9Source) snapshot(m capture.Display, fps int, measured *timings) ([]b
 		measured.capture = start.Sub(before)
 		conversion = &measured.convert
 	}
+	if frame != nil {
+		size.original = min(frame.Rect.Dx(), frame.Rect.Dy())
+	}
+	frame = s.scaler.Fit(frame, size.limit)
+	if frame == nil {
+		return nil, 0
+	}
+	size.pixels = frame.Rect.Size()
 	data := s.encoder.Compress(frame, fps, conversion)
 	return data, time.Since(start)
 }

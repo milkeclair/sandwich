@@ -125,15 +125,11 @@ func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 
 // Compress は計測時だけ色変換を独立して呼び出す。通常のフレームは一度のcgo呼び出しで処理する。
 func (e *Encoder) Compress(frame *image.RGBA, fps int, conversion *time.Duration) []byte {
-	if frame == nil || (fps != 30 && fps != 60) {
+	if !valid(frame) || (fps != 30 && fps != 60) {
 		return nil
 	}
 	size := frame.Bounds().Size()
-	const pixelBytes = 4
 	width, height := size.X, size.Y
-	if width < 1 || height < 1 || width > 8192 || height > 8192 || frame.Stride < pixelBytes*width || frame.Stride > 1<<26 || int64(frame.Stride)*int64(height-1)+int64(pixelBytes*width) > int64(len(frame.Pix)) {
-		return nil
-	}
 	if fps != e.fps || size != e.size {
 		e.Close()
 		e.codec = C.start(C.int(width), C.int(height), C.int(fps))

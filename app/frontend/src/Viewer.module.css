@@ -101,7 +101,6 @@ body:has(:global(#tools):not([hidden])) {
 }
 .options small {
   grid-column: 1 / -1;
-  grid-row: 3;
   color: #c0d3cd;
 }
 .overlay :global(#leave) {

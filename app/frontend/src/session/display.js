@@ -36,6 +36,7 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
       for (let i = 0; i < count; i++) monitor.add(new Option(String(i + 1), String(i)))
     }
     monitor.value = String(screen)
+    $('#resolution').disabled = false
     monitor.disabled = false
     fps.disabled = false
     session.active = true
@@ -60,7 +61,8 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
         !header ||
         session.screen !== index ||
         header.screen !== index ||
-        header.generation !== session.generation
+        header.generation !== session.generation ||
+        (header.width !== undefined && (header.width !== width || header.height !== height))
       )
         return
       if (video.width !== width || video.height !== height) {

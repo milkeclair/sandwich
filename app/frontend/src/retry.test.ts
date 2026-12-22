@@ -21,6 +21,7 @@ function incoming(resume: boolean) {
     video: {},
     fps: {},
     activate: vi.fn(),
+    adapt: vi.fn(),
     play: vi.fn(),
     retry,
     finish,

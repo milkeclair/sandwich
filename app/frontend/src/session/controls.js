@@ -91,25 +91,51 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
     transmit('rate', { fps: Number(fps.value) })
     video.focus({ preventScroll: true })
   }
-  monitor.onchange = () => {
+  const resolution = $('#resolution')
+  monitor.onchange = () =>
+    select(Number(monitor.value), resolution.value === 'auto' ? 0 : Number(resolution.value))
+  resolution.onchange = () => {
     const session = state.current
     if (!session?.enabled) return
-    const screen = Number(monitor.value)
-    video.parentElement.scrollTo(0, 0)
+    const limit = resolution.value === 'auto' ? session.header.limit : Number(resolution.value)
+    if (limit === session.header.limit) return video.focus()
+    select(session.screen, limit)
+  }
+  function adapt(session, header) {
+    if (
+      session.drag ||
+      !session.enabled ||
+      resolution.value !== 'auto' ||
+      header.suggested === header.limit
+    )
+      return
+    if (
+      !Number.isInteger(header.suggested) ||
+      !Array.from(resolution.options).some((option) => option.value === String(header.suggested))
+    )
+      return
+    select(session.screen, header.suggested)
+  }
+  function select(screen, limit) {
+    const session = state.current
+    if (!session?.enabled) return
+    const switching = screen !== session.screen
+    if (switching) video.parentElement.scrollTo(0, 0)
     transmit('reset')
-    transmit('select', { screen })
+    transmit('select', { screen, limit })
     if (session !== state.current) return
     session.enabled = false
     updateStats(session)
     $('#size').textContent = ''
+    resolution.disabled = true
     monitor.disabled = true
     fps.disabled = true
     session.generation++
     session.screen = screen
-    statusText('モニターを切り替えています…')
+    statusText(switching ? 'モニターを切り替えています…' : '解像度を変更しています…')
     session.timer = setTimeout(() => {
       if (session === state.current) finish('切り替えがタイムアウトしました。')
     }, 10000)
   }
-  return { scale, updateStats }
+  return { scale, updateStats, adapt }
 }

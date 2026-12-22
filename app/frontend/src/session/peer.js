@@ -26,7 +26,10 @@ export function peer(state, { video, bridge, activate, watch, receive, retry, fi
           session !== state.current ||
           session.generation !== generation ||
           session.screen !== index ||
-          session.header?.generation !== generation
+          session.header?.generation !== generation ||
+          (session.header.width !== undefined &&
+            (session.header.width !== frame.displayWidth ||
+              session.header.height !== frame.displayHeight))
         )
           return
         if (video.width !== frame.displayWidth || video.height !== frame.displayHeight) {
