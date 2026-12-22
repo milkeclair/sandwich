@@ -19,6 +19,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       role === 'host' ? $('#nickname').value.trim() : '',
       resume?.device,
       nonce,
+      resume?.desktopOnly,
     )
     const session = { ws, role, resume, nonce }
     session.halt = (reason) => {

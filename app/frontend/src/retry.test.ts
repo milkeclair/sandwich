@@ -2,6 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { channel } from './session/channel'
 
+import { recovery } from './session/retry'
+import { socket } from './session/socket'
+
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -57,4 +60,45 @@ it('再接続で画面表示前に終了を通知されたら接続先の確認�
   expect(finish).toHaveBeenCalledWith(
     '画面が表示される前に接続が終了しました。接続先で画面共有の権限とロック状態を確認してください。',
   )
+})
+
+it('通常画面を待つ間は次の接続にも同じ登録先と方式の制限を渡す', async () => {
+  vi.useFakeTimers()
+  document.body.innerHTML =
+    '<div id="home"></div><div id="end"></div><div id="status"></div><input id="nickname"><div id="enroll"></div><div id="verifyHost"></div>'
+  const device = { id: 'ABCD-EFGH-JKMN', key: 'test', binding: 'a'.repeat(64) }
+  const current = { role: 'viewer', nonce: 'original', active: true, device }
+  const state: { current: typeof current | null } = { current }
+  const finish = () => {
+    state.current = null
+  }
+  const postMessage = vi.fn()
+  const connect = socket(state, {
+    bridge: { postMessage },
+    tray: vi.fn(),
+    retry: vi.fn(),
+    finish,
+    listen: vi.fn(),
+    waitOnline: vi.fn(),
+  })
+  const request = vi
+    .fn()
+    .mockResolvedValue({
+      known: true,
+      retry: { seconds: 1, attempt: 1, limit: 3, desktopOnly: true },
+    })
+  const retry = recovery(state, { request, connect, finish })
+  try {
+    await retry(current)
+    vi.advanceTimersByTime(1000)
+    const raw = postMessage.mock.calls[0][0]
+    expect(JSON.parse(raw.slice('sandwich:signal:'.length))).toMatchObject({
+      Action: 'connect',
+      Expected: device,
+      DesktopOnly: true,
+    })
+  } finally {
+    delete window.signalReply
+    document.body.replaceChildren()
+  }
 })
