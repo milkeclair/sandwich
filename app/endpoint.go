@@ -44,6 +44,7 @@ func (state *runtimeState) useEndpoint(next string) {
 	state.closePanel()
 	state.origin = next
 	state.host.Configure(state.file, next, state.tray.startup, state.tray.share)
+	state.bindDesktop()
 }
 
 func (state *runtimeState) changeEndpoint(raw string) bool {

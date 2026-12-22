@@ -19,6 +19,7 @@ func showWindow(win application.Window) {
 
 func (state *runtimeState) openWindow() {
 	win := state.app.Window.NewWithOptions(windowOptions(state.token))
+	state.window = win
 	if runtime.GOOS != "android" {
 		state.tray.attach(attachTray(state.app, win, func() {
 			state.stopTray(win)

@@ -12,11 +12,13 @@ import (
 )
 
 type desktopPanel interface {
+	Login(string)
 	Handle(string)
 	Close()
 }
 
 type runtimeState struct {
+	window                     application.Window
 	panel                      desktopPanel
 	lock                       sync.Mutex
 	tray                       trayStatus
@@ -126,7 +128,12 @@ func (state *runtimeState) closePanel() {
 
 func (state *runtimeState) viewerMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:desktop:"); ok {
-		if state.panel != nil {
+		if state.panel == nil || state.window == nil || state.window != win {
+			return true
+		}
+		if reply, login := strings.CutPrefix(raw, "login:"); login {
+			state.panel.Login(reply)
+		} else {
 			state.panel.Handle(raw)
 		}
 		return true

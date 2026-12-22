@@ -14,6 +14,7 @@ type panelProbe struct {
 	stopped bool
 }
 
+func (probe *panelProbe) Login(raw string)  { probe.message = raw }
 func (probe *panelProbe) Handle(raw string) { probe.message = raw }
 func (probe *panelProbe) Close()            { probe.stopped = true }
 
@@ -29,7 +30,8 @@ func openedPanel(t *testing.T) (*runtimeState, *panelProbe) {
 
 func TestPanelControl(t *testing.T) {
 	state, probe := openedPanel(t)
-	state.receive(&listeningWindow{}, "sandwich:test:desktop:"+`{"kind":"next"}`, nil)
+	state.window = &listeningWindow{}
+	state.receive(state.window, "sandwich:test:desktop:"+`{"kind":"next"}`, nil)
 	if probe.message != `{"kind":"next"}` {
 		t.Fatal(probe.message)
 	}
@@ -37,7 +39,8 @@ func TestPanelControl(t *testing.T) {
 
 func TestPanelOrigin(t *testing.T) {
 	state, probe := openedPanel(t)
-	state.receive(&listeningWindow{}, "sandwich:wrong:desktop:"+`{"kind":"stop"}`, nil)
+	state.window = &listeningWindow{}
+	state.receive(state.window, "sandwich:wrong:desktop:"+`{"kind":"stop"}`, nil)
 	if probe.message != "" {
 		t.Fatal("送信元の確認に失敗した操作が届きました")
 	}
@@ -57,5 +60,23 @@ func TestPanelLogout(t *testing.T) {
 	state.receive(&listeningWindow{}, "sandwich:test:logout", nil)
 	if !probe.stopped {
 		t.Fatal("ログアウト後も復旧画面が残っています")
+	}
+}
+
+func TestPanelForeignWindow(t *testing.T) {
+	state, probe := openedPanel(t)
+	state.window = &listeningWindow{}
+	state.receive(&listeningWindow{}, "sandwich:test:desktop:login:fixture", nil)
+	if probe.message != "" {
+		t.Fatal("別のウィンドウから回答できました")
+	}
+}
+
+func TestPanelCurrentWindow(t *testing.T) {
+	state, probe := openedPanel(t)
+	state.window = &listeningWindow{}
+	state.receive(state.window, "sandwich:test:desktop:login:fixture", nil)
+	if probe.message != "fixture" {
+		t.Fatal("操作中のウィンドウから回答できません")
 	}
 }
