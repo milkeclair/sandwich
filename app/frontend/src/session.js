@@ -8,7 +8,7 @@ import { bindControls } from "./session/controls";
 import { bindDesktop } from "./session/desktop";
 import { bindDevices } from "./session/devices";
 import { display } from "./session/display";
-import { bindHome, bindTray } from "./session/home";
+import { bindHome } from "./session/home";
 import { bindHost } from "./session/host";
 import { bindInput } from "./session/input";
 import { messages } from "./session/messages";
@@ -17,6 +17,8 @@ import { query } from "./session/query";
 import { recovery } from "./session/retry";
 import { socket } from "./session/socket";
 import { statusText } from "./session/status";
+import { bindTray } from "./session/tray";
+import { trayMode } from "./session/trayMode";
 import { bindUpdates } from "./session/updates";
 
 const prefix = "sandwich:";
@@ -137,7 +139,10 @@ export function startApp(token, platform) {
 		bridge?.postMessage("sandwich:startup");
 	}
 
-	async function connect(role, target, resume, verify = false) {
+	async function connect(
+		role,
+		{ id: target, resume, shouldVerify = false } = {},
+	) {
 		if (role === "viewer" && state.current?.waiting && !home.inert) {
 			finish("発信に切り替えます。", { pause: true });
 		}
@@ -162,7 +167,7 @@ export function startApp(token, platform) {
 
 		const attempt = { role, resume };
 		state.opening = attempt;
-		tray(resume ? "resuming" : role === "host" ? "starting" : "connecting");
+		tray(trayMode(role, resume));
 
 		if (role === "viewer" && !resume) {
 			state.sound = playback(query("#sound"));
@@ -213,12 +218,11 @@ export function startApp(token, platform) {
 						item.key === previous.key &&
 						item.binding === previous.binding,
 				);
-			start(
-				role,
-				target ?? self.id,
-				saved ? { device: saved, local } : resume,
-				verify,
-			);
+			start(role, {
+				id: target ?? self.id,
+				resume: saved ? { device: saved, local } : resume,
+				shouldVerify,
+			});
 		} catch {
 			if (state.opening === attempt) {
 				finish("OSの鍵保管と登録情報を確認してください。");

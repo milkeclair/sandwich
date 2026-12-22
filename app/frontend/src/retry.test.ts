@@ -76,10 +76,13 @@ function resumeViewer(isDesktopOnly: boolean) {
 		listen: vi.fn(),
 		waitOnline: vi.fn(),
 	});
-	start("viewer", device.id, {
-		device,
-		local: "original",
-		desktopOnly: isDesktopOnly,
+	start("viewer", {
+		id: device.id,
+		resume: {
+			device,
+			local: "original",
+			desktopOnly: isDesktopOnly,
+		},
 	});
 	const { ID } = JSON.parse(
 		postMessage.mock.calls[0][0].slice("sandwich:signal:".length),

@@ -39,7 +39,7 @@ function entry(device, { change, connect, available, list }) {
 	const row = document.createElement("article");
 	const join = document.createElement("button");
 	join.textContent = device.id;
-	join.onclick = () => connect("viewer", device.id);
+	join.onclick = () => connect("viewer", { id: device.id });
 	const label = document.createElement("small");
 	label.textContent = device.key;
 	const remove = document.createElement("button");

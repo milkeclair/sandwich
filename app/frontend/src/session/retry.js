@@ -23,10 +23,13 @@ function schedule(connection, { pending, device, local, retry, connect }) {
 		}
 
 		connection.pendingRetry = undefined;
-		connect(pending.role, pending.role === "viewer" ? device.id : undefined, {
-			device,
-			local,
-			desktopOnly,
+		connect(pending.role, {
+			id: pending.role === "viewer" ? device.id : undefined,
+			resume: {
+				device,
+				local,
+				desktopOnly,
+			},
 		});
 	}, seconds * msPerSecond);
 }

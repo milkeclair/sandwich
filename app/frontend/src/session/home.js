@@ -5,36 +5,17 @@ import { logExport } from "../Diagnostics";
 import { parseId } from "./parseId";
 import { query } from "./query";
 import { statusText } from "./status";
+import { bindStop } from "./stop";
 
 const onlineTimeoutMs = 30000;
-const cancellationMs = 15000;
 
-export function bindTray(bridge) {
-	return (mode) => {
-		const end = query("#end");
-
-		if (mode === "starting" || mode === "listening" || mode === "offline") {
-			end.textContent = "受信を停止";
-		} else if (mode === "resuming") {
-			end.textContent = "再接続を取り消す";
-		} else {
-			end.textContent = "切断";
-		}
-
-		bridge?.postMessage("sandwich:tray:" + mode);
-	};
-}
-
-export function bindHome(
-	state,
-	{ token, bridge, updates, transmit, tray, connect, finish },
-) {
+function runtime(connection, { token, bridge, updates, transmit }) {
 	clipboard(token ? bridge : undefined);
 	updates.textContent = version + " · 更新を確認";
 	updates.onclick = () => bridge.postMessage("sandwich:releases");
 	query("#minimise").hidden = !bridge;
-	query("#minimise").onclick = (e) => {
-		if (!e.isTrusted) {
+	query("#minimise").onclick = (event) => {
+		if (!event.isTrusted) {
 			return;
 		}
 
@@ -46,24 +27,31 @@ export function bindHome(
 	query("#receive").hidden = !bridge;
 	// Android は保存先を選ぶために別画面へ移ると、操作側の接続が切れる。
 	logExport(token || window.sandwichAndroid ? bridge : undefined, () =>
-		Boolean(window.sandwichAndroid && state.current?.role === "viewer"),
+		Boolean(window.sandwichAndroid && connection.current?.role === "viewer"),
 	);
-	const home = query("#home");
-	function startListening(verify = false) {
-		if (state.current || state.opening || state.pendingRetry || home.inert) {
+}
+
+function listening(connection, { home, connect, tray }) {
+	function startListening(shouldVerify = false) {
+		if (
+			connection.current ||
+			connection.opening ||
+			connection.pendingRetry ||
+			home.inert
+		) {
 			return;
 		}
 
 		if (navigator.onLine) {
-			return connect("host", undefined, undefined, verify);
+			return connect("host", { shouldVerify });
 		}
 
-		waitOnline(onlineTimeoutMs, verify);
+		waitOnline(onlineTimeoutMs, shouldVerify);
 	}
 
-	function waitOnline(delayMs, verify = false) {
+	function waitOnline(delayMs, shouldVerify = false) {
 		const waiting = { role: "host", cancel };
-		state.opening = waiting;
+		connection.opening = waiting;
 		tray("offline");
 		home.hidden = true;
 		query("#end").hidden = false;
@@ -79,31 +67,36 @@ export function bindHome(
 		function resume() {
 			cancel();
 
-			if (state.opening !== waiting) {
+			if (connection.opening !== waiting) {
 				return;
 			}
 
-			state.opening = undefined;
-			connect("host", undefined, undefined, verify);
+			connection.opening = undefined;
+			connect("host", { shouldVerify });
 		}
 	}
+
+	return { startListening, waitOnline };
+}
+
+function receive(connection, { home, bridge, finish }) {
 	const verifyHost = query("#verifyHost");
 	verifyHost.onclick = (event) => {
 		if (
 			!event.isTrusted ||
 			verifyHost.hidden ||
 			home.inert ||
-			state.opening ||
-			state.pendingRetry
+			connection.opening ||
+			connection.pendingRetry
 		) {
 			return;
 		}
 
-		if (state.current && !state.current.waiting) {
+		if (connection.current && !connection.current.waiting) {
 			return;
 		}
 
-		if (state.current) {
+		if (connection.current) {
 			finish("本人確認に切り替えます。", { pause: true });
 		}
 
@@ -123,6 +116,9 @@ export function bindHome(
 			"エラー",
 		);
 	};
+}
+
+function viewer(connect) {
 	query("#join").onclick = () => {
 		const id = parseId(query("#code").value);
 
@@ -130,7 +126,7 @@ export function bindHome(
 			return statusText("端末 ID を ABCD-EFGH-JKMN の形式で入力してください。");
 		}
 
-		connect("viewer", id);
+		connect("viewer", { id });
 	};
 	query("#copy").onclick = async () => {
 		try {
@@ -140,54 +136,20 @@ export function bindHome(
 			statusText("表示された端末IDを手動でコピーしてください。");
 		}
 	};
-	function stopSession() {
-		if (!state.current && !state.opening && !state.pendingRetry) {
-			return;
-		}
+}
 
-		if (
-			state.current?.role === "viewer" &&
-			state.current.device &&
-			!state.current.peer
-		) {
-			state.cancelled = {
-				...state.current.device,
-				until: performance.now() + cancellationMs,
-			};
-		}
-
-		if (
-			state.current?.waiting ||
-			(!state.current?.device &&
-				!state.current?.resume &&
-				state.current?.role === "host") ||
-			(state.opening?.role === "host" && !state.opening.resume)
-		) {
-			state.listening = false;
-			bridge?.postMessage("sandwich:stopListening");
-
-			return finish("受信を停止しました。");
-		}
-
-		finish("切断しました。");
-	}
-	query("#end").onclick = stopSession;
-	query("#leave").onclick = stopSession;
-
-	if (token) {
-		window.stopSession = stopSession;
-		window.listeningStopped = () => {
-			state.listening = false;
-
-			if (
-				state.current?.role === "host" ||
-				state.opening?.role === "host" ||
-				state.pendingRetry?.role === "host"
-			) {
-				finish("受信を停止しました。", { pause: true });
-			}
-		};
-	}
+export function bindHome(connection, options) {
+	const { token, bridge, updates, transmit, tray, connect, finish } = options;
+	runtime(connection, { token, bridge, updates, transmit });
+	const home = query("#home");
+	const { startListening, waitOnline } = listening(connection, {
+		home,
+		connect,
+		tray,
+	});
+	receive(connection, { home, bridge, finish });
+	viewer(connect);
+	bindStop(connection, { token, bridge, finish });
 
 	return { resetHome, startListening, waitOnline };
 	function resetHome() {

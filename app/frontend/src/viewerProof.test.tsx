@@ -73,7 +73,10 @@ function viewer(isResuming = false) {
 		listen,
 		waitOnline: vi.fn(),
 	});
-	start("viewer", device.id, isResuming ? { device } : undefined);
+	start("viewer", {
+		id: device.id,
+		resume: isResuming ? { device } : undefined,
+	});
 	function decision(shouldCompare: boolean) {
 		const proof = {
 			type: "hostKey",
