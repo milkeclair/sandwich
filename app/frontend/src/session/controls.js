@@ -3,7 +3,7 @@ import { Metrics } from '../performance'
 import { addSample } from '../samples'
 import { $, statusText } from './status'
 
-export function bindControls(state, { video, zoom, fps, monitor, transmit, finish }) {
+export function bindControls(state, { video, zoom, fps, monitor, transmit, finish, request }) {
   const tools = $('#tools')
   tools.ontoggle = () => {
     if (!tools.open && !video.hidden) video.focus({ preventScroll: true })
@@ -87,7 +87,30 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
     }
   })
   window.addEventListener('pagehide', () => finish('接続を終了しました。', { pause: true }))
+  function restore(session, settings) {
+    if (session.header?.limit === undefined) return
+    resolution.value = settings.resolution
+    fps.value = String(settings.fps)
+    if (settings.fps !== session.header.fps) transmit('rate', { fps: settings.fps })
+    if (settings.resolution !== 'auto' && Number(settings.resolution) !== session.header.limit)
+      select(session.screen, Number(settings.resolution))
+  }
+  function save(session) {
+    const settings = { resolution: resolution.value, fps: Number(fps.value) }
+    request(
+      'video',
+      session.device,
+      undefined,
+      undefined,
+      { local: session.nonce },
+      settings,
+    ).catch(() => {
+      if (state.current === session) statusText('映像設定を保存できませんでした。')
+    })
+  }
   fps.onchange = () => {
+    if (!state.current?.enabled) return
+    save(state.current)
     transmit('rate', { fps: Number(fps.value) })
     video.focus({ preventScroll: true })
   }
@@ -97,6 +120,7 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
   resolution.onchange = () => {
     const session = state.current
     if (!session?.enabled) return
+    save(session)
     const limit = resolution.value === 'auto' ? session.header.limit : Number(resolution.value)
     if (limit === session.header.limit) return video.focus()
     select(session.screen, limit)
@@ -137,5 +161,5 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
       if (session === state.current) finish('切り替えがタイムアウトしました。')
     }, 10000)
   }
-  return { scale, updateStats, adapt }
+  return { scale, updateStats, adapt, restore }
 }

@@ -21,6 +21,7 @@ function controls() {
     monitor: container.querySelector('#monitor'),
     fps: container.querySelector('#fps'),
     transmit,
+    request: vi.fn(),
     finish: vi.fn(),
   })
   return {

@@ -25,6 +25,7 @@ function viewer() {
     players: new Map(),
     readers: new Map(),
   }
+  const restore = vi.fn()
   const request = vi.fn()
   const finish = vi.fn()
   const state = { current: session }
@@ -36,6 +37,7 @@ function viewer() {
     request,
     finish,
     updateStats: vi.fn(),
+    restore,
   })
   let paint: () => void
   vi.stubGlobal('MediaStream', class {})
@@ -65,7 +67,7 @@ function viewer() {
     return el
   })
   screen.watch(session, { track: { kind: 'video' }, streams: [{ id: 'desktop-1' }] })
-  return { events, session, request, finish, state, draw: () => paint() }
+  return { events, session, request, restore, finish, state, draw: () => paint() }
 }
 
 it('切り替え後に描いた最初の映像だけモニターと世代を通知する', () => {
@@ -131,4 +133,16 @@ it('解像度の変更前に届いた寸法の違う映像では入力を再開�
   Object.assign(session.header, { width: 640, height: 480 })
   draw()
   expect(events).toEqual([])
+})
+
+it('再接続時に最初の描画でだけ保存済みの設定を復元する', async () => {
+  const { session, request, restore, draw } = viewer()
+  session.registered = false
+  const video = { resolution: '720', fps: 60 }
+  request.mockResolvedValue({ video })
+  draw()
+  await Promise.resolve()
+  Object.assign(session, { enabled: false })
+  draw()
+  expect(restore.mock.calls).toEqual([[session, video]])
 })

@@ -152,6 +152,7 @@ function playback() {
       request: vi.fn(),
       finish: vi.fn(),
       updateStats: vi.fn(),
+      restore: vi.fn(),
     },
   )
   screen.watch(session, { track: { kind: 'video', id: 'track' }, streams: [{ id: 'desktop-0' }] })
