@@ -34,7 +34,8 @@ func (c *Client) prepare(ctx context.Context, link *connection, path string) err
 	return nil
 }
 
-func (c *Client) resume(ctx context.Context, receiver *Receiver, headers http.Header) string {
+func (c *Client) resume(ctx context.Context, link *connection, headers http.Header) string {
+	receiver := link.receiver
 	target, err := url.Parse(c.origin)
 	if err != nil || target.Scheme != "https" || target.Hostname() == "" || target.User != nil || c.origin != "https://"+target.Host+"/" {
 		return "denied"
@@ -54,7 +55,7 @@ func (c *Client) resume(ctx context.Context, receiver *Receiver, headers http.He
 	switch res.StatusCode {
 	case http.StatusOK:
 	case http.StatusTooManyRequests:
-		return "limited"
+		return link.limited(res)
 	default:
 		if res.StatusCode >= http.StatusInternalServerError {
 			return "failed"

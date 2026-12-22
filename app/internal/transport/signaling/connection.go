@@ -8,20 +8,21 @@ import (
 )
 
 type connection struct {
-	notify   func(string, string)
-	nonce    string
-	expected *pairing.Device
-	receiver *Receiver
-	startup  *startup
-	lease    *time.Timer
-	name     string
-	host     bool
-	incoming bool
-	verify   bool
-	id       string
-	cancel   context.CancelFunc
-	out      chan string
-	online   chan struct{}
+	notify     func(string, string)
+	nonce      string
+	expected   *pairing.Device
+	receiver   *Receiver
+	startup    *startup
+	lease      *time.Timer
+	name       string
+	host       bool
+	incoming   bool
+	verify     bool
+	id         string
+	cancel     context.CancelFunc
+	out        chan string
+	online     chan struct{}
+	retryAfter time.Duration
 }
 type (
 	command struct {

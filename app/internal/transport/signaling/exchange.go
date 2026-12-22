@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/coder/websocket"
 	"github.com/milkeclair/sandwich/app/internal/application/session"
@@ -39,29 +37,10 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 			canRenew = false
 			continue
 		}
-		// 再起動直後は前の受付が仲介先に残ることがある。発信側は Retry が再送を止める。
-		if (reason != "failed" && reason != "busy") || ctx.Err() != nil {
+		if !c.waitRetry(ctx, link, flow, reason, notify) {
 			return reason
 		}
-		delay := flow.Retry()
-		if delay == 0 {
-			return reason
-		}
-		// 受付が成立した後の再接続では、初回ログインで得た認証も更新対象になる。
 		canRenew = true
-		// 復帰通知を次回に持ち越さないよう、待ち時間ごとに通知先を変える。
-		online := make(chan struct{})
-		c.mu.Lock()
-		link.online = online
-		c.status(link.startup, "starting")
-		c.mu.Unlock()
-		notify("retry", strconv.Itoa(int(delay/time.Second)))
-		select {
-		case <-ctx.Done():
-			return reason
-		case <-online:
-		case <-time.After(delay):
-		}
 	}
 	return reason
 }
@@ -153,7 +132,7 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 	dial, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	if link.receiver != nil {
-		if failure := c.resume(dial, link.receiver, headers); failure != "" {
+		if failure := c.resume(dial, link, headers); failure != "" {
 			return nil, failure
 		}
 		path = resumePath
@@ -171,7 +150,7 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 			case http.StatusNotFound:
 				reason = "unavailable"
 			case http.StatusTooManyRequests:
-				reason = "limited"
+				reason = link.limited(res)
 			}
 		}
 		if res != nil && (res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden || res.StatusCode/100 == 3) {
