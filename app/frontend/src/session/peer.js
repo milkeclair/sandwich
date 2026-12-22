@@ -71,8 +71,11 @@ export function peer(state, { video, bridge, activate, watch, receive, retry, fi
       if (peer.connectionState === 'connected') {
         if (!session.enabled) statusText('操作の準備中…')
       }
-      if (session.active && ['failed', 'disconnected'].includes(peer.connectionState))
-        return retry(session)
+      if (
+        (session.active || session.resume) &&
+        ['failed', 'disconnected'].includes(peer.connectionState)
+      )
+        return retry(session, peer.connectionState)
       if (['failed', 'disconnected', 'closed'].includes(peer.connectionState))
         finish(
           session.active

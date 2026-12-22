@@ -10,8 +10,9 @@ import { bindHost } from './session/host'
 import { bindInput } from './session/input'
 import { messages } from './session/messages'
 import { peer } from './session/peer'
+import { recovery } from './session/retry'
 import { socket } from './session/socket'
-import { $, closeMessage, statusText } from './session/status'
+import { $, statusText } from './session/status'
 import { bindUpdates } from './session/updates'
 
 export { closeMessage, parseID } from './session/status'
@@ -45,6 +46,7 @@ export function startApp(token, platform) {
   const transmit = bindInput(state, { video, finish })
   const { scale, updateStats } = bindControls(state, { ...view, transmit, finish })
   const output = display(state, { ...view, tray, request, finish, updateStats })
+  const retry = recovery(state, { request, connect, finish })
   const receive = channel(state, { token, platform, video, fps, ...output, retry, finish })
   const viewer = peer(state, { video, bridge, ...output, receive, retry, finish, describe })
   const host = bindHost(state, { bridge, tray, request, finish, retry, describe })
@@ -72,7 +74,10 @@ export function startApp(token, platform) {
     $('#end').hidden = false
     statusText('端末鍵を確認中です。')
     try {
-      const { self, devices } = await request('list')
+      const restarting = previous && previous.id === target && performance.now() < previous.until
+      const { self, devices } = resume
+        ? await request('list')
+        : await request('begin', restarting ? previous : undefined)
       if (state.opening !== attempt) return
       if (target === self.id) return finish('この端末自身には接続できません。')
       if (resume) {
@@ -81,40 +86,22 @@ export function startApp(token, platform) {
         if (!known) return finish('登録が解除されたため再接続を中止しました。')
       }
       // 取り消した要求は再送しない。利用者が同じ登録先を選び直したときだけ受付再開を待つ。
-      const restarting = previous && previous.id === target && performance.now() < previous.until
       const saved =
-        restarting && devices.find((item) => item.id === target && item.key === previous.key)
-      start(role, target ?? self.id, saved ? { device: saved, attempt: 0 } : resume)
+        restarting &&
+        devices.find(
+          (item) =>
+            item.id === target && item.key === previous.key && item.binding === previous.binding,
+        )
+      start(role, target ?? self.id, saved ? { device: saved } : resume)
     } catch {
       if (state.opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
     } finally {
       if (state.opening === attempt) state.opening = undefined
     }
   }
-  function retry(session) {
-    if (state.current !== session) return
-    const { role, device } = session
-    const attempt = session.active ? 0 : session.resume?.attempt
-    if ((!device && !session.resume) || attempt === undefined || attempt >= 3)
-      return finish(closeMessage(session, '通信が途切れたため終了しました。'))
-    const remote = session.resume?.device ?? device
-    const seconds = 2 ** attempt
-    finish(`通信が途切れました。${seconds}秒後に再接続します（${attempt + 1}/3）。`, {
-      reconnecting: true,
-    })
-    $('#home').hidden = true
-    $('#end').hidden = false
-    state.pendingRetry = setTimeout(() => {
-      state.pendingRetry = undefined
-      connect(role, role === 'viewer' ? remote.id : undefined, {
-        device: remote,
-        attempt: attempt + 1,
-      })
-    }, seconds * 1000)
-  }
   function finish(text, { reconnecting = false, pause = false, level } = {}) {
     const interrupted = !!state.pendingRetry
-    clearTimeout(state.pendingRetry)
+    clearTimeout(state.pendingRetry?.timer)
     state.pendingRetry = undefined
     tray(reconnecting ? 'resuming' : 'idle')
     if (reconnecting) state.sound?.detach()

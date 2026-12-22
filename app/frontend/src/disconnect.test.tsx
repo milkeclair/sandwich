@@ -113,7 +113,7 @@ it('回線が戻るまでは追加で通信せず、復帰後に一度だけ受�
   expect(host.connections).toHaveLength(1)
   window.dispatchEvent(new Event('online'))
   window.dispatchEvent(new Event('online'))
-  await Promise.resolve()
+  await vi.advanceTimersByTimeAsync(0)
   expect(host.connections).toHaveLength(2)
 })
 

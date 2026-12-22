@@ -4,6 +4,7 @@ type Response = {
   proof?: Proof
   code?: string
   commitment?: string
+  retry?: { attempt: number; limit: number; seconds: number }
   ready?: boolean
   compare?: boolean
   seq: number
@@ -45,6 +46,8 @@ export function devices(bridge: Bridge) {
       | 'seal'
       | 'verify'
       | 'list'
+      | 'begin'
+      | 'retry'
       | 'sign'
       | 'known'
       | 'register'
@@ -54,7 +57,13 @@ export function devices(bridge: Bridge) {
     device?: Device,
     challenge?: string,
     description?: { type: string; local: string; remote: string; sdp: string; signature?: string },
-    exchange?: { local: string; remote?: string; commitment?: string; proof?: Proof },
+    exchange?: {
+      local: string
+      reason?: string
+      remote?: string
+      commitment?: string
+      proof?: Proof
+    },
   ) => {
     const send = () =>
       new Promise<Response>((resolve, reject) => {
@@ -64,7 +73,7 @@ export function devices(bridge: Bridge) {
             pending.delete(seq)
             reject(Error())
           },
-          action === 'list' ? 180000 : 20000,
+          action === 'list' || action === 'begin' ? 180000 : 20000,
         )
         pending.set(seq, (reply) => {
           clearTimeout(expire)

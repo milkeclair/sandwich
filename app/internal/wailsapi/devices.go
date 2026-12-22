@@ -13,6 +13,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 
+	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/db"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
@@ -22,6 +23,7 @@ import (
 // Devices は接続中の登録変更を制限する画面側の窓口です。
 type Devices struct {
 	comparison comparison
+	recovery   session.Recovery
 	mu         sync.Mutex
 	origin     string
 	tickets    keystore.Tickets
@@ -39,6 +41,7 @@ type request struct {
 	Device      pairing.Device             `json:"device"`
 }
 type result struct {
+	Retry      *session.RetryPlan   `json:"retry,omitempty"`
 	Owned      []signaling.Owned    `json:"owned,omitempty"`
 	Proof      authentication.Proof `json:"proof"`
 	Ready      bool                 `json:"ready"`
@@ -136,7 +139,10 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	var err error
 	res.Self = authentication.Identity(d.key)
 	switch req.Action {
-	case "list":
+	case "begin", "list":
+		if req.Action == "begin" {
+			d.recovery.Reset(req.Device)
+		}
 		res.Devices, err = d.store.List(ctx)
 	case "invite", "accept", "reveal", "compare", "matched", "checked", "consent", "authorize", "discard":
 		err = d.compare(ctx, req, res)
@@ -153,11 +159,8 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 		d.comparison.verified = err == nil
 	case "sign":
 		res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
-	case "known":
-		res.Known, err = d.store.Known(ctx, req.Device)
-		if err == nil && res.Known {
-			res.Automatic, err = d.store.Automatic(ctx, req.Device)
-		}
+	case "known", "retry":
+		return d.lookup(ctx, req, res)
 	case "auto", "confirm":
 		if busy {
 			return pairing.ErrKey
@@ -168,11 +171,28 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 			return pairing.ErrKey
 		}
 		err = d.store.Register(ctx, req.Device)
+		if err == nil {
+			d.recovery.Reset(req.Device)
+		}
 	case "revoke":
 		err = d.store.Revoke(ctx, req.Device)
 	default:
 		err = pairing.ErrKey
 	}
 
+	return err
+}
+
+func (d *Devices) lookup(ctx context.Context, req request, res *result) error {
+	known, err := d.store.Known(ctx, req.Device)
+	if err != nil || !known {
+		return err
+	}
+	res.Known = true
+	if req.Action == "retry" {
+		res.Retry = d.recovery.Next(req.Device, req.Exchange.Reason)
+	} else {
+		res.Automatic, err = d.store.Automatic(ctx, req.Device)
+	}
 	return err
 }

@@ -28,8 +28,9 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   const pending: number[] = []
   const connections: string[] = []
   let ID = ''
-  function reply(seq: number, failed: boolean, signature: string, ready = false) {
+  function reply(seq: number, failed: boolean, signature: string, ready = false, retry = false) {
     window.deviceReply?.({
+      retry: retry ? { attempt: 1, seconds: 1, limit: 3 } : undefined,
       ready,
       seq,
       failed,
@@ -52,7 +53,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
     if (raw.startsWith('sandwich:devices:')) {
       const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
       if (action === 'sign') pending.push(seq)
-      else reply(seq, false, '', automatic && action === 'checked')
+      else reply(seq, false, '', automatic && action === 'checked', action === 'retry')
     }
     if (raw.startsWith('sandwich:signal:')) {
       const command = JSON.parse(raw.slice('sandwich:signal:'.length))
