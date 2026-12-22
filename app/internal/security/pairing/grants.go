@@ -48,3 +48,13 @@ func (s Store) SetRecovery(ctx context.Context, sealed []byte, devices []Device)
 	}
 	return transaction.Commit()
 }
+
+//go:embed queries/standby.sql
+var standby string
+
+// Standby は復旧を許可した相手が残っているか確認する。
+func (s Store) Standby(ctx context.Context) (bool, error) {
+	var enabled bool
+	err := s.DB.QueryRowContext(ctx, standby).Scan(&enabled)
+	return enabled, err
+}

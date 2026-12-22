@@ -12,6 +12,10 @@ import (
 func (d *Devices) Inspect(ctx context.Context, local string, msg signaling.Incoming) (authentication.Proof, signaling.Decision, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	return d.inspect(ctx, local, msg)
+}
+
+func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incoming) (authentication.Proof, signaling.Decision, error) {
 	var res result
 	var decision signaling.Decision
 	if ctx.Err() != nil || d.closed || d.store.DB == nil || !receiverNonce.MatchString(local) {

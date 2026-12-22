@@ -30,7 +30,7 @@ func listen(ctx context.Context, file, origin string, check func() error, serve 
 	}
 	devices := wailsapi.NewDevices(origin)
 	defer devices.Close()
-	registration, err := devices.Receiver(ctx)
+	registration, err := devices.Standby(ctx)
 	if err != nil {
 		return err
 	}
@@ -41,9 +41,9 @@ func listen(ctx context.Context, file, origin string, check func() error, serve 
 		return signaling.ErrRegistration
 	}
 	signals := signaling.New(origin)
-	signals.Receiver = devices.Receiver
+	signals.Receiver = devices.Standby
 	signals.SignHost = devices.SignHost
-	signals.Inspect = devices.Inspect
+	signals.Inspect = devices.InspectRecovery
 	signals.CanShare = func() bool { return available() == nil }
 	signals.Recovery = &signaling.Recovery{Offer: devices.OfferRDP}
 	return wait(ctx, signals, available, serve)
