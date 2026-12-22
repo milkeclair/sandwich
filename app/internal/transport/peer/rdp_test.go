@@ -14,13 +14,20 @@ import (
 
 func TestRDPRequest(t *testing.T) {
 	host, viewer := streams(t)
-	client, err := rdp.New("pc.example")
+	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
+	defer cancel()
+	if err := host.SendName(ctx, "pc.example"); err != nil {
+		t.Fatal(err)
+	}
+	name, err := viewer.ReadName(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := rdp.New(name)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
-	defer cancel()
 	result := make(chan error, 1)
 	go func() { result <- client.Connect(ctx, viewer) }()
 	defer func() {
