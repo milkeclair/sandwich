@@ -32,12 +32,12 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
     Boolean(window.sandwichAndroid && state.current?.role === 'viewer'),
   )
   const home = $('#home')
-  function startListening() {
+  function startListening(verify = false) {
     if (state.current || state.opening || home.inert) return
-    if (navigator.onLine) return connect('host')
-    waitOnline(30000)
+    if (navigator.onLine) return connect('host', undefined, undefined, verify)
+    waitOnline(30000, verify)
   }
-  function waitOnline(delay) {
+  function waitOnline(delay, verify = false) {
     const waiting = { role: 'host', cancel }
     state.opening = waiting
     tray('offline')
@@ -55,8 +55,17 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
       cancel()
       if (state.opening !== waiting) return
       state.opening = undefined
-      connect('host')
+      connect('host', undefined, undefined, verify)
     }
+  }
+  const verifyHost = $('#verifyHost')
+  verifyHost.onclick = (event) => {
+    if (!event.isTrusted || verifyHost.hidden || home.inert || state.opening || state.pendingRetry)
+      return
+    if (state.current && !state.current.waiting) return
+    if (state.current) finish('本人確認に切り替えます。', { pause: true })
+    verifyHost.hidden = true
+    bridge?.postMessage('sandwich:verifyListening')
   }
   $('#host').onclick = (event) => {
     if (event.isTrusted && !home.inert) bridge?.postMessage('sandwich:enableListening')

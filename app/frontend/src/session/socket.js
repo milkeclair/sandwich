@@ -3,13 +3,19 @@ import { identifier, connect as signal } from '../signaling'
 import { $, closeMessage, statusText } from './status'
 
 export function socket(state, { bridge, tray, retry, finish, listen, waitOnline }) {
-  function start(role, id, resume) {
+  function start(role, id, resume, verify = false) {
     if (state.current) return
     $('#enroll').hidden = true
-    const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
-      session.login = true
-      statusText('標準ブラウザで本人確認を完了してください。')
-    })
+    $('#verifyHost').hidden = true
+    const ws = signal(
+      bridge,
+      '/v2/' + role + '/' + id,
+      () => {
+        session.login = true
+        statusText('標準ブラウザで本人確認を完了してください。')
+      },
+      verify,
+    )
     const session = { ws, role, resume, nonce: identifier() }
     session.halt = (reason) => {
       if (state.current !== session) return
@@ -62,6 +68,8 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         $('#enroll').hidden = false
         return
       }
+      if (role === 'host' && (e.reason === 'denied' || e.reason === 'revoked'))
+        $('#verifyHost').hidden = false
       if (e.reason === 'revoked' || e.reason === 'expired') return session.halt(e.reason)
       // 手動切断でも仲介側の終了通知が先に届くため、操作の終了は端末間の通信で判断する。
       if (session.active && e.reason === 'ended') {

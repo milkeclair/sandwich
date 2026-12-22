@@ -20,6 +20,7 @@ export function bindDirectory(state, home, request, invalidate) {
     try {
       const { self, owned } = await request('owned')
       if (revision !== current || !available()) return
+      $('#verifyHost').hidden = true
       const heading = document.createElement('h3')
       heading.textContent = '自分の端末'
       peers.append(heading)
@@ -40,8 +41,10 @@ export function bindDirectory(state, home, request, invalidate) {
         peers.append(row)
       }
     } catch {
-      if (revision === current && available())
-        peers.textContent = '一覧を取得できません。受信を開始して本人確認の状態を確認してください。'
+      if (revision === current && available()) {
+        peers.textContent = '一覧を取得できません。本人確認後にもう一度お試しください。'
+        $('#verifyHost').hidden = false
+      }
     } finally {
       home.inert = false
     }

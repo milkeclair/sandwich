@@ -24,6 +24,9 @@ export function App() {
         <button type="button" id="enroll" hidden>
           この端末を登録
         </button>
+        <button type="button" hidden id="verifyHost">
+          本人確認して受信を開始
+        </button>
         <article hidden id="receive">
           <div>
             <h2>この端末への接続</h2>

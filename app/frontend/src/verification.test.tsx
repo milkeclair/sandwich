@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import { act, fireEvent, screen } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
+import { listening } from './listener'
+import { connect } from './signaling'
+import { setup } from './startup'
+
+it('受信再開が拒否された後は本人確認の操作を待つ', async () => {
+  const host = await listening()
+  act(() => host.event('close', 'denied'))
+  expect(screen.getByRole('button', { name: '本人確認して受信を開始' })).toBeTruthy()
+})
+
+it('失効の通知を受けただけでは再登録を要求しない', async () => {
+  const host = await listening()
+  act(() => host.event('close', 'revoked'))
+  expect(screen.queryByRole('button', { name: '受信用にこの端末を登録' })).toBeNull()
+})
+
+it('スクリプトのクリックで本人確認付きの受付に切り替えない', async () => {
+  const host = await listening()
+  act(() => host.event('close', 'denied'))
+  const button = screen.getByRole('button', { name: '本人確認して受信を開始' })
+  fireEvent.click(button)
+  expect(button.hidden).toBe(false)
+})
+
+it('本人確認を選んだ接続だけGoに確認を依頼する', () => {
+  const postMessage = vi.fn()
+  const socket = connect({ postMessage }, '/v2/host/ABCD-EFGH-JKMN', vi.fn(), true)
+  socket.close()
+  expect(postMessage.mock.calls[0][0]).toContain('"Data":"verify"')
+})
+
+it('通常の受付開始は本人確認方式を上書きしない', () => {
+  const postMessage = vi.fn()
+  const socket = connect({ postMessage }, '/v2/host/ABCD-EFGH-JKMN', vi.fn())
+  socket.close()
+  expect(postMessage.mock.calls[0][0]).toContain('"Data":""')
+})
+
+it('所有者が明示した場合だけ本人確認を伴う受信開始をGoに依頼する', async () => {
+  const { events } = setup()
+  const button = screen.getByText('本人確認して受信を開始')
+  button.hidden = false
+  if (!button.onclick) throw Error()
+  await Reflect.apply(button.onclick, button, [{ isTrusted: true }])
+  expect(events.at(-1)).toBe('verifyListening')
+})

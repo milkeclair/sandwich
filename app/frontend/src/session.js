@@ -58,7 +58,7 @@ export function startApp(token, platform) {
   bindUpdates(state, { token, home, bridge, finish, connect })
   if (window.sandwichAndroid) bridge?.postMessage('sandwich:startup')
 
-  async function connect(role, target, resume) {
+  async function connect(role, target, resume, verify = false) {
     if (role === 'viewer' && state.current?.waiting && !home.inert)
       finish('発信に切り替えます。', { pause: true })
     if (state.current || state.opening || home.inert) return
@@ -92,7 +92,7 @@ export function startApp(token, platform) {
           (item) =>
             item.id === target && item.key === previous.key && item.binding === previous.binding,
         )
-      start(role, target ?? self.id, saved ? { device: saved } : resume)
+      start(role, target ?? self.id, saved ? { device: saved } : resume, verify)
     } catch {
       if (state.opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
     } finally {
