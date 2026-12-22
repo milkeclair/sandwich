@@ -60,3 +60,18 @@ func (d *Devices) record(ctx context.Context) error {
 	}
 	return nil
 }
+
+func (d *Devices) viewerSettings(ctx context.Context, req request, res *result) error {
+	if !d.comparison.viewer || !d.comparison.matches(req) || !d.comparison.verified {
+		return pairing.ErrKey
+	}
+	if req.Action == "video" {
+		return d.store.SaveVideo(ctx, req.Device, req.Video)
+	}
+	if err := d.record(ctx); err != nil {
+		return err
+	}
+	settings, err := d.store.Video(ctx, req.Device)
+	res.Video = &settings
+	return err
+}

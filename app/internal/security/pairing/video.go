@@ -17,6 +17,7 @@ var video string
 //go:embed queries/save_video.sql
 var saveVideo string
 
+// Video は両端の登録が一致する場合にだけ前回の指定を返す。
 func (s Store) Video(ctx context.Context, device Device) (Video, error) {
 	key, err := device.PublicKey()
 	if err != nil || !device.Bound() {
@@ -27,6 +28,7 @@ func (s Store) Video(ctx context.Context, device Device) (Video, error) {
 	return settings, err
 }
 
+// SaveVideo は登録解除後に遅れて届いた変更を拒否する。
 func (s Store) SaveVideo(ctx context.Context, device Device, settings Video) error {
 	key, err := device.PublicKey()
 	if err != nil || !device.Bound() {

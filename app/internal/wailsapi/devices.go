@@ -154,11 +154,8 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 			return pairing.ErrKey
 		}
 		err = d.store.SetApproval(ctx, req.Device, req.Action == "auto")
-	case "register":
-		if !d.comparison.viewer || !d.comparison.matches(req) || !d.comparison.verified {
-			return pairing.ErrKey
-		}
-		return d.record(ctx)
+	case "register", "video":
+		return d.viewerSettings(ctx, req, res)
 	case "revoke":
 		err = d.store.Revoke(ctx, req.Device)
 	default:

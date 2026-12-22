@@ -8,6 +8,7 @@ import (
 )
 
 type request struct {
+	Video       pairing.Video              `json:"video"`
 	Exchange    exchange                   `json:"exchange"`
 	Description authentication.Description `json:"description"`
 	Seq         int                        `json:"seq"`
@@ -16,6 +17,7 @@ type request struct {
 	Device      pairing.Device             `json:"device"`
 }
 type result struct {
+	Video      *pairing.Video       `json:"video,omitempty"`
 	Retry      *session.RetryPlan   `json:"retry,omitempty"`
 	Owned      []signaling.Owned    `json:"owned,omitempty"`
 	Proof      authentication.Proof `json:"proof"`
