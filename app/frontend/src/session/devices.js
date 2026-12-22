@@ -147,6 +147,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     revision++
     state.cancelled = undefined
     enroll.hidden = true
+    $('#verifyHost').hidden = true
     endpoint.value = url
     $('#code').value = ''
     $('#self').textContent = ''

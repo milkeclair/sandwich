@@ -14,7 +14,7 @@ export function identifier() {
     (b, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + b.toString(16).padStart(2, '0'),
   ).join('')
 }
-export function connect(bridge: Bridge, path: string, login: () => void) {
+export function connect(bridge: Bridge, path: string, login: () => void, verify = false) {
   const ID = identifier()
   const post = (Action: string, Data = '') =>
     bridge.postMessage('sandwich:signal:' + JSON.stringify({ ID, Action, Path: path, Data }))
@@ -56,6 +56,6 @@ export function connect(bridge: Bridge, path: string, login: () => void) {
     }
   }
   window.signalReply = receive
-  post('connect')
+  post('connect', verify ? 'verify' : '')
   return socket
 }
