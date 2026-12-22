@@ -33,10 +33,7 @@ type Decision struct {
 
 func (c *Client) incoming(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, raw []byte) (string, string) {
 	var msg Incoming
-	if json.Unmarshal(raw, &msg) != nil {
-		return "", "invalid"
-	}
-	if c.Inspect == nil {
+	if c.Inspect == nil || json.Unmarshal(raw, &msg) != nil {
 		return "", "invalid"
 	}
 	if msg.Type == "request" {
@@ -44,6 +41,7 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		if link.expected != nil && *link.expected != msg.Device {
 			return "", "mismatch"
 		}
+		link.request = checkingRequest
 	}
 	proof, result, err := c.Inspect(ctx, link.nonce, msg)
 	if err != nil || ctx.Err() != nil {
@@ -68,7 +66,6 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		return "", ""
 	}
 	if msg.Type == "request" {
-		link.incoming = true
 		reply, err := json.Marshal(struct {
 			Type string `json:"type"`
 			authentication.Proof
@@ -79,6 +76,7 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		if socket.Write(ctx, websocket.MessageText, reply) != nil {
 			return "", "failed"
 		}
+		link.request = deliveredRequest
 		return string(raw), ""
 	}
 	if msg.Type == "checked" && result.Ready && c.Start != nil {

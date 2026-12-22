@@ -7,6 +7,14 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
+type requestPhase uint8
+
+const (
+	noRequest requestPhase = iota
+	checkingRequest
+	deliveredRequest
+)
+
 type connection struct {
 	notify     func(string, string)
 	nonce      string
@@ -16,7 +24,7 @@ type connection struct {
 	lease      *time.Timer
 	name       string
 	host       bool
-	incoming   bool
+	request    requestPhase
 	verify     bool
 	id         string
 	cancel     context.CancelFunc

@@ -76,7 +76,7 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 	ended := reason == "timeout" || reason == "ended"
 	// 着信前の仕様不一致で再試行を繰り返したり、進行中の共有と受付を重ねたりしない。
 	invalidRequest := reason == "invalid" && !link.startup.sharing()
-	if link.incoming && (ended || requestEnded(reason) || invalidRequest) {
+	if link.request == deliveredRequest && (ended || requestEnded(reason) || invalidRequest) {
 		c.cancelStartup()
 		c.startListening()
 		return

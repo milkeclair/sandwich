@@ -80,7 +80,7 @@ func TestApprovalRequiredRearms(t *testing.T) {
 	start := &startup{cancel: cancel}
 	start.notify("message", `{"type":"request"}`)
 	client.startup = start
-	client.active = &connection{startup: start, cancel: cancel, host: true, incoming: true}
+	client.active = &connection{startup: start, cancel: cancel, host: true, request: deliveredRequest}
 	restarted := make(chan struct{})
 	client.Receiver = func(context.Context) (*Receiver, error) {
 		close(restarted)
