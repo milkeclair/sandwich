@@ -1,10 +1,11 @@
-// Package vnc は認証済みのRFB接続から画面を受け取る。
+// Package vnc は認証済みのRFB接続で画面を受け取り操作を送る。
 package vnc
 
 import (
 	"encoding/binary"
 	"image"
 	"io"
+	"sync"
 )
 
 // Screen は次の更新後も読み出せる。差分の基準なので画素は書き換えない。
@@ -15,6 +16,8 @@ type Screen struct {
 
 // Display は接続ごとに差分の基準と入力先の世代を持つ。
 type Display struct {
+	mu         sync.Mutex
+	controls   controls
 	stream     io.ReadWriter
 	size       image.Rectangle
 	generation uint64
@@ -58,11 +61,16 @@ func write(w io.Writer, data []byte) error {
 }
 
 func (display *Display) resize(data []byte) error {
-	w, h := pair(data)
-	if w == 0 || h == 0 || w > 8192 || h > 8192 || w*h > 1<<24 {
+	display.mu.Lock()
+	defer display.mu.Unlock()
+	width, height := pair(data)
+	if width == 0 || height == 0 || width > 8192 || height > 8192 || width*height > 1<<24 {
 		return ErrProtocol
 	}
-	display.size = image.Rect(0, 0, w, h)
+	if err := display.release(); err != nil {
+		return err
+	}
+	display.size = image.Rect(0, 0, width, height)
 	display.generation++
 	display.last = nil
 	return nil
@@ -82,6 +90,8 @@ func (display *Display) skip(data []byte) error {
 }
 
 func (display *Display) request() error {
+	display.mu.Lock()
+	defer display.mu.Unlock()
 	var data [10]byte
 	data[0] = 3
 	if display.last != nil {
@@ -107,7 +117,9 @@ func (display *Display) Next() (*Screen, error) {
 			return nil, err
 		}
 		if frame != nil {
+			display.mu.Lock()
 			display.last = frame
+			display.mu.Unlock()
 			return &Screen{RGBA: frame, Generation: display.generation}, nil
 		}
 	}
