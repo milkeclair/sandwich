@@ -71,3 +71,15 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 	d.comparison = comparison{}
 	return setup, slices.Clone(d.key), nil
 }
+
+// ResumeDesktop は通常の再試行と同じく、試行ごとにlookupで登録を照合する。
+func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	target, ok := link.VNCTarget(local)
+	if !ok || d.closed || ctx.Err() != nil {
+		return false
+	}
+	d.recovery.Handoff(target, local)
+	return true
+}

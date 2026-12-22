@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 // OpenVNC はVNC用に照合されたチャネルだけをTLSに渡す。
@@ -86,4 +87,12 @@ func (c *vncConn) ReadName(ctx context.Context) (string, error) {
 	c.read.Lock()
 	defer c.read.Unlock()
 	return c.receiveName(ctx)
+}
+
+// VNCTarget はOpenVNCの処理を終えた操作側で今回の登録先を取り出す。
+func (link *Link) VNCTarget(local string) (pairing.Device, bool) {
+	if !link.accepted || !link.taken || link.Purpose() != authentication.VNC || local != link.recovery.Local {
+		return pairing.Device{}, false
+	}
+	return link.recovery.Target, true
 }
