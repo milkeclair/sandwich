@@ -20,12 +20,15 @@ func (l login) matches(id string, uid uint32) bool {
 	return id != "" && l.ID == id && l.User == uid && l.Kind == "wayland" && l.Active && !l.Remote && !l.Locked
 }
 
-// ユーザーサービスから起動されたプロセスには session/self がない。
-// logindのデスクトップと起動元のセッションが一致する場合だけ操作を許可する。
-func properties(bus *dbus.Conn) map[string]dbus.Variant {
+const (
+	selfSession dbus.ObjectPath = "/org/freedesktop/login1/session/self"
+	autoSession dbus.ObjectPath = "/org/freedesktop/login1/session/auto"
+)
+
+func properties(bus *dbus.Conn, path dbus.ObjectPath) map[string]dbus.Variant {
 	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 	defer cancel()
-	obj := bus.Object("org.freedesktop.login1", "/org/freedesktop/login1/session/auto")
+	obj := bus.Object("org.freedesktop.login1", path)
 	var props map[string]dbus.Variant
 	if obj.CallWithContext(ctx, "org.freedesktop.DBus.Properties.GetAll", 0, "org.freedesktop.login1.Session").Store(&props) != nil {
 		return nil
@@ -33,11 +36,26 @@ func properties(bus *dbus.Conn) map[string]dbus.Variant {
 	return props
 }
 
+// ユーザーサービスでは session/self がないため、起動元のIDと照合する。
 func unlocked(bus *dbus.Conn) bool {
-	return authorized(properties(bus), os.Getenv("XDG_SESSION_ID"), uint32(os.Getuid()))
+	return authorized(properties(bus, autoSession), os.Getenv("XDG_SESSION_ID"), uint32(os.Getuid()))
+}
+
+// 起動元のIDがない場合、別セッションも返せる auto は使わない。
+func localSession(bus *dbus.Conn) bool {
+	props := properties(bus, selfSession)
+	id := os.Getenv("XDG_SESSION_ID")
+	if id == "" {
+		id, _ = props["Id"].Value().(string)
+	}
+	return authorized(props, id, uint32(os.Getuid()))
 }
 
 func authorized(props map[string]dbus.Variant, id string, uid uint32) bool {
+	class, _ := props["Class"].Value().(string)
+	if class != "user" {
+		return false
+	}
 	var owner struct {
 		UID  uint32
 		Path dbus.ObjectPath
@@ -66,10 +84,9 @@ func CanGrant() bool {
 		return false
 	}
 	defer func() { _ = bus.Close() }()
-	return canGrant(properties(bus), os.Getenv("XDG_SESSION_ID"), uint32(os.Getuid()))
+	return canGrant(properties(bus, autoSession), os.Getenv("XDG_SESSION_ID"), uint32(os.Getuid()))
 }
 
 func canGrant(props map[string]dbus.Variant, id string, uid uint32) bool {
-	class, _ := props["Class"].Value().(string)
-	return uid != 0 && class == "user" && authorized(props, id, uid)
+	return uid != 0 && authorized(props, id, uid)
 }
