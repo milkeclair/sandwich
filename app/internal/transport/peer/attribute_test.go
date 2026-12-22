@@ -53,3 +53,52 @@ func TestVNCOffer(t *testing.T) {
 	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
 	exchange(t, host, viewer)
 }
+
+func TestVNCAttribute(t *testing.T) {
+	host, _ := devices(t)
+	host.setup.Purpose = authentication.VNC
+	offer, err := host.link(t).Offer(t.Context(), host.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(offer.SDP, "\r\na=sandwich-vnc\r\nm=application ") {
+		t.Fatal("VNCを通常共有と区別できません")
+	}
+}
+
+func TestMixedOffers(t *testing.T) {
+	if OfferPurpose("v=0\r\na=sandwich-rdp\r\na=sandwich-vnc\r\nm=application 9\r\n") != "" {
+		t.Fatal("異なる方式を同時に受理しました")
+	}
+}
+
+func TestRepeatedOffer(t *testing.T) {
+	if OfferPurpose("v=0\r\na=sandwich-vnc\r\na=sandwich-vnc\r\nm=application 9\r\n") != "" {
+		t.Fatal("重複した方式を受理しました")
+	}
+}
+
+func TestMediaAttribute(t *testing.T) {
+	if OfferPurpose("v=0\r\nm=application 9\r\na=sandwich-vnc\r\n") != "" {
+		t.Fatal("メディア単位で方式を変更できました")
+	}
+}
+
+func TestUnknownAttribute(t *testing.T) {
+	if OfferPurpose("v=0\r\na=sandwich-other\r\nm=application 9\r\n") != "" {
+		t.Fatal("未知の方式を受理しました")
+	}
+}
+
+func TestChangedVNC(t *testing.T) {
+	host, viewer := devices(t)
+	host.setup.Purpose = authentication.VNC
+	offer, err := host.link(t).Offer(t.Context(), host.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer.SDP = strings.Replace(offer.SDP, vncAttribute, rdpAttribute, 1)
+	if _, err = viewer.link(t).Answer(t.Context(), viewer.key, offer); !errors.Is(err, pairing.ErrKey) {
+		t.Fatal("方式を変更した要求に応答しました", err)
+	}
+}
