@@ -21,7 +21,7 @@ bash build/package.sh ../dist
 
 配布物はルートの `dist/` に生成します。Windows では VP9 と Go で同じ UCRT64 のコンパイラを使います。Linux の AppImage 作成は x64 向けです。
 
-Windows では `app/` で `go test -count=1 -run '^TestProcessResume$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。
+Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCrash)$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。受信処理が異常終了した場合も検査します。
 
 ### Linux
 
