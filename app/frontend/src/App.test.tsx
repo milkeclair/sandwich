@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +8,7 @@ import { record } from "./Diagnostics";
 import { closeMessage } from "./session/closeMessage";
 import { parseId } from "./session/parseId";
 import { startApp } from "./session.js";
+import { trustedClick } from "./tests/trustedClick";
 
 afterEach(cleanup);
 
@@ -118,7 +120,7 @@ describe("端末への接続", () => {
 
 		expect(
 			screen.getByRole("checkbox", { name: "この起動中に記録" }),
-		).toHaveProperty("checked", false);
+		).toMatchObject({ checked: false });
 	});
 });
 
@@ -155,6 +157,11 @@ describe("画面共有開始前の切断", () => {
 	});
 });
 
+declare global {
+	interface Window {
+		endpointReply?: (url: string, saved: boolean | null) => void;
+	}
+}
 describe("仲介先の設定", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
@@ -165,11 +172,7 @@ describe("仲介先の設定", () => {
 		vi.stubGlobal("webkit", { messageHandlers: { external: { postMessage } } });
 		render(<App />);
 		startApp("test", "darwin");
-		const reply = (
-			window as Window & {
-				endpointReply?: (url: string, saved: boolean | null) => void;
-			}
-		).endpointReply;
+		const reply = window.endpointReply;
 
 		if (!reply) {
 			throw Error();
@@ -190,7 +193,7 @@ describe("仲介先の設定", () => {
 	it("設定の保存には同梱画面の識別子を付ける", () => {
 		const { field, save, postMessage } = settings();
 		field.value = "https://next.example/";
-		save.onclick?.call(save, { isTrusted: true } as PointerEvent);
+		trustedClick(save);
 		expect(postMessage).toHaveBeenCalledWith(
 			"sandwich:test:endpoint:https://next.example/",
 		);
@@ -205,7 +208,7 @@ describe("仲介先の設定", () => {
 		}
 
 		peers.textContent = "以前の端末";
-		save.onclick?.call(save, { isTrusted: true } as PointerEvent);
+		trustedClick(save);
 		reply("https://next.example/", true);
 		expect(peers.textContent).toBe("");
 	});

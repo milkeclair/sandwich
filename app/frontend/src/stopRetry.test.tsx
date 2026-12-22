@@ -5,8 +5,11 @@ import { App } from "./App";
 import { bindHome } from "./session/home";
 import { device, listening } from "./tests/listener";
 
+const halfDelayMs = 500;
+const retryDelayMs = 1000;
+
 it("受信停止の通知が再接続待ちに届いたら受信の再試行を破棄する", async () => {
-	const host = await listening("windows", "test", true);
+	const host = await listening({ token: "test", automatic: true });
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -15,14 +18,14 @@ it("受信停止の通知が再接続待ちに届いたら受信の再試行を�
 	host.native("active");
 	vi.useFakeTimers();
 	host.native("lost");
-	await vi.advanceTimersByTimeAsync(500);
+	await vi.advanceTimersByTimeAsync(halfDelayMs);
 	window.listeningStopped?.();
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(retryDelayMs);
 	expect(host.connections).toHaveLength(1);
 });
 
 it("再接続先を確認している間に受信停止が届いたら待機しない", async () => {
-	const host = await listening("windows", "test", true);
+	const host = await listening({ token: "test", automatic: true });
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -32,7 +35,7 @@ it("再接続先を確認している間に受信停止が届いたら待機し�
 	vi.useFakeTimers();
 	host.native("lost");
 	window.listeningStopped?.();
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(retryDelayMs);
 	expect(host.connections).toHaveLength(1);
 });
 

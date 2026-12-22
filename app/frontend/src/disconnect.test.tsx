@@ -3,6 +3,8 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { device, dial, listening } from "./tests/listener";
 
+const approvalTimeoutMs = 60000;
+
 describe("仲介先からの切断通知", () => {
 	it("未登録の通知でこの端末の登録ボタンを表示する", async () => {
 		const host = await listening();
@@ -56,7 +58,7 @@ describe("仲介先からの切断通知", () => {
 		).toBeTruthy();
 	});
 	it("共有中の終了通知だけで停止方法の案内を消さない", async () => {
-		const host = await listening("windows", "test", true);
+		const host = await listening({ token: "test", automatic: true });
 		host.event(
 			"message",
 			JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -68,7 +70,7 @@ describe("仲介先からの切断通知", () => {
 	});
 
 	it("共有中の仲介終了を診断ログに情報として残す", async () => {
-		const host = await listening("windows", "test", true);
+		const host = await listening({ token: "test", automatic: true });
 		host.event(
 			"message",
 			JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -136,11 +138,11 @@ it("承認待ちの切断で確認コードを消去する", async () => {
 });
 
 it("回線が戻るまでは追加で通信せず、復帰後に一度だけ受信を再開する", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 	vi.useFakeTimers();
 	host.event("close", "failed");
-	await vi.advanceTimersByTimeAsync(60000);
+	await vi.advanceTimersByTimeAsync(approvalTimeoutMs);
 	expect(host.connections).toHaveLength(1);
 	window.dispatchEvent(new Event("online"));
 	window.dispatchEvent(new Event("online"));
@@ -149,7 +151,7 @@ it("回線が戻るまでは追加で通信せず、復帰後に一度だけ受�
 });
 
 it("再試行を終えて復帰を待つ間に受信を停止できる", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 	host.event("close", "failed");
 	expect(host.modes.at(-1)).toBe("offline");
@@ -159,7 +161,7 @@ it("再試行を終えて復帰を待つ間に受信を停止できる", async (
 });
 
 it("オフラインで失効の通知を受けたら復帰しても受信しない", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 	host.event("close", "revoked");
 	window.dispatchEvent(new Event("online"));
@@ -167,14 +169,14 @@ it("オフラインで失効の通知を受けたら復帰しても受信しな�
 });
 
 it("オンラインで再試行を使い切ったら復帰通知で再試行しない", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	host.event("close", "failed");
 	window.dispatchEvent(new Event("online"));
 	expect(host.modes.at(-1)).toBe("idle");
 });
 
 it("操作端末の失効で共有を終了し新しい受付に戻る", async () => {
-	const host = await listening("windows", "test", true);
+	const host = await listening({ token: "test", automatic: true });
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -187,7 +189,7 @@ it("操作端末の失効で共有を終了し新しい受付に戻る", async (
 });
 
 it("ホスト側の共有停止が先に届いても受付を一度だけ再開する", async () => {
-	const host = await listening("windows", "test", true);
+	const host = await listening({ token: "test", automatic: true });
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -201,7 +203,7 @@ it("ホスト側の共有停止が先に届いても受付を一度だけ再開�
 });
 
 it("発信への切り替え後に受信停止が通知されても発信は維持する", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	host.ready();
 	await dial();
 	window.listeningStopped?.();
@@ -220,7 +222,7 @@ it("現地で承認できなかった要求を次の受付に引き継がない"
 });
 
 it("操作側には現地の承認が必要だと案内する", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	await dial();
 	act(() => host.event("close", "approval_required"));
 	expect(
@@ -231,7 +233,7 @@ it("操作側には現地の承認が必要だと案内する", async () => {
 });
 
 it("操作側には共有できる画面がないことを案内する", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	await dial();
 	act(() => host.event("close", "screen_unavailable"));
 	expect(

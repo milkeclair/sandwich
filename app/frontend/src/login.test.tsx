@@ -142,7 +142,7 @@ it("Windowsではドメインを指定できる", () => {
 	receive(prompt);
 	expect(
 		screen.getByRole("textbox", { name: "ドメイン（任意）" }),
-	).toHaveProperty("disabled", false);
+	).toMatchObject({ disabled: false });
 });
 
 it("WayVNCの証明書エラーを接続方式とともに表示する", () => {

@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { devices } from "./devices";
 import { bindRecovery, Recovery } from "./Recovery";
 import { replies } from "./replies";
+import { trustedClick } from "./tests/trustedClick";
 
 const self = { id: "HOST", key: "host-key" };
 const peer = { id: "VIEWER", key: "viewer-key", binding: "registration" };
@@ -40,7 +41,7 @@ function setup(platform: "windows" | "linux" = "windows") {
 	function click(text: string) {
 		const button = screen.getByText(text);
 
-		return button.onclick?.call(button, { isTrusted: true } as PointerEvent);
+		return trustedClick(button);
 	}
 
 	function reply(seq: number, recovery = false, failed = false) {

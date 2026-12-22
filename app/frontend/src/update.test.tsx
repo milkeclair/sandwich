@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 
+const checkIntervalMs = 21600000;
+const waitMs = 30000;
+
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { replies } from "./replies";
@@ -124,7 +127,7 @@ it("Androidの待受中に延期した定期確認は停止時に一度だけ実
 	window.scheduleUpdate?.(true);
 	const timer = vi
 		.mocked(window.setInterval)
-		.mock.calls.find(([, ms]) => ms === 21600000)?.[0];
+		.mock.calls.find(([, ms]) => ms === checkIntervalMs)?.[0];
 
 	if (typeof timer !== "function") {
 		throw Error("更新タイマーがありません");
@@ -185,7 +188,7 @@ it("待機中に受信を停止したら回線の復帰後も停止を維持す�
 	window.startListening?.();
 	fireEvent.click(screen.getByRole("button", { name: "受信を停止" }));
 	window.dispatchEvent(new Event("online"));
-	await vi.advanceTimersByTimeAsync(30000);
+	await vi.advanceTimersByTimeAsync(waitMs);
 	expect(events).not.toContain("connect");
 });
 
@@ -194,7 +197,7 @@ it("復帰通知がなくても30秒待ったら受信を試みる", async () =>
 	vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 	vi.useFakeTimers();
 	window.startListening?.();
-	await vi.advanceTimersByTimeAsync(29999);
+	await vi.advanceTimersByTimeAsync(waitMs - 1);
 	expect(events).not.toContain("connect");
 	await vi.advanceTimersByTimeAsync(1);
 	expect(events).toContain("connect");

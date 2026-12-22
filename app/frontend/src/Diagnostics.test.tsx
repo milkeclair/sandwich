@@ -12,6 +12,8 @@ import { Diagnostics, logExport, record } from "./Diagnostics";
 import { append as addSample } from "./samples/append";
 import { text as samples } from "./samples/text";
 
+const entryLimit = 200;
+
 function log() {
 	return document.querySelector("pre")?.textContent;
 }
@@ -51,7 +53,7 @@ describe("診断ログ", () => {
 		act(() => {
 			record("先頭");
 
-			for (let i = 0; i < 200; i++) {
+			for (let i = 0; i < entryLimit; i++) {
 				record("操作中");
 			}
 		});
@@ -59,7 +61,7 @@ describe("診断ログ", () => {
 			log()
 				?.split("\n")
 				.filter((line) => line.endsWith("操作中")).length,
-		).toBe(200);
+		).toBe(entryLimit);
 		expect(log()).not.toContain("先頭");
 	});
 	it("検索欄で隠れた内容もクリアする", () => {

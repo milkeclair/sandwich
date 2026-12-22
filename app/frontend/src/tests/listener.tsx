@@ -23,11 +23,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
-export async function listening(
+export async function listening({
 	platform = "windows",
 	token = "",
 	automatic = false,
-) {
+} = {}) {
 	let session = "";
 	let local = "";
 	const modes: string[] = [];

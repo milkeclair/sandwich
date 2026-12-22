@@ -5,6 +5,8 @@ import { App } from "./App";
 import { bindDesktop } from "./session/desktop";
 import { bindInput } from "./session/input";
 
+const side = 100;
+
 const id = "11111111-2222-4333-8444-555555555555";
 
 function open() {
@@ -18,16 +20,16 @@ function open() {
 
 	const drawImage = vi.fn();
 	Object.defineProperty(video, "getContext", { value: () => ({ drawImage }) });
-	video.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+	video.getBoundingClientRect = () => new DOMRect(0, 0, side, side);
 	Object.defineProperty(HTMLImageElement.prototype, "decode", {
 		configurable: true,
 		value: () => Promise.resolve(),
 	});
 	vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(
-		100,
+		side,
 	);
 	vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(
-		100,
+		side,
 	);
 	const events: unknown[] = [];
 	const bridge = {
@@ -69,7 +71,7 @@ function open() {
 		vi.advanceTimersByTime(elapsed);
 	}
 
-	const key = (type: string, repeat = false) => {
+	const key = (type: string, { repeat = false } = {}) => {
 		video.dispatchEvent(
 			new KeyboardEvent(type, { code: "KeyA", bubbles: true, repeat }),
 		);
@@ -97,7 +99,8 @@ it("最初の描画後に押したキーだけを順番通りに送る", async (
 	const { receive, show, key, events } = open();
 	receive({ id, kind: "start" });
 	key("keydown");
-	await show(3);
+	const nextGeneration = 3;
+	await show(nextGeneration);
 	key("keydown");
 	key("keyup");
 	expect(events).toEqual([
@@ -128,7 +131,7 @@ it("復旧画面の世代をまたいで長押しを送らない", async () => {
 	key("keydown");
 	await show(2);
 	events.length = 0;
-	key("keydown", true);
+	key("keydown", { repeat: true });
 	key("keyup");
 	expect(events).toEqual([]);
 });

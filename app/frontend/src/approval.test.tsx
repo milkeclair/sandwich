@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+const bindingLength = 64;
+
 import {
 	cleanup,
 	fireEvent,
@@ -187,7 +189,9 @@ it("登録済み端末ごとに現在の許可設定を表示する", async () =
 	render(<App />);
 	const request = async () => ({
 		self,
-		devices: [{ ...device, binding: "a".repeat(64), automatic: true }],
+		devices: [
+			{ ...device, binding: "a".repeat(bindingLength), automatic: true },
+		],
 	});
 	bindDevices(
 		{},
@@ -265,5 +269,5 @@ it("旧版の登録は再照合するまで自動許可を選べない", async (
 	const mode = await screen.findByRole("listbox", {
 		name: `${device.id} からの遠隔操作`,
 	});
-	expect(mode).toHaveProperty("disabled", true);
+	expect(mode).toMatchObject({ disabled: true });
 });

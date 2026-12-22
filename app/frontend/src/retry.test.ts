@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 
+const bindingLength = 64;
+const retryDelayMs = 1000;
+
 import { afterEach, expect, it, vi } from "vitest";
 import { replies } from "./replies";
 import { channel } from "./session/channel";
@@ -74,7 +77,11 @@ it("通常画面を待つ間は次の接続にも同じ登録先と方式の制�
 	vi.useFakeTimers();
 	document.body.innerHTML =
 		'<div id="home"></div><div id="end"></div><div id="status"></div><input id="nickname"><div id="enroll"></div><div id="verifyHost"></div>';
-	const device = { id: "ABCD-EFGH-JKMN", key: "test", binding: "a".repeat(64) };
+	const device = {
+		id: "ABCD-EFGH-JKMN",
+		key: "test",
+		binding: "a".repeat(bindingLength),
+	};
 	const current = { role: "viewer", nonce: "original", active: true, device };
 	const state: { current: typeof current | null } = { current };
 	const finish = () => {
@@ -97,7 +104,7 @@ it("通常画面を待つ間は次の接続にも同じ登録先と方式の制�
 	const retry = recovery(state, { request, connect, finish });
 	try {
 		await retry(current);
-		vi.advanceTimersByTime(1000);
+		vi.advanceTimersByTime(retryDelayMs);
 		const raw = postMessage.mock.calls[0][0];
 		expect(JSON.parse(raw.slice("sandwich:signal:".length))).toMatchObject({
 			Action: "connect",
@@ -113,7 +120,11 @@ it("通常画面を待つ間は次の接続にも同じ登録先と方式の制�
 function resumeViewer(desktopOnly: boolean) {
 	document.body.innerHTML =
 		'<div id="home"></div><div id="end"></div><div id="status"></div><div id="enroll"></div><div id="verifyHost"></div>';
-	const device = { id: "ABCD-EFGH-JKMN", key: "test", binding: "a".repeat(64) };
+	const device = {
+		id: "ABCD-EFGH-JKMN",
+		key: "test",
+		binding: "a".repeat(bindingLength),
+	};
 	const state = { current: null };
 	const postMessage = vi.fn();
 	const retry = vi.fn();

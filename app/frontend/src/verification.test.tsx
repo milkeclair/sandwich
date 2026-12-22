@@ -6,7 +6,7 @@ import { device, dial, listening } from "./tests/listener";
 import { setup } from "./tests/startup";
 
 it("発信の本人確認が時間切れになったら元の受付だけを再開する", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	await dial();
 	host.event("login");
 	host.event("close", "login");
@@ -20,7 +20,7 @@ it("発信の本人確認が時間切れになったら元の受付だけを再�
 });
 
 it("受信停止中に発信の本人確認が時間切れになっても受付を開始しない", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	window.stopSession?.();
 	await dial();
 	host.event("login");
@@ -30,7 +30,7 @@ it("受信停止中に発信の本人確認が時間切れになっても受付�
 });
 
 it("受信自体の本人確認が時間切れになったら再度ログインを要求しない", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	host.event("login");
 	host.event("close", "login");
 	await Promise.resolve();

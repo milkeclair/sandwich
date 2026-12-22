@@ -1,24 +1,30 @@
 // @vitest-environment jsdom
+
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { device, listening } from "./tests/listener";
 import { setup } from "./tests/startup";
+import { trustedClick } from "./tests/trustedClick";
+
+const bindingLength = 64;
+const retryDelayMs = 1000;
+const resumeTimeoutMs = 15000;
 
 describe("デスクトップのトレイ", () => {
 	it("受信の開始をトレイに伝える", async () => {
-		const { modes } = await listening("windows", "test");
+		const { modes } = await listening({ token: "test" });
 		expect(modes.at(-1)).toBe("listening");
 	});
 
 	it("非表示になっても受付を続ける", async () => {
-		const { sent } = await listening("darwin", "test");
+		const { sent } = await listening({ platform: "darwin", token: "test" });
 		vi.spyOn(document, "hidden", "get").mockReturnValue(true);
 		document.dispatchEvent(new Event("visibilitychange"));
 		expect(sent).toEqual([]);
 	});
 
 	it("トレイから受付を止めると通信を閉じる", async () => {
-		const { sent } = await listening("windows", "test");
+		const { sent } = await listening({ token: "test" });
 		window.stopSession?.();
 		expect(sent).toEqual(["close"]);
 	});
@@ -32,7 +38,7 @@ describe("受付の再接続", () => {
 		expect(host.pending).toHaveLength(0);
 	});
 	it("Androidで本人確認中に画面が隠れていても受付完了を反映する", async () => {
-		const host = await listening("android");
+		const host = await listening({ platform: "android" });
 		vi.spyOn(document, "hidden", "get").mockReturnValue(true);
 		host.event("retry", "1");
 		host.event("login");
@@ -43,14 +49,14 @@ describe("受付の再接続", () => {
 	});
 });
 async function resumedHost() {
-	const host = await listening("windows", "test", true);
+	const host = await listening({ token: "test", automatic: true });
 	const request = () =>
 		host.event(
 			"message",
 			JSON.stringify({
 				type: "request",
 				device,
-				binding: "a".repeat(64),
+				binding: "a".repeat(bindingLength),
 				nonce: crypto.randomUUID(),
 			}),
 		);
@@ -59,10 +65,10 @@ async function resumedHost() {
 	host.native("active");
 	vi.useFakeTimers();
 	host.native("lost");
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(retryDelayMs);
 	host.ready();
 	host.event("retry", "1");
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(retryDelayMs);
 	host.ready();
 
 	return { host, request };
@@ -73,19 +79,19 @@ it("再接続待ちの仲介通信が復旧したら古い待機期限で共有�
 	request();
 	await vi.advanceTimersByTimeAsync(0);
 	host.native("active");
-	await vi.advanceTimersByTimeAsync(15000);
+	await vi.advanceTimersByTimeAsync(resumeTimeoutMs);
 	expect(host.modes.at(-1)).toBe("sharing");
 });
 
 it("直前の相手が15秒戻らない場合は通常の受付に戻る", async () => {
 	const { host } = await resumedHost();
-	await vi.advanceTimersByTimeAsync(15000);
+	await vi.advanceTimersByTimeAsync(resumeTimeoutMs);
 	host.ready();
 	expect(screen.getByText(/受付中 · まだ画面/)).toBeTruthy();
 });
 
 it("再接続の取り消し後は相手を限定せず通常の受信に戻る", async () => {
-	const host = await listening("windows", "test", true);
+	const host = await listening({ token: "test", automatic: true });
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -108,7 +114,7 @@ it("受付の再試行待ちに回線が戻ると同じ通信に一度だけ通�
 });
 
 it("受付を停止した後の回線復帰は通知しない", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	host.event("retry", "60");
 	window.stopSession?.();
 	window.dispatchEvent(new Event("online"));
@@ -116,7 +122,7 @@ it("受付を停止した後の回線復帰は通知しない", async () => {
 });
 
 it("直前の相手への再接続中に仲介通信が途切れた場合は再接続の取消と表示する", async () => {
-	const host = await listening("windows", "test", true);
+	const host = await listening({ token: "test", automatic: true });
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -125,7 +131,7 @@ it("直前の相手への再接続中に仲介通信が途切れた場合は再�
 	host.native("active");
 	vi.useFakeTimers();
 	host.native("lost");
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(retryDelayMs);
 	host.event("retry", "8");
 	expect(document.querySelector("#end")?.textContent).toBe("再接続を取り消す");
 });
@@ -149,7 +155,7 @@ describe("受信設定", () => {
 	it("手動開始では停止設定の解除をGoに依頼する", () => {
 		const { events } = setup();
 		const button = screen.getByRole("button", { name: "受信を開始" });
-		button.onclick?.call(button, { isTrusted: true } as PointerEvent);
+		trustedClick(button);
 		expect(events.at(-1)).toBe("enableListening");
 	});
 });
@@ -161,7 +167,7 @@ it("受付の開始時点から受信停止と表示する", () => {
 });
 
 it("受付の再試行中はトレイにも受信停止の状態を伝える", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	host.event("retry", "8");
 	expect(host.modes.at(-1)).toBe("starting");
 });
@@ -173,16 +179,23 @@ it("直前の相手を待つ間はトレイに再接続中と伝える", async (
 
 it("再接続を待つ場合は直前の相手と登録世代をGoに渡す", async () => {
 	const { host } = await resumedHost();
-	expect(host.expected.at(-1)).toEqual({ ...device, binding: "a".repeat(64) });
+	expect(host.expected.at(-1)).toEqual({
+		...device,
+		binding: "a".repeat(bindingLength),
+	});
 });
 it("再接続の待機期限を過ぎると相手の指定を解除する", async () => {
 	const { host } = await resumedHost();
-	await vi.advanceTimersByTimeAsync(15000);
+	await vi.advanceTimersByTimeAsync(resumeTimeoutMs);
 	expect(host.expected.at(-1)).toBeUndefined();
 });
 
 it("デスクトップではGoからの共有開始通知に対して開始要求を送り返さない", async () => {
-	const host = await listening("darwin", "test", true);
+	const host = await listening({
+		platform: "darwin",
+		token: "test",
+		automatic: true,
+	});
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
@@ -192,7 +205,7 @@ it("デスクトップではGoからの共有開始通知に対して開始要�
 });
 
 it("別の接続の開始通知で現在の手動許可を閉じない", async () => {
-	const host = await listening("windows", "test");
+	const host = await listening({ token: "test" });
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),

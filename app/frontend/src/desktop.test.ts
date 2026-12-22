@@ -2,6 +2,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { desktop } from "./desktop";
 
+const imageWidth = 247;
+const imageHeight = 123;
+const pauseMs = 1000;
+
 function open() {
 	vi.useFakeTimers();
 	const canvas = document.createElement("canvas");
@@ -13,10 +17,10 @@ function open() {
 		value: decode,
 	});
 	vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(
-		247,
+		imageWidth,
 	);
 	vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(
-		123,
+		imageHeight,
 	);
 	const next = vi.fn();
 	const shown = vi.fn();
@@ -38,9 +42,9 @@ const picture = { generation: 3, image: "/9j/2Q==" };
 it("描画後に初めて表示中の画面の世代を通知する", async () => {
 	const { canvas, screen, shown, drawImage } = open();
 	await screen.receive(picture);
-	expect([canvas.width, canvas.height]).toEqual([247, 123]);
+	expect([canvas.width, canvas.height]).toEqual([imageWidth, imageHeight]);
 	expect(drawImage).toHaveBeenCalledBefore(shown);
-	expect(shown).toHaveBeenCalledWith(3);
+	expect(shown).toHaveBeenCalledWith(picture.generation);
 });
 
 it("描画待ちの間は次の画像を要求しない", async () => {
@@ -52,7 +56,7 @@ it("描画待ちの間は次の画像を要求しない", async () => {
 		}),
 	);
 	const drawing = screen.receive(picture);
-	vi.advanceTimersByTime(1000);
+	vi.advanceTimersByTime(pauseMs);
 	expect(next).toHaveBeenCalledTimes(1);
 	finish?.();
 	await drawing;

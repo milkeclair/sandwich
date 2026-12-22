@@ -23,19 +23,19 @@ function launch(platform: string, token = "test") {
 }
 
 it("Linuxの同梱画面で復旧の許可を選べる", () => {
-	expect(launch("linux")).toHaveProperty("hidden", false);
+	expect(launch("linux")).toMatchObject({ hidden: false });
 });
 
 it("Windowsの同梱画面で復旧の許可を選べる", () => {
-	expect(launch("windows")).toHaveProperty("hidden", false);
+	expect(launch("windows")).toMatchObject({ hidden: false });
 });
 
 it("Linuxの同梱画面の識別子がなければ許可の設定を出さない", () => {
-	expect(launch("linux", "")).toHaveProperty("hidden", true);
+	expect(launch("linux", "")).toMatchObject({ hidden: true });
 });
 
 it("macOSでは復旧受付の設定を出さない", () => {
-	expect(launch("darwin")).toHaveProperty("hidden", true);
+	expect(launch("darwin")).toMatchObject({ hidden: true });
 });
 
 it("LinuxではWayVNCでの認証を案内する", () => {
