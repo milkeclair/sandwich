@@ -4,6 +4,7 @@ import { Directory, type Entry } from './directory'
 import { management } from './management'
 import { clean, notify, pending } from './migration'
 import { Registration } from './registration'
+import { resume } from './resume'
 import { download } from './updates'
 
 interface Env {
@@ -15,11 +16,12 @@ interface Env {
 
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url)
+    if (url.pathname === '/v2/resume') return resume(request, env.ROOMS, env.ATTEMPTS)
     const identity = await ctx.access?.getIdentity()
     if (!identity?.email || !allowed(env.EMAIL, identity.email)) {
       return new Response('Forbidden', { status: 403 })
     }
-    const url = new URL(request.url)
     if (url.pathname.startsWith('/updates/')) return download(request, env.UPDATES)
     if (url.pathname === '/') {
       return new Response('sandwich', {
@@ -56,6 +58,8 @@ export default {
       const result = await env.ATTEMPTS.limit({ key: identity.email })
       if (!result.success) return new Response(null, { status: 429 })
       const forwarded = new Request(request)
+      forwarded.headers.delete('X-Receiver-Key')
+      forwarded.headers.delete('X-Receiver-Permission')
       forwarded.headers.set('X-Verified-Email', identity.email)
       return env.ROOMS.getByName('v2:' + paired[2]).fetch(forwarded)
     }
@@ -74,15 +78,23 @@ export class Room extends DurableObject<Env> {
     }
     return this.registry
   }
-  attach(owner: string, device: Entry, room: string, nonce: string) {
+  issue(key: string) {
+    return this.directory.recovery.issue(key)
+  }
+  async redeem(origin: string, data: unknown) {
+    const result = await this.directory.recovery.redeem(origin, data)
+    return result && allowed(this.env.EMAIL, result.owner) ? result : null
+  }
+  attach(owner: string, device: Entry, room: string, nonce: string, permission?: string) {
+    if (permission && !this.directory.recovery.accepts(device.key, permission)) return 'revoked'
     if (!allowed(this.env.EMAIL, owner)) return 'revoked'
     return this.directory.attach(owner, device, room, nonce)
   }
   leave(key: string, room: string, nonce: string) {
     this.directory.leave(key, room, nonce)
   }
-  active(key: string, generation: string) {
-    return allowed(this.env.EMAIL, this.directory.owner(key, generation))
+  active(key: string, generation: string, permission?: string) {
+    return allowed(this.env.EMAIL, this.directory.owner(key, generation, permission))
   }
   enrollment(owner: string, key: string) {
     return this.directory.enrollment(owner, key)
