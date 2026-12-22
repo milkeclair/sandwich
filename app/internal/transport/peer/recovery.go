@@ -102,8 +102,8 @@ func (r Recovery) check(ctx context.Context) error {
 }
 
 // Open は相手の署名と現在の許可を確認した後だけデータを渡す。
-func (link *Link) Open(ctx context.Context) (*Stream, error) {
-	if !link.accepted || link.taken {
+func (link *Link) Open(ctx context.Context, purpose authentication.Purpose) (*Stream, error) {
+	if purpose != link.recovery.Purpose || !link.accepted || link.taken {
 		return nil, pairing.ErrKey
 	}
 	link.taken = true

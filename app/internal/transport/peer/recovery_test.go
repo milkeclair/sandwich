@@ -128,7 +128,7 @@ func TestRevoked(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
-	if _, err := first.Open(ctx); !errors.Is(err, pairing.ErrKey) {
+	if _, err := first.Open(ctx, authentication.RDP); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal(err)
 	}
 }
@@ -145,7 +145,7 @@ func TestManualApproval(t *testing.T) {
 
 func TestBeforeAnswer(t *testing.T) {
 	host, _ := devices(t)
-	if _, err := host.link(t).Open(t.Context()); !errors.Is(err, pairing.ErrKey) {
+	if _, err := host.link(t).Open(t.Context(), authentication.RDP); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal(err)
 	}
 }

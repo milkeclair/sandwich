@@ -3,9 +3,13 @@ package peer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"testing"
 	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 func streams(t *testing.T) (*Stream, *Stream) {
@@ -14,11 +18,11 @@ func streams(t *testing.T) (*Stream, *Stream) {
 	first, second := exchange(t, host, viewer)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
-	sender, err := first.Open(ctx)
+	sender, err := first.Open(ctx, authentication.RDP)
 	if err != nil {
 		t.Fatal(err)
 	}
-	receiver, err := second.Open(ctx)
+	receiver, err := second.Open(ctx, authentication.RDP)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,5 +64,16 @@ func TestCloseReader(t *testing.T) {
 		}
 	case <-time.After(waitLimit):
 		t.Fatal("受信待ちが続いています")
+	}
+}
+
+func TestWrongStream(t *testing.T) {
+	host, viewer := devices(t)
+	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
+	_, second := exchange(t, host, viewer)
+	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
+	defer cancel()
+	if _, err := second.Open(ctx, authentication.RDP); !errors.Is(err, pairing.ErrKey) {
+		t.Fatal("別の用途で照合した接続を開きました")
 	}
 }
