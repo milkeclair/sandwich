@@ -48,12 +48,12 @@ func authorize(ctx context.Context, origin string, open func(string) error) (str
 	defer cancel()
 
 	for wait.Err() == nil {
-		data, server, err := poll(wait, key)
+		payload, server, err := poll(wait, key)
 		if err != nil {
 			return "", ErrAccess
 		}
 
-		if len(data) == 0 {
+		if len(payload) == 0 {
 			select {
 			case <-wait.Done():
 				return "", ErrAccess
@@ -63,7 +63,7 @@ func authorize(ctx context.Context, origin string, open func(string) error) (str
 			continue
 		}
 
-		sealed, err := base64.StdEncoding.DecodeString(string(data))
+		sealed, err := base64.StdEncoding.DecodeString(string(payload))
 		if err != nil {
 			return "", ErrAccess
 		}
@@ -104,9 +104,9 @@ func poll(ctx context.Context, key string) ([]byte, string, error) {
 	case http.StatusAccepted, http.StatusNoContent, http.StatusNotFound:
 		return nil, "", nil
 	case http.StatusOK:
-		data, err := io.ReadAll(io.LimitReader(resp.Body, transferLimit))
+		payload, err := io.ReadAll(io.LimitReader(resp.Body, transferLimit))
 
-		return data, resp.Header.Get("service-public-key"), err
+		return payload, resp.Header.Get("service-public-key"), err
 	default:
 		return nil, "", ErrAccess
 	}
@@ -123,16 +123,16 @@ func loginURL(target *url.URL, key, audience string) {
 	target.RawQuery = query.Encode()
 }
 
-func loginRequired(res *http.Response) bool {
-	if res.StatusCode != http.StatusFound || res.Request == nil || res.Request.URL == nil {
+func loginRequired(response *http.Response) bool {
+	if response.StatusCode != http.StatusFound || response.Request == nil || response.Request.URL == nil {
 		return false
 	}
 
-	dest, err := url.Parse(res.Header.Get("Location"))
+	dest, err := url.Parse(response.Header.Get("Location"))
 	if err != nil || dest.Scheme != "https" || dest.User != nil || dest.Port() != "" {
 		return false
 	}
 
 	return strings.HasSuffix(strings.ToLower(dest.Hostname()), ".cloudflareaccess.com") &&
-		dest.Path == token.AccessLoginWorkerPath+"/"+res.Request.URL.Hostname()
+		dest.Path == token.AccessLoginWorkerPath+"/"+response.Request.URL.Hostname()
 }

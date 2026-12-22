@@ -23,7 +23,7 @@ func (display *Display) Input(generation uint64, event input.Event) error {
 		return nil
 	}
 
-	state := &display.controls
+	pressed := &display.controls
 
 	switch event.Kind {
 	case "reset":
@@ -51,17 +51,17 @@ func (display *Display) Input(generation uint64, event input.Event) error {
 			}
 
 			if event.Down {
-				state.buttons |= mask
-			} else if state.buttons&mask != 0 {
-				state.buttons &^= mask
+				pressed.buttons |= mask
+			} else if pressed.buttons&mask != 0 {
+				pressed.buttons &^= mask
 			} else {
 				return nil
 			}
 		}
 
-		state.point = point
+		pressed.point = point
 
-		return display.pointer(state.buttons)
+		return display.pointer(pressed.buttons)
 	case "wheel":
 		return display.scroll(event.Y)
 	}
@@ -70,7 +70,7 @@ func (display *Display) Input(generation uint64, event input.Event) error {
 }
 
 func (display *Display) scroll(delta int) error {
-	state := &display.controls
+	pressed := &display.controls
 	const step = 120
 	var wheel byte
 
@@ -83,76 +83,76 @@ func (display *Display) scroll(delta int) error {
 		return nil
 	}
 
-	if err := display.pointer(state.buttons | wheel); err != nil {
+	if err := display.pointer(pressed.buttons | wheel); err != nil {
 		return err
 	}
 
-	return display.pointer(state.buttons)
+	return display.pointer(pressed.buttons)
 }
 
 func (display *Display) pointer(mask byte) error {
 	point := display.controls.point
-	data := [6]byte{5, mask}
-	binary.BigEndian.PutUint16(data[2:], uint16(point.X))
-	binary.BigEndian.PutUint16(data[4:], uint16(point.Y))
+	packet := [6]byte{5, mask}
+	binary.BigEndian.PutUint16(packet[2:], uint16(point.X))
+	binary.BigEndian.PutUint16(packet[4:], uint16(point.Y))
 
-	return write(display.stream, data[:])
+	return write(display.stream, packet[:])
 }
 
 func (display *Display) key(code string, down bool) error {
-	state := &display.controls
+	pressed := &display.controls
 	// Shiftを先に離しても、押下時と同じkeysymで解放する。
-	symbol := state.keys[code]
+	symbol := pressed.keys[code]
 	if symbol == 0 {
 		if !down {
 			return nil
 		}
 
-		symbol = keysym(code, state.keys["ShiftLeft"] != 0 || state.keys["ShiftRight"] != 0)
+		symbol = keysym(code, pressed.keys["ShiftLeft"] != 0 || pressed.keys["ShiftRight"] != 0)
 		if symbol == 0 {
 			return nil
 		}
 	}
 
-	data := [8]byte{4}
+	packet := [8]byte{4}
 	if down {
-		data[1] = 1
+		packet[1] = 1
 	}
 
-	binary.BigEndian.PutUint32(data[4:], symbol)
+	binary.BigEndian.PutUint32(packet[4:], symbol)
 
-	if err := write(display.stream, data[:]); err != nil {
+	if err := write(display.stream, packet[:]); err != nil {
 		return err
 	}
 
 	if down {
-		if state.keys == nil {
-			state.keys = make(map[string]uint32)
+		if pressed.keys == nil {
+			pressed.keys = make(map[string]uint32)
 		}
 
-		state.keys[code] = symbol
+		pressed.keys[code] = symbol
 	} else {
-		delete(state.keys, code)
+		delete(pressed.keys, code)
 	}
 
 	return nil
 }
 
 func (display *Display) release() error {
-	state := &display.controls
-	for code := range state.keys {
+	pressed := &display.controls
+	for code := range pressed.keys {
 		if err := display.key(code, false); err != nil {
 			return err
 		}
 	}
 
-	if state.buttons != 0 {
+	if pressed.buttons != 0 {
 		if err := display.pointer(0); err != nil {
 			return err
 		}
 	}
 
-	*state = controls{}
+	*pressed = controls{}
 
 	return nil
 }

@@ -97,12 +97,12 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 
 	result.Type = msg.Type
 
-	data, err := json.Marshal(result)
+	payload, err := json.Marshal(result)
 	if err != nil {
 		return "", "invalid"
 	}
 
-	return string(data), ""
+	return string(payload), ""
 }
 
 func (c *Client) unavailable(kind string, result Decision) string {
@@ -119,12 +119,12 @@ func (c *Client) unavailable(kind string, result Decision) string {
 }
 
 func rejectIncoming(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, reason string) string {
-	data, _ := json.Marshal(map[string]string{"type": "reject", "reason": reason})
-	if !flow.Send(string(data)) {
+	payload, _ := json.Marshal(map[string]string{"type": "reject", "reason": reason})
+	if !flow.Send(string(payload)) {
 		return "invalid"
 	}
 
-	if socket.Write(ctx, websocket.MessageText, data) != nil {
+	if socket.Write(ctx, websocket.MessageText, payload) != nil {
 		return "failed"
 	}
 

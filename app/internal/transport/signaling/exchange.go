@@ -103,27 +103,27 @@ func (c *Client) read(attempt context.Context, link *connection, socket *websock
 
 	waiting := link.host
 	for attempt.Err() == nil {
-		kind, data, err := readFrame(attempt, socket, waiting)
+		kind, payload, err := readFrame(attempt, socket, waiting)
 		waiting = false
 
 		if err != nil {
 			return closeReason(err)
 		}
 
-		if kind != websocket.MessageText || !flow.Receive(data) {
+		if kind != websocket.MessageText || !flow.Receive(payload) {
 			return "invalid"
 		}
 
-		if session.IsLease(data) {
+		if session.IsLease(payload) {
 			c.renew(link, notify)
 			continue
 		}
 
 		var message, failure string
 		if link.host {
-			message, failure = c.incoming(attempt, link, socket, flow, data)
+			message, failure = c.incoming(attempt, link, socket, flow, payload)
 		} else {
-			message, failure = owner.receive(attempt, c, link, socket, flow, data)
+			message, failure = owner.receive(attempt, c, link, socket, flow, payload)
 		}
 
 		if failure != "" {
@@ -143,18 +143,18 @@ func (c *Client) write(ctx context.Context, link *connection, socket *websocket.
 		select {
 		case <-ctx.Done():
 			return
-		case data := <-link.out:
-			if !flow.Send(data) {
+		case payload := <-link.out:
+			if !flow.Send(payload) {
 				cancel()
 
 				return
 			}
 
-			if !link.host && session.IsAnswer(data) {
+			if !link.host && session.IsAnswer(payload) {
 				c.renew(link, notify)
 			}
 
-			if socket.Write(ctx, websocket.MessageText, []byte(data)) != nil {
+			if socket.Write(ctx, websocket.MessageText, []byte(payload)) != nil {
 				cancel()
 
 				return
@@ -181,23 +181,23 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 	}
 
 	// coder/websocket が応答を閉じ、101以外では診断用のコピーを返す。
-	socket, res, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}}) //nolint:bodyclose // 接続後のストリームはwsが所有する。
+	socket, response, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}}) //nolint:bodyclose // 接続後のストリームはwsが所有する。
 	c.mu.Lock()
 	if c.active == link {
-		if res != nil {
-			switch res.StatusCode {
+		if response != nil {
+			switch response.StatusCode {
 			case http.StatusConflict:
 				reason = "busy"
 			case http.StatusNotFound:
 				reason = "unavailable"
 			case http.StatusTooManyRequests:
-				reason = link.limited(res)
+				reason = link.limited(response)
 			}
 		}
 
-		if res != nil && (res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden || res.StatusCode/100 == 3) {
+		if response != nil && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden || response.StatusCode/100 == 3) {
 			reason = "denied"
-			if link.receiver == nil && loginRequired(res) {
+			if link.receiver == nil && loginRequired(response) {
 				reason = "login"
 			}
 		}

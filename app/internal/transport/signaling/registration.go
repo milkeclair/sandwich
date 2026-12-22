@@ -22,13 +22,13 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 	wait, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 
-	kind, data, err := socket.Read(wait)
+	kind, payload, err := socket.Read(wait)
 	if err != nil {
 		return "", closeReason(err)
 	}
 
 	var msg challenge
-	if kind != websocket.MessageText || !flow.Receive(data) || json.Unmarshal(data, &msg) != nil || msg.Type != "challenge" {
+	if kind != websocket.MessageText || !flow.Receive(payload) || json.Unmarshal(payload, &msg) != nil || msg.Type != "challenge" {
 		return "", "invalid"
 	}
 
@@ -60,12 +60,12 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 		return "", "failed"
 	}
 
-	kind, data, err = socket.Read(wait)
+	kind, payload, err = socket.Read(wait)
 	if err != nil {
 		return "", closeReason(err)
 	}
 
-	if kind != websocket.MessageText || !flow.Receive(data) || wait.Err() != nil {
+	if kind != websocket.MessageText || !flow.Receive(payload) || wait.Err() != nil {
 		return "", "invalid"
 	}
 

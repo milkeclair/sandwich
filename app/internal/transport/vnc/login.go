@@ -89,14 +89,14 @@ func submit(ctx context.Context, secure io.Writer, host string, prompt Prompt) e
 		return ErrLogin
 	}
 
-	data := make([]byte, 8+len(user)+len(password))
-	defer clear(data)
-	binary.BigEndian.PutUint32(data[:4], uint32(len(user)))
-	binary.BigEndian.PutUint32(data[4:8], uint32(len(password)))
-	copy(data[8:], user)
-	copy(data[8+len(user):], password)
+	credentials := make([]byte, 8+len(user)+len(password))
+	defer clear(credentials)
+	binary.BigEndian.PutUint32(credentials[:4], uint32(len(user)))
+	binary.BigEndian.PutUint32(credentials[4:8], uint32(len(password)))
+	copy(credentials[8:], user)
+	copy(credentials[8+len(user):], password)
 
-	return write(secure, data)
+	return write(secure, credentials)
 }
 
 func valid(user string, password []byte) bool {

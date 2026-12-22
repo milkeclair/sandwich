@@ -32,14 +32,14 @@ func (c *Client) respond(ctx context.Context, link *connection, socket *websocke
 		return "invalid"
 	}
 
-	data, err := json.Marshal(map[string]string{"type": answer.Type, "sdp": answer.SDP, "signature": answer.Signature})
-	if err != nil || len(data) > messageLimit || answer.Type != "answer" || !flow.Send(string(data)) {
+	payload, err := json.Marshal(map[string]string{"type": answer.Type, "sdp": answer.SDP, "signature": answer.Signature})
+	if err != nil || len(payload) > messageLimit || answer.Type != "answer" || !flow.Send(string(payload)) {
 		desktop.Close()
 
 		return "invalid"
 	}
 
-	if socket.Write(ctx, websocket.MessageText, data) != nil || ctx.Err() != nil {
+	if socket.Write(ctx, websocket.MessageText, payload) != nil || ctx.Err() != nil {
 		desktop.Close()
 
 		return "failed"

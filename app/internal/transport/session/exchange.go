@@ -35,11 +35,11 @@ type Exchange struct {
 func New(host bool) *Exchange { return &Exchange{host: host} }
 
 // Receive はこの段階で受け取れるメッセージだけを通します。
-func (x *Exchange) Receive(data []byte) bool {
+func (x *Exchange) Receive(payload []byte) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 
-	switch kind(data) {
+	switch kind(payload) {
 	case "lease":
 		return x.phase == answered
 	case "challenge":
@@ -72,11 +72,11 @@ func (x *Exchange) Receive(data []byte) bool {
 }
 
 // Send は応答の二重送信と役割が異なる操作を拒否します。
-func (x *Exchange) Send(data string) bool {
+func (x *Exchange) Send(payload string) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 
-	switch kind([]byte(data)) {
+	switch kind([]byte(payload)) {
 	case "proof":
 		return x.advance(challenged, proved)
 	case "hostKey":
@@ -97,13 +97,13 @@ func (x *Exchange) Send(data string) bool {
 }
 
 // IsLease は登録確認の通知を接続交渉と同じ形式で判定します。
-func IsLease(data []byte) bool {
-	return kind(data) == "lease"
+func IsLease(payload []byte) bool {
+	return kind(payload) == "lease"
 }
 
-func kind(data []byte) string {
+func kind(payload []byte) string {
 	var msg struct{ Type string }
-	if json.Unmarshal(data, &msg) != nil {
+	if json.Unmarshal(payload, &msg) != nil {
 		return ""
 	}
 
@@ -142,12 +142,12 @@ func (x *Exchange) Retry() time.Duration {
 }
 
 // HostCommand は操作画面から送信できる受信側の応答を限定する。
-func HostCommand(data string) bool {
-	return kind([]byte(data)) == "reject"
+func HostCommand(payload string) bool {
+	return kind([]byte(payload)) == "reject"
 }
 
 // IsAnswer は操作側の登録確認期限を開始する応答を識別します。
-func IsAnswer(data string) bool { return kind([]byte(data)) == "answer" }
+func IsAnswer(payload string) bool { return kind([]byte(payload)) == "answer" }
 
 // LeaseDuration は両端で登録の確認を待てる時間です。
 const LeaseDuration = 2 * time.Minute

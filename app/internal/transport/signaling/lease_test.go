@@ -26,7 +26,7 @@ func TestLeaseNotice(t *testing.T) {
 		defer func() { _ = socket.CloseNow() }()
 		ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 		defer cancel()
-		send := func(data string) { _ = socket.Write(ctx, websocket.MessageText, []byte(data)) }
+		send := func(payload string) { _ = socket.Write(ctx, websocket.MessageText, []byte(payload)) }
 		send(hostChallenge)
 
 		if _, _, err = socket.Read(ctx); err != nil {
@@ -67,10 +67,10 @@ func TestLeaseNotice(t *testing.T) {
 			renewals++
 		}
 	}
-	client.exchangeLoop(ctx, link, "/v2/host/ABCD-EFGH-JKMN", "local", nil, func(_ string, data string) {
+	client.exchangeLoop(ctx, link, "/v2/host/ABCD-EFGH-JKMN", "local", nil, func(_ string, payload string) {
 		var msg challenge
 
-		_ = json.Unmarshal([]byte(data), &msg)
+		_ = json.Unmarshal([]byte(payload), &msg)
 		switch msg.Type {
 		case "lease":
 			t.Error("登録確認が画面にも転送された")
@@ -95,7 +95,7 @@ func TestAnswerDeadline(t *testing.T) {
 		defer func() { _ = socket.CloseNow() }()
 		ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 		defer cancel()
-		send := func(data string) { _ = socket.Write(ctx, websocket.MessageText, []byte(data)) }
+		send := func(payload string) { _ = socket.Write(ctx, websocket.MessageText, []byte(payload)) }
 		send(`{"type":"challenge"}`)
 
 		if _, _, err = socket.Read(ctx); err != nil {
@@ -130,10 +130,10 @@ func TestAnswerDeadline(t *testing.T) {
 	defer cancel()
 	link := &connection{out: make(chan string, queueSize), cancel: cancel}
 	client.active = link
-	client.exchangeLoop(ctx, link, "/v2/viewer/ABCD-EFGH-JKMN", "local", nil, func(_ string, data string) {
+	client.exchangeLoop(ctx, link, "/v2/viewer/ABCD-EFGH-JKMN", "local", nil, func(_ string, payload string) {
 		var msg challenge
 
-		_ = json.Unmarshal([]byte(data), &msg)
+		_ = json.Unmarshal([]byte(payload), &msg)
 		switch msg.Type {
 		case "challenge":
 			link.out <- `{"type":"proof"}`

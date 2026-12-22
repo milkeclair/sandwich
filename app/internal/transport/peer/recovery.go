@@ -60,8 +60,8 @@ func newLink(ctx context.Context, recovery Recovery, settings webrtc.SettingEngi
 	}
 
 	conn.OnDataChannel(func(*webrtc.DataChannel) { go link.Close() })
-	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		switch state {
+	conn.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
+		switch phase {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 			go link.Close()
 		}

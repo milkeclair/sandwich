@@ -33,13 +33,13 @@ type Directory struct {
 	Ticket string
 }
 
-func (d Directory) post(ctx context.Context, path string, data []byte, result any) error {
+func (d Directory) post(ctx context.Context, path string, payload []byte, result any) error {
 	origin, err := url.Parse(d.Origin)
 	if err != nil || origin.Scheme != "https" || origin.Hostname() == "" || origin.User != nil || d.Origin != "https://"+origin.Host+"/" || d.Ticket == "" || len(d.Key) != ed25519.PrivateKeySize {
 		return ErrAccess
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.Origin+"v2/devices"+path, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.Origin+"v2/devices"+path, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
@@ -49,18 +49,18 @@ func (d Directory) post(ctx context.Context, path string, data []byte, result an
 	req.Header.Set("X-Device-Key", pairing.FromKey(d.Key.Public().(ed25519.PublicKey)).Key)
 	req.AddCookie(&http.Cookie{Name: "CF_Authorization", Value: d.Ticket})
 
-	res, err := client.Do(req)
+	response, err := client.Do(req)
 	if err != nil {
 		return err
 	}
 
-	defer func() { _ = res.Body.Close() }()
+	defer func() { _ = response.Body.Close() }()
 
-	if res.StatusCode != http.StatusOK {
+	if response.StatusCode != http.StatusOK {
 		return ErrAccess
 	}
 
-	raw, err := io.ReadAll(io.LimitReader(res.Body, transferLimit+1))
+	raw, err := io.ReadAll(io.LimitReader(response.Body, transferLimit+1))
 	if err != nil || len(raw) > transferLimit {
 		return ErrAccess
 	}

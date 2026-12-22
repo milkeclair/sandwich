@@ -98,7 +98,7 @@ func startVideo(t *testing.T, b *Bandwidth) *webrtc.TrackLocalStaticSample {
 func TestTransportFeedback(t *testing.T) {
 	var estimate Bandwidth
 	track := startVideo(t, &estimate)
-	data := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
+	encoded := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	deadline := time.NewTimer(5 * time.Second)
@@ -107,7 +107,7 @@ func TestTransportFeedback(t *testing.T) {
 	for {
 		select {
 		case <-ticker.C:
-			if err := track.WriteSample(media.Sample{Data: data, Duration: 20 * time.Millisecond}); err != nil {
+			if err := track.WriteSample(media.Sample{Data: encoded, Duration: 20 * time.Millisecond}); err != nil {
 				t.Fatal(err)
 			}
 

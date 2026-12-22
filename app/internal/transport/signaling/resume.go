@@ -55,21 +55,21 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 	req.Header = headers.Clone()
 	httpClient := &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}
 
-	res, err := httpClient.Do(req)
+	response, err := httpClient.Do(req)
 	if err != nil {
 		return "failed"
 	}
 
-	defer func() { _ = res.Body.Close() }()
+	defer func() { _ = response.Body.Close() }()
 
-	switch res.StatusCode {
+	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusRequestTimeout:
 		return "failed"
 	case http.StatusTooManyRequests:
-		return link.limited(res)
+		return link.limited(response)
 	default:
-		if res.StatusCode >= http.StatusInternalServerError {
+		if response.StatusCode >= http.StatusInternalServerError {
 			return "failed"
 		}
 
@@ -79,12 +79,12 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 	const limit = 256
 	var challenge struct{ Nonce string }
 
-	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return "failed"
 	}
 
-	if len(data) > limit || json.Unmarshal(data, &challenge) != nil {
+	if len(payload) > limit || json.Unmarshal(payload, &challenge) != nil {
 		return "denied"
 	}
 

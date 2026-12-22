@@ -158,11 +158,11 @@ func (c *Client) cancelStartup() {
 	}
 }
 
-func (s *startup) notify(kind, data string) {
+func (s *startup) notify(kind, payload string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	msg := event{Kind: kind, Data: data}
+	msg := event{Kind: kind, Data: payload}
 	if s.reply != nil {
 		s.send(msg)
 
@@ -193,8 +193,8 @@ func (s *startup) attach(id string, reply func(string)) {
 
 func (s *startup) send(msg event) {
 	msg.ID = s.id
-	data, _ := json.Marshal(msg)
-	s.reply(string(data))
+	payload, _ := json.Marshal(msg)
+	s.reply(string(payload))
 }
 
 // 仲介通信だけが先に終わった場合、画面は共有開始と切断の両方を順に受け取る。

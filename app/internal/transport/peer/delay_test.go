@@ -43,10 +43,10 @@ func writeHeader(t *testing.T, ext interceptor.RTPHeaderExtension) *rtp.Header {
 	info := &interceptor.StreamInfo{RTPHeaderExtensions: []interceptor.RTPHeaderExtension{ext}}
 	var sent *rtp.Header
 
-	writer := hook.BindLocalStream(info, interceptor.RTPWriterFunc(func(header *rtp.Header, data []byte, _ interceptor.Attributes) (int, error) {
+	writer := hook.BindLocalStream(info, interceptor.RTPWriterFunc(func(header *rtp.Header, payload []byte, _ interceptor.Attributes) (int, error) {
 		sent = header
 
-		return len(data), nil
+		return len(payload), nil
 	}))
 	if _, err = writer.Write(&rtp.Header{}, []byte{1}, nil); err != nil {
 		t.Fatal(err)
@@ -61,8 +61,8 @@ func writeHeader(t *testing.T, ext interceptor.RTPHeaderExtension) *rtp.Header {
 
 func TestImmediatePlayout(t *testing.T) {
 	header := writeHeader(t, interceptor.RTPHeaderExtension{URI: delayURI, ID: 7})
-	if data := header.GetExtension(7); !bytes.Equal(data, []byte{0, 0, 0}) {
-		t.Fatalf("再生遅延 = %x", data)
+	if payload := header.GetExtension(7); !bytes.Equal(payload, []byte{0, 0, 0}) {
+		t.Fatalf("再生遅延 = %x", payload)
 	}
 }
 

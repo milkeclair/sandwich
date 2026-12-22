@@ -37,14 +37,14 @@ func TestBinaryStream(t *testing.T) {
 	timer := time.AfterFunc(waitLimit, func() { _ = receiver.Close(); _ = sender.Close() })
 	defer timer.Stop()
 
-	data := bytes.Repeat([]byte{0, 1, 2, 3, 0xff}, chunkSize)
-	if _, err := sender.Write(data); err != nil {
+	payload := bytes.Repeat([]byte{0, 1, 2, 3, 0xff}, chunkSize)
+	if _, err := sender.Write(payload); err != nil {
 		t.Fatal(err)
 	}
 
-	result := make([]byte, len(data))
-	for offset := 0; offset < len(data); {
-		end := min(offset+137, len(data))
+	result := make([]byte, len(payload))
+	for offset := 0; offset < len(payload); {
+		end := min(offset+137, len(payload))
 		if _, err := io.ReadFull(receiver, result[offset:end]); err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +52,7 @@ func TestBinaryStream(t *testing.T) {
 		offset = end
 	}
 
-	if !bytes.Equal(data, result) {
+	if !bytes.Equal(payload, result) {
 		t.Fatal("分割したデータが一致しません")
 	}
 }

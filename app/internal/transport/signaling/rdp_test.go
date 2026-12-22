@@ -117,17 +117,17 @@ func replySocket(ctx context.Context, t *testing.T) (*websocket.Conn, <-chan str
 
 		defer func() { _ = socket.CloseNow() }()
 
-		_, data, err := socket.Read(ctx)
+		_, payload, err := socket.Read(ctx)
 		if err == nil {
-			received <- string(data)
+			received <- string(payload)
 		}
 	}))
 	t.Cleanup(srv.Close)
 
-	socket, res, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(srv.URL, "https"), &websocket.DialOptions{HTTPClient: srv.Client()})
+	socket, response, err := websocket.Dial(ctx, "wss"+strings.TrimPrefix(srv.URL, "https"), &websocket.DialOptions{HTTPClient: srv.Client()})
 	if err != nil {
-		if res != nil {
-			_ = res.Body.Close()
+		if response != nil {
+			_ = response.Body.Close()
 		}
 
 		t.Fatal(err)

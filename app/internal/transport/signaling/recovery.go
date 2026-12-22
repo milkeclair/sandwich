@@ -38,12 +38,12 @@ func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.
 		return "invalid"
 	}
 
-	data, err := json.Marshal(map[string]string{"type": "offer", "sdp": offer.SDP, "signature": offer.Signature})
-	if err != nil || len(data) > messageLimit || !flow.Send(string(data)) {
+	payload, err := json.Marshal(map[string]string{"type": "offer", "sdp": offer.SDP, "signature": offer.Signature})
+	if err != nil || len(payload) > messageLimit || !flow.Send(string(payload)) {
 		return "invalid"
 	}
 
-	if socket.Write(ctx, websocket.MessageText, data) != nil {
+	if socket.Write(ctx, websocket.MessageText, payload) != nil {
 		return "failed"
 	}
 
@@ -69,16 +69,16 @@ func readRecovery(ctx context.Context, socket *websocket.Conn, flow *session.Exc
 	wait, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	kind, data, err := socket.Read(wait)
+	kind, payload, err := socket.Read(wait)
 	if err != nil {
 		return nil, closeReason(err)
 	}
 
-	if kind != websocket.MessageText || wait.Err() != nil || !flow.Receive(data) {
+	if kind != websocket.MessageText || wait.Err() != nil || !flow.Receive(payload) {
 		return nil, "invalid"
 	}
 
-	return data, ""
+	return payload, ""
 }
 
 // OS側の終了でも仲介側の失効でも、次の受付より先に中継と読み取りを終了する。
@@ -116,8 +116,8 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 
 func readLeases(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, notices chan<- string) {
 	for {
-		data, reason := readRecovery(ctx, socket, flow, session.LeaseDuration)
-		if reason == "" && !session.IsLease(data) {
+		payload, reason := readRecovery(ctx, socket, flow, session.LeaseDuration)
+		if reason == "" && !session.IsLease(payload) {
 			reason = "invalid"
 		}
 

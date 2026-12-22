@@ -34,12 +34,12 @@ func (c *Client) begin(local string, available bool) {
 	}
 
 	notify("starting", local)
-	c.Start(local, func(data string) {
-		if link.startup != nil && c.complete(link, data) {
+	c.Start(local, func(payload string) {
+		if link.startup != nil && c.complete(link, payload) {
 			return
 		}
 
-		notify("host", data)
+		notify("host", payload)
 	})
 }
 
@@ -54,9 +54,9 @@ func (c *Client) release(link *connection) {
 }
 
 // 画面が参加した後は、同じ終了通知で二重に受付を開始しない。
-func (c *Client) complete(link *connection, data string) bool {
+func (c *Client) complete(link *connection, payload string) bool {
 	var msg struct{ ID, Kind string }
-	if json.Unmarshal([]byte(data), &msg) != nil || msg.ID != link.nonce {
+	if json.Unmarshal([]byte(payload), &msg) != nil || msg.ID != link.nonce {
 		return false
 	}
 

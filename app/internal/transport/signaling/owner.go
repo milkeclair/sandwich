@@ -84,13 +84,13 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 	}
 }
 
-func (link *connection) permits(data string) bool {
+func (link *connection) permits(payload string) bool {
 	if link.host {
-		return session.HostCommand(data)
+		return session.HostCommand(payload)
 	}
 
 	var msg struct{ Type, Nonce string }
-	if json.Unmarshal([]byte(data), &msg) != nil {
+	if json.Unmarshal([]byte(payload), &msg) != nil {
 		return false
 	}
 

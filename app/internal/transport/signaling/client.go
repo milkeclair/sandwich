@@ -166,14 +166,14 @@ func (c *Client) connect(cmd command, open func(string) error, reply func(string
 }
 
 func (c *Client) run(ctx context.Context, link *connection, path, key string, open func(string) error, reply func(string)) {
-	notify := func(kind, data string) {
+	notify := func(kind, payload string) {
 		if link.startup != nil {
-			link.startup.notify(kind, data)
+			link.startup.notify(kind, payload)
 
 			return
 		}
 
-		encoded, _ := json.Marshal(event{link.id, kind, data})
+		encoded, _ := json.Marshal(event{link.id, kind, payload})
 		reply(string(encoded))
 	}
 	reason := "failed"

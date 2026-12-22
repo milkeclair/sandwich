@@ -83,10 +83,10 @@ func recoverySocket(t *testing.T, handle func(*websocket.Conn)) *websocket.Conn 
 	}))
 	t.Cleanup(srv.Close)
 
-	socket, res, err := websocket.Dial(t.Context(), "wss"+strings.TrimPrefix(srv.URL, "https"), &websocket.DialOptions{HTTPClient: srv.Client()})
+	socket, response, err := websocket.Dial(t.Context(), "wss"+strings.TrimPrefix(srv.URL, "https"), &websocket.DialOptions{HTTPClient: srv.Client()})
 	if err != nil {
-		if res != nil {
-			_ = res.Body.Close()
+		if response != nil {
+			_ = response.Body.Close()
 		}
 
 		t.Fatal(err)

@@ -119,8 +119,8 @@ func TestVNCFinalResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := io.ReadAll(receiver)
-	if err != nil || string(data) != message {
+	payload, err := io.ReadAll(receiver)
+	if err != nil || string(payload) != message {
 		t.Fatal("終了前の応答が届きません", err)
 	}
 }
@@ -147,9 +147,9 @@ func TestVNCName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var data [3]byte
-	if _, err := io.ReadFull(receiver, data[:]); err != nil || string(data[:]) != "RFB" {
-		t.Fatal(data, err)
+	var payload [3]byte
+	if _, err := io.ReadFull(receiver, payload[:]); err != nil || string(payload[:]) != "RFB" {
+		t.Fatal(payload, err)
 	}
 }
 

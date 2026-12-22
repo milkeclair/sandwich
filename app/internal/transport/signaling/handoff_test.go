@@ -17,19 +17,19 @@ func handoffOffer(t *testing.T, raw string) (string, string) {
 
 func TestHandoffDesktop(t *testing.T) {
 	const raw = `{"type":"offer","sdp":"v=0\r\n"}`
-	if data, reason := handoffOffer(t, raw); data != raw || reason != "" {
+	if payload, reason := handoffOffer(t, raw); payload != raw || reason != "" {
 		t.Fatal("通常共有を開始できません", reason)
 	}
 }
 
 func TestHandoffVNC(t *testing.T) {
-	if data, reason := handoffOffer(t, vncOffer); data != "" || reason != "busy" {
+	if payload, reason := handoffOffer(t, vncOffer); payload != "" || reason != "busy" {
 		t.Fatal("WayVNCの終了を待てません", reason)
 	}
 }
 
 func TestHandoffRDP(t *testing.T) {
-	if data, reason := handoffOffer(t, recoveryOffer); data != "" || reason != "busy" {
+	if payload, reason := handoffOffer(t, recoveryOffer); payload != "" || reason != "busy" {
 		t.Fatal("RDPを開始せず通常共有を待つ必要があります", reason)
 	}
 }

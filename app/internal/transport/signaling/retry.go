@@ -10,7 +10,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
-func (link *connection) limited(res *http.Response) string {
+func (link *connection) limited(response *http.Response) string {
 	if link.receiver == nil {
 		return "limited"
 	}
@@ -18,7 +18,7 @@ func (link *connection) limited(res *http.Response) string {
 	// 仲介先は同じ回線の要求を60秒単位で制限する。
 	delay := time.Minute
 
-	value := res.Header.Get("Retry-After")
+	value := response.Header.Get("Retry-After")
 	if seconds, err := strconv.ParseUint(value, 10, 32); err == nil {
 		delay = max(delay, time.Duration(seconds)*time.Second)
 	} else if until, err := http.ParseTime(value); err == nil {

@@ -13,17 +13,17 @@ type delayFactory struct{}
 
 func (delayFactory) NewInterceptor(string) (interceptor.Interceptor, error) {
 	// 受信側の描画待ちが次の操作に加算されるため、最小・最大ともに0を要求する。
-	data, err := (rtp.PlayoutDelayExtension{}).Marshal()
+	delay, err := (rtp.PlayoutDelayExtension{}).Marshal()
 	if err != nil {
 		return nil, err
 	}
 
-	return &playout{data: data}, nil
+	return &playout{delay: delay}, nil
 }
 
 type playout struct {
 	interceptor.NoOp
-	data []byte
+	delay []byte
 }
 
 func (p *playout) BindLocalStream(info *interceptor.StreamInfo, writer interceptor.RTPWriter) interceptor.RTPWriter {
@@ -35,7 +35,7 @@ func (p *playout) BindLocalStream(info *interceptor.StreamInfo, writer intercept
 		id := uint8(ext.ID)
 
 		return interceptor.RTPWriterFunc(func(header *rtp.Header, payload []byte, attrs interceptor.Attributes) (int, error) {
-			if err := header.SetExtension(id, p.data); err != nil {
+			if err := header.SetExtension(id, p.delay); err != nil {
 				return 0, err
 			}
 

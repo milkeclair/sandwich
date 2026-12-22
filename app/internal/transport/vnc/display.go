@@ -58,20 +58,20 @@ func start(stream io.ReadWriter) (*Display, error) {
 	return display, nil
 }
 
-func write(w io.Writer, data []byte) error {
-	n, err := w.Write(data)
-	if err == nil && n != len(data) {
+func write(w io.Writer, payload []byte) error {
+	n, err := w.Write(payload)
+	if err == nil && n != len(payload) {
 		return io.ErrShortWrite
 	}
 
 	return err
 }
 
-func (display *Display) resize(data []byte) error {
+func (display *Display) resize(payload []byte) error {
 	display.mu.Lock()
 	defer display.mu.Unlock()
 
-	width, height := pair(data)
+	width, height := pair(payload)
 	if width == 0 || height == 0 || width > 8192 || height > 8192 || width*height > 1<<24 {
 		return ErrProtocol
 	}
@@ -87,12 +87,12 @@ func (display *Display) resize(data []byte) error {
 	return nil
 }
 
-func pair(data []byte) (int, int) {
-	return int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:]))
+func pair(payload []byte) (int, int) {
+	return int(binary.BigEndian.Uint16(payload)), int(binary.BigEndian.Uint16(payload[2:]))
 }
 
-func (display *Display) skip(data []byte) error {
-	n := binary.BigEndian.Uint32(data)
+func (display *Display) skip(payload []byte) error {
+	n := binary.BigEndian.Uint32(payload)
 	if n > 1<<20 {
 		return ErrProtocol
 	}
@@ -105,17 +105,17 @@ func (display *Display) skip(data []byte) error {
 func (display *Display) request() error {
 	display.mu.Lock()
 	defer display.mu.Unlock()
-	var data [10]byte
+	var payload [10]byte
 
-	data[0] = 3
+	payload[0] = 3
 	if display.last != nil {
-		data[1] = 1
+		payload[1] = 1
 	}
 
-	binary.BigEndian.PutUint16(data[6:], uint16(display.size.Dx()))
-	binary.BigEndian.PutUint16(data[8:], uint16(display.size.Dy()))
+	binary.BigEndian.PutUint16(payload[6:], uint16(display.size.Dx()))
+	binary.BigEndian.PutUint16(payload[8:], uint16(display.size.Dy()))
 
-	return write(display.stream, data[:])
+	return write(display.stream, payload[:])
 }
 
 // Next は単一の読み取り側から呼び出す。エラー時は呼び出し側で接続を閉じる。

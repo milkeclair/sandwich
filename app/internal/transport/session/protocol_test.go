@@ -32,34 +32,34 @@ func introducedViewer(t *testing.T) *Exchange {
 }
 
 func TestMissingType(t *testing.T) {
-	data, err := os.ReadFile("../../../../protocol/fixtures/missing.json")
+	fixture, err := os.ReadFile("../../../../protocol/fixtures/missing.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if introducedViewer(t).Receive(data) {
+	if introducedViewer(t).Receive(fixture) {
 		t.Fatal("種別のないメッセージを受理した")
 	}
 }
 
 func TestNumericType(t *testing.T) {
-	data, err := os.ReadFile("../../../../protocol/fixtures/number.json")
+	fixture, err := os.ReadFile("../../../../protocol/fixtures/number.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if introducedViewer(t).Receive(data) {
+	if introducedViewer(t).Receive(fixture) {
 		t.Fatal("数値の種別を受理した")
 	}
 }
 
 func TestUnknownType(t *testing.T) {
-	data, err := os.ReadFile("../../../../protocol/fixtures/unknown.json")
+	fixture, err := os.ReadFile("../../../../protocol/fixtures/unknown.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if introducedViewer(t).Receive(data) {
+	if introducedViewer(t).Receive(fixture) {
 		t.Fatal("未定義の種別を受理した")
 	}
 }
