@@ -1,7 +1,7 @@
 /// <reference types="@cloudflare/vitest-plugin/types" />
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
-import { receive, waiting } from "./waiting.test-helper";
+import { receive, waiting } from "./tests/waiting";
 
 function closed(ws: WebSocket) {
 	return new Promise<string>((resolve) => {

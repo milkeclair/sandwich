@@ -4,7 +4,7 @@ const forbidden = 403;
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { receiver } from "./resume.test-helper";
+import { receiver } from "./tests/resume";
 
 function closed(ws: WebSocket) {
 	return new Promise<string>((resolve) => {

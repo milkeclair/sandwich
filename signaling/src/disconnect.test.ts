@@ -8,7 +8,7 @@ import {
 } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { Directory } from "./directory";
-import { waiting } from "./waiting.test-helper";
+import { waiting } from "./tests/waiting";
 
 it("同じ鍵でも古い接続への失効通知は現在の受付を閉じない", async () => {
 	const { room, ws, key, headers, url } = await waiting();

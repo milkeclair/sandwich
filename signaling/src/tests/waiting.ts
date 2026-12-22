@@ -1,5 +1,5 @@
 import { exports } from "cloudflare:workers";
-import { deviceId } from "./deviceId";
+import { deviceId } from "../deviceId";
 
 function encode(bytes: ArrayBuffer) {
 	return btoa(String.fromCharCode(...new Uint8Array(bytes)))
