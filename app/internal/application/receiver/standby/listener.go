@@ -3,9 +3,11 @@ package standby
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
@@ -44,10 +46,10 @@ func listen(ctx context.Context, file, origin string, check func() error, serve 
 	signals.Inspect = devices.Inspect
 	signals.CanShare = func() bool { return available() == nil }
 	signals.Recovery = &signaling.Recovery{Offer: devices.OfferRDP}
-	return wait(ctx, signals, serve)
+	return wait(ctx, signals, available, serve)
 }
 
-func wait(ctx context.Context, signals *signaling.Client, serve func(context.Context, *peer.Link)) error {
+func wait(ctx context.Context, signals *signaling.Client, available func() error, serve func(context.Context, *peer.Link)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	signals.StartupStatus = func(mode string) {
@@ -64,10 +66,29 @@ func wait(ctx context.Context, signals *signaling.Client, serve func(context.Con
 		}
 	}
 	signals.Listen()
-	<-ctx.Done()
+	err := monitor(ctx, available)
+	cancel()
 	signals.Close()
 	// 次の受付に端末の占有を渡す前に、標準RDP側の終了も待つ。
 	active.Lock()
 	defer active.Unlock()
-	return ctx.Err()
+	return err
+}
+
+func monitor(ctx context.Context, available func() error) error {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			err := available()
+			// RDPへの切り替え中は物理画面が一時的に外れる。
+			// 新しい着信はCanShareで拒否し、進行中のログインは維持する。
+			if err != nil && !errors.Is(err, errSwitching) {
+				return err
+			}
+		}
+	}
 }

@@ -55,7 +55,7 @@ func TestRegistrationLost(t *testing.T) {
 		signals := signaling.New(origin)
 		signals.Recovery = &signaling.Recovery{}
 		signals.Receiver = func(context.Context) (*signaling.Receiver, error) { return nil, signaling.ErrRegistration }
-		if err := wait(t.Context(), signals, nil); !errors.Is(err, context.Canceled) {
+		if err := wait(t.Context(), signals, func() error { return nil }, nil); !errors.Is(err, context.Canceled) {
 			t.Fatal("登録が失効した受付が残りました", err)
 		}
 	})
@@ -74,7 +74,7 @@ func TestStopWhileStarting(t *testing.T) {
 			stopped = true
 			return nil, run.Err()
 		}
-		_ = wait(ctx, signals, nil)
+		_ = wait(ctx, signals, func() error { return nil }, nil)
 		synctest.Wait()
 		if !stopped {
 			t.Fatal("受信停止後も登録確認が続いています")
