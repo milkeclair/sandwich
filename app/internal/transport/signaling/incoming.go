@@ -80,7 +80,7 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		return string(raw), ""
 	}
 	if msg.Type == "checked" && result.Ready && c.Start != nil {
-		c.Begin(link.nonce)
+		c.begin(link.nonce, true)
 		return "", ""
 	}
 	result.Type = msg.Type

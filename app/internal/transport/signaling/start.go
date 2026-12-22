@@ -2,8 +2,14 @@ package signaling
 
 import "encoding/json"
 
-// Begin は同じ受付の画面へ準備開始を通知してから、共有処理に制御を渡す。
+// Begin は操作側の照合が先に終わり、現地での許可が最後に届いたときに呼ぶ。
 func (c *Client) Begin(local string) {
+	// OSの応答を待つ間も受信停止を妨げず、確認後に着信の一致を判定する。
+	available := c.CanShare == nil || c.CanShare()
+	c.begin(local, available)
+}
+
+func (c *Client) begin(local string, available bool) {
 	c.mu.Lock()
 	link := c.active
 	if c.Start == nil || c.paused || link == nil || !link.host || local == "" || link.nonce != local || link.notify == nil {
@@ -13,6 +19,14 @@ func (c *Client) Begin(local string) {
 	notify := link.notify
 	link.notify = nil
 	c.mu.Unlock()
+	if !available {
+		select {
+		case link.out <- `{"type":"reject","reason":"screen_unavailable"}`:
+		default:
+			link.cancel()
+		}
+		return
+	}
 	notify("starting", local)
 	c.Start(local, func(data string) {
 		if link.startup != nil && c.complete(link, data) {
