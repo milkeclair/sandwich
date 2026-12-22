@@ -3,6 +3,7 @@
 package update
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,6 +28,7 @@ func installed() (string, error) {
 	return path, nil
 }
 
-func prepare(_, path string) (string, error) {
+func (pkg downloaded) prepare(_ context.Context) (string, error) {
+	path := pkg.path
 	return path, os.Chmod(path, executable)
 }

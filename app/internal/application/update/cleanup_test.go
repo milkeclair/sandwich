@@ -3,6 +3,7 @@
 package update
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,7 +44,7 @@ func TestMain(m *testing.M) {
 	if err := os.Rename(filepath.Join(filepath.Dir(path), "next.exe"), next); err != nil {
 		panic(err)
 	}
-	if _, err := replace(path, next, false); err != nil {
+	if _, err := replace(context.Background(), replacement{current: path, path: next}); err != nil {
 		panic(err)
 	}
 	_ = os.RemoveAll(dir)

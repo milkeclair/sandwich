@@ -18,7 +18,7 @@ func TestMissingPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := replace(current, filepath.Join(dir, "missing"), false); err == nil {
+	if _, err := replace(t.Context(), replacement{current: current, path: filepath.Join(dir, "missing")}); err == nil {
 		t.Fatal("更新失敗を検出できません")
 	}
 
@@ -41,7 +41,7 @@ func TestBrokenPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := replace(current, next, false); err == nil {
+	if _, err := replace(t.Context(), replacement{current: current, path: next}); err == nil {
 		t.Fatal("起動失敗を検出できません")
 	}
 
@@ -85,7 +85,9 @@ func TestChangedFile(t *testing.T) {
 	}
 
 	sum := sha256.Sum256([]byte("new"))
-	if err := validate(current, original, path, hex.EncodeToString(sum[:])); err == nil {
+
+	pkg := downloaded{current: current, original: original, path: path, digest: hex.EncodeToString(sum[:])}
+	if err := pkg.validate(); err == nil {
 		t.Fatal("取得後に変わったファイルを許可")
 	}
 }
@@ -109,7 +111,9 @@ func TestUnchangedFile(t *testing.T) {
 	}
 
 	sum := sha256.Sum256([]byte("new"))
-	if err := validate(current, original, path, hex.EncodeToString(sum[:])); err != nil {
+
+	pkg := downloaded{current: current, original: original, path: path, digest: hex.EncodeToString(sum[:])}
+	if err := pkg.validate(); err != nil {
 		t.Fatal(err)
 	}
 }

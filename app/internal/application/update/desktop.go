@@ -45,7 +45,20 @@ func (f Feed) Start(ctx context.Context, confirm func() (bool, bool)) (bool, err
 		return false, err
 	}
 
-	release, err := exclusive(current)
+	pkg := downloaded{current: current, original: original, path: path, digest: digest}
+
+	return pkg.install(ctx, confirm)
+}
+
+type downloaded struct {
+	current  string
+	original os.FileInfo
+	path     string
+	digest   string
+}
+
+func (pkg downloaded) install(ctx context.Context, confirm func() (bool, bool)) (bool, error) {
+	release, err := exclusive(pkg.current)
 	if err != nil {
 		return false, err
 	}
@@ -56,11 +69,11 @@ func (f Feed) Start(ctx context.Context, confirm func() (bool, bool)) (bool, err
 		return false, ctx.Err()
 	}
 
-	if err := validate(current, original, path, digest); err != nil {
+	if err := pkg.validate(); err != nil {
 		return false, err
 	}
 
-	next, err := prepare(current, path)
+	next, err := pkg.prepare(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -69,10 +82,12 @@ func (f Feed) Start(ctx context.Context, confirm func() (bool, bool)) (bool, err
 		return false, ctx.Err()
 	}
 
-	return replace(current, next, resume)
+	return replace(ctx, replacement{current: pkg.current, path: next, resume: resume})
 }
 
-func validate(current string, original os.FileInfo, path, digest string) error {
+func (pkg downloaded) validate() error {
+	current, original, path, digest := pkg.current, pkg.original, pkg.path, pkg.digest
+
 	latest, err := os.Lstat(current)
 	if err != nil || !os.SameFile(original, latest) {
 		return errInvalid
@@ -102,12 +117,19 @@ func validate(current string, original os.FileInfo, path, digest string) error {
 	return nil
 }
 
-func replace(current, next string, resume bool) (bool, error) {
+type replacement struct {
+	current string
+	path    string
+	resume  bool
+}
+
+func replace(ctx context.Context, candidate replacement) (bool, error) {
+	current, next := candidate.current, candidate.path
 	if err := swap(current, next); err != nil {
 		return false, err
 	}
 
-	if err := launch(launcher(current), filepath.Base(filepath.Dir(next)), resume); err != nil {
+	if err := launch(ctx, restart{path: launcher(current), stage: filepath.Base(filepath.Dir(next)), resume: candidate.resume}); err != nil {
 		if rollback := swap(current, next); rollback != nil {
 			return false, errors.Join(err, rollback, os.Rename(next, filepath.Join(filepath.Dir(next), "previous")))
 		}
