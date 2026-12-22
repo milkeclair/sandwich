@@ -25,12 +25,7 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 	}
 	switch msg.Type {
 	case "offer":
-		purpose := peer.OfferPurpose(msg.SDP)
-		if purpose != authentication.Desktop {
-			offer := authentication.Description{Type: msg.Type, Local: o.Nonce, Remote: link.nonce, SDP: msg.SDP, Signature: msg.Signature}
-			return "", client.respond(ctx, link, socket, flow, offer, purpose)
-		}
-		return string(raw), ""
+		return o.offer(ctx, client, link, socket, flow, msg, string(raw))
 	case "challenge":
 		return string(raw), ""
 	case "owner":
@@ -94,4 +89,29 @@ func (link *connection) permits(data string) bool {
 	default:
 		return false
 	}
+}
+
+func (o *Owner) checkOffer(link *connection, purpose authentication.Purpose) string {
+	if !link.desktopOnly {
+		return ""
+	}
+	if link.expected == nil || !link.expected.Bound() || *link.expected != o.Device {
+		return "invalid"
+	}
+	if purpose == authentication.VNC || purpose == authentication.RDP {
+		return "busy"
+	}
+	return ""
+}
+
+func (o *Owner) offer(ctx context.Context, client *Client, link *connection, socket *websocket.Conn, flow *session.Exchange, msg Incoming, raw string) (string, string) {
+	purpose := peer.OfferPurpose(msg.SDP)
+	if reason := o.checkOffer(link, purpose); reason != "" {
+		return "", reason
+	}
+	if purpose != authentication.Desktop {
+		offer := authentication.Description{Type: msg.Type, Local: o.Nonce, Remote: link.nonce, SDP: msg.SDP, Signature: msg.Signature}
+		return "", client.respond(ctx, link, socket, flow, offer, purpose)
+	}
+	return raw, ""
 }
