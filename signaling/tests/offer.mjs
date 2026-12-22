@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import WebSocket from "ws";
-import { formatID } from "./device-id.js";
+import { formatId } from "./device-id.js";
 import { manage } from "./manage.js";
 
 const keyLength = 43;
@@ -21,7 +21,7 @@ async function register(t, role, target, viewerRevocation) {
 	const hash = createHash("sha256")
 		.update(Buffer.from(key, "base64url"))
 		.digest();
-	const id = formatID(hash);
+	const id = formatId(hash);
 	assert.equal((await manage({ key, privateKey }, "enroll")).status, ok);
 	const route = role + "/" + (target ?? id);
 	const ws = new WebSocket(origin.replace("http:", "ws:") + "/v2/" + route, {

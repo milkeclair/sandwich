@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
 import WebSocket from "ws";
-import { formatID } from "./device-id.js";
+import { formatId } from "./device-id.js";
 import { manage } from "./manage.js";
 
 const ok = 200;
@@ -18,7 +18,7 @@ function device() {
 		.update(Buffer.from(key, "base64url"))
 		.digest();
 
-	return { key, privateKey, id: formatID(digest) };
+	return { key, privateKey, id: formatId(digest) };
 }
 async function connect(t, owner) {
 	const ws = new WebSocket(

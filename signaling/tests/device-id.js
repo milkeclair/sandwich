@@ -1,6 +1,6 @@
 const digestBytes = 6;
 
-export function formatID(hash) {
+export function formatId(hash) {
 	const hex = hash.toString("hex", 0, digestBytes);
 	const letters = hex.replace(
 		/./g,

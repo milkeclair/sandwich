@@ -5,13 +5,19 @@ const keyLength = 43;
 const ok = 200;
 
 const origin = "http://127.0.0.1:" + Number(process.env.PORT);
-export async function manage(owner, target) {
+async function resolveTarget(owner, target) {
 	if (target.length === keyLength) {
 		const list = await (await manage(owner, "list")).json();
 		const entry = list.devices.find((device) => device.key === target);
-		target += "." + entry.generation;
+
+		return target + "." + entry.generation;
 	}
 
+	return target;
+}
+
+export async function manage(owner, action) {
+	const target = await resolveTarget(owner, action);
 	const url = origin + "/v2/devices";
 	const headers = {
 		Origin: origin,
