@@ -1,8 +1,18 @@
 set -euo pipefail
+[[ $# == 0 || ( $# == 1 && $1 == --check-rdp ) ]]
 node build/edition.mjs
 source build/update.sh
 export GOMAXPROCS=2
 go mod download
+export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+# Apple Silicon でも NDK のホスト名は darwin-x86_64。
+host=$(go env GOHOSTOS)
+export ANDROID_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$host-x86_64/bin"
+test -x "$ANDROID_BIN/aarch64-linux-android29-clang"
+bash build/vp9.sh android
+if [[ $# == 1 ]]; then
+    exec bash build/rdp-android.sh
+fi
 wails=$(go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)
 root="$PWD/android/out"
 template="$wails/internal/commands/build_assets/android"
@@ -10,18 +20,10 @@ mkdir -p "$root/app/src/main"
 cp -R "$template"/{build.gradle,settings.gradle,gradle,gradle.properties,gradlew} "$root/"
 cp android/build.gradle "$root/app/"
 chmod -R u+w "$root"
-export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-# Apple Silicon でも NDK のホスト名は darwin-x86_64。
-host=$(go env GOHOSTOS)
-export ANDROID_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$host-x86_64/bin"
-cc="$ANDROID_BIN/aarch64-linux-android29-clang"
-test -x "$cc"
-bash build/vp9.sh android
 test -f "$ANDROID_HOME/platforms/android-36/android.jar"
 dest="$root/app/src/main"
 mkdir -p "$dest/jniLibs/arm64-v8a"
-# Pion が Android のインターフェース列挙に使う anet v0.0.5 は net.zoneCache を参照する。
-CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go build -p 1 -tags production -trimpath -ldflags="-checklinkname=0 $update_flags" -buildmode=c-shared -o "$dest/jniLibs/arm64-v8a/libwails.so" .
+bash build/rdp-android.sh "$dest/jniLibs/arm64-v8a/libwails.so" "$update_flags"
 mkdir -p "$dest/assets"
 if [[ "${EDITION:-generic}" == private ]]; then
     printf '%s' "$RELEASES_URL" > "$dest/assets/releases"
