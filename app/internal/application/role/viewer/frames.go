@@ -78,8 +78,8 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	}
 }
 
-func (call *stream) frame(ctx context.Context, index int, mime string, data []byte) bool {
-	if len(data) == 0 || len(data) > maxFrame {
+func (call *stream) frame(ctx context.Context, index int, mime string, encoded []byte) bool {
+	if len(encoded) == 0 || len(encoded) > maxFrame {
 		return false
 	}
 
@@ -87,7 +87,7 @@ func (call *stream) frame(ctx context.Context, index int, mime string, data []by
 		return false
 	}
 
-	call.emit(event{Kind: "frame", Screen: index, Codec: mime, Value: base64.StdEncoding.EncodeToString(data)})
+	call.emit(event{Kind: "frame", Screen: index, Codec: mime, Value: base64.StdEncoding.EncodeToString(encoded)})
 
 	return true
 }

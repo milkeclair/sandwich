@@ -21,8 +21,8 @@ func (call *stream) listenAudio(ctx context.Context, track *webrtc.TrackRemote) 
 	}
 
 	defer dec.Close()
-	play := func(data []byte) {
-		if packet, ok := dec.Decode(data); ok && ctx.Err() == nil {
+	play := func(encodedAudio []byte) {
+		if packet, ok := dec.Decode(encodedAudio); ok && ctx.Err() == nil {
 			call.emit(event{Kind: "audio", Value: base64.StdEncoding.EncodeToString(packet[:])})
 		}
 	}

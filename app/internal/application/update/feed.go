@@ -123,18 +123,18 @@ func (f Feed) fetch(ctx context.Context, name string, dst io.Writer, limit int64
 
 	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-	res, err := client.Do(req)
+	response, err := client.Do(req)
 	if err != nil {
 		return errFetch
 	}
 
-	defer func() { _ = res.Body.Close() }()
+	defer func() { _ = response.Body.Close() }()
 
-	if res.StatusCode != http.StatusOK || res.ContentLength > limit {
+	if response.StatusCode != http.StatusOK || response.ContentLength > limit {
 		return errFetch
 	}
 
-	n, err := io.Copy(dst, io.LimitReader(res.Body, limit+1))
+	n, err := io.Copy(dst, io.LimitReader(response.Body, limit+1))
 	if err != nil || n > limit || n == 0 {
 		return errFetch
 	}

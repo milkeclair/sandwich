@@ -64,8 +64,8 @@ func connectTrack(t *testing.T, left *webrtc.PeerConnection) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	t.Cleanup(cancel)
 	connected := make(chan struct{}, 1)
-	left.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		if state == webrtc.PeerConnectionStateConnected {
+	left.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
+		if phase == webrtc.PeerConnectionStateConnected {
 			connected <- struct{}{}
 		}
 	})

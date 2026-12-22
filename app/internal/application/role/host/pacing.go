@@ -56,11 +56,11 @@ func (p *pacer) stop() {
 	}
 }
 
-func (p *pacer) send(ctx context.Context, stream *videoTrack, data []byte, captured time.Time, elapsed time.Duration, metrics *measurements) error {
+func (p *pacer) send(ctx context.Context, stream *videoTrack, encoded []byte, captured time.Time, elapsed time.Duration, metrics *measurements) error {
 	p.start = time.Now()
-	p.metrics, p.encode, p.size = metrics, elapsed, len(data)
+	p.metrics, p.encode, p.size = metrics, elapsed, len(encoded)
 	p.stream = stream
-	p.packets = stream.split(data, captured)
+	p.packets = stream.split(encoded, captured)
 
 	return p.flush(ctx)
 }

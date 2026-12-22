@@ -7,8 +7,8 @@ import (
 	"github.com/pion/rtp"
 )
 
-func packet(seq uint16, stamp uint32, data ...byte) *rtp.Packet {
-	return &rtp.Packet{Version: 2, SequenceNumber: seq, Timestamp: stamp, Marker: true, Payload: data}
+func packet(seq uint16, stamp uint32, payload ...byte) *rtp.Packet {
+	return &rtp.Packet{Version: 2, SequenceNumber: seq, Timestamp: stamp, Marker: true, Payload: payload}
 }
 
 func TestMissingMarker(t *testing.T) {

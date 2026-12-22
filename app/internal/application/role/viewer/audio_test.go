@@ -80,9 +80,9 @@ func TestPlayback(t *testing.T) {
 	}
 }
 
-func audible(data []byte) bool {
-	for i := 0; i < len(data); i += 2 {
-		if int16(binary.LittleEndian.Uint16(data[i:])) > 1000 {
+func audible(encodedAudio []byte) bool {
+	for i := 0; i < len(encodedAudio); i += 2 {
+		if int16(binary.LittleEndian.Uint16(encodedAudio[i:])) > 1000 {
 			return true
 		}
 	}

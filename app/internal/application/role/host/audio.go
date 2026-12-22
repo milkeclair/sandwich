@@ -65,10 +65,10 @@ func shareAudio(parent context.Context, track *webrtc.TrackLocalStaticSample) fu
 				return
 			}
 
-			data := enc.Encode(packet)
+			encodedAudio := enc.Encode(packet)
 
 			const interval = 10 * time.Millisecond
-			if len(data) == 0 || track.WriteSample(media.Sample{Data: data, Duration: interval}) != nil {
+			if len(encodedAudio) == 0 || track.WriteSample(media.Sample{Data: encodedAudio, Duration: interval}) != nil {
 				cancel()
 			}
 		})

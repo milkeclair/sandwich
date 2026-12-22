@@ -21,7 +21,7 @@ func newTrack(track *webrtc.TrackLocalStaticRTP) *videoTrack {
 	return &videoTrack{track: track, packets: rtp.NewPacketizerWithOptions(mtu, &codecs.VP9Payloader{}, rtp.NewRandomSequencer(), videoClock)}
 }
 
-func (v *videoTrack) split(data []byte, at time.Time) []*rtp.Packet {
+func (v *videoTrack) split(encoded []byte, at time.Time) []*rtp.Packet {
 	if v.start.IsZero() {
 		v.start = at
 	} else {
@@ -35,5 +35,5 @@ func (v *videoTrack) split(data []byte, at time.Time) []*rtp.Packet {
 		v.ticks = ticks
 	}
 
-	return v.packets.Packetize(data, 0)
+	return v.packets.Packetize(encoded, 0)
 }

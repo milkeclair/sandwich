@@ -98,8 +98,8 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 	stop := sync.OnceFunc(func() { close(stopped) })
 	incoming := make(chan command, inputBuffer)
 	channel.OnOpen(func() { close(opened) })
-	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		switch state {
+	conn.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
+		switch phase {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 			cancel(io.ErrUnexpectedEOF)
 		}

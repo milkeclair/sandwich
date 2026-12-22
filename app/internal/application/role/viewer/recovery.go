@@ -39,8 +39,8 @@ func (a *assembler) Pop() *media.Sample {
 	}
 }
 
-func keyframe(data []byte) bool {
+func keyframe(payload []byte) bool {
 	var h vp9.Header
 
-	return h.Unmarshal(data) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame
+	return h.Unmarshal(payload) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame
 }

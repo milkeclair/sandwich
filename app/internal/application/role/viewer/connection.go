@@ -45,8 +45,8 @@ func (call *stream) listen(ctx context.Context) {
 	call.queued = make(chan struct{}, maxPending)
 	call.stopped = make(chan struct{})
 	stop := sync.OnceFunc(func() { close(call.stopped) })
-	call.peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		switch state {
+	call.peer.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
+		switch phase {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
 			call.emit(event{Kind: "lost"})
 		}

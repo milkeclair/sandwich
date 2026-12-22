@@ -128,59 +128,59 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	started := time.Now()
 	f.video.rate.update(started, f.video.rate.estimate.Target())
 	f.sender.bps = int64(f.video.rate.bps)
-	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, f.video.rate.bps, &f.size, timing)
+	encoded, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, f.video.rate.bps, &f.size, timing)
 
 	if ctx.Err() != nil {
 		return end
 	}
 
-	if data == nil {
+	if encoded == nil {
 		return "画面取得または映像の圧縮に失敗しました。"
 	}
 
-	if len(data) == 0 {
+	if len(encoded) == 0 {
 		return ""
 	}
 
 	if len(f.video.tracks) > 0 {
-		reason := f.sendVideo(ctx, channel, view, data, elapsed, started)
+		reason := f.sendVideo(ctx, channel, view, encoded, elapsed, started)
 		f.load.record(time.Since(started))
 
 		return reason
 	}
 
-	if bytes.Equal(data, f.last) && time.Since(f.sent) < time.Second {
+	if bytes.Equal(encoded, f.last) && time.Since(f.sent) < time.Second {
 		return ""
 	}
 
-	if !sendFrame(ctx, channel, view, data, elapsed) {
+	if !sendFrame(ctx, channel, view, encoded, elapsed) {
 		return end
 	}
 
-	f.last, f.sent = data, time.Now()
+	f.last, f.sent = encoded, time.Now()
 
 	return ""
 }
 
-func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, data []byte, elapsed time.Duration) bool {
-	header, _ := json.Marshal(map[string]int{"generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(data), "encode": int(elapsed.Microseconds())})
+func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, encoded []byte, elapsed time.Duration) bool {
+	header, _ := json.Marshal(map[string]int{"generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(encoded), "encode": int(elapsed.Microseconds())})
 	if channel.SendText(string(header)) != nil {
 		return false
 	}
 
-	for len(data) > 0 {
-		n := min(len(data), chunkSize)
-		if ctx.Err() != nil || channel.Send(data[:n]) != nil {
+	for len(encoded) > 0 {
+		n := min(len(encoded), chunkSize)
+		if ctx.Err() != nil || channel.Send(encoded[:n]) != nil {
 			return false
 		}
 
-		data = data[n:]
+		encoded = encoded[n:]
 	}
 
 	return true
 }
 
-func (f *output) sendVideo(ctx context.Context, channel *webrtc.DataChannel, view selection, data []byte, elapsed time.Duration, captured time.Time) string {
+func (f *output) sendVideo(ctx context.Context, channel *webrtc.DataChannel, view selection, encoded []byte, elapsed time.Duration, captured time.Time) string {
 	if f.last == nil || time.Since(f.sent) >= time.Second {
 		header := map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
@@ -198,10 +198,10 @@ func (f *output) sendVideo(ctx context.Context, channel *webrtc.DataChannel, vie
 			return end
 		}
 
-		f.last, f.sent = data, time.Now()
+		f.last, f.sent = encoded, time.Now()
 	}
 
-	if err := f.sender.send(ctx, f.video.tracks[view.Index], data, captured, elapsed, f.metrics); err != nil {
+	if err := f.sender.send(ctx, f.video.tracks[view.Index], encoded, captured, elapsed, f.metrics); err != nil {
 		return end
 	}
 
