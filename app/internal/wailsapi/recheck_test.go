@@ -60,7 +60,7 @@ func beforeCheck(t *testing.T, automatic bool) (*Devices, request) {
 	}
 
 	req.Action = "checked"
-	confirm := comparison{receipt: proof.Signature}
+	confirm := comparison{proof: verification{receipt: proof.Signature}}
 	req.Exchange.Proof.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(viewer, confirm.confirmation()))
 
 	return host, req

@@ -58,7 +58,7 @@ func TestVNCUnsigned(t *testing.T) {
 
 func TestVNCRevoked(t *testing.T) {
 	viewer, offer := readyVNC(t)
-	if err := viewer.profile.store.Revoke(t.Context(), viewer.connection.comparison.device); err != nil {
+	if err := viewer.profile.store.Revoke(t.Context(), viewer.connection.comparison.side.device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -102,7 +102,7 @@ func TestVNCReused(t *testing.T) {
 func TestVNCMissingConnection(t *testing.T) {
 	viewer, offer := readyVNC(t)
 
-	viewer.connection.comparison.done = nil
+	viewer.connection.comparison.side.done = nil
 	if _, _, err := viewer.claimOffer(context.Background(), offer, authentication.VNC); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("接続を識別できない状態で承認しました")
 	}

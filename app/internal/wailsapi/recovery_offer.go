@@ -58,11 +58,11 @@ func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authe
 	}
 
 	check := d.connection.comparison
-	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() || check.local != local {
+	if d.closed || ctx.Err() != nil || check.side.done == nil || check.side.done != ctx.Done() || check.side.local != local {
 		return empty, nil, pairing.ErrKey
 	}
 
-	if check.viewer || check.started || !check.checked || !check.allowed || !check.known || !check.automatic {
+	if check.side.viewer || check.progress.started || !check.proof.checked || !check.consent.allowed || !check.consent.known || !check.consent.automatic {
 		return empty, nil, pairing.ErrKey
 	}
 
@@ -70,8 +70,8 @@ func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authe
 	d.connection.comparison = comparison{}
 	store, sealed := d.profile.store, slices.Clone(d.profile.sealed)
 	setup := peer.Recovery{
-		Purpose: purpose, Origin: d.profile.origin, Local: check.local, Remote: check.remote,
-		Self: authentication.Identity(d.profile.key), Target: check.device,
+		Purpose: purpose, Origin: d.profile.origin, Local: check.side.local, Remote: check.side.remote,
+		Self: authentication.Identity(d.profile.key), Target: check.side.device,
 		Allowed: func(ctx context.Context, target pairing.Device) (bool, error) {
 			return store.Recovery(ctx, sealed, target)
 		},

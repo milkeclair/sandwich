@@ -16,12 +16,12 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 	var result signaling.Decision
 
 	check := &d.connection.comparison
-	if d.closed || ctx.Err() != nil || !check.viewer || check.invite == nil || check.local != local {
+	if d.closed || ctx.Err() != nil || !check.side.viewer || check.proof.invite == nil || check.side.local != local {
 		return empty, result, pairing.ErrKey
 	}
 
-	invite := check.invite
-	check.invite = nil
+	invite := check.proof.invite
+	check.proof.invite = nil
 
 	if !owner.Device.Bound() || !receiverNonce.MatchString(owner.Nonce) {
 		return empty, result, pairing.ErrKey
@@ -45,13 +45,13 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 		return empty, result, err
 	}
 
-	check.remote, check.device = owner.Nonce, owner.Device
-	check.known, check.receipt = known, reply.Signature
-	check.done = ctx.Done()
+	check.side.remote, check.side.device = owner.Nonce, owner.Device
+	check.consent.known, check.proof.receipt = known, reply.Signature
+	check.side.done = ctx.Done()
 	result.Known = known
 	result.Compare = !known || !proof.Known
 
-	check.mutual = !result.Compare
+	check.consent.mutual = !result.Compare
 	if result.Compare {
 		result.Code = code
 	}

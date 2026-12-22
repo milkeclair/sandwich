@@ -8,7 +8,7 @@ import (
 func TestViewerRegistration(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
-	device := host.connection.comparison.device
+	device := host.connection.comparison.side.device
 	if err := host.profile.store.Revoke(t.Context(), device); err != nil {
 		t.Fatal(err)
 	}

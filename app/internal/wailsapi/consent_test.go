@@ -69,7 +69,7 @@ func TestWithdrawnStart(t *testing.T) {
 }
 
 func TestViewerStart(t *testing.T) {
-	devices := Devices{connection: connection{comparison: comparison{viewer: true, allowed: true, local: "viewer"}}}
+	devices := Devices{connection: connection{comparison: comparison{side: participant{viewer: true, local: "viewer"}, consent: permission{allowed: true}}}}
 	if devices.StartHost("viewer") {
 		t.Fatal("操作側の照合結果で共有を開始した")
 	}

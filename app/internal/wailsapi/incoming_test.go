@@ -59,7 +59,7 @@ func incomingWith(ctx context.Context, t *testing.T, host *Devices, viewer ed255
 		t.Fatal("両端の照合結果が一致しない", err)
 	}
 
-	check := comparison{receipt: reveal.Signature}
+	check := comparison{proof: verification{receipt: reveal.Signature}}
 	signature := ed25519.Sign(viewer, check.confirmation())
 	req := request{Device: device, Action: "consent", Exchange: exchange{Local: local}}
 	req.Exchange.Proof.Signature = base64.RawURLEncoding.EncodeToString(signature)

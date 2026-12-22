@@ -11,17 +11,17 @@ func (d *Devices) SignOffer(local, sdp string) (string, error) {
 	defer d.mu.Unlock()
 
 	check := &d.connection.comparison
-	if d.closed || check.viewer || !check.started || !check.allowed || check.verified || check.local != local {
+	if d.closed || check.side.viewer || !check.progress.started || !check.consent.allowed || check.proof.verified || check.side.local != local {
 		return "", pairing.ErrKey
 	}
 
 	select {
-	case <-check.done:
+	case <-check.side.done:
 		return "", pairing.ErrKey
 	default:
 	}
 
-	desc := authentication.Description{Type: offerType, Local: local, Remote: check.remote, SDP: sdp}
+	desc := authentication.Description{Type: offerType, Local: local, Remote: check.side.remote, SDP: sdp}
 
-	return desc.Seal(authentication.Desktop, d.profile.origin, d.profile.key, check.device)
+	return desc.Seal(authentication.Desktop, d.profile.origin, d.profile.key, check.side.device)
 }

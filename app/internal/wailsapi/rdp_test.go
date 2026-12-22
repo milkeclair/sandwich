@@ -46,7 +46,7 @@ func TestStaleRDP(t *testing.T) {
 
 func TestRevokedRDP(t *testing.T) {
 	viewer, offer := readyRDP(t)
-	if err := viewer.profile.store.Revoke(t.Context(), viewer.connection.comparison.device); err != nil {
+	if err := viewer.profile.store.Revoke(t.Context(), viewer.connection.comparison.side.device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -58,7 +58,7 @@ func TestRevokedRDP(t *testing.T) {
 func TestFirstRDP(t *testing.T) {
 	viewer, offer := readyRDP(t)
 
-	viewer.connection.comparison.mutual = false
+	viewer.connection.comparison.consent.mutual = false
 	if _, _, err := viewer.claimOffer(t.Context(), offer, authentication.RDP); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("片側しか登録されていない接続を使いました", err)
 	}

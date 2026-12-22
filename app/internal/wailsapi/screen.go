@@ -11,11 +11,11 @@ import (
 func (d *Devices) hosting(local string) bool {
 	check := &d.connection.comparison
 
-	return !d.closed && !check.viewer && check.allowed && check.started && local != "" && local == check.local
+	return !d.closed && !check.side.viewer && check.consent.allowed && check.progress.started && local != "" && local == check.side.local
 }
 
 func (d *Devices) screen() keystore.Screen {
-	device := d.connection.comparison.device
+	device := d.connection.comparison.side.device
 
 	return keystore.Screen{Key: d.profile.key, Scope: d.profile.origin + "\x00" + device.Key + "\x00" + device.Binding}
 }
@@ -29,11 +29,11 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 		return portal.Selection{}, pairing.ErrKey
 	}
 
-	if !d.connection.comparison.automatic {
+	if !d.connection.comparison.consent.automatic {
 		return portal.Selection{}, nil
 	}
 
-	device := d.connection.comparison.device
+	device := d.connection.comparison.side.device
 
 	ticket, err := d.profile.store.TakeScreen(ctx, device)
 	if err != nil {
@@ -52,7 +52,7 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 		d.mu.Lock()
 		defer d.mu.Unlock()
 
-		if !d.hosting(local) || !d.connection.comparison.automatic || device != d.connection.comparison.device {
+		if !d.hosting(local) || !d.connection.comparison.consent.automatic || device != d.connection.comparison.side.device {
 			return pairing.ErrKey
 		}
 

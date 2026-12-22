@@ -8,7 +8,7 @@ func (d *Devices) StartHost(id string) bool {
 	defer d.mu.Unlock()
 
 	check := &d.connection.comparison
-	if d.closed || check.viewer || !check.allowed || check.started || id == "" || id != check.local {
+	if d.closed || check.side.viewer || !check.consent.allowed || check.progress.started || id == "" || id != check.side.local {
 		return false
 	}
 
@@ -22,11 +22,11 @@ func (d *Devices) StartHost(id string) bool {
 		return false
 	}
 
-	check.started = true
+	check.progress.started = true
 
 	return true
 }
 
 func (check *comparison) ready() bool {
-	return !check.viewer && !check.allowed && check.checked && (check.manual || check.automatic)
+	return !check.side.viewer && !check.consent.allowed && check.proof.checked && (check.consent.manual || check.consent.automatic)
 }

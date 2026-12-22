@@ -22,7 +22,7 @@ func waitingDisplay(t *testing.T) (*Devices, request) {
 		t.Fatal("共有開始が拒否された")
 	}
 
-	host.connection.comparison.verified = true
+	host.connection.comparison.proof.verified = true
 	if err := host.RegisterViewer(t.Context(), req.Exchange.Local); err != nil {
 		t.Fatal(err)
 	}

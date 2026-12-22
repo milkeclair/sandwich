@@ -58,15 +58,15 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 	}
 
 	check := d.connection.comparison
-	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() {
+	if d.closed || ctx.Err() != nil || check.side.done == nil || check.side.done != ctx.Done() {
 		return empty, nil, pairing.ErrKey
 	}
 
-	if !check.viewer || !check.mutual || !check.allowed || check.verified || !check.known {
+	if !check.side.viewer || !check.consent.mutual || !check.consent.allowed || check.proof.verified || !check.consent.known {
 		return empty, nil, pairing.ErrKey
 	}
 
-	if offer.Type != offerType || offer.Local != check.remote || offer.Remote != check.local || peer.OfferPurpose(offer.SDP) != purpose {
+	if offer.Type != offerType || offer.Local != check.side.remote || offer.Remote != check.side.local || peer.OfferPurpose(offer.SDP) != purpose {
 		return empty, nil, pairing.ErrKey
 	}
 
@@ -76,8 +76,8 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 
 	setup := peer.Recovery{
 		Purpose: purpose, Origin: d.profile.origin,
-		Local: check.local, Remote: check.remote,
-		Self: authentication.Identity(d.profile.key), Target: check.device, Allowed: d.profile.store.Known,
+		Local: check.side.local, Remote: check.side.remote,
+		Self: authentication.Identity(d.profile.key), Target: check.side.device, Allowed: d.profile.store.Known,
 	}
 	// ICE候補の収集中に同じ照合結果から通常共有の署名を発行させない。
 	d.connection.comparison = comparison{}

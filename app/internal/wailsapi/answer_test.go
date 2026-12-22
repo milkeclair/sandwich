@@ -14,8 +14,9 @@ func signedAnswer(ctx context.Context, t *testing.T) (*Devices, signaling.Incomi
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
 	host.connection.comparison = comparison{
-		device: device, local: sampleNonce, remote: viewerNonce, done: ctx.Done(),
-		allowed: true, started: true,
+		side:     participant{device: device, local: sampleNonce, remote: viewerNonce, done: ctx.Done()},
+		consent:  permission{allowed: true},
+		progress: sharing{started: true},
 	}
 	desc := authentication.Description{Type: "answer", Local: viewerNonce, Remote: sampleNonce, SDP: "sample"}
 
@@ -36,7 +37,7 @@ func TestSignedAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
 	_, _, err := host.Inspect(t.Context(), sampleNonce, msg)
-	if err != nil || !host.connection.comparison.verified {
+	if err != nil || !host.connection.comparison.proof.verified {
 		t.Fatal("署名のある応答を確認できない", err)
 	}
 }
@@ -45,7 +46,7 @@ func TestChangedAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
 	msg.SDP = "changed"
-	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil || host.connection.comparison.verified {
+	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil || host.connection.comparison.proof.verified {
 		t.Fatal("署名と一致しない応答を受理した")
 	}
 }
@@ -63,7 +64,7 @@ func TestStaleAnswer(t *testing.T) {
 func TestEarlyAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
-	host.connection.comparison.started = false
+	host.connection.comparison.progress.started = false
 	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil {
 		t.Fatal("共有開始前の応答を受理した")
 	}

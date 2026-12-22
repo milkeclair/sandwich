@@ -114,7 +114,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, reply *result, busy
 	switch req.Action {
 	case "begin", "list":
 		// 画面の起動前に自動許可した端末の再接続先を、初期表示で消さない。
-		if req.Action == "begin" && !d.connection.comparison.started {
+		if req.Action == "begin" && !d.connection.comparison.progress.started {
 			d.connection.recovery.Reset(req.Device, req.Exchange.Local)
 		}
 
@@ -122,18 +122,18 @@ func (d *Devices) dispatch(ctx context.Context, req request, reply *result, busy
 	case "invite", actionAccept, actionCompare, "matched", actionChecked, actionConsent, "discard":
 		err = d.compare(ctx, req, reply)
 	case "seal":
-		if !d.connection.comparison.viewer || req.Description.Type != "answer" || !d.connection.comparison.verified || !d.connection.comparison.permits(req) {
+		if !d.connection.comparison.side.viewer || req.Description.Type != "answer" || !d.connection.comparison.proof.verified || !d.connection.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 
 		reply.Signature, err = req.Description.Seal(authentication.Desktop, d.profile.origin, d.profile.key, req.Device)
 	case "verify":
-		if !d.connection.comparison.viewer || req.Description.Type != offerType || !d.connection.comparison.permits(req) {
+		if !d.connection.comparison.side.viewer || req.Description.Type != offerType || !d.connection.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 
 		err = req.Description.Verify(authentication.Desktop, d.profile.origin, reply.Self, req.Device)
-		d.connection.comparison.verified = err == nil
+		d.connection.comparison.proof.verified = err == nil
 	case "sign":
 		if !strings.HasPrefix(req.Challenge, "viewer/") {
 			return pairing.ErrKey
