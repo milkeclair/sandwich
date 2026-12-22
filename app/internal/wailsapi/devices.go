@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/db"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 // Devices は接続中の登録変更を制限する画面側の窓口です。

@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 const recoveryOffer = `{"type":"offer","sdp":"v=0\r\na=sandwich-rdp\r\nm=application 9\r\n","signature":"proof"}`

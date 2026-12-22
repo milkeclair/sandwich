@@ -6,10 +6,10 @@ import (
 	"errors"
 
 	"github.com/coder/websocket"
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 // Owner は仲介先から届いた接続先と今回の照合用の乱数。

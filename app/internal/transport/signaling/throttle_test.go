@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 func TestLimitedResume(t *testing.T) {

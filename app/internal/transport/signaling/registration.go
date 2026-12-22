@@ -7,7 +7,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
-	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 type challenge struct {

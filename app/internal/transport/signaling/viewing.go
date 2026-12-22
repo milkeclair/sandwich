@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 func (c *Client) renew(link *connection, notify func(string, string)) {

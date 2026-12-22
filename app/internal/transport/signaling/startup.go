@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 // startup は画面と接続するまでの受付状況を保持する。path は Client.mu で保護する。

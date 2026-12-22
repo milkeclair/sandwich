@@ -1,9 +1,9 @@
 package wailsapi
 
 import (
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 

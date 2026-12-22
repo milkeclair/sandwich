@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 func (link *connection) limited(res *http.Response) string {

@@ -3,7 +3,7 @@ package wailsapi
 import (
 	"testing"
 
-	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 func connectedHost(t *testing.T) (*Devices, request) {

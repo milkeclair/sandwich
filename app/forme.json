@@ -5,8 +5,10 @@
 			"groups": [
 				"internal",
 				"internal/application",
+				"internal/application/receiver",
 				"internal/application/role",
 				"internal/device",
+				"internal/device/capture",
 				"internal/media",
 				"internal/security",
 				"internal/transport"
