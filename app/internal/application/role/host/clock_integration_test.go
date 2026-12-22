@@ -118,21 +118,36 @@ func readFrame(t *testing.T, received <-chan arrival) arrival {
 	}
 }
 
+func writeFrame(t *testing.T, sender *pacer, stream *video, data []byte, at time.Time) {
+	t.Helper()
+	if err := sender.send(stream.tracks[0], data, at, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	for sender.wait != nil {
+		select {
+		case <-sender.wait:
+			if err := sender.flush(); err != nil {
+				t.Fatal(err)
+			}
+		case <-t.Context().Done():
+			t.Fatal("送信を中止")
+		}
+	}
+}
+
 func TestVideoClock(t *testing.T) {
 	stream, received := videoLoop(t)
 	stream.setRate(60)
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	start := time.Now()
-	if err := stream.write(0, frame, start); err != nil {
-		t.Fatal(err)
-	}
+	var sender pacer
+	defer sender.stop()
+	writeFrame(t, &sender, stream, frame, start)
 	first := readFrame(t, received)
 	time.Sleep(100 * time.Millisecond)
 	large := append(frame, make([]byte, 24000)...)
 	now := time.Now()
-	if err := stream.write(0, large, now); err != nil {
-		t.Fatal(err)
-	}
+	writeFrame(t, &sender, stream, large, now)
 	second := readFrame(t, received)
 	actual := time.Duration(second.stamp-first.stamp) * time.Second / videoClock
 	elapsed := now.Sub(start)

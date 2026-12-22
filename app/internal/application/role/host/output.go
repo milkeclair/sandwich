@@ -42,6 +42,7 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 	ticker := time.NewTicker(video.interval)
 	defer ticker.Stop()
 	frames := output{video: video}
+	defer frames.sender.stop()
 	handle := func(cmd command) string {
 		if ctx.Err() != nil {
 			return end
@@ -61,6 +62,10 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		case cmd := <-incoming:
 			if reason := handle(cmd); reason != "" {
 				return reason
+			}
+		case <-frames.sender.wait:
+			if ctx.Err() != nil || frames.sender.flush() != nil {
+				return end
 			}
 		case <-ticker.C:
 			if reason := beforeFrame(incoming, handle); reason != "" {
@@ -99,6 +104,7 @@ func beforeFrame(incoming <-chan command, handle func(command) string) string {
 }
 
 type output struct {
+	sender  pacer
 	load    pressure
 	size    resolution
 	video   *video
@@ -115,7 +121,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	if !slices.Equal(screens, desk.screens()) {
 		return "画面構成が変わりました。再接続してください。"
 	}
-	if channel.BufferedAmount() > maxBuffer {
+	if f.sender.wait != nil || channel.BufferedAmount() > maxBuffer {
 		if f.metrics != nil {
 			f.metrics.skipped++
 		}
@@ -182,15 +188,8 @@ func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []b
 		}
 		f.last, f.sent = data, time.Now()
 	}
-	var started time.Time
-	if f.metrics != nil {
-		started = time.Now()
-	}
-	if f.video.write(view.Index, data, captured) != nil {
+	if err := f.sender.send(f.video.tracks[view.Index], data, captured, elapsed, f.metrics); err != nil {
 		return end
-	}
-	if f.metrics != nil {
-		f.metrics.record(f.metrics.frame, elapsed, time.Since(started), len(data))
 	}
 	return ""
 }
