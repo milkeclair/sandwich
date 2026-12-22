@@ -19,13 +19,11 @@ func (link *Link) Offer(ctx context.Context, key ed25519.PrivateKey) (authentica
 	if err != nil {
 		return authentication.Description{}, err
 	}
-	if link.recovery.Purpose == authentication.RDP {
-		marked, err := markRDP(offer.SDP)
-		if err != nil {
-			return authentication.Description{}, err
-		}
-		offer = &webrtc.SessionDescription{Type: offer.Type, SDP: marked}
+	marked, err := mark(offer.SDP, link.recovery.Purpose)
+	if err != nil {
+		return authentication.Description{}, err
 	}
+	offer = &webrtc.SessionDescription{Type: offer.Type, SDP: marked}
 	return link.seal(ctx, key, offer)
 }
 
@@ -38,7 +36,7 @@ func (link *Link) seal(ctx context.Context, key ed25519.PrivateKey, desc *webrtc
 
 // Answer は操作側が接続先を確認してから応答を作成する。
 func (link *Link) Answer(ctx context.Context, key ed25519.PrivateKey, offer authentication.Description) (authentication.Description, error) {
-	if RDPOffer(offer.SDP) != (link.recovery.Purpose == authentication.RDP) {
+	if OfferPurpose(offer.SDP) != link.recovery.Purpose {
 		return authentication.Description{}, pairing.ErrKey
 	}
 	if err := link.accept(ctx, offer, webrtc.SDPTypeOffer); err != nil {

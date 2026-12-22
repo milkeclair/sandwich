@@ -3,21 +3,66 @@ package peer
 import (
 	"strings"
 
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-const rdpAttribute = "a=sandwich-rdp"
+const (
+	rdpAttribute = "a=sandwich-rdp"
+	vncAttribute = "a=sandwich-vnc"
+)
 
-// RDPOffer は振り分けだけに使う。復旧を許可する前にLink.Answerが署名を照合する。
-func RDPOffer(sdp string) bool {
-	return strings.Contains(sdp, "\r\n"+rdpAttribute+"\r\n")
+// OfferPurpose は振り分けだけに使う。復旧の許可にはLink.Answerで署名の照合が必要。
+func OfferPurpose(sdp string) authentication.Purpose {
+	purpose := authentication.Desktop
+	media := false
+	for raw := range strings.SplitSeq(sdp, "\n") {
+		line := strings.TrimSpace(raw)
+		if strings.HasPrefix(line, "m=") {
+			media = true
+		}
+		if !strings.HasPrefix(line, "a=sandwich-") {
+			continue
+		}
+		// メディアごとの指定や重複した指定を別方式の要求と解釈しない。
+		if media || purpose != authentication.Desktop {
+			return ""
+		}
+		switch line {
+		case rdpAttribute:
+			purpose = authentication.RDP
+		case vncAttribute:
+			purpose = authentication.VNC
+		default:
+			return ""
+		}
+	}
+	if !media && purpose != authentication.Desktop {
+		return ""
+	}
+	return purpose
 }
 
-func markRDP(sdp string) (string, error) {
+// RDPOffer はRDPだけに対応する呼び出し側で使用する。
+func RDPOffer(sdp string) bool { return OfferPurpose(sdp) == authentication.RDP }
+
+func mark(sdp string, purpose authentication.Purpose) (string, error) {
 	const media = "\r\nm="
 	head, tail, found := strings.Cut(sdp, media)
-	if !found || RDPOffer(sdp) {
+	if !found || OfferPurpose(sdp) != authentication.Desktop {
 		return "", pairing.ErrKey
 	}
-	return head + "\r\n" + rdpAttribute + media + tail, nil
+	var attribute string
+	switch purpose {
+	case authentication.RDP:
+		attribute = rdpAttribute
+	case authentication.VNC:
+		attribute = vncAttribute
+	default:
+		return "", pairing.ErrKey
+	}
+	return head + "\r\n" + attribute + media + tail, nil
 }
+
+// Purpose は端末が接続開始時に指定した方式を返す。
+func (link *Link) Purpose() authentication.Purpose { return link.recovery.Purpose }
