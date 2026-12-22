@@ -89,8 +89,14 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 		c.write(attempt, link, socket, flow, cancel, notify)
 	}()
 	defer func() { cancel(); <-done }()
+	return c.read(attempt, link, socket, flow, notify)
+}
+
+func (c *Client) read(attempt context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, notify func(string, string)) string {
+	waiting := link.host
 	for attempt.Err() == nil {
-		kind, data, err := socket.Read(attempt)
+		kind, data, err := readFrame(attempt, socket, waiting)
+		waiting = false
 		if err != nil {
 			return closeReason(err)
 		}
