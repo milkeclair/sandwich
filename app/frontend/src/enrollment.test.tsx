@@ -71,3 +71,30 @@ it('登録結果が不明なときは再接続前に同じ登録を再送でき�
   await submit()
   expect(request).toHaveBeenCalledTimes(1)
 })
+
+it('受信の登録では受信用の署名を依頼する', async () => {
+  const request = vi.fn(enrolled)
+  const { submit } = setup('host', request)
+  await submit()
+  expect(request).toHaveBeenCalledWith('enroll-host', undefined)
+})
+
+it('操作側の登録では受信用の署名を依頼しない', async () => {
+  const request = vi.fn(enrolled)
+  const { submit } = setup('viewer', request)
+  await submit()
+  expect(request).toHaveBeenCalledWith('enroll', undefined)
+})
+
+it('自分の端末では受信用に登録した端末を識別できる', async () => {
+  render(<App />)
+  const home = document.querySelector('#home')
+  const self = { id: 'ABCD-EFGH-JKMN', key: 'key' }
+  const request = async () => ({
+    self,
+    owned: [{ ...self, name: 'PC', seen: 0, receiver: true }],
+  })
+  bindDevices({}, { home, request, bridge: null, connect: vi.fn(), finish: vi.fn() })
+  fireEvent.click(screen.getByText('自分の端末'))
+  expect(await screen.findByText(/受信登録済み/)).toBeTruthy()
+})

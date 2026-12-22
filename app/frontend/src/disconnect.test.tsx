@@ -7,7 +7,7 @@ describe('仲介先からの切断通知', () => {
   it('未登録の通知でこの端末の登録ボタンを表示する', async () => {
     const host = await listening()
     act(() => host.event('close', 'unregistered'))
-    expect(screen.getByRole('button', { name: 'この端末を登録' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '受信用にこの端末を登録' })).toBeTruthy()
   })
   it('端末登録の確認に対応しない仲介先では更新を案内する', async () => {
     const host = await listening()

@@ -61,8 +61,8 @@ test('端末名の制御文字を拒否する',async t=>{
  assert.equal(reason.toString(),'invalid')
 })
 
-async function register(t, owner) {
-  assert.equal((await manage(owner,'enroll')).status,200)
+async function register(t, owner, purpose = 'enroll') {
+  assert.equal((await manage(owner,purpose)).status,200)
   const {ws,proof}=await connect(t,owner)
   ws.send(proof)
   const [msg]=await once(ws,'message')
@@ -73,9 +73,9 @@ test('同じ所有者が失効させた端末の受付を閉じて自動再登�
   const admin=device()
   await register(t,admin)
   const lost=device()
-  const ws=await register(t,lost)
+  const ws=await register(t,lost,'enroll-host')
   const list=await (await manage(admin,'list')).json()
-  assert.ok(list.devices.some(item=>item.key===lost.key))
+  assert.equal(list.devices.find(item=>item.key===lost.key)?.receiver,true)
   const closed=once(ws,'close')
   assert.equal((await manage(admin,lost.key)).status,200)
   assert.equal((await closed)[1].toString(),'revoked')
@@ -85,7 +85,8 @@ test('同じ所有者が失効させた端末の受付を閉じて自動再登�
   await register(t,lost)
   const old=list.devices.find(item=>item.key===lost.key)
   assert.equal((await manage(admin,lost.key+'.'+old.generation)).status,403)
-  assert.equal((await manage(lost,'list')).status,200)
+  const current=await (await manage(lost,'list')).json()
+  assert.equal(current.devices.find(item=>item.key===lost.key)?.receiver,false)
 })
 
 test('通常の受付では初回登録されない', {timeout:5000}, async t=>{

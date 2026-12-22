@@ -44,13 +44,13 @@ func enrollmentClient(t *testing.T, reason string) *Client {
 
 func TestOnce(t *testing.T) {
 	client := enrollmentClient(t, "unregistered")
-	if !client.ClaimEnrollment() || client.ClaimEnrollment() {
+	if !client.ClaimEnrollment("enroll-host") || client.ClaimEnrollment("enroll-host") {
 		t.Fatal("未登録通知から1回だけ登録できない")
 	}
 }
 
 func TestDeniedEnrollment(t *testing.T) {
-	if enrollmentClient(t, "denied").ClaimEnrollment() {
+	if enrollmentClient(t, "denied").ClaimEnrollment("enroll-host") {
 		t.Fatal("拒否後に登録を許可した")
 	}
 }
@@ -60,7 +60,24 @@ func TestLogoutEnrollment(t *testing.T) {
 	if err := client.Logout(); err != nil {
 		t.Fatal(err)
 	}
-	if client.ClaimEnrollment() {
+	if client.ClaimEnrollment("enroll-host") {
 		t.Fatal("ログアウト後も登録を許可した")
+	}
+}
+
+func TestEnrollmentRole(t *testing.T) {
+	client := enrollmentClient(t, "unregistered")
+	if client.ClaimEnrollment("enroll") {
+		t.Fatal("受信用の通知で操作側の登録を受理した")
+	}
+}
+
+func TestViewerEnrollment(t *testing.T) {
+	client := Client{enrollment: "enroll"}
+	if client.ClaimEnrollment("enroll-host") {
+		t.Fatal("操作側の通知で受信登録を受理した")
+	}
+	if !client.ClaimEnrollment("enroll") {
+		t.Fatal("元の登録要求が失われた")
 	}
 }

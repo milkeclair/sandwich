@@ -35,6 +35,6 @@ func (c *Client) Logout() error {
 	if c.active != nil {
 		return ErrAccess
 	}
-	c.unregistered = false
+	c.enrollment = ""
 	return c.save("")
 }

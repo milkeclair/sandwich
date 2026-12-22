@@ -10,6 +10,7 @@ const action = z
     target: z.union([
       z.literal('list'),
       z.literal('enroll'),
+      z.literal('enroll-host'),
       z.string().regex(/^[A-Za-z0-9_-]{43}\.[a-f0-9]{32}$/),
     ]),
     nonce: z.uuid(),
@@ -93,7 +94,7 @@ export class Directory {
     ])
     const data = new TextEncoder().encode('sandwich/devices/' + origin + '/' + target + '/' + nonce)
     if (!(await crypto.subtle.verify('Ed25519', publicKey, decode(signature), data))) return null
-    if (target === 'enroll') {
+    if (target === 'enroll' || target === 'enroll-host') {
       const id = deviceID(await crypto.subtle.digest('SHA-256', decode(key)))
       const now = Date.now()
       const issued = this.sql.exec(
@@ -105,11 +106,12 @@ export class Directory {
       )
       if (!issued.toArray().length) return null
       const created = this.sql.exec(
-        "INSERT OR IGNORE INTO devices(key,owner,id,name,seen,generation) VALUES(?,?,?,'',?,lower(hex(randomblob(16)))) RETURNING key",
+        "INSERT OR IGNORE INTO devices(key,owner,id,name,seen,generation,receiver) VALUES(?,?,?,'',?,lower(hex(randomblob(16))),?) RETURNING key",
         key,
         owner,
         id,
         now,
+        target === 'enroll-host' ? 1 : 0,
       )
       if (!created.toArray().length) return null
       return { devices: [], rooms: [], target }
@@ -125,11 +127,12 @@ export class Directory {
     if (!used.toArray().length) return null
     if (target === 'list') {
       const devices = this.sql
-        .exec<Entry & { generation: string }>(
-          'SELECT key,id,name,seen,generation FROM devices WHERE owner=? ORDER BY seen DESC',
+        .exec<Entry & { generation: string; receiver: number }>(
+          'SELECT key,id,name,seen,generation,receiver FROM devices WHERE owner=? ORDER BY seen DESC',
           owner,
         )
         .toArray()
+        .map(({ receiver, ...entry }) => ({ ...entry, receiver: receiver === 1 }))
       return { devices, rooms: [], target }
     }
     const [subject, generation] = target.split('.')

@@ -20,7 +20,7 @@ type Client struct {
 	login         func(context.Context, string, func(string) error) (string, error)
 	active        *connection
 	viewing       *connection
-	unregistered  bool
+	enrollment    string
 	paused        bool
 	credential    string
 	store         Vault
@@ -61,7 +61,7 @@ func (c *Client) Close() {
 		c.active = nil
 	}
 	c.credential = ""
-	c.unregistered = false
+	c.enrollment = ""
 }
 
 // Handle は接続IDが異なる送信や切断を無視します。
@@ -86,7 +86,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		s := &connection{host: host, id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
-		c.unregistered = false
+		c.enrollment = ""
 		c.active = s
 		go c.run(ctx, s, cmd.Path, "", open, reply)
 		return
@@ -127,7 +127,9 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		link.cancel()
 		c.mu.Lock()
 		if c.active == link {
-			c.unregistered = reason == "unregistered"
+			if reason == "unregistered" {
+				c.enrollment = link.purpose()
+			}
 			if reason == "revoked" && c.Registration != nil {
 				c.Registration(false)
 			}
@@ -160,13 +162,13 @@ func (c *Client) Busy() bool {
 }
 
 // ClaimEnrollment は未登録通知の後の一度だけ、登録操作を受け付ける。
-func (c *Client) ClaimEnrollment() bool {
+func (c *Client) ClaimEnrollment(action string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.active != nil || !c.unregistered {
+	if c.active != nil || c.enrollment == "" || c.enrollment != action {
 		return false
 	}
-	c.unregistered = false
+	c.enrollment = ""
 	return true
 }
 
@@ -179,4 +181,11 @@ func (c *Client) SetPaused(paused bool) {
 		c.active.cancel()
 		c.active = nil
 	}
+}
+
+func (link *connection) purpose() string {
+	if link.host {
+		return "enroll-host"
+	}
+	return "enroll"
 }

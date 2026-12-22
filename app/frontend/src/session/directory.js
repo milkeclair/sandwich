@@ -29,6 +29,7 @@ export function bindDirectory(state, home, request, invalidate) {
         info.textContent = [device.name, device.id].filter(Boolean).join(' · ')
         time.textContent = '最終認証 ' + new Date(device.seen).toLocaleString('ja-JP')
         info.append(document.createElement('br'), time)
+        if (device.receiver) time.append(' · 受信登録済み')
         row.append(info)
         if (device.key === self.key) row.append('この端末')
         else bindRemoval(row, device, current)

@@ -81,6 +81,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
   enroll.onclick = async (event) => {
     if (!event.isTrusted || enroll.hidden || home.inert || state.current || state.opening) return
     const role = state.enrollment
+    if (role !== 'host' && role !== 'viewer') return
     state.enrollment = undefined
     enroll.hidden = true
     clearDirectory()
@@ -88,7 +89,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     state.cancelled = undefined
     $('#self').textContent = ''
     try {
-      const { self } = await change('enroll')
+      const { self } = await change(role === 'host' ? 'enroll-host' : 'enroll')
       $('#self').textContent = 'この端末 ' + self.id
       statusText('この端末を登録しました。')
       if (role === 'host') connect('host')
