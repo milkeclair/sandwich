@@ -108,7 +108,9 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 				return failure
 			}
 		}
-		notify("message", message)
+		if message != "" {
+			notify("message", message)
+		}
 	}
 	return "failed"
 }

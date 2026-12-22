@@ -16,6 +16,7 @@ type Incoming struct {
 	Device     pairing.Device
 	Binding    string
 	Nonce      string
+	SDP        string
 	Commitment string
 	authentication.Proof
 }
@@ -35,9 +36,6 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 	if json.Unmarshal(raw, &msg) != nil {
 		return "", "invalid"
 	}
-	if msg.Type == "answer" {
-		return string(raw), ""
-	}
 	if c.Inspect == nil {
 		return "", "invalid"
 	}
@@ -50,6 +48,12 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 	proof, result, err := c.Inspect(ctx, link.nonce, msg)
 	if err != nil || ctx.Err() != nil {
 		return "", "invalid"
+	}
+	if msg.Type == "answer" {
+		if c.Answer == nil || !c.Answer(link.nonce, msg.SDP) {
+			return "", "invalid"
+		}
+		return "", ""
 	}
 	if msg.Type == "request" {
 		reply, err := json.Marshal(struct {

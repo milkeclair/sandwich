@@ -13,9 +13,9 @@ const testID = "12345678-1234-1234-1234-123456789012"
 func TestLocalPulse(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
+	s := Session{id: testID, cancel: cancel, answer: make(chan string, 1)}
 	s.Receive(`{"id":"`+testID+`","kind":"alive"}`, nil, func(string) {})
-	if len(s.messages) != 0 || ctx.Err() != nil {
+	if len(s.answer) != 0 || ctx.Err() != nil {
 		t.Fatal("ホスト自身の通知が接続の生存確認に使われた")
 	}
 }
@@ -86,8 +86,10 @@ func TestExpiredLease(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
-		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, nil, func(string) {})
+		s := Session{id: testID, cancel: cancel, answer: make(chan string, 1)}
+		if !s.Answer(testID, "sdp") {
+			t.Fatal("応答を受理できない")
+		}
 		time.Sleep(leaseDuration + time.Second)
 		if ctx.Err() == nil {
 			t.Fatal("有効性を確認できない共有が継続しました")
@@ -99,11 +101,13 @@ func TestRenewedLease(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
-		defer s.finish(cancel, "end")
-		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, nil, func(string) {})
+		host := Session{id: testID, cancel: cancel, answer: make(chan string, 1)}
+		defer host.finish(cancel, "end")
+		if !host.Answer(testID, "sdp") {
+			t.Fatal("応答を受理できない")
+		}
 		time.Sleep(time.Minute)
-		s.Renew(true)
+		host.Renew(true)
 		time.Sleep(time.Minute + time.Second)
 		if ctx.Err() != nil {
 			t.Fatal("有効性を確認した共有が停止しました")
@@ -135,8 +139,10 @@ func TestExpiredResult(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		s := Session{id: testID, cancel: cancel, messages: make(chan message, 1)}
-		s.Receive(`{"kind":"answer","id":"`+testID+`"}`, nil, func(string) {})
+		s := Session{id: testID, cancel: cancel, answer: make(chan string, 1)}
+		if !s.Answer(testID, "sdp") {
+			t.Fatal("応答を受理できない")
+		}
 		time.Sleep(leaseDuration + time.Second)
 		if got := s.finish(cancel, "end"); got != "expired" {
 			t.Fatalf("期限切れ後の終了理由 %q", got)

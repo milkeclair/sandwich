@@ -132,7 +132,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 		}
 		res.Signature, err = req.Description.Seal(d.origin, d.key, req.Device)
 	case "verify":
-		if !d.comparison.permits(req) {
+		if !d.comparison.viewer || req.Description.Type != "offer" || !d.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 		err = req.Description.Verify(d.origin, res.Self, req.Device)

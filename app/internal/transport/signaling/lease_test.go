@@ -48,6 +48,7 @@ func TestLeaseNotice(t *testing.T) {
 	t.Cleanup(client.Close)
 	client.SignHost = testSignature
 	client.Inspect = inspectTest
+	client.Answer = func(string, string) bool { return true }
 	client.transport = srv.Client().Transport
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

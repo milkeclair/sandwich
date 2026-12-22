@@ -26,6 +26,19 @@ func (d *Devices) Inspect(ctx context.Context, local string, msg signaling.Incom
 		req.Exchange.Commitment = msg.Commitment
 	case "viewerKey":
 		req.Action = "compare"
+	case "answer":
+		check := &d.comparison
+		if check.done != ctx.Done() || check.viewer || !check.started || check.verified || !check.matches(req) {
+			return res.Proof, decision, pairing.ErrKey
+		}
+		desc := authentication.Description{
+			Type: msg.Type, Local: local, Remote: check.remote, SDP: msg.SDP, Signature: msg.Signature,
+		}
+		if err := desc.Verify(d.origin, authentication.Identity(d.key), check.device); err != nil {
+			return res.Proof, decision, err
+		}
+		check.verified = true
+		return res.Proof, decision, nil
 	case "checked":
 		req.Action = "checked"
 	default:
