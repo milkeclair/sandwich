@@ -8,9 +8,11 @@ import (
 	"errors"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+	"github.com/milkeclair/sandwich/app/internal/transport/vnc"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -20,12 +22,13 @@ type desktopWindow struct {
 }
 
 type desktopEvent struct {
-	ID      string          `json:"id"`
-	Kind    string          `json:"kind"`
-	Picture *viewer.Picture `json:"picture,omitempty"`
-	Host    string          `json:"host,omitempty"`
-	Token   string          `json:"token,omitempty"`
-	Reason  string          `json:"reason,omitempty"`
+	Protocol authentication.Purpose `json:"protocol,omitempty"`
+	ID       string                 `json:"id"`
+	Kind     string                 `json:"kind"`
+	Picture  *viewer.Picture        `json:"picture,omitempty"`
+	Host     string                 `json:"host,omitempty"`
+	Token    string                 `json:"token,omitempty"`
+	Reason   string                 `json:"reason,omitempty"`
 }
 
 func (w desktopWindow) send(event desktopEvent) {
@@ -58,7 +61,7 @@ func (w desktopWindow) display(ctx context.Context, state *runtimeState, signals
 	state.panel = panel
 	state.lock.Unlock()
 
-	w.send(desktopEvent{Kind: "start"})
+	w.send(desktopEvent{Kind: "start", Protocol: link.Purpose()})
 	prompt := panel.Prompt(func(host, token string) {
 		w.send(desktopEvent{Kind: "login", Host: host, Token: token})
 	})
@@ -72,9 +75,9 @@ func (w desktopWindow) display(ctx context.Context, state *runtimeState, signals
 	state.lock.Unlock()
 	end := desktopEvent{Kind: "end"}
 	switch {
-	case errors.Is(err, rdp.ErrCertificate), errors.Is(err, peer.ErrName):
+	case errors.Is(err, rdp.ErrCertificate), errors.Is(err, vnc.ErrCertificate), errors.Is(err, peer.ErrName):
 		end.Reason = "certificate"
-	case errors.Is(err, rdp.ErrLogin):
+	case errors.Is(err, rdp.ErrLogin), errors.Is(err, vnc.ErrLogin):
 		end.Reason = "login"
 	}
 	w.send(end)

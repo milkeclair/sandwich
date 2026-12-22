@@ -50,6 +50,7 @@ func (h *Host) Configure(file, origin string, status, sharing func(string)) {
 	signals.Inspect = devices.Inspect
 	signals.Reveal = devices.Reveal
 	signals.AnswerRDP = devices.AnswerRDP
+	signals.AnswerVNC = devices.AnswerVNC
 	signals.SignHost = devices.SignHost
 	signals.Receiver = devices.Receiver
 	signals.SetPaused(h.Stopped())

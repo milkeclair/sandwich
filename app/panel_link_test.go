@@ -16,7 +16,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp"
 )
 
-func panelLink(t *testing.T) (desktopWindow, *peer.Link) {
+func panelLink(t *testing.T, purpose authentication.Purpose) (desktopWindow, *peer.Link) {
 	t.Helper()
 	local, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
@@ -31,7 +31,7 @@ func panelLink(t *testing.T) (desktopWindow, *peer.Link) {
 	win := &listeningWindow{}
 	view := desktopWindow{window: win, id: strings.Repeat("a", 36)}
 	link, err := peer.NewLink(t.Context(), peer.Recovery{
-		Purpose: authentication.RDP, Origin: target, Local: view.id, Remote: strings.Repeat("b", 36),
+		Purpose: purpose, Origin: target, Local: view.id, Remote: strings.Repeat("b", 36),
 		Self: pairing.FromKey(local), Target: device,
 		Allowed: func(context.Context, pairing.Device) (bool, error) { return true, nil },
 	})
@@ -44,7 +44,7 @@ func panelLink(t *testing.T) (desktopWindow, *peer.Link) {
 func TestPanelMissingLease(t *testing.T) {
 	state, _ := openedPanel(t)
 	state.closePanel()
-	view, link := panelLink(t)
+	view, link := panelLink(t, authentication.RDP)
 	win := &listeningWindow{}
 	view.window = win
 	err := view.run(t.Context(), state, state.host.Signals, link)
@@ -56,7 +56,7 @@ func TestPanelMissingLease(t *testing.T) {
 func TestPanelUnverified(t *testing.T) {
 	state, _ := openedPanel(t)
 	state.closePanel()
-	view, link := panelLink(t)
+	view, link := panelLink(t, authentication.RDP)
 	win := &listeningWindow{}
 	view.window = win
 	err := view.display(t.Context(), state, state.host.Signals, link)
@@ -75,7 +75,7 @@ func TestPanelBinding(t *testing.T) {
 	state.closePanel()
 	win := &listeningWindow{}
 	state.window = win
-	view, link := panelLink(t)
+	view, link := panelLink(t, authentication.RDP)
 	if state.host.Signals.ViewRDP == nil {
 		t.Fatal("復旧画面が未設定です")
 	}
@@ -101,5 +101,37 @@ func TestPanelLoginReply(t *testing.T) {
 	defer clear(account.Password)
 	if err != nil || string(account.Password) != "fixture" || len(win.calls) != 0 {
 		t.Fatal("認証の回答をローカルで処理できません", err)
+	}
+}
+
+func TestVNCUnverified(t *testing.T) {
+	state, _ := openedPanel(t)
+	state.closePanel()
+	view, link := panelLink(t, authentication.VNC)
+	win := &listeningWindow{}
+	view.window = win
+	err := view.display(t.Context(), state, state.host.Signals, link)
+	if !errors.Is(err, pairing.ErrKey) {
+		t.Fatal(err)
+	}
+	for _, call := range win.calls {
+		if strings.Contains(call, `"login"`) {
+			t.Fatal("照合前に認証画面が開きました")
+		}
+	}
+}
+
+func TestVNCBinding(t *testing.T) {
+	state, _ := openedPanel(t)
+	state.closePanel()
+	win := &listeningWindow{}
+	state.window = win
+	view, link := panelLink(t, authentication.VNC)
+	if state.host.Signals.ViewVNC == nil {
+		t.Fatal("WayVNCの復旧画面が未設定です")
+	}
+	state.host.Signals.ViewVNC(view.id, link)
+	if len(win.calls) > 0 {
+		t.Fatal("登録期限のない要求で画面が開きました")
 	}
 }
