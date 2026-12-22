@@ -32,6 +32,12 @@ export function migrate(sql: SqlStorage) {
   if (!columns.some((column) => column.name === 'receiver')) {
     sql.exec('ALTER TABLE devices ADD COLUMN receiver INTEGER NOT NULL DEFAULT 0')
   }
+  if (!columns.some((column) => column.name === 'permission')) {
+    sql.exec('ALTER TABLE devices ADD COLUMN permission TEXT')
+    sql.exec('UPDATE devices SET permission=lower(hex(randomblob(16))) WHERE receiver=1')
+  }
+  sql.exec(`CREATE TABLE IF NOT EXISTS challenges (
+      nonce TEXT PRIMARY KEY, permission TEXT NOT NULL, issued INTEGER NOT NULL)`)
   sql.exec('CREATE INDEX IF NOT EXISTS by_owner ON devices(owner)')
   sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS by_id ON devices(id)')
 }
