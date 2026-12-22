@@ -1,0 +1,58 @@
+//go:build !android
+
+package main
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"testing/synctest"
+
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+)
+
+func checksReceiver(t *testing.T, state *runtimeState) bool {
+	t.Helper()
+	called := false
+	synctest.Test(t, func(_ *testing.T) {
+		state.signals = signaling.New(target)
+		defer state.signals.Close()
+		state.signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+			called = true
+			return nil, nil
+		}
+		state.prepareListening()
+		synctest.Wait()
+	})
+	return called
+}
+
+func TestDesktopListening(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	if !checksReceiver(t, &state) {
+		t.Fatal("画面の起動前に受信登録を確認していない")
+	}
+}
+
+func TestUpdateListening(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "1")
+	t.Setenv("SANDWICH_RESUME", "1")
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	if checksReceiver(t, &state) {
+		t.Fatal("更新版の起動成功を確認する前に受付を開始した")
+	}
+}
+
+func TestDesktopStopped(t *testing.T) {
+	t.Setenv("SANDWICH_RESTART", "")
+	file := filepath.Join(t.TempDir(), "endpoint")
+	previous := runtimeState{file: file, signals: signaling.New(target)}
+	if err := previous.setPaused(true); err != nil {
+		t.Fatal(err)
+	}
+	state := runtimeState{file: file}
+	if checksReceiver(t, &state) {
+		t.Fatal("受信停止中に端末鍵を開いた")
+	}
+}
