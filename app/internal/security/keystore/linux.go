@@ -12,7 +12,7 @@ static const SecretSchema schema = {
     { {"scope", SECRET_SCHEMA_ATTRIBUTE_STRING}, {NULL,0} }
 };
 
-static int loadSeed(const char *scope, unsigned char *seed) {
+static int loadSeed(const char *scope, unsigned char *seed, int create) {
     GError *error = NULL;
     char *password = secret_password_lookup_sync(&schema,NULL,&error,"scope",scope,NULL);
     if (error) { g_error_free(error); return 0; }
@@ -24,6 +24,7 @@ static int loadSeed(const char *scope, unsigned char *seed) {
         if (bytes) { explicit_bzero(bytes,size); g_free(bytes); }
         return size==32;
     }
+    if (!create) return 0;
     char *value = g_base64_encode(seed,32);
     gboolean saved = secret_password_store_sync(&schema,SECRET_COLLECTION_DEFAULT,
         "sandwich",value,NULL,&error,"scope",scope,NULL);
@@ -42,13 +43,17 @@ import (
 	"unsafe"
 )
 
-func Load(dir string) (ed25519.PrivateKey, error) {
+func Load(dir string, create bool) (ed25519.PrivateKey, error) {
 	scope := C.CString(filepath.Base(dir))
 	defer C.free(unsafe.Pointer(scope))
 	seed := make([]byte, ed25519.SeedSize)
 	defer clear(seed)
-	rand.Read(seed)
-	if C.loadSeed(scope, (*C.uchar)(&seed[0])) == 0 {
+	var allowed C.int
+	if create {
+		allowed = 1
+		rand.Read(seed)
+	}
+	if C.loadSeed(scope, (*C.uchar)(&seed[0]), allowed) == 0 {
 		return nil, ErrLocked
 	}
 	return ed25519.NewKeyFromSeed(seed), nil

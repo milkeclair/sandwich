@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -69,14 +70,21 @@ func (d *Devices) open() error {
 	if err = os.MkdirAll(dir, privateDir); err != nil {
 		return err
 	}
-	key, err := keystore.Load(dir)
+	path := filepath.Join(dir, "devices.db")
+	// 鍵保管先だけが空の場合に別の端末IDで既存の登録を開かない。
+	_, statErr := os.Lstat(path)
+	create := errors.Is(statErr, os.ErrNotExist)
+	if statErr != nil && !create {
+		return statErr
+	}
+	key, err := keystore.Load(dir, create)
 	if err != nil {
 		return err
 	}
 	// OSの鍵利用確認にかかる時間をDBの制限時間に含めない。
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	conn, err := db.Open(ctx, filepath.Join(dir, "devices.db"))
+	conn, err := db.Open(ctx, path)
 	if err != nil {
 		clear(key)
 		return err

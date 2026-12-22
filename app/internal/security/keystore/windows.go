@@ -34,10 +34,13 @@ func protect(data []byte, save bool) ([]byte, error) {
 	return append([]byte(nil), plain...), nil
 }
 
-func Load(dir string) (ed25519.PrivateKey, error) {
+func Load(dir string, create bool) (ed25519.PrivateKey, error) {
 	file := filepath.Join(dir, "device.dpapi")
 	raw, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
+		if !create {
+			return nil, ErrLocked
+		}
 		seed := make([]byte, ed25519.SeedSize)
 		defer clear(seed)
 		rand.Read(seed)
