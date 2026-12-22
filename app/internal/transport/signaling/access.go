@@ -38,12 +38,17 @@ func authorize(ctx context.Context, origin string, open func(string) error) (str
 	}
 
 	key := box.PublicKey()
-	loginURL(target, key, info.AppAUD)
+	loginURL(target, url.Values{"token": {key}, "aud": {info.AppAUD}})
 
 	if ctx.Err() != nil || open(target.String()) != nil {
 		return "", ErrAccess
 	}
 
+	return awaitLogin(ctx, box)
+}
+
+func awaitLogin(ctx context.Context, box *token.Encrypter) (string, error) {
+	key := box.PublicKey()
 	wait, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
 
@@ -63,28 +68,37 @@ func authorize(ctx context.Context, origin string, open func(string) error) (str
 			continue
 		}
 
-		sealed, err := base64.StdEncoding.DecodeString(string(payload))
-		if err != nil {
-			return "", ErrAccess
-		}
-
-		plain, err := box.Decrypt(sealed, server)
-		if err != nil {
-			return "", ErrAccess
-		}
-		defer clear(plain)
-
-		var result struct {
-			App string `json:"app_token"`
-		}
-		if json.Unmarshal(plain, &result) != nil || result.App == "" || strings.ContainsAny(result.App, "\r\n; ") {
-			return "", ErrAccess
-		}
-
-		return result.App, nil
+		return openLogin(box, transfer{payload: payload, server: server})
 	}
 
 	return "", ErrAccess
+}
+
+type transfer struct {
+	payload []byte
+	server  string
+}
+
+func openLogin(box *token.Encrypter, message transfer) (string, error) {
+	sealed, err := base64.StdEncoding.DecodeString(string(message.payload))
+	if err != nil {
+		return "", ErrAccess
+	}
+
+	plain, err := box.Decrypt(sealed, message.server)
+	if err != nil {
+		return "", ErrAccess
+	}
+	defer clear(plain)
+
+	var result struct {
+		App string `json:"app_token"`
+	}
+	if json.Unmarshal(plain, &result) != nil || result.App == "" || strings.ContainsAny(result.App, "\r\n; ") {
+		return "", ErrAccess
+	}
+
+	return result.App, nil
 }
 
 func poll(ctx context.Context, key string) ([]byte, string, error) {
@@ -112,8 +126,7 @@ func poll(ctx context.Context, key string) ([]byte, string, error) {
 	}
 }
 
-func loginURL(target *url.URL, key, audience string) {
-	query := url.Values{"token": {key}, "aud": {audience}}
+func loginURL(target *url.URL, query url.Values) {
 	target.RawQuery = query.Encode()
 	query.Set("redirect_url", target.String())
 	query.Set("send_org_token", "true")

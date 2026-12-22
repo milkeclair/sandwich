@@ -106,7 +106,7 @@ func TestResumeTarget(t *testing.T) {
 	app.Receiver = func(context.Context) (*Receiver, error) {
 		return &Receiver{Device: pairing.FromKey(public), Sign: func(context.Context, string) (string, error) { return "", nil }}, nil
 	}
-	if err := app.prepare(t.Context(), &connection{host: true}, "/v2/host/ABCD-EFGH-JKMN"); err == nil {
+	if err := app.prepare(t.Context(), dialTarget{link: &connection{host: true}, path: "/v2/host/ABCD-EFGH-JKMN"}); err == nil {
 		t.Fatal("別の端末IDによる受付を開始した")
 	}
 }
@@ -119,7 +119,7 @@ func TestResumeViewer(t *testing.T) {
 
 		return nil, ErrAccess
 	}
-	if err := app.prepare(t.Context(), &connection{}, "/v2/viewer/ABCD-EFGH-JKMN"); err != nil {
+	if err := app.prepare(t.Context(), dialTarget{link: &connection{}, path: "/v2/viewer/ABCD-EFGH-JKMN"}); err != nil {
 		t.Fatal(err)
 	}
 }

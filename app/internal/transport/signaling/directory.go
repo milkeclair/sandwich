@@ -34,13 +34,19 @@ type Directory struct {
 	Ticket string
 }
 
-func (d Directory) post(ctx context.Context, path string, payload []byte, result any) error {
+type query struct {
+	path    string
+	payload []byte
+	result  any
+}
+
+func (d Directory) post(ctx context.Context, request query) error {
 	origin, err := url.Parse(d.Origin)
 	if err != nil || origin.Scheme != httpsScheme || origin.Hostname() == "" || origin.User != nil || d.Origin != "https://"+origin.Host+"/" || d.Ticket == "" || len(d.Key) != ed25519.PrivateKeySize {
 		return ErrAccess
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.Origin+"v2/devices"+path, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.Origin+"v2/devices"+request.path, bytes.NewReader(request.payload))
 	if err != nil {
 		return err
 	}
@@ -61,7 +67,11 @@ func (d Directory) post(ctx context.Context, path string, payload []byte, result
 		return ErrAccess
 	}
 
-	raw, err := io.ReadAll(io.LimitReader(response.Body, transferLimit+1))
+	return decodeResponse(response.Body, request.result)
+}
+
+func decodeResponse(body io.Reader, result any) error {
+	raw, err := io.ReadAll(io.LimitReader(body, transferLimit+1))
 	if err != nil || len(raw) > transferLimit {
 		return ErrAccess
 	}
@@ -104,7 +114,7 @@ func (d Directory) EnrollHost(ctx context.Context) error {
 
 func (d Directory) signed(ctx context.Context, path, target string) ([]Owned, error) {
 	var challenge struct{ Nonce string }
-	if err := d.post(ctx, path, []byte("{}"), &challenge); err != nil {
+	if err := d.post(ctx, query{path: path, payload: []byte("{}"), result: &challenge}); err != nil {
 		return nil, err
 	}
 
@@ -127,7 +137,7 @@ func (d Directory) signed(ctx context.Context, path, target string) ([]Owned, er
 	}
 
 	var result struct{ Devices []Owned }
-	if err = d.post(ctx, "", body, &result); err != nil {
+	if err = d.post(ctx, query{payload: body, result: &result}); err != nil {
 		return nil, err
 	}
 

@@ -64,7 +64,7 @@ func (c *Client) run(ctx context.Context, start opening) {
 		c.finish(link, ending{reason: reason, notify: notify})
 	}()
 
-	if err := c.prepare(ctx, link, path); err != nil {
+	if err := c.prepare(ctx, start.dialTarget); err != nil {
 		reason = reasonStorage
 		if errors.Is(err, ErrInUse) {
 			reason = "in_use"

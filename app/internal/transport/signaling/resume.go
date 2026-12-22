@@ -19,7 +19,8 @@ type Receiver struct {
 	Sign   func(context.Context, string) (string, error)
 }
 
-func (c *Client) prepare(ctx context.Context, link *connection, path string) error {
+func (c *Client) prepare(ctx context.Context, target dialTarget) error {
+	link, path := target.link, target.path
 	if !link.host || link.receiver != nil || link.verify || c.Receiver == nil {
 		return nil
 	}
@@ -62,8 +63,17 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 
 	defer func() { _ = response.Body.Close() }()
 
+	if reason := link.resumeStatus(response); reason != "" {
+		return reason
+	}
+
+	return receiver.prove(ctx, challengeReply{body: response.Body, headers: headers})
+}
+
+func (link *connection) resumeStatus(response *http.Response) string {
 	switch response.StatusCode {
 	case http.StatusOK:
+		return ""
 	case http.StatusRequestTimeout:
 		return reasonFailed
 	case http.StatusTooManyRequests:
@@ -75,11 +85,18 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 
 		return reasonDenied
 	}
+}
 
+type challengeReply struct {
+	body    io.Reader
+	headers http.Header
+}
+
+func (receiver *Receiver) prove(ctx context.Context, reply challengeReply) string {
 	const limit = 256
 	var challenge struct{ Nonce string }
 
-	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	payload, err := io.ReadAll(io.LimitReader(reply.body, limit+1))
 	if err != nil {
 		return reasonFailed
 	}
@@ -93,8 +110,8 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 		return reason
 	}
 
-	headers.Set("X-Device-Nonce", challenge.Nonce)
-	headers.Set("X-Device-Signature", signature)
+	reply.headers.Set("X-Device-Nonce", challenge.Nonce)
+	reply.headers.Set("X-Device-Signature", signature)
 
 	return ""
 }

@@ -20,11 +20,16 @@ func (m *memory) Write(value string) error { m.value = value; return nil }
 
 const ticket = "header.eyJleHAiOjQxMDI0NDQ4MDB9.signature"
 
-func attempt(t *testing.T, srv *httptest.Server, store Vault) <-chan event {
+type loginTrial struct {
+	server *httptest.Server
+	store  Vault
+}
+
+func attempt(t *testing.T, trial loginTrial) <-chan event {
 	t.Helper()
-	app := WithVault(srv.URL+"/", store)
+	app := WithVault(trial.server.URL+"/", trial.store)
 	t.Cleanup(app.Close)
-	app.transport = srv.Client().Transport
+	app.transport = trial.server.Client().Transport
 	app.login = func(context.Context, string, func(string) error) (string, error) { return ticket, nil }
 	events := make(chan event, 8)
 	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/ABCD-EFGH-JKMN"}`, Window{Reply: func(raw string) {
@@ -50,13 +55,13 @@ func TestRestart(t *testing.T) {
 
 	store := keystore.Tickets{Dir: t.TempDir(), Key: key}
 
-	first := attempt(t, srv, store)
+	first := attempt(t, loginTrial{server: srv, store: store})
 	if next(t, first).Kind != "login" || next(t, first).Data != "unavailable" {
 		t.Fatal("初回失敗")
 	}
 
 	reopened := keystore.Tickets{Dir: store.Dir, Key: key}
-	if next(t, attempt(t, srv, reopened)).Data != "unavailable" {
+	if next(t, attempt(t, loginTrial{server: srv, store: reopened})).Data != "unavailable" {
 		t.Fatal("再起動後に再認証")
 	}
 }
@@ -66,7 +71,7 @@ func TestForbidden(t *testing.T) {
 	t.Cleanup(srv.Close)
 	store := &memory{ticket}
 
-	events := attempt(t, srv, store)
+	events := attempt(t, loginTrial{server: srv, store: store})
 	if next(t, events).Data != "denied" || store.value != ticket {
 		t.Fatal("403で再認証または削除が発生")
 	}
@@ -78,7 +83,7 @@ func TestExpiration(t *testing.T) {
 	const past = "header.eyJleHAiOjF9.signature"
 
 	store := &memory{past}
-	if next(t, attempt(t, srv, store)).Data != "unavailable" || store.value != past {
+	if next(t, attempt(t, loginTrial{server: srv, store: store})).Data != "unavailable" || store.value != past {
 		t.Fatal("端末の時計で期限を判定した")
 	}
 }
@@ -96,7 +101,7 @@ func TestAccessLogin(t *testing.T) {
 	t.Cleanup(srv.Close)
 	store := &memory{"previous"}
 
-	events := attempt(t, srv, store)
+	events := attempt(t, loginTrial{server: srv, store: store})
 	if next(t, events).Kind != "login" || next(t, events).Data != "unavailable" || store.value != ticket {
 		t.Fatal("Accessの要求に従って本人確認を更新できない")
 	}
@@ -109,7 +114,7 @@ func TestOtherRedirect(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	store := &memory{ticket}
-	if next(t, attempt(t, srv, store)).Data != "denied" || store.value != ticket {
+	if next(t, attempt(t, loginTrial{server: srv, store: store})).Data != "denied" || store.value != ticket {
 		t.Fatal("別ドメインへの転送で認証を変更した")
 	}
 }
