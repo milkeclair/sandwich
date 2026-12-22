@@ -51,7 +51,7 @@ func TestBeginBeforeWindow(t *testing.T) {
 		reply("active")
 	}
 
-	_, reason := client.incoming(t.Context(), link, nil, nil, []byte(`{"type":"checked"}`))
+	_, reason := client.incoming(t.Context(), packet{link: link, socket: nil, flow: nil, payload: []byte(`{"type":"checked"}`)})
 	if reason != "" || len(start.pending) != 2 || start.pending[0].Kind != "starting" || start.pending[1].Kind != "host" {
 		t.Fatal("画面の準備中に開始と結果が順に記録されない")
 	}

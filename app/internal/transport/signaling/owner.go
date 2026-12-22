@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/coder/websocket"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
@@ -18,20 +17,20 @@ type Owner struct {
 	Nonce  string         `json:"nonce"`
 }
 
-func (o *Owner) receive(ctx context.Context, client *Client, link *connection, socket *websocket.Conn, flow *session.Exchange, raw []byte) (string, string) {
+func (o *Owner) receive(ctx context.Context, client *Client, packet packet) (string, string) {
 	var msg Incoming
-	if json.Unmarshal(raw, &msg) != nil {
+	if json.Unmarshal(packet.payload, &msg) != nil {
 		return "", reasonInvalid
 	}
 
 	switch msg.Type {
 	case offerType:
-		return o.offer(ctx, client, link, socket, flow, msg, string(raw))
+		return o.offer(ctx, proposal{client: client, packet: packet, msg: msg})
 	case "challenge":
-		return string(raw), ""
+		return string(packet.payload), ""
 	case "owner":
 		msg.Device.Binding = msg.Binding
-		if link.expected != nil && *link.expected != msg.Device {
+		if packet.link.expected != nil && *packet.link.expected != msg.Device {
 			return "", reasonMismatch
 		}
 
@@ -43,45 +42,48 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 
 		return "", ""
 	case "hostKey":
-		if client.Reveal == nil || o.Nonce == "" {
-			return "", reasonInvalid
-		}
-
-		proof, decision, err := client.Reveal(ctx, link.nonce, *o, msg.Proof, link.expected != nil)
-		if errors.Is(err, ErrRegistration) {
-			return "", reasonMismatch
-		}
-
-		if err != nil || ctx.Err() != nil {
-			return "", reasonInvalid
-		}
-
-		reply, err := json.Marshal(struct {
-			Type string `json:"type"`
-			authentication.Proof
-		}{"viewerKey", proof})
-		if err != nil || !flow.Send(string(reply)) {
-			return "", reasonInvalid
-		}
-
-		if socket.Write(ctx, websocket.MessageText, reply) != nil {
-			return "", reasonFailed
-		}
-
-		decision.Type = msg.Type
-
-		result, err := json.Marshal(struct {
-			Owner
-			Decision
-		}{*o, decision})
-		if err != nil {
-			return "", reasonInvalid
-		}
-
-		return string(result), ""
+		return o.reveal(ctx, proposal{client: client, packet: packet, msg: msg})
 	default:
 		return "", reasonInvalid
 	}
+}
+
+type proposal struct {
+	client *Client
+	packet packet
+	msg    Incoming
+}
+
+func (o *Owner) reveal(ctx context.Context, request proposal) (string, string) {
+	client, link, msg := request.client, request.packet.link, request.msg
+	if client.Reveal == nil || o.Nonce == "" {
+		return "", reasonInvalid
+	}
+
+	proof, decision, err := client.Reveal(ctx, link.nonce, *o, msg.Proof, link.expected != nil)
+	if errors.Is(err, ErrRegistration) {
+		return "", reasonMismatch
+	}
+
+	if err != nil || ctx.Err() != nil {
+		return "", reasonInvalid
+	}
+
+	if reason := request.packet.prove(ctx, "viewerKey", proof); reason != "" {
+		return "", reason
+	}
+
+	decision.Type = msg.Type
+
+	result, err := json.Marshal(struct {
+		Owner
+		Decision
+	}{*o, decision})
+	if err != nil {
+		return "", reasonInvalid
+	}
+
+	return string(result), ""
 }
 
 func (link *connection) permits(payload string) bool {
@@ -120,7 +122,9 @@ func (o *Owner) checkOffer(link *connection, purpose authentication.Purpose) str
 	return ""
 }
 
-func (o *Owner) offer(ctx context.Context, client *Client, link *connection, socket *websocket.Conn, flow *session.Exchange, msg Incoming, raw string) (string, string) {
+func (o *Owner) offer(ctx context.Context, request proposal) (string, string) {
+	client, link, msg := request.client, request.packet.link, request.msg
+
 	purpose := peer.OfferPurpose(msg.SDP)
 	if reason := o.checkOffer(link, purpose); reason != "" {
 		return "", reason
@@ -129,8 +133,8 @@ func (o *Owner) offer(ctx context.Context, client *Client, link *connection, soc
 	if purpose != authentication.Desktop {
 		offer := authentication.Description{Type: msg.Type, Local: o.Nonce, Remote: link.nonce, SDP: msg.SDP, Signature: msg.Signature}
 
-		return "", client.respond(ctx, link, socket, flow, offer, purpose)
+		return "", client.respond(ctx, request.packet.transport, response{purpose: purpose, description: offer})
 	}
 
-	return raw, ""
+	return string(request.packet.payload), ""
 }

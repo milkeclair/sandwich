@@ -10,7 +10,7 @@ func TestOwnerChanged(t *testing.T) {
 	link := &connection{expected: &pairing.Device{ID: "same", Key: "key", Binding: "previous"}}
 	var owner Owner
 
-	_, reason := owner.receive(t.Context(), nil, link, nil, nil, []byte(`{"type":"owner","device":{"id":"same","key":"key"},"binding":"new"}`))
+	_, reason := owner.receive(t.Context(), nil, packet{link: link, socket: nil, flow: nil, payload: []byte(`{"type":"owner","device":{"id":"same","key":"key"},"binding":"new"}`)})
 	if reason != "mismatch" {
 		t.Fatal(reason)
 	}
@@ -20,7 +20,7 @@ func TestOwnerKeyChanged(t *testing.T) {
 	link := &connection{expected: &pairing.Device{ID: "same", Key: "key", Binding: "same"}}
 	var owner Owner
 
-	_, reason := owner.receive(t.Context(), nil, link, nil, nil, []byte(`{"type":"owner","device":{"id":"same","key":"different"},"binding":"same"}`))
+	_, reason := owner.receive(t.Context(), nil, packet{link: link, socket: nil, flow: nil, payload: []byte(`{"type":"owner","device":{"id":"same","key":"different"},"binding":"same"}`)})
 	if reason != "mismatch" {
 		t.Fatal(reason)
 	}

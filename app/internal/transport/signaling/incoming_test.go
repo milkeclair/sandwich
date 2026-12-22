@@ -18,7 +18,7 @@ func TestUnexpectedViewer(t *testing.T) {
 	}
 	link := &connection{expected: &pairing.Device{ID: "same", Key: "key", Binding: "previous"}}
 
-	_, reason := app.incoming(t.Context(), link, nil, nil, []byte(`{"type":"request","device":{"id":"same","key":"key"},"binding":"new"}`))
+	_, reason := app.incoming(t.Context(), packet{link: link, socket: nil, flow: nil, payload: []byte(`{"type":"request","device":{"id":"same","key":"key"},"binding":"new"}`)})
 	if reason != "mismatch" {
 		t.Fatal(reason)
 	}
@@ -57,7 +57,7 @@ func TestAutomaticWithoutScreen(t *testing.T) {
 		return authentication.Proof{}, Decision{Automatic: true}, nil
 	}
 
-	_, reason := client.incoming(t.Context(), &connection{}, nil, nil, []byte(`{"type":"viewerKey"}`))
+	_, reason := client.incoming(t.Context(), packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(`{"type":"viewerKey"}`)})
 	if reason != "" {
 		t.Fatal(reason)
 	}
@@ -74,7 +74,7 @@ func TestUnsignedWithoutScreen(t *testing.T) {
 		return authentication.Proof{}, Decision{}, ErrAccess
 	}
 
-	_, reason := client.incoming(t.Context(), &connection{}, nil, nil, []byte(`{"type":"viewerKey"}`))
+	_, reason := client.incoming(t.Context(), packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(`{"type":"viewerKey"}`)})
 	if reason != "invalid" {
 		t.Fatal(reason)
 	}

@@ -22,7 +22,7 @@ func TestUnsupportedVNC(t *testing.T) {
 	}
 	client.ViewRDP = func(string, *peer.Link) { t.Error("RDP画面を開きました") }
 
-	msg, reason := owner.receive(t.Context(), client, &connection{}, nil, nil, []byte(vncOffer))
+	msg, reason := owner.receive(t.Context(), client, packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(vncOffer)})
 	if msg != "" || reason != "unsupported" {
 		t.Fatal("未対応のVNCを通常共有へ渡しました")
 	}
@@ -32,7 +32,7 @@ func TestMixedRecovery(t *testing.T) {
 	var owner Owner
 	const raw = `{"type":"offer","sdp":"v=0\r\na=sandwich-vnc\r\na=sandwich-rdp\r\nm=application 9\r\n"}`
 
-	msg, reason := owner.receive(t.Context(), &Client{}, &connection{}, nil, nil, []byte(raw))
+	msg, reason := owner.receive(t.Context(), &Client{}, packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(raw)})
 	if msg != "" || reason != "invalid" {
 		t.Fatal("複数の接続方式を拒否できません")
 	}
@@ -53,7 +53,7 @@ func TestVNCReply(t *testing.T) {
 	opened := make(chan *peer.Link, 1)
 	client.ViewVNC = func(_ string, got *peer.Link) { opened <- got }
 
-	msg, reason := owner.receive(ctx, client, link, socket, pendingOffer(t, vncOffer), []byte(vncOffer))
+	msg, reason := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, vncOffer), payload: []byte(vncOffer)})
 	if msg != "" || reason != "" {
 		t.Fatal("VNCの要求に応答できません", reason)
 	}
@@ -83,7 +83,7 @@ func TestWrongLink(t *testing.T) {
 	}
 	client.ViewVNC = func(string, *peer.Link) { t.Error("異なる通信で画面を開きました") }
 
-	msg, reason := owner.receive(t.Context(), client, &connection{}, nil, nil, []byte(vncOffer))
+	msg, reason := owner.receive(t.Context(), client, packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(vncOffer)})
 	if msg != "" || reason != "invalid" {
 		t.Fatal("RDP用の通信でVNCを開始しました")
 	}

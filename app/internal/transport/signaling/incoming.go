@@ -7,7 +7,6 @@ import (
 	"github.com/coder/websocket"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
-	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 type identification struct {
@@ -39,9 +38,11 @@ type Decision struct {
 	Ready   bool   `json:"ready"`
 }
 
-func (c *Client) incoming(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, raw []byte) (string, string) {
+func (c *Client) incoming(ctx context.Context, packet packet) (string, string) {
+	link := packet.link
+
 	var msg Incoming
-	if c.Inspect == nil || json.Unmarshal(raw, &msg) != nil {
+	if c.Inspect == nil || json.Unmarshal(packet.payload, &msg) != nil {
 		return "", reasonInvalid
 	}
 
@@ -60,8 +61,20 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 	}
 
 	if reason := c.unavailable(msg.Type, result); reason != "" {
-		return "", rejectIncoming(ctx, socket, flow, reason)
+		return "", packet.reject(ctx, reason)
 	}
+
+	return c.deliver(ctx, packet, inspection{message: msg, proof: proof, result: result})
+}
+
+type inspection struct {
+	message Incoming
+	proof   authentication.Proof
+	result  Decision
+}
+
+func (c *Client) deliver(ctx context.Context, packet packet, check inspection) (string, string) {
+	link, msg := packet.link, check.message
 
 	if msg.Type == answerType {
 		if c.Answer == nil || !c.Answer(link.nonce, msg.SDP) {
@@ -72,38 +85,35 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 	}
 
 	if msg.Type == "request" {
-		reply, err := json.Marshal(struct {
-			Type string `json:"type"`
-			authentication.Proof
-		}{"hostKey", proof})
-		if err != nil || !flow.Send(string(reply)) {
-			return "", reasonInvalid
-		}
-
-		if socket.Write(ctx, websocket.MessageText, reply) != nil {
-			return "", reasonFailed
+		if reason := packet.prove(ctx, "hostKey", check.proof); reason != "" {
+			return "", reason
 		}
 
 		link.request = deliveredRequest
 
-		return string(raw), ""
+		return string(packet.payload), ""
 	}
 
-	if msg.Type == checkedType && c.Recovery != nil {
+	check.result.Type = msg.Type
+
+	return c.decision(ctx, packet.transport, check.result)
+}
+
+func (c *Client) decision(ctx context.Context, wire transport, result Decision) (string, string) {
+	link := wire.link
+	if result.Type == checkedType && c.Recovery != nil {
 		if !result.Ready || !c.canRecover(link) {
 			return "", reasonInvalid
 		}
 
-		return "", c.Recovery.receive(ctx, link.nonce, socket, flow)
+		return "", c.Recovery.receive(ctx, link.nonce, wire.socket, wire.flow)
 	}
 
-	if msg.Type == checkedType && result.Ready && c.Start != nil {
+	if result.Type == checkedType && result.Ready && c.Start != nil {
 		c.begin(link.nonce, true)
 
 		return "", ""
 	}
-
-	result.Type = msg.Type
 
 	payload, err := json.Marshal(result)
 	if err != nil {
@@ -126,18 +136,34 @@ func (c *Client) unavailable(kind string, result Decision) string {
 	return ""
 }
 
-func rejectIncoming(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, reason string) string {
+func (wire transport) reject(ctx context.Context, reason string) string {
 	payload, _ := json.Marshal(map[string]string{typeField: "reject", "reason": reason})
-	if !flow.Send(string(payload)) {
+	if !wire.flow.Send(string(payload)) {
 		return reasonInvalid
 	}
 
-	if socket.Write(ctx, websocket.MessageText, payload) != nil {
+	if wire.socket.Write(ctx, websocket.MessageText, payload) != nil {
 		return reasonFailed
 	}
 
 	// 操作側から既に届いている照合完了を次の承認に進めない。
-	_ = socket.Close(websocket.StatusNormalClosure, "")
+	_ = wire.socket.Close(websocket.StatusNormalClosure, "")
 
 	return reason
+}
+
+func (wire transport) prove(ctx context.Context, kind string, proof authentication.Proof) string {
+	reply, err := json.Marshal(struct {
+		Type string `json:"type"`
+		authentication.Proof
+	}{kind, proof})
+	if err != nil || !wire.flow.Send(string(reply)) {
+		return reasonInvalid
+	}
+
+	if wire.socket.Write(ctx, websocket.MessageText, reply) != nil {
+		return reasonFailed
+	}
+
+	return ""
 }

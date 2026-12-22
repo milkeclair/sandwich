@@ -97,7 +97,7 @@ func (c *Client) exchange(ctx context.Context, request negotiation, flow *sessio
 	request.notify("open", "")
 
 	if request.link.host {
-		ready, failure := c.register(attempt, socket, flow, request.path, request.link, request.notify)
+		ready, failure := c.register(attempt, wire, request.path)
 		if failure != "" {
 			return failure
 		}

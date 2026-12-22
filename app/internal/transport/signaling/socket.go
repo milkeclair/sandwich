@@ -19,38 +19,37 @@ func (c *Client) pump(ctx context.Context, wire transport, cancel context.Cancel
 }
 
 func (c *Client) read(attempt context.Context, wire transport) string {
-	link, socket, flow, notify := wire.link, wire.socket, wire.flow, wire.notify
 	var owner Owner
 
-	if !link.host {
-		link.notify = notify
+	if !wire.link.host {
+		wire.link.notify = wire.notify
 	}
 
-	waiting := link.host
+	waiting := wire.link.host
 	for attempt.Err() == nil {
-		kind, payload, err := readFrame(attempt, socket, waiting)
+		kind, payload, err := readFrame(attempt, wire.socket, waiting)
 		waiting = false
 
 		if err != nil {
 			return closeReason(err)
 		}
 
-		if kind != websocket.MessageText || !flow.Receive(payload) {
+		if kind != websocket.MessageText || !wire.flow.Receive(payload) {
 			return reasonInvalid
 		}
 
 		if session.IsLease(payload) {
-			c.renew(link, notify)
+			c.renew(wire.link, wire.notify)
 			continue
 		}
 
-		message, failure := c.forward(attempt, packet{wire: wire, owner: &owner, payload: payload})
+		message, failure := c.forward(attempt, &owner, packet{transport: wire, payload: payload})
 		if failure != "" {
 			return failure
 		}
 
 		if message != "" {
-			notify("message", message)
+			wire.notify("message", message)
 		}
 	}
 
@@ -58,18 +57,16 @@ func (c *Client) read(attempt context.Context, wire transport) string {
 }
 
 type packet struct {
-	wire    transport
-	owner   *Owner
+	transport
 	payload []byte
 }
 
-func (c *Client) forward(ctx context.Context, msg packet) (string, string) {
-	wire := msg.wire
-	if wire.link.host {
-		return c.incoming(ctx, wire.link, wire.socket, wire.flow, msg.payload)
+func (c *Client) forward(ctx context.Context, owner *Owner, msg packet) (string, string) {
+	if msg.link.host {
+		return c.incoming(ctx, msg)
 	}
 
-	return msg.owner.receive(ctx, c, wire.link, wire.socket, wire.flow, msg.payload)
+	return owner.receive(ctx, c, msg)
 }
 
 func (c *Client) write(ctx context.Context, wire transport, cancel context.CancelFunc) {

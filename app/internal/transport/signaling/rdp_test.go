@@ -18,7 +18,7 @@ func TestNormalOffer(t *testing.T) {
 	var owner Owner
 	const raw = `{"type":"offer","sdp":"v=0\r\n"}`
 
-	msg, failure := owner.receive(t.Context(), &Client{}, &connection{}, nil, nil, []byte(raw))
+	msg, failure := owner.receive(t.Context(), &Client{}, packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(raw)})
 	if failure != "" || msg != raw {
 		t.Fatal("通常の要求が画面に届きません")
 	}
@@ -27,7 +27,7 @@ func TestNormalOffer(t *testing.T) {
 func TestUnsupportedRDP(t *testing.T) {
 	var owner Owner
 
-	msg, failure := owner.receive(t.Context(), &Client{}, &connection{}, nil, nil, []byte(recoveryOffer))
+	msg, failure := owner.receive(t.Context(), &Client{}, packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(recoveryOffer)})
 	if failure != "unsupported" || msg != "" {
 		t.Fatal("未対応の復旧要求が通常の画面に届きました")
 	}
@@ -41,7 +41,7 @@ func TestInvalidRDP(t *testing.T) {
 	}
 	client.ViewRDP = func(string, *peer.Link) { t.Error("署名の照合に失敗しても操作が始まりました") }
 
-	msg, failure := owner.receive(t.Context(), client, &connection{}, nil, nil, []byte(recoveryOffer))
+	msg, failure := owner.receive(t.Context(), client, packet{link: &connection{}, socket: nil, flow: nil, payload: []byte(recoveryOffer)})
 	if failure != "invalid" || msg != "" {
 		t.Fatal("署名の照合に失敗した要求を通常共有へ渡しました")
 	}

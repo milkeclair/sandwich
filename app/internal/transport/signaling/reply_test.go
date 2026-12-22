@@ -65,7 +65,7 @@ func TestRDPReply(t *testing.T) {
 	start := make(chan bool, 1)
 	client.ViewRDP = func(local string, got *peer.Link) { start <- got == desktop && client.WatchViewer(local, cancel) }
 
-	msg, failure := owner.receive(ctx, client, link, socket, pendingOffer(t, recoveryOffer), []byte(recoveryOffer))
+	msg, failure := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, recoveryOffer), payload: []byte(recoveryOffer)})
 	if msg != "" || failure != "" {
 		t.Fatal("復旧用の応答を送れません", failure)
 	}
@@ -109,7 +109,7 @@ func TestClosedRDP(t *testing.T) {
 	client.ViewRDP = func(string, *peer.Link) { t.Error("送信に失敗した応答で画面を開始しました") }
 	var owner Owner
 
-	_, failure := owner.receive(ctx, client, link, socket, pendingOffer(t, recoveryOffer), []byte(recoveryOffer))
+	_, failure := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, recoveryOffer), payload: []byte(recoveryOffer)})
 	if failure != "failed" || client.viewing != nil {
 		t.Fatal("応答を送信できないまま操作を開始しました", failure)
 	}

@@ -24,7 +24,7 @@ func TestDirectAnswer(t *testing.T) {
 	}
 	raw := []byte(`{"type":"answer","sdp":"verified"}`)
 
-	message, failure := client.incoming(t.Context(), link, nil, nil, raw)
+	message, failure := client.incoming(t.Context(), packet{link: link, socket: nil, flow: nil, payload: raw})
 	if message != "" || failure != "" || received != "verified" {
 		t.Fatal("確認した応答を画面を経由せずに渡せない")
 	}
@@ -42,7 +42,7 @@ func TestRejectedAnswer(t *testing.T) {
 	}
 
 	raw := []byte(`{"type":"answer","sdp":"invalid"}`)
-	if _, failure := client.incoming(t.Context(), &connection{}, nil, nil, raw); failure != "invalid" {
+	if _, failure := client.incoming(t.Context(), packet{link: &connection{}, socket: nil, flow: nil, payload: raw}); failure != "invalid" {
 		t.Fatal("確認できない応答で交渉を継続した")
 	}
 }
