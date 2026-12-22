@@ -64,6 +64,8 @@ func mark(sdp string, purpose authentication.Purpose) (string, error) {
 		attribute = rdpAttribute
 	case authentication.VNC:
 		attribute = vncAttribute
+	case authentication.Desktop:
+		return "", pairing.ErrKey
 	default:
 		return "", pairing.ErrKey
 	}
