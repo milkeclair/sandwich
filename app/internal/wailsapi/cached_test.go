@@ -21,14 +21,14 @@ func TestCached(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	d := Devices{tickets: keystore.Tickets{Dir: t.TempDir(), Key: key}, key: key}
-	defer d.Close()
+	devices := Devices{tickets: keystore.Tickets{Dir: t.TempDir(), Key: key}, key: key}
+	defer devices.Close()
 
-	if err := d.tickets.Write("sample"); err != nil {
+	if err := devices.tickets.Write("sample"); err != nil {
 		t.Fatal(err)
 	}
 
-	if got, err := d.Cached(); err != nil || got != "sample" {
+	if got, err := devices.Cached(); err != nil || got != "sample" {
 		t.Fatal("保存済み認証を利用できません")
 	}
 }

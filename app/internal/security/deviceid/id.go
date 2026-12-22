@@ -12,11 +12,11 @@ const Pattern = `[ABCDEFGHJKMNPQRT]{4}(-[ABCDEFGHJKMNPQRT]{4}){2}`
 func FromKey(key []byte) string {
 	digest := sha256.Sum256(key)
 
-	var id [12]byte
+	var letters [12]byte
 	for i, b := range digest[:6] {
-		id[2*i] = alphabet[b>>4]
-		id[2*i+1] = alphabet[b&15]
+		letters[2*i] = alphabet[b>>4]
+		letters[2*i+1] = alphabet[b&15]
 	}
 
-	return string(id[:4]) + "-" + string(id[4:8]) + "-" + string(id[8:])
+	return string(letters[:4]) + "-" + string(letters[4:8]) + "-" + string(letters[8:])
 }

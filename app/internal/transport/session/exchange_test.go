@@ -43,14 +43,14 @@ func TestPending(t *testing.T) {
 }
 
 func TestActive(t *testing.T) {
-	x := requested(t)
-	exchangeKeys(t, x, introducedViewer(t))
+	flow := requested(t)
+	exchangeKeys(t, flow, introducedViewer(t))
 
-	if !x.Send(`{"type":"offer"}`) || !x.Receive([]byte(`{"type":"answer"}`)) {
+	if !flow.Send(`{"type":"offer"}`) || !flow.Receive([]byte(`{"type":"answer"}`)) {
 		t.Fatal("接続交渉に失敗")
 	}
 
-	if x.Retry() != 0 {
+	if flow.Retry() != 0 {
 		t.Fatal("接続中に待機を再開")
 	}
 }

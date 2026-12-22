@@ -89,27 +89,27 @@ func TestHostChanged(t *testing.T) {
 }
 
 func TestChangedCommitment(t *testing.T) {
-	p := begin(t)
+	pair := begin(t)
 
-	_, proof, err := Accept(site, p.host, Identity(p.viewer), remote, local, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", false)
+	_, proof, err := Accept(site, pair.host, Identity(pair.viewer), remote, local, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, _, err = p.invite.Reveal(p.viewer, Identity(p.host), remote, proof, false); err == nil {
+	if _, _, err = pair.invite.Reveal(pair.viewer, Identity(pair.host), remote, proof, false); err == nil {
 		t.Fatal("別のコミットメントに対する応答を受理した")
 	}
 }
 
 func TestOtherOrigin(t *testing.T) {
-	p := begin(t)
+	pair := begin(t)
 
-	_, proof, err := Accept("https://other.example/", p.host, Identity(p.viewer), remote, local, p.invite.commit, false)
+	_, proof, err := Accept("https://other.example/", pair.host, Identity(pair.viewer), remote, local, pair.invite.commit, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, _, err = p.invite.Reveal(p.viewer, Identity(p.host), remote, proof, false); err == nil {
+	if _, _, err = pair.invite.Reveal(pair.viewer, Identity(pair.host), remote, proof, false); err == nil {
 		t.Fatal("別の仲介先の応答を受理した")
 	}
 }
@@ -143,14 +143,14 @@ func TestUsedInvitation(t *testing.T) {
 }
 
 func TestFailedAttempt(t *testing.T) {
-	p := begin(t)
+	pair := begin(t)
 
-	proof, _ := p.reveal(t)
-	if _, err := p.reply.Confirm(Proof{}); err == nil {
+	proof, _ := pair.reveal(t)
+	if _, err := pair.reply.Confirm(Proof{}); err == nil {
 		t.Fatal("空の応答を受理した")
 	}
 
-	if _, err := p.reply.Confirm(proof); err == nil {
+	if _, err := pair.reply.Confirm(proof); err == nil {
 		t.Fatal("失敗した試行を再利用した")
 	}
 }

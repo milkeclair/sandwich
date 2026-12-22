@@ -58,14 +58,14 @@ func next(t *testing.T, events <-chan event) event {
 }
 
 func TestAccess(t *testing.T) {
-	events := connect(t, func(w http.ResponseWriter, req *http.Request) {
+	events := connect(t, func(writer http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("Cookie") != "CF_Authorization=mock-secret" || req.Header.Get("Origin") != "https://"+req.Host {
-			w.WriteHeader(http.StatusForbidden)
+			writer.WriteHeader(http.StatusForbidden)
 
 			return
 		}
 
-		interrupt(w, req)
+		interrupt(writer, req)
 	})
 	for {
 		reply := next(t, events)
@@ -85,14 +85,14 @@ func TestAccess(t *testing.T) {
 }
 
 func TestRedirect(t *testing.T) {
-	events := connect(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/other" {
+	events := connect(t, func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/other" {
 			t.Error("リダイレクトに追従")
 
 			return
 		}
 
-		http.Redirect(w, r, "/other", http.StatusFound)
+		http.Redirect(writer, request, "/other", http.StatusFound)
 	})
 	for {
 		e := next(t, events)

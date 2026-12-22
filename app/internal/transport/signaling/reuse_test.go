@@ -84,14 +84,14 @@ func TestExpiration(t *testing.T) {
 }
 
 func TestAccessLogin(t *testing.T) {
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Cookie") == "CF_Authorization="+ticket {
-			http.NotFound(w, r)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("Cookie") == "CF_Authorization="+ticket {
+			http.NotFound(writer, request)
 
 			return
 		}
 
-		http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1?test=1", http.StatusFound)
+		http.Redirect(writer, request, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1?test=1", http.StatusFound)
 	}))
 	t.Cleanup(srv.Close)
 	store := &memory{"previous"}

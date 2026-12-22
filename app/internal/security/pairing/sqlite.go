@@ -86,13 +86,13 @@ func (s Store) Register(ctx context.Context, device Device) error {
 }
 
 // Revoke はID、鍵、登録識別子が一致する登録を解除します。
-func (s Store) Revoke(ctx context.Context, d Device) error {
-	key, err := d.decode()
+func (s Store) Revoke(ctx context.Context, device Device) error {
+	key, err := device.decode()
 	if err != nil {
 		return err
 	}
 
-	_, err = s.DB.ExecContext(ctx, revoke, d.ID, key, d.Binding)
+	_, err = s.DB.ExecContext(ctx, revoke, device.ID, key, device.Binding)
 
 	return err
 }
