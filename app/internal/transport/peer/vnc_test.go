@@ -107,3 +107,42 @@ func TestVNCFinalResponse(t *testing.T) {
 		t.Fatal("終了前の応答が届きません", err)
 	}
 }
+
+func TestVNCName(t *testing.T) {
+	sender, receiver := vncPair(t)
+	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
+	defer cancel()
+	if err := sender.SendName(ctx, "display.test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(sender, "RFB"); err != nil {
+		t.Fatal(err)
+	}
+	name, err := receiver.ReadName(ctx)
+	if err != nil || name != "display.test" {
+		t.Fatal(name, err)
+	}
+	if err := receiver.SetReadDeadline(time.Now().Add(waitLimit)); err != nil {
+		t.Fatal(err)
+	}
+	var data [3]byte
+	if _, err := io.ReadFull(receiver, data[:]); err != nil || string(data[:]) != "RFB" {
+		t.Fatal(data, err)
+	}
+}
+
+func TestVNCNamePort(t *testing.T) {
+	sender, _ := vncPair(t)
+	if !errors.Is(sender.SendName(t.Context(), "display.test:5900"), ErrName) {
+		t.Fatal("ポートを含む照合名を送りました")
+	}
+}
+
+func TestVNCNameCanceled(t *testing.T) {
+	_, receiver := vncPair(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := receiver.ReadName(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}

@@ -27,7 +27,14 @@ func validName(name string) bool {
 
 // SendName は署名を照合した端末間だけで、RDPの開始前に証明書の照合名を伝える。
 func (s *Stream) SendName(ctx context.Context, name string) error {
-	if s.link.recovery.Purpose != authentication.RDP || !validName(name) {
+	if s.link.recovery.Purpose != authentication.RDP {
+		return ErrName
+	}
+	return s.sendName(ctx, name)
+}
+
+func (s *Stream) sendName(ctx context.Context, name string) error {
+	if !validName(name) {
 		return ErrName
 	}
 	if err := ctx.Err(); err != nil {
@@ -47,6 +54,10 @@ func (s *Stream) ReadName(ctx context.Context) (string, error) {
 	if s.link.recovery.Purpose != authentication.RDP {
 		return "", ErrName
 	}
+	return s.receiveName(ctx)
+}
+
+func (s *Stream) receiveName(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
