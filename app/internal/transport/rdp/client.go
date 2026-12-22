@@ -7,6 +7,7 @@ package rdp
 #cgo pkg-config: freerdp3
 #include <freerdp/freerdp.h>
 #include <freerdp/version.h>
+#include "frame.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -69,7 +70,7 @@ func New(host string) (*Client, error) {
 	if instance == nil {
 		return nil, ErrInit
 	}
-	if C.freerdp_context_new(instance) == 0 {
+	if C.display_context(instance) == 0 {
 		C.freerdp_free(instance)
 		return nil, ErrInit
 	}
@@ -105,10 +106,11 @@ func (client *Client) Close() {
 	}
 	if client.stream != nil {
 		client.stream.stop()
-		if client.connected {
-			C.freerdp_disconnect(client.instance)
-		}
 		defer client.stream.release()
+	}
+	if client.connected {
+		C.freerdp_disconnect(client.instance)
+		client.connected = false
 	}
 	C.freerdp_context_free(client.instance)
 	C.freerdp_free(client.instance)
