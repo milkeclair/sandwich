@@ -65,7 +65,7 @@ func (s *Session) request(ctx context.Context, method string, opts options, args
 	}
 }
 
-func Open(parent context.Context, local string, restore Restore) (*Session, string) {
+func Open(parent context.Context, local string, restore Restore, canRestore func() bool) (*Session, string) {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
 	bus, err := dbus.ConnectSessionBus()
@@ -82,13 +82,13 @@ func Open(parent context.Context, local string, restore Restore) (*Session, stri
 		s.Close()
 		return nil, noBus
 	}
-	if reason := s.start(ctx, local, restore); reason != "" {
+	if reason := s.start(ctx, local, restore, canRestore); reason != "" {
 		s.Close()
 		return nil, reason
 	}
 	return s, ""
 }
-func (s *Session) start(ctx context.Context, local string, restore Restore) string {
+func (s *Session) start(ctx context.Context, local string, restore Restore, canRestore func() bool) string {
 	virtual := hyprland(os.Getenv("XDG_CURRENT_DESKTOP"))
 	serviceName := remote
 	if virtual {
@@ -105,6 +105,13 @@ func (s *Session) start(ctx context.Context, local string, restore Restore) stri
 	}
 	var selection Selection
 	if virtual && restore != nil && s.persistent(ctx) {
+		// 復元情報は取り出すと消えるため、仮想入力を使えない状態で消費しない。
+		if canRestore == nil || !canRestore() {
+			return noLogin
+		}
+		if ctx.Err() != nil {
+			return noRestore
+		}
 		var err error
 		selection, err = restore(ctx, local)
 		if err != nil {

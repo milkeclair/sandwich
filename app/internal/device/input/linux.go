@@ -52,6 +52,11 @@ func CanApprove() bool {
 	if os.Getenv("XDG_SESSION_ID") == "" {
 		return C.unlocked() != 0
 	}
+	return CanRestore()
+}
+
+// CanRestore は仮想入力に必要なログインセッションを確認する。
+func CanRestore() bool {
 	bus, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return false

@@ -4,10 +4,12 @@ package host
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/milkeclair/sandwich/app/internal/device/portal"
 )
 
 const (
@@ -54,14 +56,19 @@ func (s screenCast) OpenPipeWireRemote(_ dbus.ObjectPath, _ options) (dbus.UnixF
 	return 0, dbus.MakeFailedError(context.Canceled)
 }
 
-func TestNoCaptureBeforeAnswer(t *testing.T) {
+func (s screenCast) Get(_, _ string) (dbus.Variant, *dbus.Error) {
+	return dbus.MakeVariant(uint32(4)), nil
+}
+
+func startCast(t *testing.T) screenCast {
+	t.Helper()
 	t.Setenv("XDG_CURRENT_DESKTOP", "Hyprland")
 	t.Setenv("XDG_SESSION_TYPE", "wayland")
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer bus.Close()
+	t.Cleanup(func() { _ = bus.Close() })
 	result, err := bus.RequestName(service, dbus.NameFlagDoNotQueue)
 	if err != nil || result != dbus.RequestNameReplyPrimaryOwner {
 		t.Fatal(result, err)
@@ -70,6 +77,28 @@ func TestNoCaptureBeforeAnswer(t *testing.T) {
 	if err = bus.Export(portal, path, "org.freedesktop.portal.ScreenCast"); err != nil {
 		t.Fatal(err)
 	}
+	if err = bus.Export(portal, path, "org.freedesktop.DBus.Properties"); err != nil {
+		t.Fatal(err)
+	}
+	return portal
+}
+
+func TestUnavailableLoginPreservesSelection(t *testing.T) {
+	startCast(t)
+	t.Setenv("XDG_SESSION_ID", "1")
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path="+filepath.Join(t.TempDir(), "unavailable"))
+	d := desktop{local: testID, restore: func(context.Context, string) (portal.Selection, error) {
+		t.Error("ログイン状態を確認できないまま復元情報を取り出した")
+		return portal.Selection{}, context.Canceled
+	}}
+	if d.open(t.Context()) == "" {
+		d.close()
+		t.Fatal("共有を開始した")
+	}
+}
+
+func TestNoCaptureBeforeAnswer(t *testing.T) {
+	portal := startCast(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	offered := false
@@ -86,5 +115,22 @@ func TestNoCaptureBeforeAnswer(t *testing.T) {
 		if !offered {
 			t.Fatal("接続要求に到達しなかった")
 		}
+	}
+}
+
+func TestActiveLoginRestoresSelection(t *testing.T) {
+	startCast(t)
+	restored := false
+	restore := func(context.Context, string) (portal.Selection, error) {
+		restored = true
+		return portal.Selection{}, nil
+	}
+	session, reason := portal.Open(t.Context(), testID, restore, func() bool { return true })
+	if session == nil {
+		t.Fatal(reason)
+	}
+	defer session.Close()
+	if !restored {
+		t.Fatal("復元可能な画面を確認しなかった")
 	}
 }
