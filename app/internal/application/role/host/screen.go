@@ -23,9 +23,12 @@ type selection struct {
 	first             func()
 }
 
-func firstScreen(screens capture.Layout, deadline *time.Timer, notify func(string, string)) selection {
+func (s *Session) firstScreen(local string, screens capture.Layout, deadline *time.Timer, notify func(string, string)) selection {
 	return selection{Layout: screens, Generation: 1, first: func() {
 		deadline.Stop()
+		if s.Displayed != nil {
+			s.Displayed(local)
+		}
 		notify("active", "")
 	}}
 }

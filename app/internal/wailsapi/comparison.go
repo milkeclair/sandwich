@@ -18,6 +18,7 @@ type comparison struct {
 	viewer                     bool
 	known, automatic           bool
 	manual, started            bool
+	pendingDisplay             bool
 	receipt                    string
 	checked, allowed, verified bool
 }

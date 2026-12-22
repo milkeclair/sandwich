@@ -36,7 +36,7 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 	}
 	deadline := time.NewTimer(connectTimeout)
 	defer deadline.Stop()
-	view := firstScreen(screens, deadline, notify)
+	view := s.firstScreen(sessionID, screens, deadline, notify)
 	stopAudio := shareAudio(ctx, sound)
 	defer stopAudio()
 	ticker := time.NewTicker(video.interval)

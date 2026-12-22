@@ -21,7 +21,23 @@ func (d *Devices) RegisterViewer(ctx context.Context, local string) error {
 	}
 	save, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
-	return d.record(save)
+	if err := d.record(save); err != nil {
+		return err
+	}
+	check.pendingDisplay = true
+	return nil
+}
+
+// Displayed は操作側で最初の映像を表示できたときに、ホストの再試行回数を戻す。
+func (d *Devices) Displayed(local string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	check := &d.comparison
+	if !check.pendingDisplay || local != check.local {
+		return
+	}
+	check.pendingDisplay = false
+	d.recovery.Reset(check.device)
 }
 
 func (d *Devices) record(ctx context.Context) error {
@@ -38,6 +54,9 @@ func (d *Devices) record(ctx context.Context) error {
 		}
 		check.known = true
 	}
-	d.recovery.Reset(check.device)
+	// 操作側からの登録要求は、最初の映像を描画した後に届く。
+	if check.viewer {
+		d.recovery.Reset(check.device)
+	}
 	return nil
 }

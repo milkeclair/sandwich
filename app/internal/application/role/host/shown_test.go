@@ -85,7 +85,8 @@ func TestFirstDisplay(t *testing.T) {
 	deadline := time.NewTimer(connectTimeout)
 	defer deadline.Stop()
 	var calls int
-	view := firstScreen(displays().Layout, deadline, func(kind, _ string) {
+	host := Session{}
+	view := host.firstScreen(testID, displays().Layout, deadline, func(kind, _ string) {
 		if kind == "active" {
 			calls++
 		}
@@ -113,7 +114,8 @@ func TestDisplayDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		deadline := time.NewTimer(connectTimeout)
 		defer deadline.Stop()
-		view := firstScreen(displays().Layout, deadline, func(string, string) {})
+		host := Session{}
+		view := host.firstScreen(testID, displays().Layout, deadline, func(string, string) {})
 		frames := output{last: []byte{1}}
 		desk := desktop{screens: func() capture.Layout { return view.Layout }}
 		frames.control(command{Kind: "shown", Generation: 1}, &view, desk, func(input.Event) {})
@@ -130,7 +132,8 @@ func TestPendingDisplay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		deadline := time.NewTimer(connectTimeout)
 		defer deadline.Stop()
-		view := firstScreen(displays().Layout, deadline, func(string, string) {})
+		host := Session{}
+		view := host.firstScreen(testID, displays().Layout, deadline, func(string, string) {})
 		frames := output{last: []byte{1}}
 		frames.control(command{Kind: "alive"}, &view, desktop{}, func(input.Event) {})
 		frames.control(command{Kind: "shown", Generation: 1, Screen: 1}, &view, desktop{}, func(input.Event) {})
@@ -141,4 +144,22 @@ func TestPendingDisplay(t *testing.T) {
 			t.Fatal("生存確認や別の画面の通知で初回表示期限が解除された")
 		}
 	})
+}
+
+func TestDisplayedSession(t *testing.T) {
+	deadline := time.NewTimer(connectTimeout)
+	defer deadline.Stop()
+	var displayed string
+	host := Session{Displayed: func(local string) { displayed = local }}
+	view := host.firstScreen(testID, displays().Layout, deadline, func(kind, _ string) {
+		if kind == "active" && displayed != testID {
+			t.Fatal("再試行回数を戻す前に操作を開始した")
+		}
+	})
+	frames := output{last: []byte{1}}
+	desk := desktop{screens: func() capture.Layout { return view.Layout }}
+	frames.control(command{Kind: "shown", Generation: 1}, &view, desk, func(input.Event) {})
+	if displayed != testID {
+		t.Fatal("表示した接続が異なる", displayed)
+	}
 }
