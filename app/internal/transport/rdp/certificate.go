@@ -2,24 +2,33 @@
 
 package rdp
 
+// #include <stdint.h>
 import "C"
 
 import (
 	"bytes"
 	"crypto/x509"
 	"encoding/pem"
+	"runtime/cgo"
 	"unsafe"
 )
 
 //export verifyChain
-func verifyChain(host *C.char, data unsafe.Pointer, size C.size_t) C.int {
+func verifyChain(handle C.uintptr_t, host *C.char, data unsafe.Pointer, size C.size_t) C.int {
+	link := cgo.Handle(handle).Value().(*stream)
+	link.login.verified = false
+	link.login.err = ErrCertificate
 	const maxChain = 1 << 20
 	if host == nil || data == nil || size == 0 || size > maxChain {
 		return 0
 	}
-	if !trusted(C.GoString(host), C.GoBytes(data, C.int(size)), nil) {
+	name := C.GoString(host)
+	if !trusted(name, C.GoBytes(data, C.int(size)), link.login.roots) {
 		return 0
 	}
+	link.login.host = name
+	link.login.verified = true
+	link.login.err = nil
 	// FreeRDPの「この接続だけ許可」。別の接続に検証結果を持ち越さない。
 	const sessionOnly = 2
 	return sessionOnly

@@ -26,7 +26,9 @@ func (client *Client) Connect(ctx context.Context, conn io.ReadWriteCloser) erro
 		}
 		return ErrStream
 	}
-	link := newStream(conn)
+	link := newStream(ctx, conn)
+	link.login.prompt, link.login.roots = client.Prompt, client.roots
+	client.Prompt = nil
 	handle := cgo.NewHandle(link)
 	native := C.bind_stream(client.instance.context, C.uintptr_t(handle))
 	if native == nil {
@@ -43,9 +45,16 @@ func (client *Client) Connect(ctx context.Context, conn io.ReadWriteCloser) erro
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if link.login.err != nil {
+			return link.login.err
+		}
 		return ErrStream
 	}
 	client.connected = true
+	if !link.login.verified || !link.login.submitted || link.login.err != nil {
+		client.Close()
+		return ErrLogin
+	}
 	if ctx.Err() != nil {
 		client.Close()
 		return ctx.Err()
@@ -55,6 +64,7 @@ func (client *Client) Connect(ctx context.Context, conn io.ReadWriteCloser) erro
 
 func (link *stream) release() {
 	link.cancel()
+	link.login.prompt = nil
 	link.stop()
 	<-link.done
 	cgo.Handle(link.native.handle).Delete()
@@ -62,6 +72,7 @@ func (link *stream) release() {
 }
 
 type stream struct {
+	login   login
 	conn    io.ReadWriteCloser
 	native  *C.Stream
 	mu      sync.Mutex
@@ -74,13 +85,15 @@ type stream struct {
 	once    sync.Once
 }
 
-func newStream(conn io.ReadWriteCloser) *stream {
-	return &stream{conn: conn, drained: make(chan struct{}, 1), stopped: make(chan struct{}), done: make(chan struct{})}
+func newStream(ctx context.Context, conn io.ReadWriteCloser) *stream {
+	prompt, cancel := context.WithCancel(ctx)
+	return &stream{login: login{ctx: prompt, cancel: cancel}, conn: conn, drained: make(chan struct{}, 1), stopped: make(chan struct{}), done: make(chan struct{})}
 }
 
 func (link *stream) stop() {
 	link.once.Do(func() {
 		close(link.stopped)
+		link.login.cancel()
 		_ = link.conn.Close()
 		link.mu.Lock()
 		defer link.mu.Unlock()
