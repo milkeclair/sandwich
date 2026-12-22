@@ -75,7 +75,7 @@ export function peer(
 							: session.header.encode / 1000;
 				}
 
-				activate(session, index, session.header.count);
+				activate(session, { screen: index, count: session.header.count });
 			},
 		});
 	}

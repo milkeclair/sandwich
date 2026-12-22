@@ -168,7 +168,7 @@ export function channel(
 					}
 
 					video.getContext("2d").drawImage(bitmap, 0, 0);
-					activate(session, screen, count);
+					activate(session, { screen, count });
 				} finally {
 					bitmap.close();
 				}

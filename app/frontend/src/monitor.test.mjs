@@ -1,10 +1,13 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { monitorIndex, playMonitor, readFrames } from "./monitor.mjs";
+import { monitorIndex } from "./monitor/monitorIndex.mjs";
+import { playMonitor } from "./monitor/playMonitor.mjs";
+import { readFrames } from "./monitor/readFrames.mjs";
 
 test("WebKitがトラックIDを置き換えても4番目の画面を識別する", () => {
+	const fourth = 3;
 	const track = { kind: "video", id: "dcbce99a-67ff-4e9f-b53a-aa9e74bbd77a" };
-	assert.equal(monitorIndex({ track, streams: [{ id: "desktop-3" }] }), 3);
+	assert.equal(monitorIndex({ track, streams: [{ id: "desktop-3" }] }), fourth);
 });
 
 const video = { kind: "video", id: "screen-0" };
@@ -73,12 +76,12 @@ test("直接描画が終わったフレームを次の読み取り前に解放�
 });
 
 test("描画に失敗したフレームも解放する", async () => {
-	let closed = false;
+	const frames = [];
 	const stream = new ReadableStream({
 		start(controller) {
 			controller.enqueue({
 				close: () => {
-					closed = true;
+					frames.push("closed");
 				},
 			});
 		},
@@ -89,7 +92,7 @@ test("描画に失敗したフレームも解放する", async () => {
 		}),
 		/描画失敗/,
 	);
-	assert.ok(closed);
+	assert.deepEqual(frames, ["closed"]);
 });
 
 test("切断すると待機中の読み取りを終了してロックを解放する", async () => {
@@ -98,5 +101,5 @@ test("切断すると待機中の読み取りを終了してロックを解放�
 	const finished = readFrames(reader, assert.fail);
 	await reader.cancel();
 	await finished;
-	assert.equal(stream.locked, false);
+	assert.ok(!stream.locked);
 });
