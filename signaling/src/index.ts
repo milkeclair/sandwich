@@ -1,11 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 import type { RateLimit } from "@cloudflare/workers-types";
 import { allowed } from "./access";
-import { Directory, type Entry } from "./directory";
+import { clean } from "./clean";
+import { directory } from "./directory";
 import { management } from "./management";
-import { clean, notify, pending } from "./migration";
+import { notify } from "./notify";
+import { pending } from "./pending";
 import { Registration } from "./registration";
 import { resume } from "./resume";
+import type { Entry } from "./routes";
 import { download } from "./updates";
 
 const migrationDelayMs = 1_000;
@@ -97,10 +100,10 @@ export class Room extends DurableObject<Env> {
 	private registration = new Registration(this.ctx, () =>
 		this.env.ROOMS.getByName("devices"),
 	);
-	private registry?: Directory;
+	private registry?: ReturnType<typeof directory>;
 	private get directory() {
 		if (!this.registry) {
-			this.registry = new Directory(this.ctx.storage);
+			this.registry = directory(this.ctx.storage);
 
 			if (pending(this.ctx.storage.sql)) {
 				this.ctx.waitUntil(
@@ -137,15 +140,15 @@ export class Room extends DurableObject<Env> {
 			return "revoked";
 		}
 
-		return this.directory.attach(owner, device, room, nonce);
+		return this.directory.routes.attach({ owner, device }, { room, nonce });
 	}
 	leave(key: string, room: string, nonce: string) {
-		this.directory.leave(key, room, nonce);
+		this.directory.routes.leave(key, { room, nonce });
 	}
 	active(key: string, generation: string, permission?: string) {
 		return allowed(
 			this.env.EMAIL,
-			this.directory.owner(key, generation, permission),
+			this.directory.routes.owner(key, { generation, permission }),
 		);
 	}
 	enrollment(owner: string, key: string) {
@@ -156,7 +159,7 @@ export class Room extends DurableObject<Env> {
 	}
 	async manage(owner: string, origin: string, payload: unknown) {
 		const result = await this.directory
-			.manage(owner, origin, payload)
+			.manage(owner, { origin, input: payload })
 			.catch(() => null);
 
 		if (result?.rooms.length) {
@@ -164,7 +167,7 @@ export class Room extends DurableObject<Env> {
 				...route,
 				key: result.target,
 			}));
-			await notify(this.ctx.storage, this.env.ROOMS, notices);
+			await notify(this.ctx.storage, { rooms: this.env.ROOMS, notices });
 		}
 
 		return result;
@@ -191,7 +194,7 @@ export class Room extends DurableObject<Env> {
 	alarm() {
 		if (this.ctx.id.equals(this.env.ROOMS.idFromName("devices"))) {
 			// 旧版で予約したアラームが更新後の最初の呼び出しになる場合も台帳を初期化する。
-			this.registry ??= new Directory(this.ctx.storage);
+			this.registry ??= directory(this.ctx.storage);
 
 			return clean(this.ctx.storage, this.env.ROOMS);
 		}

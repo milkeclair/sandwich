@@ -2,9 +2,9 @@ import { z } from "zod";
 import { decode } from "./decode";
 import { deviceId } from "./deviceId";
 import { encoded } from "./encoded";
+import { verifySignature } from "./verifySignature";
 
 const nameLimit = 32;
-const isExtractable = false;
 
 const proof = z.object({
 	type: z.literal("proof"),
@@ -32,30 +32,15 @@ export async function verifyDevice(
 ) {
 	const claim = proof.parse(raw);
 	const bytes = decode(claim.key);
-	const key = await crypto.subtle.importKey(
-		"raw",
-		bytes,
-		"Ed25519",
-		isExtractable,
-		["verify"],
-	);
-	const input = new TextEncoder().encode(
-		"sandwich/registration/v1/" +
-			session.origin +
-			session.role +
-			"/" +
-			session.target +
-			"/" +
-			session.nonce,
-	);
+	const message = [
+		"sandwich/registration/v1",
+		session.origin + session.role,
+		session.target,
+		session.nonce,
+	].join("/");
 
 	if (
-		!(await crypto.subtle.verify(
-			"Ed25519",
-			key,
-			decode(claim.signature),
-			input,
-		))
+		!(await verifySignature(bytes, { message, signature: claim.signature }))
 	) {
 		throw Error();
 	}

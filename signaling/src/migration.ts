@@ -1,7 +1,3 @@
-import type { Room } from "./index";
-
-const retryMs = 60_000;
-
 export function migrate(sql: SqlStorage) {
 	sql.exec(`CREATE TABLE IF NOT EXISTS devices (
       key TEXT PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL,
@@ -20,6 +16,14 @@ export function migrate(sql: SqlStorage) {
 	sql.exec(
 		"CREATE TABLE IF NOT EXISTS legacy(key TEXT PRIMARY KEY, id TEXT NOT NULL)",
 	);
+	upgrade(sql);
+	sql.exec(`CREATE TABLE IF NOT EXISTS challenges (
+      nonce TEXT PRIMARY KEY, permission TEXT NOT NULL, issued INTEGER NOT NULL)`);
+	sql.exec("CREATE INDEX IF NOT EXISTS by_owner ON devices(owner)");
+	sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS by_id ON devices(id)");
+}
+
+function upgrade(sql: SqlStorage) {
 	const columns = sql
 		.exec<{ name: string }>("PRAGMA table_info(devices)")
 		.toArray();
@@ -54,63 +58,4 @@ export function migrate(sql: SqlStorage) {
 			"UPDATE devices SET permission=lower(hex(randomblob(16))) WHERE receiver=1",
 		);
 	}
-
-	sql.exec(`CREATE TABLE IF NOT EXISTS challenges (
-      nonce TEXT PRIMARY KEY, permission TEXT NOT NULL, issued INTEGER NOT NULL)`);
-	sql.exec("CREATE INDEX IF NOT EXISTS by_owner ON devices(owner)");
-	sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS by_id ON devices(id)");
-}
-
-export function pending(sql: SqlStorage) {
-	return (
-		sql
-			.exec("SELECT 1 FROM legacy UNION ALL SELECT 1 FROM notices LIMIT 1")
-			.toArray().length > 0
-	);
-}
-
-type Notice = { key: string; room: string; nonce: string };
-
-export async function notify(
-	storage: DurableObjectStorage,
-	rooms: DurableObjectNamespace<Room>,
-	notices: Notice[],
-) {
-	// 通知先が応答しなくても、確定済みの失効を失敗と表示せず、未送信分を次回に残す。
-	await Promise.allSettled(
-		notices.map(async ({ key, room, nonce }) => {
-			await rooms.getByName("v2:" + room).disconnect(key, nonce);
-			storage.sql.exec("DELETE FROM notices WHERE nonce=?", nonce);
-		}),
-	);
-
-	if (!pending(storage.sql)) {
-		await storage.deleteAlarm();
-	}
-}
-
-export async function clean(
-	storage: DurableObjectStorage,
-	rooms: DurableObjectNamespace<Room>,
-) {
-	const sql = storage.sql;
-	const batch = sql
-		.exec<{ key: string; id: string }>("SELECT key,id FROM legacy LIMIT 20")
-		.toArray();
-	const notices = sql
-		.exec<Notice>("SELECT key,room,nonce FROM notices LIMIT 20")
-		.toArray();
-
-	if (!batch.length && !notices.length) {
-		return;
-	}
-
-	await storage.setAlarm(Date.now() + retryMs);
-	await Promise.allSettled(
-		batch.map(async ({ key, id }) => {
-			await rooms.getByName("v2:" + id).forget(key);
-			sql.exec("DELETE FROM legacy WHERE key=?", key);
-		}),
-	);
-	await notify(storage, rooms, notices);
 }

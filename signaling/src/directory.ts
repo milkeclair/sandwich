@@ -1,98 +1,161 @@
-import { z } from "zod";
+import { action } from "./action";
 import { decode } from "./decode";
 import { deviceId } from "./deviceId";
-import { encoded } from "./encoded";
 import { migrate } from "./migration";
-import { Recovery } from "./recovery";
+import { recovery } from "./recovery";
+import { remove } from "./remove";
+import { type Entry, routes } from "./routes";
+import { verifySignature } from "./verifySignature";
 
 const challengeMs = 30_000;
 const retryMs = 5_000;
+type Claim = { owner: string; key: string; nonce: string; target: string };
+async function enroll(sql: SqlStorage, { owner, key, nonce, target }: Claim) {
+	const id = deviceId(await crypto.subtle.digest("SHA-256", decode(key)));
+	const now = Date.now();
+	const issued = sql.exec(
+		"DELETE FROM enrollments WHERE owner=? AND key=? AND nonce=? AND issued>? RETURNING key",
+		owner,
+		key,
+		nonce,
+		now - challengeMs,
+	);
 
-export type Entry = { key: string; id: string; name: string; seen: number };
-const action = z
-	.object({
-		key: encoded,
-		target: z.union([
-			z.literal("list"),
-			z.literal("enroll"),
-			z.literal("enroll-host"),
-			z.string().regex(/^(host|viewer)\.[a-f0-9]{32}$/),
-			z.string().regex(/^[A-Za-z0-9_-]{43}\.[a-f0-9]{32}$/),
-		]),
-		nonce: z.uuid(),
-		signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
-	})
-	.strict();
-
-export class Directory {
-	private sql: SqlStorage;
-	readonly recovery: Recovery;
-	constructor(private storage: DurableObjectStorage) {
-		this.sql = storage.sql;
-		this.recovery = new Recovery(this.sql);
-		storage.transactionSync(() => migrate(this.sql));
+	if (!issued.toArray().length) {
+		return null;
 	}
 
-	attach(owner: string, device: Entry, room: string, nonce: string) {
-		const { key, id, name, seen } = device;
-		const rows = this.sql.exec<{ generation: string }>(
-			"UPDATE devices SET seen=?,name=? WHERE key=? AND owner=? AND id=? RETURNING generation",
-			seen,
-			name,
-			key,
+	const created = sql.exec(
+		"INSERT OR IGNORE INTO devices(key,owner,id,name,seen,generation,receiver,permission) VALUES(?,?,?,'',?,lower(hex(randomblob(16))),?,lower(hex(randomblob(16)))) RETURNING key",
+		key,
+		owner,
+		id,
+		now,
+		target === "enroll-host" ? 1 : 0,
+	);
+
+	if (!created.toArray().length) {
+		return null;
+	}
+
+	return { devices: [], rooms: [], target };
+}
+
+function list(sql: SqlStorage, owner: string) {
+	const devices = sql
+		.exec<Entry & { generation: string; receiver: number }>(
+			"SELECT key,id,name,seen,generation,receiver FROM devices WHERE owner=? ORDER BY seen DESC",
 			owner,
-			id,
-		);
-		const [record] = rows.toArray();
+		)
+		.toArray();
 
-		if (!record) {
-			return this.sql.exec("SELECT 1 FROM devices WHERE key=?", key).toArray()
-				.length
-				? "revoked"
-				: "unregistered";
-		}
-		// 共有中でも一覧を管理する Durable Object は休止し、メモリ上の通知先は消える。
+	const entries = [];
 
-		this.sql.exec(
-			"INSERT OR REPLACE INTO routes(key,room,nonce) VALUES(?,?,?)",
-			key,
-			room,
-			nonce,
-		);
-
-		return record;
+	for (const { receiver, ...entry } of devices) {
+		entries.push({ ...entry, receiver: receiver === 1 });
 	}
 
-	leave(key: string, room: string, nonce: string) {
-		// 遅れて届いた切断で同じ部屋の再接続先を消さない。
-		this.sql.exec(
-			"DELETE FROM routes WHERE key=? AND room=? AND nonce=?",
-			key,
-			room,
-			nonce,
-		);
+	return entries;
+}
+
+type Change = {
+	owner: string;
+	key: string;
+	target: string;
+	subject: string;
+	generation: string;
+};
+function change(
+	sql: SqlStorage,
+	{ owner, key, target, subject, generation }: Change,
+) {
+	const receiver = subject === "host" ? 1 : 0;
+	const changed = sql.exec(
+		"UPDATE devices SET receiver=?,permission=lower(hex(randomblob(16))) WHERE owner=? AND key=? AND generation=? AND receiver<>? RETURNING key",
+		receiver,
+		owner,
+		key,
+		generation,
+		receiver,
+	);
+
+	if (!changed.toArray().length) {
+		return null;
 	}
 
-	owner(key: string, generation: string, permission?: string) {
-		const [record] = this.sql
-			.exec<{ owner: string }>(
-				`SELECT owner FROM devices WHERE key=? AND generation=?
-         AND (? IS NULL OR (receiver=1 AND permission=?))`,
-				key,
-				generation,
-				permission ?? null,
-				permission ?? null,
-			)
-			.toArray();
+	return { devices: [], rooms: [], target };
+}
 
-		return record?.owner;
+async function manage(
+	storage: DurableObjectStorage,
+	{ owner, origin, input }: { owner: string; origin: string; input: unknown },
+) {
+	const { sql } = storage;
+	const { key, nonce, target, signature } = action.parse(input);
+	const message = ["sandwich/devices", origin, target, nonce].join("/");
+
+	if (!(await verifySignature(decode(key), { message, signature }))) {
+		return null;
 	}
 
-	enrollment(owner: string, key: string) {
+	if (target === "enroll" || target === "enroll-host") {
+		return enroll(sql, { owner, key, nonce, target });
+	}
+
+	const used = sql.exec(
+		`UPDATE devices SET nonce=NULL WHERE owner=? AND key=? AND nonce=?
+       AND issued>? RETURNING key`,
+		owner,
+		key,
+		nonce,
+		Date.now() - challengeMs,
+	);
+
+	if (!used.toArray().length) {
+		return null;
+	}
+
+	if (target === "list") {
+		return { devices: list(sql, owner), rooms: [], target };
+	}
+
+	return update(storage, { owner, key, target });
+}
+
+async function update(
+	storage: DurableObjectStorage,
+	{ owner, key, target }: Pick<Claim, "owner" | "key" | "target">,
+) {
+	const { sql } = storage;
+	const [subject, generation] = target.split(".");
+
+	if (subject === "host" || subject === "viewer") {
+		return change(sql, { owner, key, target, subject, generation });
+	}
+
+	if (subject === key) {
+		return null;
+	}
+
+	const result = storage.transactionSync(() =>
+		remove(sql, { owner, subject, generation }),
+	);
+
+	if (result?.rooms.length) {
+		await storage.setAlarm(Date.now() + retryMs);
+	}
+
+	return result;
+}
+
+export function directory(storage: DurableObjectStorage) {
+	const { sql } = storage;
+	storage.transactionSync(() => migrate(sql));
+	function enrollment(owner: string, key: string) {
 		const nonce = crypto.randomUUID();
 		const now = Date.now();
-		this.sql.exec("DELETE FROM enrollments WHERE issued<=?", now - challengeMs);
-		this.sql.exec(
+		sql.exec("DELETE FROM enrollments WHERE issued<=?", now - challengeMs);
+		sql.exec(
 			"INSERT OR REPLACE INTO enrollments(owner,key,nonce,issued) VALUES(?,?,?,?)",
 			owner,
 			key,
@@ -103,9 +166,9 @@ export class Directory {
 		return nonce;
 	}
 
-	challenge(owner: string, key: string) {
+	function challenge(owner: string, key: string) {
 		const nonce = crypto.randomUUID();
-		this.sql.exec(
+		sql.exec(
 			"UPDATE devices SET nonce=?,issued=? WHERE owner=? AND key=?",
 			nonce,
 			Date.now(),
@@ -116,149 +179,14 @@ export class Directory {
 		return nonce;
 	}
 
-	async manage(owner: string, origin: string, input: unknown) {
-		const { key, nonce, target, signature } = action.parse(input);
-		const publicKey = await crypto.subtle.importKey(
-			"raw",
-			decode(key),
-			"Ed25519",
-			false,
-			["verify"],
-		);
-		const bytes = new TextEncoder().encode(
-			"sandwich/devices/" + origin + "/" + target + "/" + nonce,
-		);
-
-		if (
-			!(await crypto.subtle.verify(
-				"Ed25519",
-				publicKey,
-				decode(signature),
-				bytes,
-			))
-		) {
-			return null;
-		}
-
-		if (target === "enroll" || target === "enroll-host") {
-			const id = deviceId(await crypto.subtle.digest("SHA-256", decode(key)));
-			const now = Date.now();
-			const issued = this.sql.exec(
-				"DELETE FROM enrollments WHERE owner=? AND key=? AND nonce=? AND issued>? RETURNING key",
-				owner,
-				key,
-				nonce,
-				now - challengeMs,
-			);
-
-			if (!issued.toArray().length) {
-				return null;
-			}
-
-			const created = this.sql.exec(
-				"INSERT OR IGNORE INTO devices(key,owner,id,name,seen,generation,receiver,permission) VALUES(?,?,?,'',?,lower(hex(randomblob(16))),?,lower(hex(randomblob(16)))) RETURNING key",
-				key,
-				owner,
-				id,
-				now,
-				target === "enroll-host" ? 1 : 0,
-			);
-
-			if (!created.toArray().length) {
-				return null;
-			}
-
-			return { devices: [], rooms: [], target };
-		}
-
-		const used = this.sql.exec(
-			`UPDATE devices SET nonce=NULL WHERE owner=? AND key=? AND nonce=?
-       AND issued>? RETURNING key`,
-			owner,
-			key,
-			nonce,
-			Date.now() - challengeMs,
-		);
-
-		if (!used.toArray().length) {
-			return null;
-		}
-
-		if (target === "list") {
-			const devices = this.sql
-				.exec<Entry & { generation: string; receiver: number }>(
-					"SELECT key,id,name,seen,generation,receiver FROM devices WHERE owner=? ORDER BY seen DESC",
-					owner,
-				)
-				.toArray()
-				.map(({ receiver, ...entry }) => ({
-					...entry,
-					receiver: receiver === 1,
-				}));
-
-			return { devices, rooms: [], target };
-		}
-
-		const [subject, generation] = target.split(".");
-
-		if (subject === "host" || subject === "viewer") {
-			const receiver = subject === "host" ? 1 : 0;
-			const changed = this.sql.exec(
-				"UPDATE devices SET receiver=?,permission=lower(hex(randomblob(16))) WHERE owner=? AND key=? AND generation=? AND receiver<>? RETURNING key",
-				receiver,
-				owner,
-				key,
-				generation,
-				receiver,
-			);
-
-			if (!changed.toArray().length) {
-				return null;
-			}
-
-			return { devices: [], rooms: [], target };
-		}
-
-		if (subject === key) {
-			return null;
-		}
-
-		const result = this.storage.transactionSync(() =>
-			this.remove(owner, subject, generation),
-		);
-
-		if (result?.rooms.length) {
-			await this.storage.setAlarm(Date.now() + retryMs);
-		}
-
-		return result;
-	}
-
-	private remove(owner: string, subject: string, generation: string) {
-		const removed = this.sql.exec<{ id: string }>(
-			"DELETE FROM devices WHERE owner=? AND key=? AND generation=? RETURNING id",
-			owner,
-			subject,
-			generation,
-		);
-		const [deleted] = removed.toArray();
-
-		if (!deleted) {
-			return null;
-		}
-
-		this.sql.exec("DELETE FROM enrollments WHERE key=?", subject);
-		this.sql.exec(
-			"INSERT INTO notices(key,room,nonce) SELECT key,room,nonce FROM routes WHERE key=?",
-			subject,
-		);
-		const rooms = this.sql
-			.exec<{ room: string; nonce: string }>(
-				"DELETE FROM routes WHERE key=? RETURNING room,nonce",
-				subject,
-			)
-			.toArray();
-
-		return { devices: [], rooms, target: subject };
-	}
+	return {
+		routes: routes(sql),
+		recovery: recovery(sql),
+		enrollment,
+		challenge,
+		manage: (
+			owner: string,
+			{ origin, input }: { origin: string; input: unknown },
+		) => manage(storage, { owner, origin, input }),
+	};
 }

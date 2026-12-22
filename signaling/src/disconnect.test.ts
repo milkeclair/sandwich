@@ -7,7 +7,7 @@ import {
 	runInDurableObject,
 } from "cloudflare:test";
 import { expect, it } from "vitest";
-import { Directory } from "./directory";
+import { directory } from "./directory";
 import { waiting } from "./tests/waiting";
 
 it("同じ鍵でも古い接続への失効通知は現在の受付を閉じない", async () => {
@@ -55,11 +55,10 @@ it("登録削除直後に通知が中断しても台帳の再起動後に古い�
 		});
 		// 失効の確定後、通知処理へ進む前に呼び出し元が終了する。
 		await runInDurableObject(registry, async (_room, ctx) => {
-			const result = await new Directory(ctx.storage).manage(
-				email,
+			const result = await directory(ctx.storage).manage(email, {
 				origin,
-				request,
-			);
+				input: request,
+			});
 
 			if (!result) {
 				throw Error("登録を削除できない");
