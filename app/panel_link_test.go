@@ -95,7 +95,7 @@ func TestPanelLoginReply(t *testing.T) {
 	state.panel = panel
 	prompt := panel.Prompt(func(_, token string) {
 		raw := "sandwich:test:desktop:login:" + `{"id":"` + id + `","token":"` + token + `","user":"test","password":"fixture"}`
-		state.receive(win, raw, nil)
+		state.receive(win, webMessage{text: raw})
 	})
 	account, err := prompt(t.Context(), "pc.example")
 	defer clear(account.Password)

@@ -41,7 +41,7 @@ func delayedKeyring(t *testing.T) (*runtimeState, *lookupWindow) {
 	desktop.host.Listen()
 	synctest.Wait()
 	win := &lookupWindow{started: make(chan struct{}, 2)}
-	desktop.receive(win, "sandwich:test:ready", nil)
+	desktop.receive(win, webMessage{text: "sandwich:test:ready"})
 
 	return desktop, win
 }
@@ -67,7 +67,7 @@ func TestStopDuringKeyring(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	synctest.Test(t, func(t *testing.T) {
 		desktop, win := delayedKeyring(t)
-		desktop.receive(win, "sandwich:test:stopListening", nil)
+		desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
 		time.Sleep(time.Minute)
 		synctest.Wait()
 

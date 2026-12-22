@@ -34,7 +34,7 @@ func openedPanel(t *testing.T) (*runtimeState, *panelProbe) {
 func TestPanelControl(t *testing.T) {
 	desktop, probe := openedPanel(t)
 	desktop.window = &listeningWindow{}
-	desktop.receive(desktop.window, "sandwich:test:desktop:"+`{"kind":"next"}`, nil)
+	desktop.receive(desktop.window, webMessage{text: "sandwich:test:desktop:" + `{"kind":"next"}`})
 
 	if probe.message != `{"kind":"next"}` {
 		t.Fatal(probe.message)
@@ -44,7 +44,7 @@ func TestPanelControl(t *testing.T) {
 func TestPanelOrigin(t *testing.T) {
 	desktop, probe := openedPanel(t)
 	desktop.window = &listeningWindow{}
-	desktop.receive(desktop.window, "sandwich:wrong:desktop:"+`{"kind":"stop"}`, nil)
+	desktop.receive(desktop.window, webMessage{text: "sandwich:wrong:desktop:" + `{"kind":"stop"}`})
 
 	if probe.message != "" {
 		t.Fatal("送信元の確認に失敗した操作が届きました")
@@ -63,7 +63,7 @@ func TestPanelEndpoint(t *testing.T) {
 func TestPanelLogout(t *testing.T) {
 	desktop, probe := openedPanel(t)
 	desktop.host.Signals = signaling.New(target)
-	desktop.receive(&listeningWindow{}, "sandwich:test:logout", nil)
+	desktop.receive(&listeningWindow{}, webMessage{text: "sandwich:test:logout"})
 
 	if !probe.stopped {
 		t.Fatal("ログアウト後も復旧画面が残っています")
@@ -73,7 +73,7 @@ func TestPanelLogout(t *testing.T) {
 func TestPanelForeignWindow(t *testing.T) {
 	desktop, probe := openedPanel(t)
 	desktop.window = &listeningWindow{}
-	desktop.receive(&listeningWindow{}, "sandwich:test:desktop:login:fixture", nil)
+	desktop.receive(&listeningWindow{}, webMessage{text: "sandwich:test:desktop:login:fixture"})
 
 	if probe.message != "" {
 		t.Fatal("別のウィンドウから回答できました")
@@ -83,7 +83,7 @@ func TestPanelForeignWindow(t *testing.T) {
 func TestPanelCurrentWindow(t *testing.T) {
 	desktop, probe := openedPanel(t)
 	desktop.window = &listeningWindow{}
-	desktop.receive(desktop.window, "sandwich:test:desktop:login:fixture", nil)
+	desktop.receive(desktop.window, webMessage{text: "sandwich:test:desktop:login:fixture"})
 
 	if probe.message != "fixture" {
 		t.Fatal("操作中のウィンドウから回答できません")

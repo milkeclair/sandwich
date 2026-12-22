@@ -41,7 +41,7 @@ func updateReceiver(t *testing.T, setup restartCase) (bool, []string) {
 			return nil, nil
 		}
 		desktop.host.Listen()
-		desktop.receive(win, "sandwich:test:ready", nil)
+		desktop.receive(win, webMessage{text: "sandwich:test:ready"})
 		synctest.Wait()
 	})
 

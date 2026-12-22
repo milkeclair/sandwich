@@ -46,8 +46,21 @@ func windowOptions(token string) application.WebviewWindowOptions {
 	return application.WebviewWindowOptions{Title: appName, Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
 }
 
+type webMessage struct {
+	origin *application.OriginInfo
+	text   string
+}
+
+type sender struct {
+	platform string
+	token    string
+}
+
 // 送信元URLを取得できないWebViewでも、同梱HTMLにだけ渡した値を照合する。
-func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
+func allowed(input webMessage, source sender) bool {
+	origin, msg := input.origin, input.text
+	platform, token := source.platform, source.token
+
 	if platform == osAndroid {
 		return strings.HasPrefix(msg, "sandwich:")
 	}
@@ -86,7 +99,7 @@ func main() {
 
 	file := filepath.Join(root, appName, "endpoint")
 	if slices.Contains(os.Args, "--standby") {
-		if err := runStandby(os.Args, file, standby.Run); err != nil {
+		if err := runStandby(startup{args: os.Args, file: file}, standby.Run); err != nil {
 			log.Fatal("復旧の受付を開始または継続できませんでした。")
 		}
 
@@ -98,11 +111,17 @@ func main() {
 		return
 	}
 
+	desktop.run()
+}
+
+func (desktop *runtimeState) run() {
 	app := application.New(application.Options{
-		Name:              appName,
-		Mac:               application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
-		OnShutdown:        desktop.shutdown,
-		RawMessageHandler: desktop.receive,
+		Name:       appName,
+		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
+		OnShutdown: desktop.shutdown,
+		RawMessageHandler: func(win application.Window, msg string, origin *application.OriginInfo) {
+			desktop.receive(win, webMessage{text: msg, origin: origin})
+		},
 	})
 
 	desktop.app = app

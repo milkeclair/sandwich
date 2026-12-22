@@ -10,7 +10,13 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
 )
 
-func runStandby(args []string, file string, run func(context.Context, string, string) error) error {
+type startup struct {
+	args []string
+	file string
+}
+
+func runStandby(start startup, run func(context.Context, string, string) error) error {
+	args, file := start.args, start.file
 	if len(args) != 2 || args[1] != "--standby" || !filepath.IsAbs(file) || os.Getenv("SANDWICH_RESTART") == "1" {
 		return os.ErrInvalid
 	}

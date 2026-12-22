@@ -27,13 +27,13 @@ func TestStoppedRestart(t *testing.T) {
 	first := runtimeState{token: "test", file: file}
 	first.useEndpoint(target)
 	win := &listeningWindow{}
-	first.receive(win, "sandwich:test:stopListening", nil)
+	first.receive(win, webMessage{text: "sandwich:test:stopListening"})
 	first.shutdown()
 	next := runtimeState{token: "test", file: file}
 	next.useEndpoint(target)
 	defer next.shutdown()
 	win.calls = nil
-	next.receive(win, "sandwich:test:ready", nil)
+	next.receive(win, webMessage{text: "sandwich:test:ready"})
 
 	for _, script := range win.calls {
 		if strings.Contains(script, "startListening") {
@@ -49,14 +49,14 @@ func TestManualResume(t *testing.T) {
 	defer desktop.shutdown()
 	desktop.host.Signals.Receiver = nil
 	win := &listeningWindow{}
-	desktop.receive(win, "sandwich:test:stopListening", nil)
-	desktop.receive(win, "sandwich:test:startup", nil)
+	desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
+	desktop.receive(win, webMessage{text: "sandwich:test:startup"})
 
 	if len(win.calls) != 0 {
 		t.Fatalf("停止中の起動: %v", win.calls)
 	}
 
-	desktop.receive(win, "sandwich:test:enableListening", nil)
+	desktop.receive(win, webMessage{text: "sandwich:test:enableListening"})
 	next := runtimeState{file: desktop.file}
 	next.useEndpoint(target)
 	defer next.shutdown()
@@ -75,7 +75,7 @@ func TestInvalidMarker(t *testing.T) {
 	desktop.useEndpoint(target)
 	defer desktop.shutdown()
 	win := &listeningWindow{}
-	desktop.receive(win, "sandwich:test:enableListening", nil)
+	desktop.receive(win, webMessage{text: "sandwich:test:enableListening"})
 
 	if !desktop.host.Stopped() || len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(false)" {
 		t.Fatalf("停止設定の異常: %v", win.calls)
@@ -93,7 +93,7 @@ func TestStopWriteFailure(t *testing.T) {
 	}
 
 	win := &listeningWindow{}
-	desktop.receive(win, "sandwich:test:stopListening", nil)
+	desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
 
 	if len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(true)" {
 		t.Fatalf("保存エラー: %v", win.calls)
@@ -113,15 +113,15 @@ func TestVerifiedListening(t *testing.T) {
 	desktop.useEndpoint(target)
 	defer desktop.shutdown()
 	win := &listeningWindow{}
-	desktop.receive(win, "sandwich:test:stopListening", nil)
-	desktop.receive(win, "sandwich:test:verifyListening", nil)
+	desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
+	desktop.receive(win, webMessage{text: "sandwich:test:verifyListening"})
 
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.(true)" {
 		t.Fatalf("本人確認付きの受付を明示できない: %v", win.calls)
 	}
 
 	win.calls = nil
-	desktop.receive(win, "sandwich:test:startup", nil)
+	desktop.receive(win, webMessage{text: "sandwich:test:startup"})
 
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
 		t.Fatal("通常起動でも本人確認が指定された")
@@ -143,9 +143,9 @@ func TestResumeWithoutWindow(t *testing.T) {
 			return nil, ctx.Err()
 		}
 		win := &listeningWindow{}
-		desktop.receive(win, "sandwich:test:stopListening", nil)
-		desktop.receive(win, "sandwich:test:enableListening", nil)
-		desktop.receive(win, "sandwich:test:enableListening", nil)
+		desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
+		desktop.receive(win, webMessage{text: "sandwich:test:enableListening"})
+		desktop.receive(win, webMessage{text: "sandwich:test:enableListening"})
 		synctest.Wait()
 
 		if checks != 1 {
@@ -167,8 +167,8 @@ func TestVerifySkipsResume(t *testing.T) {
 			return nil, nil
 		}
 		win := &listeningWindow{}
-		desktop.receive(win, "sandwich:test:stopListening", nil)
-		desktop.receive(win, "sandwich:test:verifyListening", nil)
+		desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
+		desktop.receive(win, webMessage{text: "sandwich:test:verifyListening"})
 		synctest.Wait()
 	})
 }

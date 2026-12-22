@@ -17,7 +17,12 @@ func loginState(t *testing.T) *runtimeState {
 	t.Setenv("SANDWICH_RESTART", "")
 
 	config, err := os.UserConfigDir()
-	if err != nil || !filepath.IsLocal(mustRel(t, root, config)) {
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rel, err := filepath.Rel(root, config)
+	if err != nil || !filepath.IsLocal(rel) {
 		t.Fatal("設定を隔離できません", err)
 	}
 
@@ -25,17 +30,6 @@ func loginState(t *testing.T) *runtimeState {
 	t.Cleanup(desktop.shutdown)
 
 	return desktop
-}
-
-func mustRel(t *testing.T, root, dir string) string {
-	t.Helper()
-
-	rel, err := filepath.Rel(root, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return rel
 }
 
 func TestLoginMissing(t *testing.T) {
