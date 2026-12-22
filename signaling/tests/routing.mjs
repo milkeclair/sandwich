@@ -3,6 +3,8 @@ import { once } from "node:events";
 import { get } from "node:http";
 import { test } from "node:test";
 
+const notFound = 404;
+
 const origin = "http://127.0.0.1:" + Number(process.env.PORT);
 
 test("仲介先のルートはアプリの識別名だけを返す", async () => {
@@ -32,5 +34,5 @@ test("別のオリジンからのWebSocket接続を受け付けない", {
 	const [response] = await once(request, "response");
 	response.resume();
 
-	assert.equal(response.statusCode, 404);
+	assert.equal(response.statusCode, notFound);
 });

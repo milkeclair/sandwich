@@ -1,3 +1,5 @@
+const generationLength = 32;
+
 /// <reference types="@cloudflare/vitest-plugin/types" />
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
@@ -134,7 +136,11 @@ it("古い世代の受信登録を拒否する", async () => {
 	const { registry, sign } = await setup();
 	await registry.manage(owner, origin, await sign("enroll"));
 	expect(
-		await registry.manage(owner, origin, await sign("host." + "0".repeat(32))),
+		await registry.manage(
+			owner,
+			origin,
+			await sign("host." + "0".repeat(generationLength)),
+		),
 	).toBeNull();
 });
 

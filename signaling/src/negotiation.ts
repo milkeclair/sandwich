@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const sdpLimit = 50_000;
+
 export type Stage =
 	| "challenge"
 	| "waiting"
@@ -27,7 +29,7 @@ const viewerKey = z.object({
 const checked = z.object({ type: z.literal("checked"), signature });
 const description = z.object({
 	type: z.enum(["offer", "answer"]),
-	sdp: z.string().min(1).max(50000),
+	sdp: z.string().min(1).max(sdpLimit),
 	signature,
 });
 

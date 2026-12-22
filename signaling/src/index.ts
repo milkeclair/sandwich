@@ -7,6 +7,8 @@ import { Registration } from "./registration";
 import { resume } from "./resume";
 import { download } from "./updates";
 
+const migrationDelayMs = 1_000;
+
 interface Env {
 	UPDATES?: Fetcher;
 	EMAIL: string;
@@ -100,7 +102,9 @@ export class Room extends DurableObject<Env> {
 			this.registry = new Directory(this.ctx.storage);
 
 			if (pending(this.ctx.storage.sql)) {
-				this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + 1000));
+				this.ctx.waitUntil(
+					this.ctx.storage.setAlarm(Date.now() + migrationDelayMs),
+				);
 			}
 		}
 

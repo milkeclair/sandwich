@@ -1,6 +1,11 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
+const forbidden = 403;
+const normalClose = 1_000;
+const notFound = 404;
+const switchingProtocols = 101;
+
 declare global {
 	namespace Cloudflare {
 		interface GlobalProps {
@@ -24,7 +29,7 @@ describe("仲介先の振り分け", () => {
 			{ headers },
 		);
 
-		expect(response.status).toBe(403);
+		expect(response.status).toBe(forbidden);
 	});
 
 	it("更新情報にもAccessの本人確認が必要", async () => {
@@ -32,7 +37,7 @@ describe("仲介先の振り分け", () => {
 			origin + "/updates/windows-amd64.txt",
 			{ headers },
 		);
-		expect(response.status).toBe(403);
+		expect(response.status).toBe(forbidden);
 	});
 
 	it("待機中のホストがいない部屋は操作側に404を返す", async () => {
@@ -42,7 +47,7 @@ describe("仲介先の振り分け", () => {
 			headers,
 		});
 
-		expect(response.status).toBe(404);
+		expect(response.status).toBe(notFound);
 	});
 
 	it("ホストが切断すると同じ部屋で再び受付を開始できる", async () => {
@@ -60,12 +65,12 @@ describe("仲介先の振り分け", () => {
 			socket.addEventListener("close", () => resolve(), { once: true });
 		});
 
-		socket.close(1000);
+		socket.close(normalClose);
 		await closed;
 		const next = await room.fetch(url, { headers });
 		next.webSocket?.accept();
-		next.webSocket?.close(1000);
+		next.webSocket?.close(normalClose);
 
-		expect(next.status).toBe(101);
+		expect(next.status).toBe(switchingProtocols);
 	});
 });

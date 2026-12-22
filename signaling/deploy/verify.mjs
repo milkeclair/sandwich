@@ -1,6 +1,10 @@
 import { pathToFileURL } from "node:url";
 import { hostname } from "./settings.mjs";
 
+const redirect = 302;
+const badRequest = 400;
+const timeoutMs = 10_000;
+
 const protectedPaths = [
 	"/",
 	"/v2/resume/",
@@ -15,7 +19,7 @@ const protectedPaths = [
 function login(response, domain) {
 	const location = response.headers.get("Location");
 
-	if (response.status !== 302 || !URL.canParse(location)) {
+	if (response.status !== redirect || !URL.canParse(location)) {
 		return false;
 	}
 
@@ -39,13 +43,13 @@ export async function verify(domain, request = fetch) {
 			method: "GET",
 			redirect: "manual",
 			credentials: "omit",
-			signal: AbortSignal.timeout(10000),
+			signal: AbortSignal.timeout(timeoutMs),
 		});
 		await response.body?.cancel();
 
 		if (path === "/v2/resume") {
 			if (
-				response.status !== 400 ||
+				response.status !== badRequest ||
 				response.headers.get("Sandwich-Resume") !== "v1"
 			) {
 				throw Error(

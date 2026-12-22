@@ -1,3 +1,5 @@
+const ok = 200;
+
 const file =
 	/^\/updates\/((?:windows-(?:amd64|arm64)|darwin-(?:amd64|arm64)|linux-amd64|android-arm64)\.(?:bin|txt))$/;
 
@@ -17,7 +19,7 @@ export async function download(
 		new Request("https://updates.invalid/" + name, { redirect: "manual" }),
 	);
 
-	if (result.status !== 200) {
+	if (result.status !== ok) {
 		return new Response(null, { status: 404 });
 	}
 

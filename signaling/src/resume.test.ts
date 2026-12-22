@@ -1,3 +1,5 @@
+const forbidden = 403;
+
 /// <reference types="@cloudflare/vitest-plugin/types" />
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
@@ -14,24 +16,24 @@ function closed(ws: WebSocket) {
 
 it("未登録の端末は自分を登録できない", async () => {
 	const host = await receiver("");
-	expect((await host.connect(await host.proof())).status).toBe(403);
+	expect((await host.connect(await host.proof())).status).toBe(forbidden);
 });
 
 it("操作専用の端末には受付枠を渡さない", async () => {
 	const host = await receiver("enroll");
-	expect((await host.connect(await host.proof())).status).toBe(403);
+	expect((await host.connect(await host.proof())).status).toBe(forbidden);
 });
 
 it("許可対象から外れた所有者には受付枠を渡さない", async () => {
 	const host = await receiver("enroll-host", "removed@example.com");
-	expect((await host.connect(await host.proof())).status).toBe(403);
+	expect((await host.connect(await host.proof())).status).toBe(forbidden);
 });
 
 it("別の端末IDを署名した要求は正規の受付を妨げない", async () => {
 	const host = await receiver();
 	const denied = await host.connect(await host.proof("ABCD-EFGH-JKMN"));
 
-	if (denied.status !== 403) {
+	if (denied.status !== forbidden) {
 		throw Error("不正な要求を拒否できない");
 	}
 
@@ -60,7 +62,7 @@ it("使用済みの署名は受付枠の確認前に拒否する", async () => {
 
 	ws.accept();
 	try {
-		expect((await host.connect(headers)).status).toBe(403);
+		expect((await host.connect(headers)).status).toBe(forbidden);
 	} finally {
 		ws.close();
 	}
@@ -72,7 +74,7 @@ it("期限を過ぎた要求は未使用でも拒否する", async () => {
 	await runInDurableObject(host.registry, (_room, ctx) => {
 		ctx.storage.sql.exec("UPDATE challenges SET issued=issued-30000");
 	});
-	expect((await host.connect(headers)).status).toBe(403);
+	expect((await host.connect(headers)).status).toBe(forbidden);
 });
 
 it("受信登録を解除し再登録しても変更前の署名は無効", async () => {
@@ -80,7 +82,7 @@ it("受信登録を解除し再登録しても変更前の署名は無効", asyn
 	const headers = await host.proof();
 	await host.change("viewer");
 	await host.change("host");
-	expect((await host.connect(headers)).status).toBe(403);
+	expect((await host.connect(headers)).status).toBe(forbidden);
 });
 
 it("再開の認証後でも受付確定前に解除されれば拒否する", async () => {
@@ -121,7 +123,7 @@ it("再開用の証明だけで操作側の接続は開始できない", async (
 			headers: await host.proof(),
 		},
 	);
-	expect(res.status).toBe(403);
+	expect(res.status).toBe(forbidden);
 });
 
 it("端末登録を削除した後は発行済みの要求でも再開できない", async () => {
@@ -137,7 +139,7 @@ it("端末登録を削除した後は発行済みの要求でも再開できな�
 	}
 
 	await admin.manage(entry.key + "." + entry.generation);
-	expect((await host.connect(headers)).status).toBe(403);
+	expect((await host.connect(headers)).status).toBe(forbidden);
 });
 
 it("別の仲介先に対する署名を拒否する", async () => {
@@ -146,7 +148,7 @@ it("別の仲介先に対する署名を拒否する", async () => {
 	const response = await exports.default.fetch(origin + "/v2/resume", {
 		headers: { ...(await host.proof()), Origin: origin },
 	});
-	expect(response.status).toBe(403);
+	expect(response.status).toBe(forbidden);
 });
 
 it("未認証の要求は上限に達すると新たに記録しない", async () => {
@@ -172,7 +174,7 @@ it("再開の署名では端末一覧を取得できない", async () => {
 			headers: await host.proof(),
 		},
 	);
-	expect(response.status).toBe(403);
+	expect(response.status).toBe(forbidden);
 });
 
 it("配備後の確認は受付枠を作らず入口の識別情報だけを返す", async () => {
@@ -184,5 +186,5 @@ it("末尾にスラッシュを追加した経路は本人確認の対象に残�
 	const res = await exports.default.fetch(
 		"https://sandwich.example/v2/resume/",
 	);
-	expect(res.status).toBe(403);
+	expect(res.status).toBe(forbidden);
 });

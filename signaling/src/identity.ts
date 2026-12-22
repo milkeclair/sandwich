@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { encoded } from "./negotiation";
+
+const lastGroup = 4;
+const nameLimit = 32;
+const digestBytes = 6;
+
 export function decode(value: string) {
 	const text = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
 
@@ -21,7 +26,7 @@ export const proof = z.object({
 	nonce: z.uuid(),
 	name: z
 		.string()
-		.max(32)
+		.max(nameLimit)
 		.regex(/^[^\p{Cc}\p{Cf}]*$/u)
 		.optional(),
 	key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
@@ -30,11 +35,15 @@ export const proof = z.object({
 export function deviceID(hash: ArrayBuffer) {
 	const alphabet = "ABCDEFGHJKMNPQRT";
 	const letters = Array.from(
-		new Uint8Array(hash, 0, 6),
+		new Uint8Array(hash, 0, digestBytes),
 		(b) => alphabet[b >> 4] + alphabet[b & 15],
 	);
 
-	return [letters.slice(0, 2), letters.slice(2, 4), letters.slice(4)]
+	return [
+		letters.slice(0, 2),
+		letters.slice(2, lastGroup),
+		letters.slice(lastGroup),
+	]
 		.map((part) => part.join(""))
 		.join("-");
 }

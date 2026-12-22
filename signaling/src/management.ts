@@ -1,6 +1,8 @@
 import type { Room } from "./index";
 import { encoded } from "./negotiation";
 
+const bodyLimit = 1_024;
+
 export async function management(
 	request: Request,
 	email: string,
@@ -14,7 +16,7 @@ export async function management(
 		!key.success ||
 		request.headers.get("Origin") !== url.origin ||
 		request.headers.get("Content-Type") !== "application/json" ||
-		Number(request.headers.get("Content-Length") ?? Infinity) > 1024
+		Number(request.headers.get("Content-Length") ?? Infinity) > bodyLimit
 	) {
 		return new Response(null, { status: 400 });
 	}

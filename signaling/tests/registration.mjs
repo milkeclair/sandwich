@@ -6,6 +6,10 @@ import WebSocket from "ws";
 import { formatID } from "./device-id.js";
 import { manage } from "./manage.js";
 
+const ok = 200;
+const notFound = 404;
+const forbidden = 403;
+
 const origin = "http://127.0.0.1:" + Number(process.env.PORT);
 function device() {
 	const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -46,7 +50,7 @@ test("端末の署名を求める時点で登録確認の通知に対応して�
 });
 test("署名が正しい所有者だけが待機できる", async (t) => {
 	const owner = device();
-	assert.equal((await manage(owner, "enroll")).status, 200);
+	assert.equal((await manage(owner, "enroll")).status, ok);
 	const { ws, proof } = await connect(t, owner);
 	ws.send(proof);
 	const [msg] = await once(ws, "message");
@@ -72,7 +76,7 @@ test("端末署名のない旧経路を受け付けない", async () => {
 	});
 	const [, res] = await once(ws, "unexpected-response");
 	res.destroy();
-	assert.equal(res.statusCode, 404);
+	assert.equal(res.statusCode, notFound);
 });
 test("端末名の制御文字を拒否する", async (t) => {
 	const { ws, proof } = await connect(t, device());
@@ -82,7 +86,7 @@ test("端末名の制御文字を拒否する", async (t) => {
 });
 
 async function register(t, owner, purpose = "enroll") {
-	assert.equal((await manage(owner, purpose)).status, 200);
+	assert.equal((await manage(owner, purpose)).status, ok);
 	const { ws, proof } = await connect(t, owner);
 	ws.send(proof);
 	const [msg] = await once(ws, "message");
@@ -103,7 +107,7 @@ test("同じ所有者が失効させた端末の受付を閉じて自動再登�
 		true,
 	);
 	const closed = once(ws, "close");
-	assert.equal((await manage(admin, lost.key)).status, 200);
+	assert.equal((await manage(admin, lost.key)).status, ok);
 	assert.equal((await closed)[1].toString(), "revoked");
 	const retry = await connect(t, lost);
 	retry.ws.send(retry.proof);
@@ -112,7 +116,7 @@ test("同じ所有者が失効させた端末の受付を閉じて自動再登�
 	const old = list.devices.find((item) => item.key === lost.key);
 	assert.equal(
 		(await manage(admin, lost.key + "." + old.generation)).status,
-		403,
+		forbidden,
 	);
 	const current = await (await manage(lost, "list")).json();
 	assert.equal(
@@ -132,7 +136,7 @@ test("以前の署名形式で登録識別子の照合を省略できない", {
 	timeout: 5000,
 }, async (t) => {
 	const owner = device();
-	assert.equal((await manage(owner, "enroll")).status, 200);
+	assert.equal((await manage(owner, "enroll")).status, ok);
 	const route = "/host/" + owner.id;
 	const ws = new WebSocket(origin.replace("http:", "ws:") + "/v2" + route, {
 		origin,

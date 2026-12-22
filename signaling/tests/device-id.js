@@ -1,5 +1,7 @@
+const digestBytes = 6;
+
 export function formatID(hash) {
-	const hex = hash.toString("hex", 0, 6);
+	const hex = hash.toString("hex", 0, digestBytes);
 	const letters = hex.replace(
 		/./g,
 		(digit) => "ABCDEFGHJKMNPQRT"[Number.parseInt(digit, 16)],

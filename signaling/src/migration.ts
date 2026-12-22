@@ -1,5 +1,7 @@
 import type { Room } from "./index";
 
+const retryMs = 60_000;
+
 export function migrate(sql: SqlStorage) {
 	sql.exec(`CREATE TABLE IF NOT EXISTS devices (
       key TEXT PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL,
@@ -103,7 +105,7 @@ export async function clean(
 		return;
 	}
 
-	await storage.setAlarm(Date.now() + 60000);
+	await storage.setAlarm(Date.now() + retryMs);
 	await Promise.allSettled(
 		batch.map(async ({ key, id }) => {
 			await rooms.getByName("v2:" + id).forget(key);

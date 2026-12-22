@@ -2,6 +2,9 @@ import { z } from "zod";
 import { decode, deviceID } from "./identity";
 import { encoded } from "./negotiation";
 
+const challengeMs = 30_000;
+const challengeLimit = 256;
+
 const request = z.object({
 	key: encoded,
 	nonce: z.uuid(),
@@ -25,12 +28,12 @@ export class Recovery {
 
 	issue(key: string) {
 		const now = Date.now();
-		this.sql.exec("DELETE FROM challenges WHERE issued<=?", now - 30000);
+		this.sql.exec("DELETE FROM challenges WHERE issued<=?", now - challengeMs);
 
 		if (
 			this.sql
 				.exec<{ total: number }>("SELECT COUNT(*) AS total FROM challenges")
-				.one().total >= 256
+				.one().total >= challengeLimit
 		) {
 			return null;
 		}
@@ -60,7 +63,7 @@ export class Recovery {
 			.exec<{ permission: string }>(
 				"DELETE FROM challenges WHERE nonce=? AND issued>? RETURNING permission",
 				nonce,
-				Date.now() - 30000,
+				Date.now() - challengeMs,
 			)
 			.toArray();
 

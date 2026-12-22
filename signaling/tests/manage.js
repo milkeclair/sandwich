@@ -1,9 +1,12 @@
 import { strict as assert } from "node:assert";
 import { sign } from "node:crypto";
 
+const keyLength = 43;
+const ok = 200;
+
 const origin = "http://127.0.0.1:" + Number(process.env.PORT);
 export async function manage(owner, target) {
-	if (target.length === 43) {
+	if (target.length === keyLength) {
 		const list = await (await manage(owner, "list")).json();
 		const entry = list.devices.find((device) => device.key === target);
 		target += "." + entry.generation;
@@ -22,7 +25,7 @@ export async function manage(owner, target) {
 				: "/challenge"),
 		{ method: "POST", headers, body: "{}" },
 	);
-	assert.equal(challenge.status, 200);
+	assert.equal(challenge.status, ok);
 	const { nonce } = await challenge.json();
 	const bytes = Buffer.from(
 		"sandwich/devices/" + origin + "/" + target + "/" + nonce,

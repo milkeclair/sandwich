@@ -1,3 +1,5 @@
+const switchingProtocols = 101;
+
 /// <reference types="@cloudflare/vitest-plugin/types" />
 import {
 	evictDurableObject,
@@ -15,7 +17,7 @@ it("同じ鍵でも古い接続への失効通知は現在の受付を閉じな�
 		const viewer = await room.fetch(url, { headers });
 		viewer.webSocket?.accept();
 		viewer.webSocket?.close();
-		expect(viewer.status).toBe(101);
+		expect(viewer.status).toBe(switchingProtocols);
 	} finally {
 		ws.close();
 	}

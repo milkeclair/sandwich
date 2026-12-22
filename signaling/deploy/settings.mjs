@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+const minimumLabels = 3;
+const suffixLength = 16;
+
 export function hostname(value) {
 	const domain = value?.trim().toLowerCase();
 
 	if (
 		!domain ||
-		domain.split(".").length < 3 ||
+		domain.split(".").length < minimumLabels ||
 		!z.hostname().safeParse(domain).success ||
 		!/^[a-z0-9.-]+$/.test(domain) ||
 		domain.endsWith(".")
@@ -47,7 +50,10 @@ export function settings(env) {
 		return { domain, emails, name, policyName };
 	}
 
-	const suffix = createHash("sha256").update(domain).digest("hex").slice(0, 16);
+	const suffix = createHash("sha256")
+		.update(domain)
+		.digest("hex")
+		.slice(0, suffixLength);
 
 	return { domain, emails, name: "sandwich-" + suffix };
 }

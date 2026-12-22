@@ -4,6 +4,12 @@ import type { Room } from "./index";
 import { advance } from "./negotiation";
 import { version } from "./release";
 
+const messageLimit = 60_000;
+const challengeMs = 30_000;
+const normalClose = 1_000;
+const renewalMs = 30_000;
+const approvalMs = 60_000;
+
 function send(ws: WebSocket, value: object) {
 	ws.send(JSON.stringify(value));
 }
@@ -56,7 +62,7 @@ export class Registration {
 			stage: "challenge",
 			origin: url.origin + "/",
 			nonce: crypto.randomUUID(),
-			expires: Date.now() + 30000,
+			expires: Date.now() + challengeMs,
 		};
 		const permission = request.headers.get("X-Receiver-Permission");
 
@@ -160,7 +166,7 @@ export class Registration {
 		owner.partner = s.nonce;
 		s.partner = owner.nonce;
 		owner.stage = s.stage = "introduced";
-		owner.expires = s.expires = Date.now() + 60000;
+		owner.expires = s.expires = Date.now() + approvalMs;
 		host.serializeAttachment(owner);
 		ws.serializeAttachment(s);
 		await this.ctx.storage.setAlarm(s.expires);
@@ -193,7 +199,7 @@ export class Registration {
 
 			if (
 				typeof raw !== "string" ||
-				raw.length > 60000 ||
+				raw.length > messageLimit ||
 				(s.expires && s.expires <= Date.now())
 			) {
 				throw Error();
@@ -269,7 +275,7 @@ export class Registration {
 			send(other, signal);
 
 			if (next === "active") {
-				await this.ctx.storage.setAlarm(Date.now() + 30000);
+				await this.ctx.storage.setAlarm(Date.now() + renewalMs);
 			}
 		} catch {
 			this.end(ws, "invalid");
@@ -285,11 +291,11 @@ export class Registration {
 			if (peer.nonce === s.partner && peer.partner === s.nonce) {
 				const lost =
 					reason === "revoked" && peer.role === "host" && peer.viewerRevocation;
-				other.close(1000, lost ? "viewer_revoked" : reason);
+				other.close(normalClose, lost ? "viewer_revoked" : reason);
 			}
 		}
 
-		ws.close(1000, reason);
+		ws.close(normalClose, reason);
 	}
 	async close(ws: WebSocket) {
 		const s = state(ws);
@@ -315,7 +321,7 @@ export class Registration {
 				waiting ||
 				(s.stage === "active" && sockets.length === 2 && s.device)
 			) {
-				await this.ctx.storage.setAlarm(Date.now() + 30000);
+				await this.ctx.storage.setAlarm(Date.now() + renewalMs);
 
 				if (!(await this.valid(s))) {
 					return this.end(ws, "revoked");

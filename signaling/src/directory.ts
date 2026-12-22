@@ -4,6 +4,9 @@ import { migrate } from "./migration";
 import { encoded } from "./negotiation";
 import { Recovery } from "./recovery";
 
+const challengeMs = 30_000;
+const retryMs = 5_000;
+
 export type Entry = { key: string; id: string; name: string; seen: number };
 const action = z
 	.object({
@@ -87,7 +90,7 @@ export class Directory {
 	enrollment(owner: string, key: string) {
 		const nonce = crypto.randomUUID();
 		const now = Date.now();
-		this.sql.exec("DELETE FROM enrollments WHERE issued<=?", now - 30000);
+		this.sql.exec("DELETE FROM enrollments WHERE issued<=?", now - challengeMs);
 		this.sql.exec(
 			"INSERT OR REPLACE INTO enrollments(owner,key,nonce,issued) VALUES(?,?,?,?)",
 			owner,
@@ -144,7 +147,7 @@ export class Directory {
 				owner,
 				key,
 				nonce,
-				now - 30000,
+				now - challengeMs,
 			);
 
 			if (!issued.toArray().length) {
@@ -173,7 +176,7 @@ export class Directory {
 			owner,
 			key,
 			nonce,
-			Date.now() - 30000,
+			Date.now() - challengeMs,
 		);
 
 		if (!used.toArray().length) {
@@ -224,7 +227,7 @@ export class Directory {
 		);
 
 		if (result?.rooms.length) {
-			await this.storage.setAlarm(Date.now() + 5000);
+			await this.storage.setAlarm(Date.now() + retryMs);
 		}
 
 		return result;
