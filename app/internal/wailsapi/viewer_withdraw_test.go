@@ -1,0 +1,84 @@
+package wailsapi
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+)
+
+func pendingViewer(t *testing.T) (*Devices, request) {
+	t.Helper()
+	const origin = "https://example.org/"
+	const local = "12345678-1234-4234-8234-123456789012"
+	const remote = "12345678-1234-4234-8234-123456789013"
+	viewer, key := registeredHost(t, false)
+	host := authentication.Identity(key)
+	host.Binding = testBinding
+	self := authentication.Identity(viewer.key)
+	self.Binding = testBinding
+	req := request{Action: "invite", Challenge: host.ID, Exchange: exchange{Local: local}}
+	var invite result
+	if err := viewer.dispatch(t.Context(), req, &invite, true); err != nil {
+		t.Fatal(err)
+	}
+	_, proof, err := authentication.Accept(origin, key, self, remote, local, invite.Commitment, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Action = "reveal"
+	req.Device = host
+	req.Exchange.Remote = remote
+	req.Exchange.Proof = proof
+	var revealed result
+	if err := viewer.dispatch(t.Context(), req, &revealed, true); err != nil {
+		t.Fatal(err)
+	}
+	if revealed.Compare || !revealed.Known {
+		t.Fatal("登録済み端末の照合が必要になりました")
+	}
+	offer := authentication.Description{Type: "offer", Local: remote, Remote: local, SDP: "v=0"}
+	offer.Signature, err = offer.Seal(origin, key, self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer.Local, offer.Remote = local, remote
+	req.Description = offer
+	req.Action = "matched"
+	return viewer, req
+}
+
+func TestViewerWithdrawBeforeMatch(t *testing.T) {
+	viewer, req := pendingViewer(t)
+	if err := viewer.store.Revoke(t.Context(), req.Device); err != nil {
+		t.Fatal(err)
+	}
+	if err := viewer.dispatch(t.Context(), req, &result{}, true); !errors.Is(err, pairing.ErrKey) {
+		t.Fatalf("登録解除後の照合結果 %v", err)
+	}
+}
+
+func TestViewerWithdrawBeforeDisplay(t *testing.T) {
+	viewer, req := pendingViewer(t)
+	ctx := t.Context()
+	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+		t.Fatal(err)
+	}
+	req.Action = "verify"
+	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := viewer.store.Revoke(ctx, req.Device); err != nil {
+		t.Fatal(err)
+	}
+	req.Action = "register"
+	err := viewer.dispatch(ctx, req, &result{}, true)
+	if !errors.Is(err, pairing.ErrKey) {
+		t.Errorf("登録解除後の接続結果 %v", err)
+	}
+	known, err := viewer.store.Known(ctx, req.Device)
+	if err != nil || known {
+		t.Fatalf("解除した端末の登録状態 %t %v", known, err)
+	}
+}

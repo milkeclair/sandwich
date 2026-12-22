@@ -75,6 +75,7 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 		if err != nil {
 			return err
 		}
+		check.known = res.Known
 		check.receipt = res.Proof.Signature
 		res.Compare = !res.Known || !data.Proof.Known
 		return nil
@@ -94,6 +95,10 @@ func (d *Devices) approval(ctx context.Context, req request, res *result) error 
 	case "matched":
 		if !check.viewer || check.receipt == "" || check.allowed {
 			return pairing.ErrKey
+		}
+		if err := d.recheck(ctx); err != nil {
+			*check = comparison{}
+			return err
 		}
 		res.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
 		check.allowed = true

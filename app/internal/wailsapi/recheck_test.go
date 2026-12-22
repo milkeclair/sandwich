@@ -22,7 +22,7 @@ func beforeCheck(t *testing.T, automatic bool) (*Devices, request) {
 		remote = "12345678-1234-4234-8234-123456789013"
 	)
 	ctx := t.Context()
-	host, viewer := registeredHost(t, origin, automatic)
+	host, viewer := registeredHost(t, automatic)
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
 	self := authentication.Identity(host.key)
@@ -100,14 +100,14 @@ func TestManualApproval(t *testing.T) {
 	}
 }
 
-func registeredHost(t *testing.T, origin string, automatic bool) (*Devices, ed25519.PrivateKey) {
+func registeredHost(t *testing.T, automatic bool) (*Devices, ed25519.PrivateKey) {
 	t.Helper()
 	ctx := t.Context()
 	conn, err := db.Open(ctx, filepath.Join(t.TempDir(), "devices.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := &Devices{origin: origin, store: pairing.Store{DB: conn}}
+	host := &Devices{origin: "https://example.org/", store: pairing.Store{DB: conn}}
 	t.Cleanup(host.Close)
 	_, host.key, err = ed25519.GenerateKey(nil)
 	if err != nil {

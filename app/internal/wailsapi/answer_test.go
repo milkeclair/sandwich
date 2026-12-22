@@ -10,7 +10,7 @@ import (
 
 func signedAnswer(ctx context.Context, t *testing.T) (*Devices, signaling.Incoming) {
 	t.Helper()
-	host, viewer := registeredHost(t, "https://example.org/", true)
+	host, viewer := registeredHost(t, true)
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
 	host.comparison = comparison{

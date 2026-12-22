@@ -21,13 +21,19 @@ func (d *Devices) RegisterViewer(ctx context.Context, local string) error {
 	}
 	save, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
+	return d.record(save)
+}
+
+func (d *Devices) record(ctx context.Context) error {
+	check := &d.comparison
 	// 共有の準備中に解除された相手を新規登録として復活させない。
 	if check.known {
-		if err := d.recheck(save); err != nil {
+		if err := d.recheck(ctx); err != nil {
+			*check = comparison{}
 			return err
 		}
 	} else {
-		if err := d.store.Register(save, check.device); err != nil {
+		if err := d.store.Register(ctx, check.device); err != nil {
 			return err
 		}
 		check.known = true
