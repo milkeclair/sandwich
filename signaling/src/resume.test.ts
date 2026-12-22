@@ -140,3 +140,13 @@ it('再開の署名では端末一覧を取得できない', async () => {
   })
   expect(response.status).toBe(403)
 })
+
+it('配備後の確認は受付枠を作らず入口の識別情報だけを返す', async () => {
+  const res = await exports.default.fetch('https://sandwich.example/v2/resume')
+  expect(res.headers.get('Sandwich-Resume')).toBe('v1')
+})
+
+it('末尾にスラッシュを追加した経路は本人確認の対象に残す', async () => {
+  const res = await exports.default.fetch('https://sandwich.example/v2/resume/')
+  expect(res.status).toBe(403)
+})

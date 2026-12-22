@@ -25,6 +25,14 @@
 2. 同じ画面の `deploy` でホスト名専用の Access アプリ、Worker、Durable Object、カスタムドメインを設定します。[Worker 単位の保護](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)は WebSocket を拒否するためホスト名単位で保護します。テスト用の `local.json` は配備しないでください。
 3. DNS と証明書の反映後、ブラウザで `https://desk.example.org/` にログインし、`sandwich` と表示されることを確認します。両端に同じ URL を設定して[接続](../README.md#接続する)します。
 
+## 受信再開を有効にする
+
+新しい Worker を配備した後、アプリを更新する前に設定します。受信PCは端末鍵で自分の受付だけを再開できます。操作側、端末管理、更新には従来どおり本人確認が必要です。
+
+1. Access アプリの Destinations → [Public path overrides](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/#make-specific-paths-public) で、対象ホストの `/v2/resume` だけを完全一致で追加します。ここでは Access の全ポリシーが適用されず、Worker が署名と受信登録を検証します。ワイルドカードは使いません。
+2. `signaling` で依存を準備し、`SANDWICH_DOMAIN=desk.example.org npm run verify` を実行します。資格情報なしの GET で入口の識別用応答と、他の主要経路での Access ログインへの転送を確認します。
+3. 受信用に登録した試験端末でアプリを再起動し、受付と失効後の拒否を確認します。問題があれば追加したパターンを削除して保存し、入口も本人確認の対象に戻します。既存の受付を止めるにはアプリの「受信を停止」か端末の失効を使います。
+
 ## 更新と停止
 
 受信用の登録に対応した仲介サーバーを先に配備します。旧サーバーでは受信用の署名を受け付けません。すでに「自分の端末」にある端末はそのまま使えます。旧アプリは新しい仲介サーバーで初回登録できません。新しいアプリでも旧サーバーでは従来の自動登録が続きます。

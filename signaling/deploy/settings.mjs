@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
-export function settings(env) {
-  const domain = env.SANDWICH_DOMAIN?.trim().toLowerCase()
+export function hostname(value) {
+  const domain = value?.trim().toLowerCase()
   if (
     !domain ||
     domain.split('.').length < 3 ||
@@ -12,6 +12,11 @@ export function settings(env) {
   ) {
     throw Error('SANDWICH_DOMAIN に専用のサブドメインを指定してください')
   }
+  return domain
+}
+
+export function settings(env) {
+  const domain = hostname(env.SANDWICH_DOMAIN)
   const emails = (env.SANDWICH_EMAILS ?? '').split(',').map((value) => value.trim())
   if (
     !emails.every((email) => z.email().safeParse(email).success) ||
