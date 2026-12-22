@@ -83,13 +83,9 @@ func main() {
 		}
 		return
 	}
-	if runtime.GOOS != "android" {
-		endpoint = configured(file, endpoint)
-	}
 	state := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
-	if endpoint != "" {
-		state.useEndpoint(endpoint)
-		state.host.Listen()
+	if !state.launch(os.Args, endpoint) {
+		return
 	}
 	app := application.New(application.Options{
 		Name:              "sandwich",
@@ -98,7 +94,7 @@ func main() {
 		RawMessageHandler: state.receive,
 	})
 	state.app = app
-	if endpoint == "" {
+	if state.origin == "" {
 		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
 		if runtime.GOOS == "darwin" {
 			state.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
