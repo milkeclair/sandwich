@@ -1,0 +1,65 @@
+package signaling
+
+import (
+	"context"
+	"testing"
+	"testing/synctest"
+)
+
+func pendingHost(t *testing.T, check func()) (*Client, *connection) {
+	t.Helper()
+	_, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	start := &startup{cancel: cancel}
+	link := &connection{startup: start, cancel: cancel, host: true, incoming: true}
+	client := New("https://example.org/")
+	client.active = link
+	client.startup = start
+	client.Receiver = func(context.Context) (*Receiver, error) {
+		check()
+		return nil, nil
+	}
+	t.Cleanup(client.Close)
+	return client, link
+}
+
+func TestStartupCancelled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		checks := 0
+		client, link := pendingHost(t, func() { checks++ })
+		client.finish(link, "ended", link.startup.notify)
+		synctest.Wait()
+		if checks != 1 {
+			t.Fatal("取り消し後の受信登録の確認回数", checks)
+		}
+	})
+}
+
+func TestApprovalTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		checked := false
+		client, link := pendingHost(t, func() { checked = true })
+		client.finish(link, "timeout", link.startup.notify)
+		synctest.Wait()
+		if !checked {
+			t.Fatal("承認期限が切れた後に次の受付を開始しない")
+		}
+	})
+}
+
+func TestStartupPaused(t *testing.T) {
+	client, link := pendingHost(t, func() { t.Error("受信停止後に受付が復活した") })
+	client.SetPaused(true)
+	client.finish(link, "ended", link.startup.notify)
+}
+
+func TestStartupRevoked(t *testing.T) {
+	client, link := pendingHost(t, func() { t.Error("失効した端末で受信再開を試みた") })
+	client.finish(link, "revoked", link.startup.notify)
+}
+
+func TestStartupHandshake(t *testing.T) {
+	client, link := pendingHost(t, func() { t.Error("着信前の認証期限切れで受付を繰り返した") })
+	link.incoming = false
+	client.finish(link, "timeout", link.startup.notify)
+}

@@ -21,6 +21,11 @@ type startup struct {
 func (c *Client) Listen() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.startListening()
+}
+
+// 画面の参加や受信停止との順序を保つため、呼び出し元が c.mu を保持する。
+func (c *Client) startListening() {
 	if c.paused || c.active != nil || c.viewing != nil || c.startup != nil || c.Receiver == nil {
 		return
 	}

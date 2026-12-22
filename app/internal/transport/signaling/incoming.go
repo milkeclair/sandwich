@@ -56,6 +56,7 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		return "", ""
 	}
 	if msg.Type == "request" {
+		link.incoming = true
 		reply, err := json.Marshal(struct {
 			Type string `json:"type"`
 			authentication.Proof

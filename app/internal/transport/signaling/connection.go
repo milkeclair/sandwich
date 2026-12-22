@@ -16,6 +16,7 @@ type connection struct {
 	lease    *time.Timer
 	name     string
 	host     bool
+	incoming bool
 	verify   bool
 	id       string
 	cancel   context.CancelFunc
