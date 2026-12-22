@@ -1,0 +1,54 @@
+//go:build windows
+
+package rdphost
+
+import (
+	"errors"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+)
+
+// Check はこのPCの設定だけを調べる。通信先の証明書は操作側で照合する。
+func Check() error { return check(setting, running) }
+
+func setting(path, name string) (uint64, bool, error) {
+	key, err := registry.OpenKey(registry.LOCAL_MACHINE, path, registry.QUERY_VALUE|registry.WOW64_64KEY)
+	if errors.Is(err, registry.ErrNotExist) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	defer func() { _ = key.Close() }()
+	value, kind, err := key.GetIntegerValue(name)
+	if errors.Is(err, registry.ErrNotExist) {
+		return 0, false, nil
+	}
+	if err != nil || kind != registry.DWORD {
+		return 0, false, ErrUnavailable
+	}
+	return value, true, nil
+}
+
+func running() (bool, error) {
+	manager, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = windows.CloseServiceHandle(manager) }()
+	name, err := windows.UTF16PtrFromString("TermService")
+	if err != nil {
+		return false, err
+	}
+	service, err := windows.OpenService(manager, name, windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = windows.CloseServiceHandle(service) }()
+	var state windows.SERVICE_STATUS
+	if err = windows.QueryServiceStatus(service, &state); err != nil {
+		return false, err
+	}
+	return state.CurrentState == windows.SERVICE_RUNNING, nil
+}
