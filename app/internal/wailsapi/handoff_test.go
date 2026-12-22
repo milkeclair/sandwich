@@ -10,7 +10,7 @@ import (
 func TestDesktopHandoff(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	devices := NewHostDevices("https://example.org/", filepath.Join(t.TempDir(), "receiving-stopped"))
-	if devices.handoff != (runtime.GOOS == "windows") {
+	if devices.handoff != (runtime.GOOS == "windows" || runtime.GOOS == "linux") {
 		t.Fatal("通常起動時の受付引き継ぎ設定が異なります")
 	}
 }
