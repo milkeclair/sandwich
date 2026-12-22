@@ -104,6 +104,10 @@ func (g *Gate) ordered(e Event) bool {
 		if !ok {
 			return true
 		}
+		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
+		if item.Seq != e.Seq && !g.driver.safe() {
+			return false
+		}
 		delete(g.queue, g.next)
 		g.next++
 		if !g.process(item) {
