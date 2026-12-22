@@ -186,3 +186,11 @@ it('別の接続の開始通知で現在の手動許可を閉じない', async (
   host.event('starting', crypto.randomUUID())
   expect(screen.getByText('60秒以内に応答してください。')).toBeTruthy()
 })
+
+it('トレイで停止した受信を閉じ、停止要求は送り返さない', async () => {
+  const { events } = setup()
+  window.startListening?.()
+  await screen.findByText('受付中 · まだ画面は送信していません')
+  window.listeningStopped?.()
+  expect(events.filter((event) => ['stopListening', 'close'].includes(event))).toEqual(['close'])
+})

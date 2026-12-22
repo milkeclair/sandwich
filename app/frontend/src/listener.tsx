@@ -16,6 +16,7 @@ afterEach(() => {
   vi.useRealTimers()
   delete window.sandwichReply
   delete window.stopSession
+  delete window.listeningStopped
   delete window.signalReply
   delete window.deviceReply
   vi.restoreAllMocks()
@@ -120,5 +121,6 @@ declare global {
   interface Window {
     sandwichReply?: (reply: { id: string; kind: string }) => void
     stopSession?: () => void
+    listeningStopped?: () => void
   }
 }
