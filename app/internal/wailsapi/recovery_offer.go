@@ -12,8 +12,17 @@ import (
 
 // OfferRDP は通常共有の代わりに今回の着信を復旧接続に使用する。
 func (d *Devices) OfferRDP(ctx context.Context, local string) (*peer.Link, authentication.Description, error) {
+	return d.offerRecovery(ctx, local, authentication.RDP)
+}
+
+// OfferVNC は登録済みの自動許可端末向けにVNCの復旧要求を発行する。
+func (d *Devices) OfferVNC(ctx context.Context, local string) (*peer.Link, authentication.Description, error) {
+	return d.offerRecovery(ctx, local, authentication.VNC)
+}
+
+func (d *Devices) offerRecovery(ctx context.Context, local string, purpose authentication.Purpose) (*peer.Link, authentication.Description, error) {
 	var empty authentication.Description
-	setup, key, err := d.claimIncoming(ctx, local)
+	setup, key, err := d.claimIncoming(ctx, local, purpose)
 	if err != nil {
 		return nil, empty, err
 	}
@@ -33,10 +42,13 @@ func (d *Devices) OfferRDP(ctx context.Context, local string) (*peer.Link, authe
 	return link, offer, nil
 }
 
-func (d *Devices) claimIncoming(ctx context.Context, local string) (peer.Recovery, ed25519.PrivateKey, error) {
+func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authentication.Purpose) (peer.Recovery, ed25519.PrivateKey, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var empty peer.Recovery
+	if purpose != authentication.RDP && purpose != authentication.VNC {
+		return empty, nil, pairing.ErrKey
+	}
 	check := d.comparison
 	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() || check.local != local {
 		return empty, nil, pairing.ErrKey
@@ -48,7 +60,7 @@ func (d *Devices) claimIncoming(ctx context.Context, local string) (peer.Recover
 	d.comparison = comparison{}
 	store, sealed := d.store, slices.Clone(d.sealed)
 	setup := peer.Recovery{
-		Purpose: authentication.RDP, Origin: d.origin, Local: check.local, Remote: check.remote,
+		Purpose: purpose, Origin: d.origin, Local: check.local, Remote: check.remote,
 		Self: authentication.Identity(d.key), Target: check.device,
 		Allowed: func(ctx context.Context, target pairing.Device) (bool, error) {
 			return store.Recovery(ctx, sealed, target)

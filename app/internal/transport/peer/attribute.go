@@ -43,9 +43,6 @@ func OfferPurpose(sdp string) authentication.Purpose {
 	return purpose
 }
 
-// RDPOffer はRDPだけに対応する呼び出し側で使用する。
-func RDPOffer(sdp string) bool { return OfferPurpose(sdp) == authentication.RDP }
-
 func mark(sdp string, purpose authentication.Purpose) (string, error) {
 	const media = "\r\nm="
 	head, tail, found := strings.Cut(sdp, media)
