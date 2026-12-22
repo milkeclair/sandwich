@@ -125,3 +125,10 @@ it('登録待ちに画面が切り替わったら新しい世代の描画まで�
   draw()
   expect(events.at(-1)).toBe('{"kind":"shown","screen":1,"generation":3}')
 })
+
+it('解像度の変更前に届いた寸法の違う映像では入力を再開しない', () => {
+  const { session, events, draw } = viewer()
+  Object.assign(session.header, { width: 640, height: 480 })
+  draw()
+  expect(events).toEqual([])
+})

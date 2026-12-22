@@ -1,6 +1,9 @@
 import { $, closeMessage } from './status'
 
-export function channel(state, { token, platform, video, fps, activate, play, retry, finish }) {
+export function channel(
+  state,
+  { token, platform, video, fps, adapt, activate, play, retry, finish },
+) {
   function receive(session, channel) {
     if (!session.device) return finish('接続相手を確認できません。')
 
@@ -46,15 +49,18 @@ export function channel(state, { token, platform, video, fps, activate, play, re
               header.generation === session.generation &&
               (header.fps === 30 || header.fps === 60)
             ) {
-              if (session.metrics && session.screen === header.screen)
-                session.metrics.host = header.metrics
+              if (session.screen !== header.screen) return
+              if (session.metrics) session.metrics.host = header.metrics
               fps.value = String(header.fps)
               $('#rate').hidden = false
+              $('#quality').hidden = !Number.isInteger(header.limit)
             }
             // 最小化中はタイマーが遅れるため、ホストが約1秒ごとに送る映像情報にも応答する。
             pulse()
+            if (header.generation !== session.generation) return
             session.header = header
             play(session)
+            adapt(session, header)
             return
           }
           if (

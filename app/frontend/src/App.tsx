@@ -1,5 +1,6 @@
 import styles from './App.module.css'
 import { Diagnostics } from './Diagnostics'
+import { Resolution } from './Resolution'
 import viewer from './Viewer.module.css'
 export function App() {
   return (
@@ -144,6 +145,7 @@ export function App() {
               </button>
             </section>
             <section className={viewer.options}>
+              <Resolution />
               <label id="rate" hidden>
                 フレームレート
                 <select id="fps">

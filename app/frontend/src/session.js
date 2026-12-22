@@ -44,10 +44,10 @@ export function startApp(token, platform) {
   }
   const view = { video, monitor, fps, zoom }
   const transmit = bindInput(state, { video, finish })
-  const { scale, updateStats } = bindControls(state, { ...view, transmit, finish })
+  const { scale, updateStats, adapt } = bindControls(state, { ...view, transmit, finish })
   const output = display(state, { ...view, tray, request, finish, updateStats })
   const retry = recovery(state, { request, connect, finish })
-  const receive = channel(state, { token, platform, video, fps, ...output, retry, finish })
+  const receive = channel(state, { token, platform, video, fps, adapt, ...output, retry, finish })
   const viewer = peer(state, { video, bridge, ...output, receive, retry, finish, describe })
   const host = bindHost(state, { bridge, tray, request, finish, retry })
   const listen = messages(state, { updates, platform, request, tray, finish, ...host, ...viewer })
@@ -147,6 +147,8 @@ export function startApp(token, platform) {
     }
     $('#rate').hidden = true
     fps.value = '30'
+    $('#quality').hidden = true
+    $('#resolution').value = 'auto'
     zoom.value = '100'
     scale()
     video.width = 0
