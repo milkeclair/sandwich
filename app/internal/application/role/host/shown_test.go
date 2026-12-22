@@ -3,6 +3,8 @@ package host
 import (
 	"slices"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
@@ -77,4 +79,66 @@ func TestDisplayLayout(t *testing.T) {
 	if reason != end {
 		t.Fatal("画面構成が変わった後も操作を受け付けている")
 	}
+}
+
+func TestFirstDisplay(t *testing.T) {
+	deadline := time.NewTimer(connectTimeout)
+	defer deadline.Stop()
+	var calls int
+	view := firstScreen(displays().Layout, deadline, func(kind, _ string) {
+		if kind == "active" {
+			calls++
+		}
+	})
+	desk := desktop{screens: func() capture.Layout { return view.Layout }}
+	frames := output{}
+	apply := func(input.Event) {}
+	frames.control(command{Kind: "shown", Generation: 1}, &view, desk, apply)
+	if calls != 0 {
+		t.Fatal("映像送信前に操作開始を通知した")
+	}
+	frames.last = []byte{1}
+	frames.control(command{Kind: "shown", Generation: 1}, &view, desk, apply)
+	if calls != 1 {
+		t.Fatal("初回描画の完了を通知しなかった")
+	}
+	view.change(command{Screen: 1, Generation: 1})
+	frames.control(command{Kind: "shown", Generation: 2, Screen: 1}, &view, desk, apply)
+	if calls != 1 {
+		t.Fatal("画面変更で操作開始を再通知した")
+	}
+}
+
+func TestDisplayDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		deadline := time.NewTimer(connectTimeout)
+		defer deadline.Stop()
+		view := firstScreen(displays().Layout, deadline, func(string, string) {})
+		frames := output{last: []byte{1}}
+		desk := desktop{screens: func() capture.Layout { return view.Layout }}
+		frames.control(command{Kind: "shown", Generation: 1}, &view, desk, func(input.Event) {})
+		time.Sleep(connectTimeout + time.Second)
+		select {
+		case <-deadline.C:
+			t.Fatal("操作開始後も初回表示期限が残っている")
+		default:
+		}
+	})
+}
+
+func TestPendingDisplay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		deadline := time.NewTimer(connectTimeout)
+		defer deadline.Stop()
+		view := firstScreen(displays().Layout, deadline, func(string, string) {})
+		frames := output{last: []byte{1}}
+		frames.control(command{Kind: "alive"}, &view, desktop{}, func(input.Event) {})
+		frames.control(command{Kind: "shown", Generation: 1, Screen: 1}, &view, desktop{}, func(input.Event) {})
+		time.Sleep(connectTimeout + time.Second)
+		select {
+		case <-deadline.C:
+		default:
+			t.Fatal("生存確認や別の画面の通知で初回表示期限が解除された")
+		}
+	})
 }

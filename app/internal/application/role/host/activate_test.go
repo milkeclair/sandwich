@@ -20,11 +20,11 @@ func TestRegistrationOrder(t *testing.T) {
 		registered = local
 		return nil
 	}}
-	var active bool
+	var sharing bool
 	host.activate(t.Context(), testID, func(kind, _ string) {
-		active = kind == "active" && registered == testID
+		sharing = kind == "sharing" && registered == testID
 	})
-	if !active {
+	if !sharing {
 		t.Fatal("同じ接続の登録後に共有開始が通知されない")
 	}
 }
