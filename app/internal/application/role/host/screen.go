@@ -91,6 +91,7 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 		if !view.shown || !validLimit(cmd.Limit) || !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
 			return end
 		}
+		f.load = pressure{}
 		f.size = resolution{limit: cmd.Limit}
 		f.last = nil
 		f.metrics = nil

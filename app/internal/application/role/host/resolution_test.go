@@ -1,9 +1,10 @@
 package host
 
 import (
+	"testing"
+
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
-	"testing"
 )
 
 func TestResizeFocus(t *testing.T) {

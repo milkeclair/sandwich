@@ -3,10 +3,11 @@
 package host
 
 import (
-	"github.com/milkeclair/sandwich/app/internal/device/capture"
-	"github.com/pion/rtp/codecs/vp9"
 	"image"
 	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
+	"github.com/pion/rtp/codecs/vp9"
 )
 
 func TestResizeFrame(t *testing.T) {

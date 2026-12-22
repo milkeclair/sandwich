@@ -99,6 +99,7 @@ func beforeFrame(incoming <-chan command, handle func(command) string) string {
 }
 
 type output struct {
+	load    pressure
 	size    resolution
 	video   *video
 	metrics *measurements
@@ -125,6 +126,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	if f.metrics != nil {
 		timing = &f.metrics.frame
 	}
+	started := time.Now()
 	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, &f.size, timing)
 	if ctx.Err() != nil {
 		return end
@@ -136,7 +138,9 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 		return ""
 	}
 	if len(f.video.tracks) > 0 {
-		return f.sendVideo(channel, view, data, elapsed)
+		reason := f.sendVideo(channel, view, data, elapsed)
+		f.load.record(time.Since(started))
+		return reason
 	}
 	if bytes.Equal(data, f.last) && time.Since(f.sent) < time.Second {
 		return ""
@@ -168,6 +172,7 @@ func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []b
 		header := map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
 		header["limit"] = f.size.limit
+		header["suggested"] = f.load.suggest(time.Now(), f.video.fps, f.size)
 		if f.metrics != nil {
 			header["metrics"] = f.metrics.report(time.Now())
 		}

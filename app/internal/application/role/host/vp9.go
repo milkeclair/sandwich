@@ -32,6 +32,9 @@ func (s *vp9Source) snapshot(m capture.Display, fps int, size *resolution, measu
 		measured.capture = start.Sub(before)
 		conversion = &measured.convert
 	}
+	if frame != nil {
+		size.original = min(frame.Rect.Dx(), frame.Rect.Dy())
+	}
 	frame = s.scaler.Fit(frame, size.limit)
 	if frame == nil {
 		return nil, 0

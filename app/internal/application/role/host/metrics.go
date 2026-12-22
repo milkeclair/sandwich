@@ -69,6 +69,7 @@ func (f *output) configure(cmd command, view selection, ticker *time.Ticker) {
 		if !f.video.setRate(cmd.FPS) {
 			return
 		}
+		f.load = pressure{}
 		ticker.Reset(f.video.interval)
 		f.last = nil
 		if f.metrics != nil {
