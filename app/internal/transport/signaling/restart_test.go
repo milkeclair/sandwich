@@ -137,3 +137,29 @@ func TestScreenUnavailable(t *testing.T) {
 		}
 	})
 }
+
+func TestStartupLease(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		checks := 0
+		client, link := pendingHost(t, func() { checks++ })
+		link.nonce = "previous"
+		link.startup.notify("starting", link.nonce)
+		client.finish(link, "failed", link.startup.notify)
+		client.complete(link, `{"kind":"expired","id":"previous"}`)
+		synctest.Wait()
+		if checks != 1 {
+			t.Fatal("共有の確認期限が切れた後の受信登録の確認回数", checks)
+		}
+	})
+}
+
+func TestStartupRevokedSharing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, link := pendingHost(t, func() { t.Error("受信端末の失効後に受付が復活した") })
+		link.nonce = "previous"
+		link.startup.notify("starting", link.nonce)
+		client.finish(link, "revoked", link.startup.notify)
+		client.complete(link, `{"kind":"revoked","id":"previous"}`)
+		synctest.Wait()
+	})
+}

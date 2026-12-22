@@ -3,8 +3,13 @@ package signaling
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"sync"
+	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/application/session"
+	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 )
 
 // startup は画面と接続するまでの受付状況を保持する。path は Client.mu で保護する。
@@ -38,6 +43,16 @@ func (c *Client) startListening() {
 
 func (c *Client) listen(ctx context.Context, start *startup) {
 	receiver, err := c.Receiver(ctx)
+	// サービスの起動順だけを待つ。鍵の欠落や利用拒否で確認画面を繰り返さない。
+	flow := session.New(true)
+	for errors.Is(err, keystore.ErrUnavailable) {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(flow.Retry()):
+			receiver, err = c.Receiver(ctx)
+		}
+	}
 	c.mu.Lock()
 	if c.startup != start {
 		c.mu.Unlock()

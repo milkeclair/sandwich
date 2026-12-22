@@ -34,7 +34,11 @@ func (c *Client) release(link *connection) {
 // 画面が参加した後は、同じ終了通知で二重に受付を開始しない。
 func (c *Client) complete(link *connection, data string) bool {
 	var msg struct{ ID, Kind string }
-	if json.Unmarshal([]byte(data), &msg) != nil || msg.ID != link.nonce || (msg.Kind != "end" && msg.Kind != "lost") {
+	if json.Unmarshal([]byte(data), &msg) != nil || msg.ID != link.nonce {
+		return false
+	}
+	// 確認期限を過ぎた共有は破棄し、新しい受付で登録を再確認する。失効通知では再開しない。
+	if msg.Kind != "end" && msg.Kind != "lost" && msg.Kind != "expired" {
 		return false
 	}
 	c.mu.Lock()
