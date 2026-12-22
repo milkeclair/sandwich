@@ -11,11 +11,14 @@ import (
 )
 
 func TestLogoutRestart(t *testing.T) {
-	state := runtimeState{token: "test", origin: target, file: filepath.Join(t.TempDir(), "endpoint"), signals: signaling.New(target)}
+	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	state.useEndpoint(target)
+	state.host.Signals = signaling.New(target)
 	defer state.shutdown()
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:logout", nil)
-	next := runtimeState{token: "test", origin: target, file: state.file, signals: signaling.New(target)}
+	next := runtimeState{token: "test", file: state.file}
+	next.useEndpoint(target)
 	defer next.shutdown()
 	win.calls = nil
 	next.receive(win, "sandwich:test:startup", nil)
@@ -25,7 +28,9 @@ func TestLogoutRestart(t *testing.T) {
 }
 
 func TestLogoutResume(t *testing.T) {
-	state := runtimeState{token: "test", origin: target, file: filepath.Join(t.TempDir(), "endpoint"), signals: signaling.New(target)}
+	state := runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	state.useEndpoint(target)
+	state.host.Signals = signaling.New(target)
 	defer state.shutdown()
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:logout", nil)
@@ -41,7 +46,9 @@ func TestLogoutWriteFailure(t *testing.T) {
 	if err := os.WriteFile(dir, nil, privateFile); err != nil {
 		t.Fatal(err)
 	}
-	state := runtimeState{token: "test", origin: target, file: filepath.Join(dir, "endpoint"), signals: signaling.New(target)}
+	state := runtimeState{token: "test", file: filepath.Join(dir, "endpoint")}
+	state.useEndpoint(target)
+	state.host.Signals = signaling.New(target)
 	defer state.shutdown()
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:logout", nil)

@@ -15,13 +15,13 @@ func checksReceiver(t *testing.T, state *runtimeState) bool {
 	t.Helper()
 	called := false
 	synctest.Test(t, func(_ *testing.T) {
-		state.signals = signaling.New(target)
-		defer state.signals.Close()
-		state.signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+		state.useEndpoint(target)
+		defer state.host.Close()
+		state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 			called = true
 			return nil, nil
 		}
-		state.prepareListening()
+		state.host.Listen()
 		synctest.Wait()
 	})
 	return called
@@ -47,8 +47,10 @@ func TestUpdateListening(t *testing.T) {
 func TestDesktopStopped(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	file := filepath.Join(t.TempDir(), "endpoint")
-	previous := runtimeState{file: file, signals: signaling.New(target)}
-	if err := previous.setPaused(true); err != nil {
+	previous := runtimeState{file: file}
+	previous.useEndpoint(target)
+	defer previous.shutdown()
+	if err := previous.host.SetPaused(true); err != nil {
 		t.Fatal(err)
 	}
 	state := runtimeState{file: file}
@@ -62,25 +64,32 @@ func TestTrayStopBeforeWindow(t *testing.T) {
 	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	state.tray.display = func(string) {}
 	synctest.Test(t, func(t *testing.T) {
-		state.signals = signaling.New(target)
-		defer state.signals.Close()
-		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+		state.useEndpoint(target)
+		defer state.host.Close()
+		state.host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}
-		state.prepareListening()
+		state.host.Listen()
 		synctest.Wait()
 		state.stopTray(&listeningWindow{})
 		synctest.Wait()
 		next := runtimeState{file: state.file}
-		if !next.stopped() {
+		next.useEndpoint(target)
+		defer next.shutdown()
+		if !next.host.Stopped() {
 			t.Fatal("起動直後にトレイで停止した受付が次回起動時に復活する")
 		}
 	})
 }
 
 func TestPausedTray(t *testing.T) {
-	state := runtimeState{paused: true}
+	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	state.useEndpoint(target)
+	defer state.shutdown()
+	if err := state.host.SetPaused(true); err != nil {
+		t.Fatal(err)
+	}
 	state.tray.display = func(string) { t.Fatal("停止済みの受付が再表示された") }
 	state.trayMessage(&listeningWindow{}, "listening")
 }
@@ -100,21 +109,23 @@ func TestTrayStopAfterSharing(t *testing.T) {
 	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	state.tray.display = func(string) {}
 	synctest.Test(t, func(t *testing.T) {
-		state.signals = signaling.New(target)
-		defer state.signals.Close()
-		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+		state.useEndpoint(target)
+		defer state.host.Close()
+		state.host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}
-		state.prepareListening()
+		state.host.Listen()
 		synctest.Wait()
 		state.tray.share("first")
 		state.tray.share("")
-		state.signals.StartupStatus("listening")
+		state.host.Signals.StartupStatus("listening")
 		state.stopTray(&listeningWindow{})
 		synctest.Wait()
 		next := runtimeState{file: state.file}
-		if !next.stopped() {
+		next.useEndpoint(target)
+		defer next.shutdown()
+		if !next.host.Stopped() {
 			t.Fatal("共有終了後に再開した受付をトレイから停止できない")
 		}
 	})
@@ -124,10 +135,11 @@ func TestTrayEarlyResume(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	state.tray.display = func(string) {}
-	checksReceiver(t, &state)
+	state.useEndpoint(target)
+	defer state.shutdown()
 	state.tray.share("previous")
-	state.signals.StartupStatus("starting")
-	state.signals.StartupStatus("listening")
+	state.host.Signals.StartupStatus("starting")
+	state.host.Signals.StartupStatus("listening")
 	state.tray.share("")
 	if _, mode := state.tray.current(); mode != "listening" {
 		t.Fatal("前の共有の後片付けで次の受付が消えた", mode)
@@ -138,13 +150,13 @@ func TestStartupWithoutTray(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	synctest.Test(t, func(t *testing.T) {
-		state.signals = signaling.New(target)
-		defer state.signals.Close()
-		state.signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
+		state.useEndpoint(target)
+		defer state.host.Close()
+		state.host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}
-		state.prepareListening()
+		state.host.Listen()
 		synctest.Wait()
 		if _, mode := state.tray.current(); mode != "starting" {
 			t.Fatalf("トレイの生成前に受付状態を保持できません %q", mode)

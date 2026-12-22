@@ -18,10 +18,6 @@ func showWindow(win application.Window) {
 }
 
 func (state *runtimeState) openWindow() {
-	if runtime.GOOS != "android" {
-		state.session.Sharing = state.tray.share
-		state.prepareListening()
-	}
 	win := state.app.Window.NewWithOptions(windowOptions(state.token))
 	if runtime.GOOS != "android" {
 		state.tray.attach(attachTray(state.app, win, func() {
@@ -110,7 +106,7 @@ func trayTitle(mode string) string {
 }
 
 func (state *runtimeState) trayMessage(win application.Window, mode string) {
-	if state.paused && receiving(mode) {
+	if receiving(mode) && state.host.Stopped() {
 		return
 	}
 	state.tray.show(mode)
@@ -121,9 +117,14 @@ func (state *runtimeState) trayMessage(win application.Window, mode string) {
 }
 
 func (state *runtimeState) stopTray(win application.Window) {
+	state.lock.Lock()
+	defer state.lock.Unlock()
+	if state.host.Session == nil {
+		return
+	}
 	local, mode := state.tray.current()
 	if local != "" {
-		state.session.Disconnect(local)
+		state.host.Session.Disconnect(local)
 		return
 	}
 	if !receiving(mode) {
@@ -132,9 +133,7 @@ func (state *runtimeState) stopTray(win application.Window) {
 		}
 		return
 	}
-	state.lock.Lock()
-	defer state.lock.Unlock()
-	err := state.setPaused(true)
+	err := state.host.SetPaused(true)
 	state.tray.show("idle")
 	win.ExecJS("window.listeningStopped?.()")
 	if err != nil {

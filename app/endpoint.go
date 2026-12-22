@@ -5,9 +5,6 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/milkeclair/sandwich/app/internal/device/input"
-	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
-	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -34,6 +31,7 @@ func (state *runtimeState) configure(win application.Window, msg string) {
 		return
 	}
 	state.useEndpoint(next)
+	state.host.Listen()
 	state.openWindow()
 	if state.removeHook != nil {
 		state.removeHook()
@@ -43,46 +41,13 @@ func (state *runtimeState) configure(win application.Window, msg string) {
 }
 
 func (state *runtimeState) useEndpoint(next string) {
-	if state.signals != nil {
-		state.signals.Close()
-		state.devices.Close()
-	}
 	state.origin = next
-	state.devices = wailsapi.NewDevices(next)
-	state.signals = signaling.WithVault(next, state.devices)
-	signals, devices := state.signals, state.devices
-	state.session.Offer = func(local, sdp string) bool {
-		signature, err := devices.SignOffer(local, sdp)
-		return err == nil && signals.SendOffer(local, sdp, signature)
-	}
-	state.session.Restore = devices.Restore
-	state.session.Register = devices.RegisterViewer
-	state.session.Displayed = devices.Displayed
-	if runtime.GOOS != "android" {
-		signals.CanApprove = input.CanApprove
-		signals.CanShare = input.CanApprove
-		signals.Start = func(local string, reply func(string)) {
-			state.session.Begin(local, devices.StartHost, reply)
-		}
-	}
-	signals.CancelPending = state.session.CancelPending
-	state.signals.Answer = state.session.Answer
-	state.signals.Inspect = state.devices.Inspect
-	signals.Reveal = devices.Reveal
-	state.signals.SignHost = state.devices.SignHost
-	state.signals.Receiver = state.devices.Receiver
-	state.signals.SetPaused(state.stopped())
-	state.signals.Registration = state.session.Renew
-	state.signals.ViewerRevoked = state.session.ViewerRevoked
-}
-
-func (state *runtimeState) busy() bool {
-	return state.session.Busy() || state.signals.Busy()
+	state.host.Configure(state.file, next, state.tray.startup, state.tray.share)
 }
 
 func (state *runtimeState) changeEndpoint(raw string) bool {
 	next := address(raw)
-	if next == "" || state.busy() {
+	if next == "" || state.host.Busy() {
 		return false
 	}
 	if next == state.origin {
