@@ -54,7 +54,11 @@ import (
 )
 
 // Client は1回の接続だけに使い、所有するgoroutineで解放する。
-type Client struct{ instance *C.freerdp }
+type Client struct {
+	instance  *C.freerdp
+	stream    *stream
+	connected bool
+}
 
 // New は照合対象のホスト名で認証を準備する。通信は開始しない。
 func New(host string) (*Client, error) {
@@ -98,6 +102,13 @@ func (client *Client) strict() bool {
 func (client *Client) Close() {
 	if client.instance == nil {
 		return
+	}
+	if client.stream != nil {
+		client.stream.stop()
+		if client.connected {
+			C.freerdp_disconnect(client.instance)
+		}
+		defer client.stream.release()
 	}
 	C.freerdp_context_free(client.instance)
 	C.freerdp_free(client.instance)
