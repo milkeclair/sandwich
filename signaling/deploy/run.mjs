@@ -77,6 +77,7 @@ const account = "/accounts/" + zone.account.id;
 const apps = account + "/access/apps";
 const domains = account + "/workers/domains";
 const dns = "/zones/" + zone.id + "/dns_records?name=" + domain;
+
 const state = {
 	records: await api(dns),
 	domains: await api(domains),
@@ -87,6 +88,7 @@ const existing = inspect(config, state);
 const template = JSON.parse(readFileSync("wrangler.json", "utf8"));
 const worker = bind({ ...template, name }, process.env.SANDWICH_UPDATES, state);
 const bound = state.domains.some((item) => item.hostname === domain);
+
 const target =
 	existing ?? (mode === "deploy" ? await api(apps, application(config)) : null);
 

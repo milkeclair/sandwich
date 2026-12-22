@@ -17,6 +17,7 @@ const config = settings(env);
 const { name, domain } = config;
 const app = application(config);
 const empty = { records: [], domains: [], scripts: [], apps: [] };
+
 const deployed = {
 	records: [{}],
 	domains: [{ hostname: domain, service: name, environment: "production" }],
@@ -209,6 +210,7 @@ test("カスタムドメイン付きの配布先を拒否する", () => {
 
 const resume = () =>
 	new Response(null, { status: 400, headers: { "Sandwich-Resume": "v1" } });
+
 const login = () =>
 	Response.redirect(
 		"https://team.cloudflareaccess.com/cdn-cgi/access/login/" + domain,

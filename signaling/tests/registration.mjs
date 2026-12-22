@@ -20,6 +20,7 @@ function device() {
 
 	return { key, privateKey, id: formatId(digest) };
 }
+
 async function connect(t, owner) {
 	const ws = new WebSocket(
 		origin.replace("http:", "ws:") + "/v2/host/" + owner.id,
