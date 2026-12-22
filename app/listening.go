@@ -40,6 +40,7 @@ func (state *runtimeState) setPaused(paused bool) error {
 	// 設定を書き込めない場合も、起動中の受付と再試行はここで止める。
 	state.paused = true
 	state.signals.SetPaused(true)
+	state.session.Interrupt()
 	if err := os.MkdirAll(filepath.Dir(file), privateDir); err != nil {
 		return err
 	}

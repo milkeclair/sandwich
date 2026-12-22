@@ -49,16 +49,6 @@ func (s *Session) Busy() bool {
 	return s.cancel != nil
 }
 
-// Stop はアプリ終了時に次の受け付けも停止します。
-func (s *Session) Stop() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.stopped = true
-	if s.cancel != nil {
-		s.cancel()
-	}
-}
-
 // Receive は端末内の承認と接続応答をセッションIDで振り分けます。
 func (s *Session) Receive(raw string, start func(string) bool, reply func(string)) {
 	var msg message
