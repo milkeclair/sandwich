@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -82,17 +81,8 @@ func TestCancelHandoff(t *testing.T) {
 
 func TestReceiverProcess(t *testing.T) {
 	const variable = "SANDWICH_TEST_RECEIVER_LOCK"
-	if path := os.Getenv(variable); path != "" {
-		file, err := os.OpenFile(path, os.O_RDWR, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		defer func() { _ = file.Close() }()
-
-		if err = lockReceiver(file); !errors.Is(err, signaling.ErrInUse) {
-			t.Fatal("別プロセスから同じ登録を使用できる", err)
-		}
+	if os.Getenv(variable) == "1" {
+		checkLock(t)
 
 		return
 	}
@@ -109,8 +99,26 @@ func TestReceiverProcess(t *testing.T) {
 
 	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestReceiverProcess$")
 
-	cmd.Env = append(os.Environ(), variable+"="+filepath.Join(first.tickets.Dir, "receiver.lock"))
+	cmd.Dir = first.tickets.Dir
+
+	cmd.Env = append(os.Environ(), variable+"=1")
+
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
+	}
+}
+
+func checkLock(t *testing.T) {
+	t.Helper()
+
+	file, err := os.OpenFile("receiver.lock", os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = file.Close() }()
+
+	if err = lockReceiver(file); !errors.Is(err, signaling.ErrInUse) {
+		t.Fatal("別プロセスから同じ登録を使用できる", err)
 	}
 }
