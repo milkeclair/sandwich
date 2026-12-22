@@ -1,4 +1,4 @@
-//go:build freerdp && cgo && !android
+//go:build freerdp && cgo
 
 package main
 
