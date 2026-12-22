@@ -23,8 +23,10 @@ afterEach(() => {
 })
 export async function listening(platform = 'windows', token = '', automatic = false) {
   let session = ''
+  let local = ''
   const modes: string[] = []
   const sent: string[] = []
+  const permissions: string[] = []
   const pending: number[] = []
   const connections: string[] = []
   const expected: unknown[] = []
@@ -45,7 +47,10 @@ export async function listening(platform = 'windows', token = '', automatic = fa
     if (token) raw = raw.replace(`sandwich:${token}:`, 'sandwich:')
     if (raw.startsWith('sandwich:{')) {
       const { kind, id } = JSON.parse(raw.slice('sandwich:'.length))
-      if (kind === 'allow') session = id
+      if (kind === 'allow') {
+        permissions.push(id)
+        session = id
+      }
     }
     if (raw.startsWith('sandwich:tray:')) modes.push(raw.slice('sandwich:tray:'.length))
     if (raw.startsWith('sandwich:devices:')) {
@@ -90,18 +95,25 @@ export async function listening(platform = 'windows', token = '', automatic = fa
           code: '123 456 789',
         }),
       )
-      if (automatic) event('message', JSON.stringify({ type: 'checked', ready: true }))
+      if (automatic && platform === 'android') {
+        event('message', JSON.stringify({ type: 'checked', ready: true }))
+      } else if (automatic) {
+        session = local
+        event('starting', local)
+      }
     }
   }
   function ready() {
     event('open')
-    event('message', JSON.stringify({ type: 'ready', nonce: crypto.randomUUID() }))
+    local = crypto.randomUUID()
+    event('message', JSON.stringify({ type: 'ready', nonce: local }))
   }
   ready()
   function native(kind: string) {
-    window.sandwichReply?.({ id: session, kind })
+    if (platform === 'android') window.sandwichReply?.({ id: session, kind })
+    else event('host', JSON.stringify({ id: session, kind }))
   }
-  return { expected, connections, sent, pending, event, ready, modes, native }
+  return { permissions, expected, connections, sent, pending, event, ready, modes, native }
 }
 
 declare global {

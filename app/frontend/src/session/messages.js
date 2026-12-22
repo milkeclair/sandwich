@@ -18,6 +18,12 @@ export function messages(
   }
   function listen(session, id) {
     const { ws, role, resume } = session
+    if (role === 'host') {
+      ws.onstarting = (local) => {
+        if (session.nonce === local && session.pending) approve(session)
+      }
+      ws.onhost = (data) => window.sandwichReply?.(JSON.parse(data))
+    }
     ws.onmessage = async (e) => {
       if (state.current !== session) return
       // 再試行でも同じ session を使うため、署名待ちの間に通信が変わることがある。

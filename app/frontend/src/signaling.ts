@@ -39,6 +39,8 @@ export function connect(
     if (window.signalReply === receive) post('online')
   }
   const socket = {
+    onstarting: undefined as ((local: string) => void) | undefined,
+    onhost: undefined as ((data: string) => void) | undefined,
     onretry: undefined as ((seconds: number) => void) | undefined,
     onopen: undefined as (() => void) | undefined,
     onmessage: undefined as ((message: { data: string }) => void) | undefined,
@@ -63,6 +65,12 @@ export function connect(
         break
       case 'open':
         socket.onopen?.()
+        break
+      case 'starting':
+        socket.onstarting?.(event.Data)
+        break
+      case 'host':
+        socket.onhost?.(event.Data)
         break
       case 'message':
         socket.onmessage?.({ data: event.Data })

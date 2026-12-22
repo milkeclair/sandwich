@@ -56,7 +56,7 @@ export function comparisons(state, { request, finish, tray, approve }) {
       $('#prompt').hidden = false
       statusText('60秒以内に応答してください。')
     } else if (msg.type === 'checked' && role === 'host') {
-      if (state.current === session && msg.ready) approve(session)
+      if (window.sandwichAndroid && state.current === session && msg.ready) approve(session)
     } else throw Error()
   }
   return exchange

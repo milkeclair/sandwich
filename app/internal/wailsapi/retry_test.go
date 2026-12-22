@@ -104,3 +104,13 @@ func TestRetryBinding(t *testing.T) {
 		t.Fatal("再登録後の別の相手に再接続した")
 	}
 }
+
+func TestRetryAtStartup(t *testing.T) {
+	host, req := connectedHost(t)
+	if err := host.dispatch(t.Context(), request{Action: "begin"}, &result{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if nextRetry(t, host, req) == nil {
+		t.Fatal("画面の起動で共有中の相手を忘れた")
+	}
+}

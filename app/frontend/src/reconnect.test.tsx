@@ -172,3 +172,17 @@ it('再接続の待機期限を過ぎると相手の指定を解除する', asyn
   await vi.advanceTimersByTimeAsync(15000)
   expect(host.expected.at(-1)).toBeUndefined()
 })
+
+it('デスクトップではGoからの共有開始通知に対して開始要求を送り返さない', async () => {
+  const host = await listening('darwin', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  expect(host.permissions).toHaveLength(0)
+})
+
+it('別の接続の開始通知で現在の手動許可を閉じない', async () => {
+  const host = await listening('windows', 'test')
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  host.event('starting', crypto.randomUUID())
+  expect(screen.getByText('60秒以内に応答してください。')).toBeTruthy()
+})

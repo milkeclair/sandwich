@@ -90,13 +90,13 @@ func (d *Devices) open() error {
 	return nil
 }
 
-// Handle は画面からの要求に対応する結果だけをJSONで返します。
-func (d *Devices) Handle(raw string, busy bool) string {
+// Handle は画面に返す結果と、許可が確定した場合だけ開始する接続のIDを返す。
+func (d *Devices) Handle(raw string, busy bool) (string, string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var req request
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &req) != nil {
-		return "null"
+		return "null", ""
 	}
 	res := result{Seq: req.Seq}
 	err := d.open()
@@ -112,7 +112,10 @@ func (d *Devices) Handle(raw string, busy bool) string {
 	}
 	res.Failed = err != nil
 	data, _ := json.Marshal(res)
-	return string(data)
+	if err == nil && req.Action == "consent" && res.Ready {
+		return string(data), req.Exchange.Local
+	}
+	return string(data), ""
 }
 
 func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy bool) error {
@@ -120,7 +123,8 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	res.Self = authentication.Identity(d.key)
 	switch req.Action {
 	case "begin", "list":
-		if req.Action == "begin" {
+		// 画面の起動前に自動許可した端末の再接続先を、初期表示で消さない。
+		if req.Action == "begin" && !d.comparison.started {
 			d.recovery.Reset(req.Device)
 		}
 		res.Devices, err = d.store.List(ctx)

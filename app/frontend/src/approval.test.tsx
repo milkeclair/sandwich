@@ -171,7 +171,8 @@ it('自分の端末では他の端末だけに失効操作を表示する', asyn
   expect(request).toHaveBeenCalledTimes(1)
 })
 
-it('共有開始には承認を受けた接続と同じIDを使う', async () => {
+it('Androidの画面共有許可には承認を受けた接続と同じIDを使う', () => {
+  vi.stubGlobal('sandwichAndroid', {})
   render(<App />)
   const nonce = crypto.randomUUID()
   const session = { role: 'host', device, nonce, consent: true, matched: true }

@@ -94,14 +94,22 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	if state.deviceMessage(win, msg) {
 		return
 	}
-	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), state.devices.StartHost, func(reply string) {
+	var start func(string) bool
+	if runtime.GOOS == "android" {
+		start = state.devices.StartHost
+	}
+	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), start, func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
 	})
 }
 
 func (state *runtimeState) deviceMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
-		win.ExecJS("window.deviceReply?.(" + state.devices.Handle(raw, state.session.Busy()) + ")")
+		data, local := state.devices.Handle(raw, state.session.Busy())
+		win.ExecJS("window.deviceReply?.(" + data + ")")
+		if local != "" {
+			state.signals.Begin(local)
+		}
 		return true
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
