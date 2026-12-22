@@ -36,13 +36,3 @@ func (v *videoTrack) split(data []byte, at time.Time) []*rtp.Packet {
 	}
 	return v.packets.Packetize(data, 0)
 }
-
-func (v *video) write(index int, data []byte, at time.Time) error {
-	stream := v.tracks[index]
-	for _, packet := range stream.split(data, at) {
-		if err := stream.track.WriteRTP(packet); err != nil {
-			return err
-		}
-	}
-	return nil
-}
