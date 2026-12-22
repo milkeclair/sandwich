@@ -142,7 +142,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	case "begin", "list":
 		// 画面の起動前に自動許可した端末の再接続先を、初期表示で消さない。
 		if req.Action == "begin" && !d.comparison.started {
-			d.recovery.Reset(req.Device)
+			d.recovery.Reset(req.Device, req.Exchange.Local)
 		}
 		res.Devices, err = d.store.List(ctx)
 	case "invite", "accept", "compare", "matched", "checked", "consent", "discard":
@@ -188,7 +188,7 @@ func (d *Devices) lookup(ctx context.Context, req request, res *result) error {
 	}
 	res.Known = true
 	if req.Action == "retry" {
-		res.Retry = d.recovery.Next(req.Device, req.Exchange.Reason)
+		res.Retry = d.recovery.Next(req.Device, req.Exchange.Local, req.Exchange.Reason)
 	} else {
 		res.Automatic, err = d.store.Automatic(ctx, req.Device)
 	}
