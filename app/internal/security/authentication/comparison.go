@@ -3,14 +3,10 @@ package authentication
 import (
 	"crypto/ecdh"
 	"crypto/ed25519"
-	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/json"
-	"fmt"
-	"math"
 	"strconv"
 	"sync/atomic"
 
@@ -55,8 +51,8 @@ func (a *attempt) commitment(target, key string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-func (a *attempt) exchange(host pairing.Device, nonce, key, binding string) string {
-	return record("sandwich/host/v2", a.origin, host.Key, a.viewer.Key, binding, nonce, a.nonce, a.commit, key)
+func (a *attempt) exchange(input hostProof) string {
+	return record("sandwich/host/v2", a.origin, input.host.Key, a.viewer.Key, input.binding, input.nonce, a.nonce, a.commit, input.key)
 }
 
 func encode(key *ecdh.PrivateKey) string {
@@ -74,8 +70,11 @@ func decode(s string, n int) ([]byte, error) {
 	return b, nil
 }
 
-func sign(key ed25519.PrivateKey, public, payload string, known bool) Proof {
-	return Proof{known, public, base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, []byte(record(payload, strconv.FormatBool(known)))))}
+func sign(input signature) Proof {
+	payload := record(input.payload, strconv.FormatBool(input.known))
+	signed := ed25519.Sign(input.key, []byte(payload))
+
+	return Proof{Known: input.known, Key: input.public, Signature: base64.RawURLEncoding.EncodeToString(signed)}
 }
 
 func (p Proof) verify(device pairing.Device, payload string) bool {
@@ -90,8 +89,8 @@ func (p Proof) verify(device pairing.Device, payload string) bool {
 }
 
 // Invite は相手の一時鍵が届く前に操作側の鍵を固定する。
-func Invite(origin string, viewer pairing.Device, target, nonce string) (*Invitation, string, error) {
-	if _, err := viewer.PublicKey(); err != nil || target == viewer.ID || origin == "" || len(nonce) != 36 {
+func Invite(input Offer) (*Invitation, string, error) {
+	if _, err := input.Viewer.PublicKey(); err != nil || input.Target == input.Viewer.ID || input.Origin == "" || len(input.Nonce) != 36 {
 		return nil, "", pairing.ErrKey
 	}
 
@@ -100,24 +99,24 @@ func Invite(origin string, viewer pairing.Device, target, nonce string) (*Invita
 		return nil, "", err
 	}
 
-	a := &attempt{origin: origin, viewer: viewer, nonce: nonce}
+	a := &attempt{origin: input.Origin, viewer: input.Viewer, nonce: input.Nonce}
 	a.secret.Store(key)
-	a.commit = a.commitment(target, encode(key))
+	a.commit = a.commitment(input.Target, encode(key))
 
-	return &Invitation{a, target}, a.commit, nil
+	return &Invitation{a, input.Target}, a.commit, nil
 }
 
 // Accept は双方の端末鍵と乱数、操作側の事前の約束を含めて署名する。
-func Accept(origin string, host ed25519.PrivateKey, viewer pairing.Device, local, remote, commit string, known bool) (*Reply, Proof, error) {
-	if len(host) != ed25519.PrivateKeySize || origin == "" || len(local) != 36 || len(remote) != 36 || local == remote {
+func Accept(input Acceptance) (*Reply, Proof, error) {
+	if len(input.Host) != ed25519.PrivateKeySize || input.Origin == "" || len(input.Local) != 36 || len(input.Remote) != 36 || input.Local == input.Remote {
 		return nil, Proof{}, pairing.ErrKey
 	}
 
-	if _, err := viewer.PublicKey(); err != nil || viewer.ID == Identity(host).ID {
+	if _, err := input.Viewer.PublicKey(); err != nil || input.Viewer.ID == Identity(input.Host).ID {
 		return nil, Proof{}, pairing.ErrKey
 	}
 
-	if _, err := decode(commit, sha256.Size); err != nil {
+	if _, err := decode(input.Commit, sha256.Size); err != nil {
 		return nil, Proof{}, err
 	}
 
@@ -126,36 +125,36 @@ func Accept(origin string, host ed25519.PrivateKey, viewer pairing.Device, local
 		return nil, Proof{}, err
 	}
 
-	a := &attempt{origin: origin, viewer: viewer, nonce: remote, commit: commit}
+	a := &attempt{origin: input.Origin, viewer: input.Viewer, nonce: input.Remote, commit: input.Commit}
 	a.secret.Store(key)
 	pub := encode(key)
-	transcript := a.exchange(Identity(host), local, pub, viewer.Binding)
+	transcript := a.exchange(hostProof{host: Identity(input.Host), nonce: input.Local, key: pub, binding: input.Viewer.Binding})
 
-	return &Reply{a, transcript, Identity(host).ID}, sign(host, pub, transcript, known), nil
+	return &Reply{a, transcript, Identity(input.Host).ID}, sign(signature{key: input.Host, public: pub, payload: transcript, known: input.Known}), nil
 }
 
 // Reveal はホストの署名を確認したときだけ操作側の一時公開鍵を返す。
-func (i *Invitation) Reveal(viewer ed25519.PrivateKey, host pairing.Device, remote string, proof Proof, known bool) (Proof, string, error) {
+func (i *Invitation) Reveal(input Disclosure) (Proof, string, error) {
 	// 失敗した場合も同じ一時鍵で別の応答を試せないよう、検証前に取り出す。
 	key := i.secret.Swap(nil)
-	if key == nil || len(viewer) != ed25519.PrivateKeySize || Identity(viewer) != i.viewer || i.target != host.ID || len(remote) != 36 || i.nonce == remote {
+	if key == nil || len(input.Viewer) != ed25519.PrivateKeySize || Identity(input.Viewer) != i.viewer || i.target != input.Host.ID || len(input.Remote) != 36 || i.nonce == input.Remote {
 		return Proof{}, "", pairing.ErrKey
 	}
 
-	transcript := i.exchange(host, remote, proof.Key, host.Binding)
-	if !proof.verify(host, transcript) {
+	transcript := i.exchange(hostProof{host: input.Host, nonce: input.Remote, key: input.Proof.Key, binding: input.Host.Binding})
+	if !input.Proof.verify(input.Host, transcript) {
 		return Proof{}, "", pairing.ErrKey
 	}
 
 	pub := encode(key)
 	payload := record("sandwich/viewer/v1", transcript, pub)
 
-	code, err := compare(key, proof.Key, payload)
+	code, err := compare(comparison{key: key, peer: input.Proof.Key, payload: payload})
 	if err != nil {
 		return Proof{}, "", err
 	}
 
-	return sign(viewer, pub, payload, known), code, nil
+	return sign(signature{key: input.Viewer, public: pub, payload: payload, known: input.Known}), code, nil
 }
 
 // Confirm は事前の約束と端末署名の両方を確認する。
@@ -170,48 +169,5 @@ func (r *Reply) Confirm(proof Proof) (string, error) {
 		return "", pairing.ErrKey
 	}
 
-	return compare(key, proof.Key, payload)
-}
-
-func compare(key *ecdh.PrivateKey, peer, payload string) (string, error) {
-	const keyBytes = 32
-
-	raw, err := decode(peer, keyBytes)
-	if err != nil {
-		return "", err
-	}
-
-	public, err := ecdh.X25519().NewPublicKey(raw)
-	if err != nil {
-		return "", pairing.ErrKey
-	}
-
-	shared, err := key.ECDH(public)
-	if err != nil {
-		return "", pairing.ErrKey
-	}
-	defer clear(shared)
-	info := record("sandwich/check/v1", payload)
-
-	encoded, err := hkdf.Key(sha256.New, shared, nil, info, sha256.Size)
-	if err != nil {
-		return "", err
-	}
-	defer clear(encoded)
-	const codes = 1_000_000_000
-	// 32ビットの範囲で各コードの出現回数をそろえる。
-	const limit = (math.MaxUint32 + 1) / codes * codes
-
-	for len(encoded) >= 4 {
-		value := binary.BigEndian.Uint32(encoded)
-		if value < limit {
-			digits := fmt.Sprintf("%09d", value%codes)
-
-			return digits[:3] + " " + digits[3:6] + " " + digits[6:], nil
-		}
-
-		encoded = encoded[4:]
-	}
-
-	return "", pairing.ErrKey
+	return compare(comparison{key: key, peer: proof.Key, payload: payload})
 }

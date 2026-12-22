@@ -26,7 +26,7 @@ func invitation(t *testing.T) (*Devices, signaling.Owner, *authentication.Reply,
 	self := authentication.Identity(viewer.profile.key)
 	self.Binding = testBinding
 
-	reply, proof, err := authentication.Accept(viewer.profile.origin, key, self, owner.Nonce, sampleNonce, invite.Commitment, true)
+	reply, proof, err := authentication.Accept(authentication.Acceptance{Origin: viewer.profile.origin, Host: key, Viewer: self, Local: owner.Nonce, Remote: sampleNonce, Commit: invite.Commitment, Known: true})
 	if err != nil {
 		t.Fatal(err)
 	}

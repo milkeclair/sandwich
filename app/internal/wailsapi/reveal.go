@@ -36,7 +36,7 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 		return empty, result, signaling.ErrRegistration
 	}
 
-	reply, code, err := invite.Reveal(d.profile.key, owner.Device, owner.Nonce, proof, known)
+	reply, code, err := invite.Reveal(authentication.Disclosure{Viewer: d.profile.key, Host: owner.Device, Remote: owner.Nonce, Proof: proof, Known: known})
 	if err != nil {
 		return empty, result, err
 	}

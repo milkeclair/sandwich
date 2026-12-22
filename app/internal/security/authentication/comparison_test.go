@@ -34,12 +34,12 @@ func begin(t *testing.T) trial {
 	t.Helper()
 	host, viewer := signingKey(t), signingKey(t)
 
-	invite, commit, err := Invite(site, Identity(viewer), Identity(host).ID, local)
+	invite, commit, err := Invite(Offer{Origin: site, Viewer: Identity(viewer), Target: Identity(host).ID, Nonce: local})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	reply, proof, err := Accept(site, host, Identity(viewer), remote, local, commit, false)
+	reply, proof, err := Accept(Acceptance{Origin: site, Host: host, Viewer: Identity(viewer), Local: remote, Remote: local, Commit: commit, Known: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func begin(t *testing.T) trial {
 func (p trial) reveal(t *testing.T) (Proof, string) {
 	t.Helper()
 
-	proof, code, err := p.invite.Reveal(p.viewer, Identity(p.host), remote, p.proof, false)
+	proof, code, err := p.invite.Reveal(Disclosure{Viewer: p.viewer, Host: Identity(p.host), Remote: remote, Proof: p.proof, Known: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestGroups(t *testing.T) {
 func TestHostChanged(t *testing.T) {
 	p := begin(t)
 
-	_, _, err := p.invite.Reveal(p.viewer, Identity(signingKey(t)), remote, p.proof, false)
+	_, _, err := p.invite.Reveal(Disclosure{Viewer: p.viewer, Host: Identity(signingKey(t)), Remote: remote, Proof: p.proof, Known: false})
 	if err == nil {
 		t.Fatal("指定した端末と異なるホストを受理した")
 	}
@@ -91,12 +91,12 @@ func TestHostChanged(t *testing.T) {
 func TestChangedCommitment(t *testing.T) {
 	pair := begin(t)
 
-	_, proof, err := Accept(site, pair.host, Identity(pair.viewer), remote, local, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", false)
+	_, proof, err := Accept(Acceptance{Origin: site, Host: pair.host, Viewer: Identity(pair.viewer), Local: remote, Remote: local, Commit: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Known: false})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, _, err = pair.invite.Reveal(pair.viewer, Identity(pair.host), remote, proof, false); err == nil {
+	if _, _, err = pair.invite.Reveal(Disclosure{Viewer: pair.viewer, Host: Identity(pair.host), Remote: remote, Proof: proof, Known: false}); err == nil {
 		t.Fatal("別のコミットメントに対する応答を受理した")
 	}
 }
@@ -104,12 +104,12 @@ func TestChangedCommitment(t *testing.T) {
 func TestOtherOrigin(t *testing.T) {
 	pair := begin(t)
 
-	_, proof, err := Accept("https://other.example/", pair.host, Identity(pair.viewer), remote, local, pair.invite.commit, false)
+	_, proof, err := Accept(Acceptance{Origin: "https://other.example/", Host: pair.host, Viewer: Identity(pair.viewer), Local: remote, Remote: local, Commit: pair.invite.commit, Known: false})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, _, err = pair.invite.Reveal(pair.viewer, Identity(pair.host), remote, proof, false); err == nil {
+	if _, _, err = pair.invite.Reveal(Disclosure{Viewer: pair.viewer, Host: Identity(pair.host), Remote: remote, Proof: proof, Known: false}); err == nil {
 		t.Fatal("別の仲介先の応答を受理した")
 	}
 }
@@ -118,7 +118,7 @@ func TestChangedHostKey(t *testing.T) {
 	p := begin(t)
 
 	p.proof.Key = begin(t).proof.Key
-	if _, _, err := p.invite.Reveal(p.viewer, Identity(p.host), remote, p.proof, false); err == nil {
+	if _, _, err := p.invite.Reveal(Disclosure{Viewer: p.viewer, Host: Identity(p.host), Remote: remote, Proof: p.proof, Known: false}); err == nil {
 		t.Fatal("署名と異なる一時鍵を受理した")
 	}
 }
@@ -137,7 +137,7 @@ func TestUsedInvitation(t *testing.T) {
 	p := begin(t)
 	p.reveal(t)
 
-	if _, _, err := p.invite.Reveal(p.viewer, Identity(p.host), remote, p.proof, false); err == nil {
+	if _, _, err := p.invite.Reveal(Disclosure{Viewer: p.viewer, Host: Identity(p.host), Remote: remote, Proof: p.proof, Known: false}); err == nil {
 		t.Fatal("鍵を再開示した")
 	}
 }
@@ -167,7 +167,7 @@ func TestChangedSignature(t *testing.T) {
 
 func TestUnknownNonce(t *testing.T) {
 	p := begin(t)
-	if _, _, err := p.invite.Reveal(p.viewer, Identity(p.host), "12345678-1234-4234-8234-123456789014", p.proof, false); err == nil {
+	if _, _, err := p.invite.Reveal(Disclosure{Viewer: p.viewer, Host: Identity(p.host), Remote: "12345678-1234-4234-8234-123456789014", Proof: p.proof, Known: false}); err == nil {
 		t.Fatal("別の接続要求への応答を受理した")
 	}
 }
@@ -176,7 +176,7 @@ func TestSimultaneousReveal(t *testing.T) {
 	p := begin(t)
 	done := make(chan bool, 2)
 	reveal := func() {
-		_, _, err := p.invite.Reveal(p.viewer, Identity(p.host), remote, p.proof, false)
+		_, _, err := p.invite.Reveal(Disclosure{Viewer: p.viewer, Host: Identity(p.host), Remote: remote, Proof: p.proof, Known: false})
 		done <- err == nil
 	}
 	go reveal()
@@ -192,7 +192,7 @@ func TestChangedRegistration(t *testing.T) {
 	trial := begin(t)
 
 	trial.proof.Known = true
-	if _, _, err := trial.invite.Reveal(trial.viewer, Identity(trial.host), remote, trial.proof, false); err == nil {
+	if _, _, err := trial.invite.Reveal(Disclosure{Viewer: trial.viewer, Host: Identity(trial.host), Remote: remote, Proof: trial.proof, Known: false}); err == nil {
 		t.Fatal("すり替えられた登録状態を受け付けた")
 	}
 }
@@ -202,7 +202,7 @@ func TestDifferentRegistration(t *testing.T) {
 	host := Identity(p.host)
 
 	host.Binding = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	if _, _, err := p.invite.Reveal(p.viewer, host, remote, p.proof, false); err == nil {
+	if _, _, err := p.invite.Reveal(Disclosure{Viewer: p.viewer, Host: host, Remote: remote, Proof: p.proof, Known: false}); err == nil {
 		t.Fatal("異なる登録の組に対する署名が通った")
 	}
 }

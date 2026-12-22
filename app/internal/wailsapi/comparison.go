@@ -71,7 +71,7 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 		return nil
 	case "invite":
 		*check = comparison{side: participant{local: exchange.Local, viewer: true}}
-		check.proof.invite, outcome.Commitment, err = authentication.Invite(d.profile.origin, outcome.Self, req.Challenge, exchange.Local)
+		check.proof.invite, outcome.Commitment, err = authentication.Invite(authentication.Offer{Origin: d.profile.origin, Viewer: outcome.Self, Target: req.Challenge, Nonce: exchange.Local})
 
 		return err
 	case actionAccept:
@@ -85,7 +85,7 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 		}
 
 		*check = comparison{side: participant{local: exchange.Local, remote: exchange.Remote, device: req.Device}}
-		check.proof.reply, outcome.Proof, err = authentication.Accept(d.profile.origin, d.profile.key, req.Device, exchange.Local, exchange.Remote, exchange.Commitment, outcome.Known)
+		check.proof.reply, outcome.Proof, err = authentication.Accept(authentication.Acceptance{Origin: d.profile.origin, Host: d.profile.key, Viewer: req.Device, Local: exchange.Local, Remote: exchange.Remote, Commit: exchange.Commitment, Known: outcome.Known})
 
 		return err
 	}

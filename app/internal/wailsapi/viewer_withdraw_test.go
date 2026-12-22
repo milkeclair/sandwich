@@ -26,7 +26,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 		t.Fatal(err)
 	}
 
-	_, proof, err := authentication.Accept(origin, key, self, remote, local, invite.Commitment, true)
+	_, proof, err := authentication.Accept(authentication.Acceptance{Origin: origin, Host: key, Viewer: self, Local: remote, Remote: local, Commit: invite.Commitment, Known: true})
 	if err != nil {
 		t.Fatal(err)
 	}

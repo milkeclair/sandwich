@@ -28,7 +28,7 @@ func comparisonRequest(pair participants) request {
 	device.Binding = testBinding
 	self := authentication.Identity(host.profile.key)
 
-	invite, commit, err := authentication.Invite(origin, authentication.Identity(viewer), self.ID, remote)
+	invite, commit, err := authentication.Invite(authentication.Offer{Origin: origin, Viewer: authentication.Identity(viewer), Target: self.ID, Nonce: remote})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func comparisonRequest(pair participants) request {
 
 	self.Binding = testBinding
 
-	proof, _, err := invite.Reveal(viewer, self, local, reply.Proof, true)
+	proof, _, err := invite.Reveal(authentication.Disclosure{Viewer: viewer, Host: self, Remote: local, Proof: reply.Proof, Known: true})
 	if err != nil {
 		t.Fatal(err)
 	}

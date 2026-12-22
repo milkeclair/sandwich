@@ -59,7 +59,7 @@ func (setup invitationCase) challenge(ctx context.Context) challenge {
 	self := authentication.Identity(host.profile.key)
 	device := authentication.Identity(viewer)
 
-	invite, commit, err := authentication.Invite(host.profile.origin, device, self.ID, viewerNonce)
+	invite, commit, err := authentication.Invite(authentication.Offer{Origin: host.profile.origin, Viewer: device, Target: self.ID, Nonce: viewerNonce})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func (setup invitationCase) challenge(ctx context.Context) challenge {
 
 	self.Binding = testBinding
 
-	reveal, code, err := invite.Reveal(viewer, self, local, proof, known)
+	reveal, code, err := invite.Reveal(authentication.Disclosure{Viewer: viewer, Host: self, Remote: local, Proof: proof, Known: known})
 	if err != nil {
 		t.Fatal(err)
 	}
