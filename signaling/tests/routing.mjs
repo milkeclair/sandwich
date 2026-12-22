@@ -15,7 +15,7 @@ test("仲介先のルートはアプリの識別名だけを返す", async () =>
 
 test("別のオリジンからのWebSocket接続を受け付けない", {
 	timeout: 5000,
-}, async (t) => {
+}, async (context) => {
 	const request = get(origin + "/v2/host/ABCD-EFGH-JKMN", {
 		headers: {
 			Connection: "Upgrade",
@@ -25,8 +25,8 @@ test("別のオリジンからのWebSocket接続を受け付けない", {
 			"Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
 		},
 	});
-	t.after(() => request.destroy());
-	request.on("upgrade", (_, socket) => {
+	context.after(() => request.destroy());
+	request.on("upgrade", (_response, socket) => {
 		socket.destroy();
 		request.destroy(Error("別のオリジンで接続が成立"));
 	});
