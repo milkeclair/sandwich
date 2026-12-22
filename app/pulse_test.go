@@ -11,9 +11,9 @@ func TestViewerPulse(t *testing.T) {
 		var pulse heartbeat
 		calls := 0
 		send := func() { calls++ }
-		pulse.set(true, send)
+		pulse.start(send)
 		defer pulse.stop()
-		pulse.set(true, send)
+		pulse.start(send)
 		time.Sleep(time.Second)
 		synctest.Wait()
 
@@ -27,7 +27,7 @@ func TestPulseStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var pulse heartbeat
 		calls := 0
-		pulse.set(true, func() { calls++ })
+		pulse.start(func() { calls++ })
 		time.Sleep(time.Second)
 		synctest.Wait()
 		pulse.stop()

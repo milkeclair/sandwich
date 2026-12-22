@@ -6,14 +6,8 @@ type heartbeat struct {
 	done chan struct{}
 }
 
-// set と stop は runtimeState のロック下で呼ぶ。
-func (h *heartbeat) set(viewing bool, send func()) {
-	if !viewing {
-		h.stop()
-
-		return
-	}
-
+// start と stop は runtimeState のロック下で呼ぶ。
+func (h *heartbeat) start(send func()) {
 	if h.done != nil {
 		return
 	}

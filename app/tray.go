@@ -121,7 +121,11 @@ func (desktop *runtimeState) trayMessage(win application.Window, mode string) {
 
 	if runtime.GOOS == osDarwin {
 		// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
-		desktop.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
+		if mode == "viewing" {
+			desktop.pulse.start(func() { win.ExecJS("window.sandwichPulse?.()") })
+		} else {
+			desktop.pulse.stop()
+		}
 	}
 }
 
