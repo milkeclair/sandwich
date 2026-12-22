@@ -76,11 +76,12 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         $('#verifyHost').hidden = false
       if (e.reason === 'revoked' || e.reason === 'expired') return session.halt(e.reason)
       // 手動切断でも仲介側の終了通知が先に届くため、操作の終了は端末間の通信で判断する。
-      if (session.active && e.reason === 'ended') {
+      const connected = session.active || session.sharing
+      if (connected && e.reason === 'ended') {
         record('仲介用の通信が終了しました。', '情報')
         return
       }
-      if (session.active && ['failed', 'unavailable'].includes(e.reason)) {
+      if (connected && ['failed', 'unavailable'].includes(e.reason)) {
         statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
         return
       }

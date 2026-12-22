@@ -50,15 +50,18 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
       case 'blocked':
         session.blockReason = reply.value
         break
-      case 'active':
+      case 'sharing':
+      case 'active': {
         tray('sharing')
-        session.active = true
+        session.sharing = true
+        session.active = reply.kind === 'active'
         showPartner(session)
-        statusText(
-          window.sandwichAndroid ? '遠隔操作中 · 「切断」で共有停止' : '遠隔操作中 · F12 で切断',
-        )
+        const phase = session.active ? '遠隔操作中' : '共有中・相手の画面表示を待っています'
+        const stop = window.sandwichAndroid ? '「切断」で共有停止' : 'F12 で切断'
+        statusText(phase + ' · ' + stop)
         $('#identity').textContent = ''
         break
+      }
       case 'viewer_revoked':
         session.viewerRevoked()
         break
