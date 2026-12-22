@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it } from 'vitest'
+import { devices } from './devices'
+import { bindRecovery, Recovery } from './Recovery'
+
+const self = { id: 'HOST', key: 'host-key' }
+const peer = { id: 'VIEWER', key: 'viewer-key', binding: 'registration' }
+
+afterEach(() => {
+  cleanup()
+  delete window.deviceReply
+})
+
+function setup() {
+  const sent: string[] = []
+  const { container } = render(<Recovery />)
+  const dialog = container.querySelector('dialog')
+  if (!dialog) throw Error()
+  dialog.showModal = () => {
+    dialog.open = true
+  }
+  dialog.close = () => {
+    dialog.open = false
+  }
+  bindRecovery(
+    devices({
+      postMessage(raw) {
+        sent.push(raw)
+      },
+    }),
+  )
+  function click(text: string) {
+    const button = screen.getByText(text)
+    return button.onclick?.call(button, { isTrusted: true } as PointerEvent)
+  }
+  function reply(seq: number, recovery = false, failed = false) {
+    window.deviceReply?.({
+      seq,
+      failed,
+      self,
+      known: false,
+      automatic: false,
+      signature: '',
+      devices: [{ ...peer, automatic: true, recovery }],
+    })
+  }
+  async function open(selected = false) {
+    const opening = click('復旧の許可')
+    reply(1, selected)
+    await opening
+  }
+  return { sent, click, reply, open }
+}
+
+it('選択した登録と受信端末を復旧専用の窓口に送る', async () => {
+  const { open, click, sent, reply } = setup()
+  await open()
+  fireEvent.click(screen.getByLabelText(peer.id))
+  const save = click('保存')
+  await Promise.resolve()
+  reply(2)
+  await save
+  expect(sent[1]).toBe(
+    'sandwich:recovery:' +
+      JSON.stringify({ action: 'recovery-save', seq: 2, device: { self, selected: [peer] } }),
+  )
+})
+
+it('許可済みの端末を再表示し、最後の選択も解除できる', async () => {
+  const { open, click, sent, reply } = setup()
+  await open(true)
+  fireEvent.click(screen.getByLabelText(peer.id))
+  const save = click('保存')
+  await Promise.resolve()
+  reply(2)
+  await save
+  expect(sent[1]).toContain('"selected":[]')
+})
+
+it('キャンセル後に届いた古い一覧は表示しない', async () => {
+  const { click, reply } = setup()
+  const first = click('復旧の許可')
+  fireEvent.click(screen.getByText('キャンセル'))
+  const second = click('復旧の許可')
+  reply(1, true)
+  await first
+  await Promise.resolve()
+  reply(2, false, true)
+  await second
+  expect(screen.queryByLabelText(peer.id)).toBeNull()
+})
+
+it('スクリプトからのクリックでは保存しない', async () => {
+  const { open, sent } = setup()
+  await open()
+  fireEvent.click(screen.getByText('保存'))
+  await Promise.resolve()
+  expect(sent).toHaveLength(1)
+})

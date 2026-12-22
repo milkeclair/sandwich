@@ -9,7 +9,7 @@ type Response = {
   failed: boolean
   owned?: (Device & { name: string; seen: number; generation?: string; receiver?: boolean })[]
   self: Device
-  devices: (Device & { automatic: boolean })[]
+  devices: (Device & { automatic: boolean; recovery?: boolean })[]
   automatic: boolean
   signature: string
   known: boolean
@@ -29,6 +29,8 @@ export function devices(bridge: Bridge) {
   }
   return (
     action:
+      | 'recovery-list'
+      | 'recovery-save'
       | 'enroll'
       | 'enroll-host'
       | 'enable-host'
@@ -51,7 +53,7 @@ export function devices(bridge: Bridge) {
       | 'revoke'
       | 'auto'
       | 'confirm',
-    device?: Device,
+    device?: Device | { self: Device; selected: Device[] },
     challenge?: string,
     description?: { type: string; local: string; remote: string; sdp: string; signature?: string },
     exchange?: {
@@ -77,14 +79,16 @@ export function devices(bridge: Bridge) {
           else resolve(reply)
         })
         bridge.postMessage(
-          (action === 'owned' ||
-          action === 'disable' ||
-          action === 'enable-host' ||
-          action === 'disable-host' ||
-          action === 'enroll' ||
-          action === 'enroll-host'
-            ? 'sandwich:directory:'
-            : 'sandwich:devices:') +
+          (action === 'recovery-list' || action === 'recovery-save'
+            ? 'sandwich:recovery:'
+            : action === 'owned' ||
+                action === 'disable' ||
+                action === 'enable-host' ||
+                action === 'disable-host' ||
+                action === 'enroll' ||
+                action === 'enroll-host'
+              ? 'sandwich:directory:'
+              : 'sandwich:devices:') +
             JSON.stringify({ action, seq, device, challenge, description, exchange, video }),
         )
       })
