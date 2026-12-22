@@ -37,7 +37,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 		t.Fatal("登録済み端末の照合が必要になりました")
 	}
 	offer := authentication.Description{Type: "offer", Local: remote, Remote: local, SDP: "v=0"}
-	offer.Signature, err = offer.Seal(origin, key, self)
+	offer.Signature, err = offer.Seal(authentication.Desktop, origin, key, self)
 	if err != nil {
 		t.Fatal(err)
 	}

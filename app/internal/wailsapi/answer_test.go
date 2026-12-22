@@ -18,7 +18,7 @@ func signedAnswer(ctx context.Context, t *testing.T) (*Devices, signaling.Incomi
 		allowed: true, started: true,
 	}
 	desc := authentication.Description{Type: "answer", Local: viewerNonce, Remote: sampleNonce, SDP: "sample"}
-	signature, err := desc.Seal(host.origin, viewer, authentication.Identity(host.key))
+	signature, err := desc.Seal(authentication.Desktop, host.origin, viewer, authentication.Identity(host.key))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,5 +57,30 @@ func TestEarlyAnswer(t *testing.T) {
 	host.comparison.started = false
 	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil {
 		t.Fatal("共有開始前の応答を受理した")
+	}
+}
+
+func TestViewerPurpose(t *testing.T) {
+	viewer, req := pendingViewer(t)
+	ctx := t.Context()
+	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+		t.Fatal(err)
+	}
+	req.Action = "verify"
+	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
+		t.Fatal(err)
+	}
+	req.Action = "seal"
+	req.Description.Type = "answer"
+	req.Description.Signature = ""
+	var res result
+	if err := viewer.dispatch(ctx, req, &res, true); err != nil {
+		t.Fatal(err)
+	}
+	desc := req.Description
+	desc.Signature = res.Signature
+	desc.Local, desc.Remote = desc.Remote, desc.Local
+	if desc.Verify(authentication.RDP, viewer.origin, req.Device, res.Self) == nil {
+		t.Fatal("通常共有の応答をRDPとして受理")
 	}
 }
