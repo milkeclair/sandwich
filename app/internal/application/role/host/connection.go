@@ -51,12 +51,14 @@ func outcome(cause error, expired bool) string {
 	return "end"
 }
 
-func negotiate(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, answer <-chan string, notify func(string, string)) string {
+func (s *Session) negotiate(ctx context.Context, sessionID string, conn *webrtc.PeerConnection, opened <-chan struct{}, answer <-chan string) string {
 	offer, err := peer.Offer(ctx, conn)
 	if err != nil || offer == nil {
 		return end
 	}
-	notify("offer", offer.SDP)
+	if ctx.Err() != nil || s.Offer == nil || !s.Offer(sessionID, offer.SDP) {
+		return "接続情報を送信できません。"
+	}
 	return await(ctx, conn, opened, answer)
 }
 

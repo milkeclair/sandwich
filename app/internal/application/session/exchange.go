@@ -130,12 +130,7 @@ func (x *Exchange) Retry() time.Duration {
 
 // HostCommand は操作画面から送信できる受信側の応答を限定する。
 func HostCommand(data string) bool {
-	switch kind([]byte(data)) {
-	case "offer", "reject":
-		return true
-	default:
-		return false
-	}
+	return kind([]byte(data)) == "reject"
 }
 
 // IsAnswer は操作側の登録確認期限を開始する応答を識別します。

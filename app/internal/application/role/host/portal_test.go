@@ -4,7 +4,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -74,14 +73,12 @@ func TestNoCaptureBeforeAnswer(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	offered := false
-	session := Session{}
-	session.run(ctx, cancel, testID, make(chan string), func(raw string) {
-		var reply struct{ Kind string }
-		if json.Unmarshal([]byte(raw), &reply) == nil && reply.Kind == "offer" {
-			offered = true
-			cancel()
-		}
-	})
+	session := Session{Offer: func(string, string) bool {
+		offered = true
+		cancel()
+		return false
+	}}
+	session.run(ctx, cancel, testID, make(chan string), func(string) {})
 	select {
 	case <-portal.opened:
 		t.Fatal("接続応答の検証前にPipeWireを開いた")
