@@ -85,23 +85,42 @@ func submit(ctx context.Context, secure io.Writer, host string, prompt Prompt) e
 		return context.Canceled
 	}
 
-	if err != nil || !valid(user, password) {
+	if err != nil {
 		return ErrLogin
 	}
 
-	credentials := make([]byte, 8+len(user)+len(password))
-	defer clear(credentials)
-	binary.BigEndian.PutUint32(credentials[:4], uint32(len(user)))
-	binary.BigEndian.PutUint32(credentials[4:8], uint32(len(password)))
-	copy(credentials[8:], user)
-	copy(credentials[8+len(user):], password)
+	return writeLogin(secure, credentials{user: user, password: password})
+}
 
-	return write(secure, credentials)
+type credentials struct {
+	user     string
+	password []byte
+}
+
+func writeLogin(secure io.Writer, login credentials) error {
+	user, password := login.user, login.password
+	const limit = 4096
+	usernameSize, passwordSize := len(user), len(password)
+
+	if usernameSize > limit || passwordSize > limit {
+		return ErrLogin
+	}
+
+	if !valid(user, password) {
+		return ErrLogin
+	}
+
+	packet := make([]byte, 8+usernameSize+passwordSize)
+	defer clear(packet)
+	binary.BigEndian.PutUint32(packet[:4], uint32(usernameSize))
+	binary.BigEndian.PutUint32(packet[4:8], uint32(passwordSize))
+	copy(packet[8:], user)
+	copy(packet[8+usernameSize:], password)
+
+	return write(secure, packet)
 }
 
 func valid(user string, password []byte) bool {
-	const limit = 4096
-
-	return len(user) <= limit && strings.TrimSpace(user) != "" && utf8.ValidString(user) && !strings.ContainsRune(user, 0) &&
-		len(password) > 0 && len(password) <= limit && utf8.Valid(password) && bytes.IndexByte(password, 0) < 0
+	return strings.TrimSpace(user) != "" && utf8.ValidString(user) && !strings.ContainsRune(user, 0) &&
+		len(password) > 0 && utf8.Valid(password) && bytes.IndexByte(password, 0) < 0
 }

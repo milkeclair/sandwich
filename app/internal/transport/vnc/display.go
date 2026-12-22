@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"image"
 	"io"
+	"math"
 	"sync"
 )
 
@@ -87,6 +88,17 @@ func (display *Display) resize(payload []byte) error {
 	return nil
 }
 
+func putPair(dst []byte, point image.Point) error {
+	if point.X < 0 || point.X > math.MaxUint16 || point.Y < 0 || point.Y > math.MaxUint16 {
+		return ErrProtocol
+	}
+
+	binary.BigEndian.PutUint16(dst, uint16(point.X))
+	binary.BigEndian.PutUint16(dst[2:], uint16(point.Y))
+
+	return nil
+}
+
 func pair(payload []byte) (int, int) {
 	return int(binary.BigEndian.Uint16(payload)), int(binary.BigEndian.Uint16(payload[2:]))
 }
@@ -112,8 +124,9 @@ func (display *Display) request() error {
 		payload[1] = 1
 	}
 
-	binary.BigEndian.PutUint16(payload[6:], uint16(display.size.Dx()))
-	binary.BigEndian.PutUint16(payload[8:], uint16(display.size.Dy()))
+	if err := putPair(payload[6:], display.size.Size()); err != nil {
+		return err
+	}
 
 	return write(display.stream, payload[:])
 }

@@ -92,9 +92,11 @@ func (display *Display) scroll(delta int) error {
 
 func (display *Display) pointer(mask byte) error {
 	point := display.controls.point
+
 	packet := [6]byte{5, mask}
-	binary.BigEndian.PutUint16(packet[2:], uint16(point.X))
-	binary.BigEndian.PutUint16(packet[4:], uint16(point.Y))
+	if err := putPair(packet[2:], point); err != nil {
+		return err
+	}
 
 	return write(display.stream, packet[:])
 }

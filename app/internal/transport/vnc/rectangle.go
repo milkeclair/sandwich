@@ -17,8 +17,10 @@ func (display *Display) rectangles(count int) (*image.RGBA, error) {
 			return nil, err
 		}
 
-		switch int32(binary.BigEndian.Uint32(rect[8:])) {
-		case -223:
+		// RFBのDesktopSizeは符号付き32ビットの-223。
+		const desktopSize = 1<<32 - 223
+		switch binary.BigEndian.Uint32(rect[8:]) {
+		case desktopSize:
 			// WayVNCは同じ更新の中で新しい寸法に続けて画素を送る。
 			if resized {
 				return nil, ErrProtocol
