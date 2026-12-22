@@ -76,3 +76,20 @@ func (s Store) SetReceiver(ctx context.Context, sealed []byte, enabled bool) err
 	}
 	return nil
 }
+
+//go:embed queries/recovery.sql
+var recovery string
+
+// Recovery は確認の途中に登録が変わっても、異なる時点の許可を組み合わせない。
+func (s Store) Recovery(ctx context.Context, sealed []byte, device Device) (bool, error) {
+	key, err := device.PublicKey()
+	if err != nil {
+		return false, err
+	}
+	if !device.Bound() {
+		return false, nil
+	}
+	var allowed bool
+	err = s.DB.QueryRowContext(ctx, recovery, sealed, device.ID, key, device.Binding).Scan(&allowed)
+	return allowed, err
+}
