@@ -4,6 +4,7 @@ package recovery
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/wayvnc"
@@ -20,8 +21,16 @@ func WayVNC(ctx context.Context, link *peer.Link) {
 	if err != nil {
 		return
 	}
+	name, err := os.Hostname()
+	if err != nil {
+		return
+	}
 	local, err := wayvnc.Dial(start)
 	if err != nil {
+		return
+	}
+	if err := remote.SendName(start, name); err != nil {
+		_ = local.Close()
 		return
 	}
 	cancel()
