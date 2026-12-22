@@ -105,10 +105,9 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 	if !ok {
 		return ""
 	}
-	if event.Kind == "move" || event.Kind == "button" {
-		if !slices.Equal(screens, desk.screens()) {
-			return "画面構成が変わりました。再接続してください。"
-		}
+	// 次の描画より先に、旧配置で送られた入力が届くことがある。
+	if event.Kind != "reset" && !slices.Equal(screens, desk.screens()) {
+		return "画面構成が変わりました。再接続してください。"
 	}
 	if event.Kind == "button" && event.Down {
 		apply(input.Event{Kind: "move", Monitor: event.Monitor, X: event.X, Y: event.Y})

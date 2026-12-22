@@ -120,13 +120,13 @@ func readFrame(t *testing.T, received <-chan arrival) arrival {
 
 func writeFrame(t *testing.T, sender *pacer, stream *video, data []byte, at time.Time) {
 	t.Helper()
-	if err := sender.send(stream.tracks[0], data, at, 0, nil); err != nil {
+	if err := sender.send(t.Context(), stream.tracks[0], data, at, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	for sender.wait != nil {
 		select {
 		case <-sender.wait:
-			if err := sender.flush(); err != nil {
+			if err := sender.flush(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 		case <-t.Context().Done():

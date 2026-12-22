@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 )
 
 func displays() selection {
@@ -64,5 +65,54 @@ func TestPointerTarget(t *testing.T) {
 func TestRemoteFocus(t *testing.T) {
 	if _, ok := displays().event(command{Kind: "focus"}); ok {
 		t.Fatal("遠隔から直接フォーカスを指定できた")
+	}
+}
+
+func TestKeyAfterRemoval(t *testing.T) {
+	view := displays()
+	view.shown = true
+	desk := desktop{screens: func() capture.Layout { return view.Layout[:1] }}
+	frames := output{}
+	reason := frames.control(command{Kind: "key", Down: true, Code: "KeyA"}, &view, desk, func(input.Event) {
+		t.Error("別のモニターが外れた後も以前の画面にキーを送った")
+	})
+	if reason == "" {
+		t.Fatal("画面構成の変化後に共有が継続した")
+	}
+}
+
+func TestWheelAfterResize(t *testing.T) {
+	view := displays()
+	view.shown = true
+	next := displays()
+	next.Layout[0].Bounds = image.Rect(0, 0, 1280, 720)
+	desk := desktop{screens: func() capture.Layout { return next.Layout }}
+	frames := output{}
+	frames.control(command{Kind: "wheel", Y: 120}, &view, desk, func(input.Event) {
+		t.Fatal("解像度の変更後に以前の画面のスクロールを送った")
+	})
+}
+
+func TestResetAfterRemoval(t *testing.T) {
+	view := displays()
+	view.shown = true
+	desk := desktop{screens: func() capture.Layout { return nil }}
+	frames := output{}
+	released := false
+	frames.control(command{Kind: "reset"}, &view, desk, func(e input.Event) { released = e.Kind == "reset" })
+	if !released {
+		t.Fatal("画面が消えた後に押下を解除できない")
+	}
+}
+
+func TestWheelOnSameLayout(t *testing.T) {
+	view := displays()
+	view.shown = true
+	desk := desktop{screens: func() capture.Layout { return displays().Layout }}
+	frames := output{}
+	var wheel int
+	frames.control(command{Kind: "wheel", Y: 120}, &view, desk, func(e input.Event) { wheel = e.Y })
+	if wheel != 120 {
+		t.Fatal("画面構成が同じでもスクロールが届かない")
 	}
 }
