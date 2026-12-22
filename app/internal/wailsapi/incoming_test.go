@@ -22,6 +22,13 @@ func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, requ
 
 func incomingRequest(ctx context.Context, t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string, known bool) (request, signaling.Decision) {
 	t.Helper()
+	return incomingWith(ctx, t, host, viewer, local, known, host.Inspect)
+}
+
+type inspector func(context.Context, string, signaling.Incoming) (authentication.Proof, signaling.Decision, error)
+
+func incomingWith(ctx context.Context, t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string, known bool, inspect inspector) (request, signaling.Decision) {
+	t.Helper()
 	self := authentication.Identity(host.key)
 	device := authentication.Identity(viewer)
 	invite, commit, err := authentication.Invite(host.origin, device, self.ID, viewerNonce)
@@ -30,7 +37,7 @@ func incomingRequest(ctx context.Context, t *testing.T, host *Devices, viewer ed
 	}
 	device.Binding = testBinding
 	msg := signaling.Incoming{Type: "request", Device: device, Nonce: viewerNonce, Commitment: commit}
-	proof, _, err := host.Inspect(ctx, local, msg)
+	proof, _, err := inspect(ctx, local, msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +46,7 @@ func incomingRequest(ctx context.Context, t *testing.T, host *Devices, viewer ed
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, decision, err := host.Inspect(ctx, local, signaling.Incoming{Type: "viewerKey", Proof: reveal})
+	_, decision, err := inspect(ctx, local, signaling.Incoming{Type: "viewerKey", Proof: reveal})
 	if err != nil || decision.Code != code {
 		t.Fatal("両端の照合結果が一致しない", err)
 	}
