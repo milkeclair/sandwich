@@ -52,7 +52,7 @@ func (d *wayland) apply(e Event) bool {
 			return client != nil && client.Wheel(-e.Y/120)
 		}
 		return d.session.Notify("PointerAxisDiscrete", uint32(0), int32(-e.Y/120))
-	case "button":
+	case buttonEvent:
 		b := int32(0x110)
 		if e.Code == "right" {
 			b++
@@ -70,7 +70,7 @@ func (d *wayland) apply(e Event) bool {
 			d.focus = e.Monitor
 		}
 		return true
-	case "key":
+	case keyEvent:
 		k := int32(symbol(e.Code))
 		if k == 0 || !e.Down && !d.keys[k] {
 			return true

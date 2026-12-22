@@ -133,7 +133,7 @@ func (k *keyboard) apply(event Event) bool {
 	case "focus":
 		_, _, _ = enumWindows.Call(focusWindow, uintptr(event.Monitor))
 		return true
-	case "key":
+	case keyEvent:
 		code := lookup(event.Code)
 		if code == 0 || (!event.Down && !k.keys[code]) {
 			return true
@@ -143,7 +143,7 @@ func (k *keyboard) apply(event Event) bool {
 		}
 		k.keys[code] = event.Down
 		return true
-	case "button":
+	case buttonEvent:
 		flag := leftDown
 		if event.Code == "right" {
 			flag = rightDown

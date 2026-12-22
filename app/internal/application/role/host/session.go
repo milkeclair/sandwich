@@ -79,7 +79,7 @@ func (s *Session) finish(cancel context.CancelFunc, result string) string {
 
 func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, answer <-chan string, reply func(string)) {
 	notify := report(sessionID, reply)
-	result, reason := "end", "接続を終了しました。"
+	result, reason := eventEnd, "接続を終了しました。"
 	defer func() {
 		notify(s.finish(cancel, result), reason)
 	}()

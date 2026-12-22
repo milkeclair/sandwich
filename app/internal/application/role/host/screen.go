@@ -62,7 +62,7 @@ func (s selection) event(cmd command) (input.Event, bool) {
 		}
 
 		event.X, event.Y = p.X, p.Y
-	case "key", "wheel", "reset":
+	case "key", "wheel", resetInput:
 	default:
 		return input.Event{}, false
 	}
@@ -102,7 +102,7 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 	}
 
 	if cmd.Kind == "select" {
-		apply(input.Event{Kind: "reset"})
+		apply(input.Event{Kind: resetInput})
 
 		if !view.shown || !validLimit(cmd.Limit) || !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
 			return end
@@ -127,7 +127,7 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 	}
 
 	// 次の描画より先に、旧配置で送られた入力が届くことがある。
-	if event.Kind != "reset" && !slices.Equal(screens, desk.screens()) {
+	if event.Kind != resetInput && !slices.Equal(screens, desk.screens()) {
 		return "画面構成が変わりました。再接続してください。"
 	}
 

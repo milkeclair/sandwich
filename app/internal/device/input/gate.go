@@ -6,6 +6,11 @@ import (
 	"time"
 )
 
+const (
+	keyEvent    = "key"
+	buttonEvent = "button"
+)
+
 // Event は同じ接続内で順序付けられた操作です。
 type Event struct {
 	Kind    string
@@ -145,7 +150,7 @@ func (g *Gate) process(msg Event) bool {
 		}
 
 		return true
-	case "key":
+	case keyEvent:
 		// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
 		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
 			g.driver.release()
@@ -154,7 +159,7 @@ func (g *Gate) process(msg Event) bool {
 		}
 
 		return g.driver.apply(msg)
-	case "move", "button", "wheel":
+	case "move", buttonEvent, "wheel":
 		return g.driver.apply(msg)
 	}
 

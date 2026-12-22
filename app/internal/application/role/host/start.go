@@ -34,7 +34,7 @@ func (s *Session) Begin(local string, start func(string) bool, reply func(string
 
 	if !start(local) {
 		s.mu.Unlock()
-		report(local, reply)("end", "接続の許可を確認できません。")
+		report(local, reply)(eventEnd, "接続の許可を確認できません。")
 
 		return
 	}

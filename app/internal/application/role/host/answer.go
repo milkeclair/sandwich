@@ -22,7 +22,7 @@ func (s *Session) Answer(sessionID, sdp string) bool {
 		defer s.mu.Unlock()
 
 		if s.id == sessionID && s.cancel != nil && s.halt == "" {
-			s.halt = "expired"
+			s.halt = eventExpired
 			s.cancel()
 		}
 	})

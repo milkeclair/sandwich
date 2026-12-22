@@ -8,6 +8,11 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
+const (
+	eventLost = "lost"
+	eventEnd  = "end"
+)
+
 func (call *stream) answer(ctx context.Context, sdp string) error {
 	if err := call.peer.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: sdp}); err != nil {
 		return err
@@ -48,7 +53,7 @@ func (call *stream) listen(ctx context.Context) {
 	call.peer.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
 		switch phase {
 		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed:
-			call.emit(event{Kind: "lost"})
+			call.emit(event{Kind: eventLost})
 		}
 	})
 	call.peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
@@ -68,7 +73,7 @@ func (call *stream) listen(ctx context.Context) {
 		channel.OnOpen(func() { call.emit(event{Kind: "open"}) })
 		channel.OnClose(func() {
 			stop()
-			call.emit(event{Kind: "lost"})
+			call.emit(event{Kind: eventLost})
 		})
 		channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 			if !msg.IsString || len(msg.Data) > maxControl {
@@ -79,13 +84,13 @@ func (call *stream) listen(ctx context.Context) {
 
 			if string(msg.Data) == `{"stop":true}` {
 				stop()
-				call.emit(event{Kind: "end", Value: "相手が切断しました。"})
+				call.emit(event{Kind: eventEnd, Value: "相手が切断しました。"})
 
 				return
 			}
 
 			if string(msg.Data) == `{"lost":true}` {
-				call.emit(event{Kind: "lost"})
+				call.emit(event{Kind: eventLost})
 
 				return
 			}

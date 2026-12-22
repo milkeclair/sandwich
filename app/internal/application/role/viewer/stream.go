@@ -52,7 +52,7 @@ func (call *stream) emit(e event) {
 }
 
 func (call *stream) end() {
-	call.emit(event{Kind: "end", Value: "端末間の通信が途切れました。"})
+	call.emit(event{Kind: eventEnd, Value: "端末間の通信が途切れました。"})
 }
 
 // Close は受信と入力送信をまとめて終了する。

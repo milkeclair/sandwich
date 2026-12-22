@@ -62,14 +62,14 @@ func (t *touch) release() {
 }
 
 func (t *touch) apply(e Event) bool {
-	if e.Kind == "key" {
+	if e.Kind == keyEvent {
 		key := t.keys.Press(e.Code, e.Down)
 		if key == nil {
 			return true
 		}
 		return enqueue(gesture{Key: key})
 	}
-	if e.Kind != "button" || e.Code != "left" {
+	if e.Kind != buttonEvent || e.Code != "left" {
 		return true
 	}
 	if e.Down {

@@ -96,7 +96,7 @@ func (k *keyboard) apply(msg Event) bool {
 	case "focus":
 		C.focusMonitor(C.uint32_t(msg.Monitor))
 		return true
-	case "key":
+	case keyEvent:
 		code, ok := macKeys[msg.Code]
 		if !ok || (!msg.Down && !k.keys[msg.Code]) {
 			return true
@@ -112,7 +112,7 @@ func (k *keyboard) apply(msg Event) bool {
 		} else {
 			event = C.CGEventCreateMouseEvent(0, C.kCGEventMouseMoved, k.point, 0)
 		}
-	case "button":
+	case buttonEvent:
 		if !msg.Down && !k.buttons[msg.Code] {
 			return true
 		}
@@ -147,12 +147,12 @@ func (k *keyboard) apply(msg Event) bool {
 func (k *keyboard) release() {
 	for code, down := range k.keys {
 		if down {
-			k.apply(Event{Kind: "key", Code: code})
+			k.apply(Event{Kind: keyEvent, Code: code})
 		}
 	}
 	for code, down := range k.buttons {
 		if down {
-			k.apply(Event{Kind: "button", Code: code})
+			k.apply(Event{Kind: buttonEvent, Code: code})
 		}
 	}
 	clear(k.keys)
