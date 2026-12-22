@@ -1,0 +1,8 @@
+{
+	"go": {
+		"engines": [
+			"golangci-lint",
+			"analyzer"
+		]
+	}
+}
