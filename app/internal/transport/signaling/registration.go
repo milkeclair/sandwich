@@ -62,6 +62,8 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 	if err != nil {
 		return "", "invalid"
 	}
+	c.mu.Lock()
 	link.nonce = local
+	c.mu.Unlock()
 	return string(ready), ""
 }
