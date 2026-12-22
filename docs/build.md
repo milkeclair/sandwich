@@ -27,12 +27,12 @@ bash build/package.sh ../dist
 - 操作側は WebCodecs と GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
 - 端末鍵は Secret Service に保存します。ホストにはロック状態を通知する systemd-logind、Wayland、XDG Desktop Portal の ScreenCast と PipeWire が必要です。Hyprland は仮想キーボードとポインター、ほかの環境は RemoteDesktop を使います。ポータルで選択したモニターを共有します。
 
-統合テストは `app/` で実行します。
+統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域で、登録DBを開き直しても端末IDが変わらないことを確認します。
 
 ```sh
 bash build/pipewire.sh
 go test -p 1 -tags integration ./internal/media/vp9
-go test -p 1 -tags integration ./internal/security/keystore
+bash build/keyring.sh
 ```
 
 ### Android
