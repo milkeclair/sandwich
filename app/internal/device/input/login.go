@@ -22,15 +22,19 @@ func (l login) matches(id string, uid uint32) bool {
 
 // ユーザーサービスから起動されたプロセスには session/self がない。
 // logindのデスクトップと起動元のセッションが一致する場合だけ操作を許可する。
-func unlocked(bus *dbus.Conn) bool {
+func properties(bus *dbus.Conn) map[string]dbus.Variant {
 	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 	defer cancel()
 	obj := bus.Object("org.freedesktop.login1", "/org/freedesktop/login1/session/auto")
 	var props map[string]dbus.Variant
 	if obj.CallWithContext(ctx, "org.freedesktop.DBus.Properties.GetAll", 0, "org.freedesktop.login1.Session").Store(&props) != nil {
-		return false
+		return nil
 	}
-	return authorized(props, os.Getenv("XDG_SESSION_ID"), uint32(os.Getuid()))
+	return props
+}
+
+func unlocked(bus *dbus.Conn) bool {
+	return authorized(properties(bus), os.Getenv("XDG_SESSION_ID"), uint32(os.Getuid()))
 }
 
 func authorized(props map[string]dbus.Variant, id string, uid uint32) bool {
@@ -53,4 +57,19 @@ func authorized(props map[string]dbus.Variant, id string, uid uint32) bool {
 	}
 	current.Locked, ok = props["LockedHint"].Value().(bool)
 	return ok && current.matches(id, uid)
+}
+
+// CanGrant はログイン画面やロック画面からの復旧許可の変更を拒否する。
+func CanGrant() bool {
+	bus, err := dbus.ConnectSystemBus()
+	if err != nil {
+		return false
+	}
+	defer func() { _ = bus.Close() }()
+	return canGrant(properties(bus), os.Getenv("XDG_SESSION_ID"), uint32(os.Getuid()))
+}
+
+func canGrant(props map[string]dbus.Variant, id string, uid uint32) bool {
+	class, _ := props["Class"].Value().(string)
+	return uid != 0 && class == "user" && authorized(props, id, uid)
 }
