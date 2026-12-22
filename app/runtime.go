@@ -2,6 +2,7 @@ package main
 
 import (
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -13,6 +14,7 @@ import (
 )
 
 type runtimeState struct {
+	paused                     bool
 	lock                       sync.Mutex
 	tray                       func(string)
 	removeHook                 func()
@@ -54,7 +56,7 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 	if state.token != "" {
 		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
 	}
-	if state.endpointMessage(msg, win) || state.handleUpdate(msg, win) {
+	if state.listeningMessage(msg, win) || state.endpointMessage(msg, win) || state.handleUpdate(msg, win) {
 		return
 	}
 	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
@@ -69,12 +71,10 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		return
 	}
 	if msg == "sandwich:logout" {
+		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
+		saved := state.setPaused(true) == nil
 		success := state.signals.Logout() == nil
-		if success {
-			win.ExecJS("window.logoutReply?.(true)")
-		} else {
-			win.ExecJS("window.logoutReply?.(false)")
-		}
+		win.ExecJS("window.logoutReply?.(" + strconv.FormatBool(success) + "," + strconv.FormatBool(saved) + ")")
 		return
 	}
 	if msg == "sandwich:releases" {
@@ -91,11 +91,23 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		win.Minimise()
 		return
 	}
-	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
-		win.ExecJS("window.deviceReply?.(" + state.devices.Handle(raw, state.session.Busy()) + ")")
+	if state.deviceMessage(win, msg) {
 		return
 	}
-	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), func(reply string) {
+	state.session.Receive(strings.TrimPrefix(msg, "sandwich:"), state.devices.StartHost, func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
 	})
+}
+
+func (state *runtimeState) deviceMessage(win application.Window, msg string) bool {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
+		win.ExecJS("window.deviceReply?.(" + state.devices.Handle(raw, state.session.Busy()) + ")")
+		return true
+	}
+	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
+		devices, busy, claim := state.devices, state.session.Busy(), state.signals.ClaimEnrollment
+		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy, claim) + ")") }()
+		return true
+	}
+	return false
 }

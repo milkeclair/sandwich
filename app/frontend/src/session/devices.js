@@ -1,23 +1,29 @@
+import { bindDirectory } from './directory'
 import { $, statusText } from './status'
 
 export function bindDevices(state, { bridge, home, request, connect, finish }) {
   async function change(action, device) {
     home.inert = true
     try {
-      await request(action, device)
+      return await request(action, device)
     } finally {
       home.inert = false
     }
   }
   let revision = 0
+  const clearDirectory = bindDirectory(state, home, request, () => ++revision)
   async function list() {
+    clearDirectory()
     const requested = revision
     const { self, devices } = await request('list')
     if ((state.current && !state.current.waiting) || requested !== revision) return
     $('#self').textContent = 'この端末 ' + self.id
     const peers = $('#peers')
     peers.replaceChildren()
-    if (!devices.length) peers.textContent = '登録済みの端末はありません。'
+    if (!devices.length) {
+      peers.textContent = '登録済みの端末はありません。'
+      return
+    }
     for (const device of devices) {
       const row = document.createElement('article')
       const join = document.createElement('button')
@@ -41,6 +47,8 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
       mode.setAttribute('aria-label', device.id + ' からの遠隔操作')
       mode.add(new Option('毎回確認', 'confirm'))
       mode.add(new Option('自動許可', 'auto'))
+      mode.disabled = !device.binding
+      if (!device.binding) mode.title = '次の接続で9桁のコードを照合してください。'
       mode.value = device.automatic ? 'auto' : 'confirm'
       mode.onchange = async (e) => {
         if (!e.isTrusted || (state.current && !state.current.waiting)) return
@@ -48,11 +56,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
         try {
           await change(mode.value, device)
           device.automatic = mode.value === 'auto'
-          statusText(
-            device.automatic
-              ? '受信中、この端末は確認なしで画面を表示・操作できます。'
-              : '次回から毎回確認します。',
-          )
+          statusText('承認設定を保存しました。')
         } catch {
           mode.value = device.automatic ? 'auto' : 'confirm'
           statusText('承認設定を変更できません。')
@@ -73,19 +77,43 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
       if (!state.current && !state.opening) statusText('端末鍵か登録情報を読み込めません。')
     }
   }
+  const enroll = $('#enroll')
+  enroll.onclick = async (event) => {
+    if (!event.isTrusted || enroll.hidden || home.inert || state.current || state.opening) return
+    const role = state.enrollment
+    if (role !== 'host' && role !== 'viewer') return
+    state.enrollment = undefined
+    enroll.hidden = true
+    clearDirectory()
+    revision++
+    state.cancelled = undefined
+    $('#self').textContent = ''
+    try {
+      const { self } = await change(role === 'host' ? 'enroll-host' : 'enroll')
+      $('#self').textContent = 'この端末 ' + self.id
+      statusText('この端末を登録しました。')
+      if (role === 'host') connect('host')
+    } catch {
+      statusText('登録結果を確認できません。もう一度受信または接続を試してください。')
+    }
+  }
   $('#logout').onclick = (event) => {
     if (!event.isTrusted || state.opening || (state.current && !state.current.waiting)) return
+    clearDirectory()
     state.listening = false
     if (state.current) finish('受信を停止しました。', { pause: true })
+    enroll.hidden = true
     bridge.postMessage('sandwich:logout')
   }
-  window.logoutReply = (ok) => {
+  window.logoutReply = (ok, saved) => {
     if (state.current || state.opening) return
-    statusText(
-      ok
-        ? 'このアプリの認証情報を削除しました。ブラウザのログイン状態は維持されます。'
-        : '認証情報を削除できません。',
-    )
+    const result = ok ? 'アプリからログアウトしました。' : 'ログイン情報を削除できません。'
+    if (saved) statusText(result + '受信を停止しました。')
+    else
+      statusText(
+        result + '停止設定を保存できず、次回起動時に受信が再開する可能性があります。',
+        'エラー',
+      )
   }
   const settings = $('#settings')
   const endpoint = $('#endpoint')
@@ -117,8 +145,11 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
     home.inert = false
     if (!saved)
       return statusText('保存できません。通信を終了し、HTTPSのホスト名を確認してください。')
+    clearDirectory()
     revision++
     state.cancelled = undefined
+    enroll.hidden = true
+    $('#verifyHost').hidden = true
     endpoint.value = url
     $('#code').value = ''
     $('#self').textContent = ''

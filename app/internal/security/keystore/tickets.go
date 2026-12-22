@@ -18,13 +18,13 @@ type Tickets struct {
 	Key ed25519.PrivateKey
 }
 
-func (s Tickets) box() (cipher.AEAD, error) {
-	if len(s.Key) != ed25519.PrivateKeySize {
+func storageBox(root ed25519.PrivateKey, info string) (cipher.AEAD, error) {
+	if len(root) != ed25519.PrivateKeySize {
 		return nil, ErrLocked
 	}
-	seed := s.Key.Seed()
+	seed := root.Seed()
 	defer clear(seed)
-	key, err := hkdf.Key(sha256.New, seed, nil, "sandwich/access/v1/"+filepath.Base(s.Dir), sha256.Size)
+	key, err := hkdf.Key(sha256.New, seed, nil, info, sha256.Size)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (s Tickets) Read() (string, error) {
 		return "", err
 	}
 	defer func() { _ = file.Close() }()
-	box, err := s.box()
+	box, err := storageBox(s.Key, "sandwich/access/v1/"+filepath.Base(s.Dir))
 	if err != nil {
 		return "", err
 	}
@@ -77,7 +77,7 @@ func (s Tickets) Write(value string) error {
 		}
 		return err
 	}
-	box, err := s.box()
+	box, err := storageBox(s.Key, "sandwich/access/v1/"+filepath.Base(s.Dir))
 	if err != nil {
 		return err
 	}

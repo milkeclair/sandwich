@@ -2,6 +2,7 @@
 set -euo pipefail
 # Linux はディストリビューションの静的ライブラリを使用する。
 target=${1:-$(go env GOOS)}
+bash build/opus.sh "$target"
 arch=$(go env GOARCH)
 case "$target" in
   linux) exit 0 ;;

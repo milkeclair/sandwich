@@ -1,4 +1,3 @@
-import { identifier } from '../signaling'
 import { $, showPartner, statusText } from './status'
 
 export function bindHost(state, { bridge, tray, request, finish, retry, describe }) {
@@ -13,26 +12,28 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
       return
     const session = state.current
     if ($('#prompt').hidden) return
-    session.consent = true
     $('#prompt').hidden = true
-    if (!session.matched) {
-      statusText('相手の確認を待っています…')
-      return
-    }
-    approve(session).catch(() => {
+    statusText('相手の確認を待っています…')
+    consent(session).catch(() => {
       if (state.current === session) finish('許可を確認できません。')
     })
+  }
+  async function consent(session) {
+    const { ready } = await request('consent', session.device, undefined, undefined, {
+      local: session.nonce,
+    })
+    if (ready) await approve(session)
   }
   async function approve(session) {
     if (session !== state.current || session.role !== 'host' || session.token || !session.device)
       return
     $('#prompt').hidden = true
-    if (!session.consent || !session.matched) return
-    await request('authorize', session.device, undefined, undefined, { local: session.nonce })
-    if (session !== state.current) return
+    const local = session.nonce
+    await request('authorize', session.device, undefined, undefined, { local })
+    if (session !== state.current || session.nonce !== local) return
     $('#comparison').hidden = true
     $('#digits').textContent = ''
-    session.token = identifier()
+    session.token = local
     tray('connecting')
     native(session, 'allow')
 
@@ -70,6 +71,13 @@ export function bindHost(state, { bridge, tray, request, finish, retry, describe
           window.sandwichAndroid ? '遠隔操作中 · 「切断」で共有停止' : '遠隔操作中 · F12 で切断',
         )
         $('#identity').textContent = ''
+        break
+      case 'viewer_revoked':
+        session.viewerRevoked()
+        break
+      case 'revoked':
+      case 'expired':
+        session.halt(reply.kind)
         break
       case 'lost':
         retry(session)

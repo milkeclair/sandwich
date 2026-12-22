@@ -81,7 +81,7 @@ describe('端末への接続', () => {
     render(<App />)
     startApp('', 'linux')
 
-    await user.type(screen.getByRole('textbox', { name: '相手のPCを操作する' }), 'ABCD-EFGH')
+    await user.type(screen.getByRole('textbox', { name: '相手の端末ID' }), 'ABCD-EFGH')
     await user.click(screen.getByRole('button', { name: '接続を要求' }))
 
     expect(screen.getByRole('status').textContent).toBe(
@@ -173,4 +173,18 @@ describe('仲介先の設定', () => {
     reply('https://next.example/', true)
     expect(peers.textContent).toBe('')
   })
+})
+
+it('操作メニューを閉じると映像にフォーカスを戻す', async () => {
+  render(<App />)
+  startApp()
+  const tools = document.querySelector('details#tools')
+  const video = document.querySelector('canvas')
+  if (!(tools instanceof HTMLDetailsElement) || !video) throw Error()
+  tools.hidden = video.hidden = false
+  const toggle = within(tools).getByText('操作')
+  const user = userEvent.setup()
+  await user.click(toggle)
+  await user.click(toggle)
+  expect(document.activeElement).toBe(video)
 })

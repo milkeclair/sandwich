@@ -63,11 +63,7 @@ func attachTray(app *application.App, win *application.WebviewWindow) func(strin
 		application.InvokeAsync(func() {
 			title.SetLabel(label)
 			tray.SetTooltip(label)
-			if mode == "listening" {
-				stop.SetLabel("受信を停止")
-			} else {
-				stop.SetLabel("切断")
-			}
+			stop.SetLabel(stopLabel(mode))
 			stop.SetEnabled(mode != "idle")
 			if runtime.GOOS == "darwin" {
 				if mode == "sharing" {
@@ -77,6 +73,17 @@ func attachTray(app *application.App, win *application.WebviewWindow) func(strin
 				}
 			}
 		})
+	}
+}
+
+func stopLabel(mode string) string {
+	switch mode {
+	case "starting", "listening", "offline":
+		return "受信を停止"
+	case "resuming":
+		return "再接続を取り消す"
+	default:
+		return "切断"
 	}
 }
 
@@ -90,7 +97,11 @@ func trayTitle(mode string) string {
 		return "sandwich · 画面共有中"
 	case "viewing":
 		return "sandwich · 操作中"
-	case "connecting":
+	case "offline":
+		return "sandwich · ネットワーク待ち"
+	case "resuming":
+		return "sandwich · 再接続中"
+	case "starting", "connecting":
 		return "sandwich · 接続中"
 	default:
 		return "sandwich"

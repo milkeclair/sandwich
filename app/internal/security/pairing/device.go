@@ -10,10 +10,13 @@ import (
 
 var idPattern = regexp.MustCompile("^" + deviceid.Pattern + "$")
 
-// Device は表示用IDと照合用の公開鍵の組です。
+var bindingPattern = regexp.MustCompile("^[0-9a-f]{64}$")
+
+// Device は端末の識別情報と、相手として照合した両端の登録の組を保持します。
 type Device struct {
-	ID  string `json:"id"`
-	Key string `json:"key"`
+	ID      string `json:"id"`
+	Key     string `json:"key"`
+	Binding string `json:"binding,omitempty"`
 }
 
 func (d Device) decode() (ed25519.PublicKey, error) {
@@ -32,8 +35,14 @@ func FromKey(key ed25519.PublicKey) Device {
 // PublicKey は初回でも仲介先が伝えたIDと鍵の対応を確認します。
 func (d Device) PublicKey() (ed25519.PublicKey, error) {
 	key, err := d.decode()
-	if err != nil || FromKey(key) != d {
+	canonical := FromKey(key)
+	if err != nil || canonical.ID != d.ID || canonical.Key != d.Key {
 		return nil, ErrKey
 	}
 	return key, nil
+}
+
+// Bound は両端の登録識別子を受け取っているか確認します。
+func (d Device) Bound() bool {
+	return bindingPattern.MatchString(d.Binding)
 }

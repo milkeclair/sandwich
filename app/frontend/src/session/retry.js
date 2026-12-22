@@ -1,0 +1,35 @@
+import { $, closeMessage, statusText } from './status'
+
+export function recovery(state, { request, connect, finish }) {
+  return async function retry(session, reason = 'lost') {
+    if (state.current !== session) return
+    const device = session.resume?.device ?? session.device
+    const message = closeMessage(session, '通信が途切れたため終了しました。')
+    if (!device || (!session.active && !session.resume)) return finish(message)
+
+    finish('再接続を確認しています…', { reconnecting: true })
+    $('#home').hidden = true
+    $('#end').hidden = false
+    const pending = { timer: undefined }
+    state.pendingRetry = pending
+    try {
+      const { known, retry } = await request('retry', device, undefined, undefined, {
+        local: session.nonce,
+        reason,
+      })
+      // 登録の照合中にも利用者が取り消せる。
+      if (state.pendingRetry !== pending) return
+      if (!known) return finish('登録が解除されたため再接続を中止しました。')
+      if (!retry) return finish(message)
+      const { seconds, attempt, limit } = retry
+      statusText(`通信が途切れました。${seconds}秒後に再接続します（${attempt}/${limit}）。`)
+      pending.timer = setTimeout(() => {
+        if (state.pendingRetry !== pending) return
+        state.pendingRetry = undefined
+        connect(session.role, session.role === 'viewer' ? device.id : undefined, { device })
+      }, seconds * 1000)
+    } catch {
+      if (state.pendingRetry === pending) finish('再接続の登録情報を確認できません。')
+    }
+  }
+}

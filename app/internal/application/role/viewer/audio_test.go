@@ -3,18 +3,21 @@ package viewer
 import (
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
+	"math"
 	"testing"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
+	"github.com/milkeclair/sandwich/app/internal/media/opus"
 	"github.com/pion/webrtc/v4"
+	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 func TestPlayback(t *testing.T) {
 	left, right := loop(t), loop(t)
-	var packet audio.Packet
-	packet[0] = 0xff
+	track := audioTrack(t, left)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	events := make(chan event, 8)
@@ -54,9 +57,12 @@ func TestPlayback(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "open":
-				sendPacket(t, left, packet)
+				if err := track.WriteSample(media.Sample{Data: tone(t), Duration: 10 * time.Millisecond}); err != nil {
+					t.Fatal(err)
+				}
 			case "audio":
-				if msg.Value != base64.StdEncoding.EncodeToString(packet[:]) {
+				raw, err := base64.StdEncoding.DecodeString(msg.Value)
+				if err != nil || len(raw) != audio.Size || !audible(raw) {
 					t.Fatal("音声が一致しません")
 				}
 				return
@@ -67,16 +73,37 @@ func TestPlayback(t *testing.T) {
 	}
 }
 
-func sendPacket(t *testing.T, left *webrtc.PeerConnection, packet audio.Packet) {
+func audible(data []byte) bool {
+	for i := 0; i < len(data); i += 2 {
+		if int16(binary.LittleEndian.Uint16(data[i:])) > 1000 {
+			return true
+		}
+	}
+	return false
+}
+
+func tone(t *testing.T) []byte {
 	t.Helper()
-	zero := uint16(0)
-	ch, err := left.CreateDataChannel("audio", &webrtc.DataChannelInit{MaxRetransmits: &zero})
+	var packet audio.Packet
+	for i := 0; i < len(packet)/2; i++ {
+		binary.LittleEndian.PutUint16(packet[i*2:], uint16(int16(8000*math.Sin(2*math.Pi*1000*float64(i)/48000))))
+	}
+	enc := opus.NewEncoder()
+	if enc == nil {
+		t.Fatal("初期化失敗")
+	}
+	defer enc.Close()
+	return enc.Encode(packet)
+}
+
+func audioTrack(t *testing.T, left *webrtc.PeerConnection) *webrtc.TrackLocalStaticSample {
+	t.Helper()
+	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: 48000, Channels: 2}, "audio", "playback")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ch.OnOpen(func() {
-		if err := ch.Send(packet[:]); err != nil {
-			t.Error(err)
-		}
-	})
+	if _, err = left.AddTransceiverFromTrack(track, webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionSendonly}); err != nil {
+		t.Fatal(err)
+	}
+	return track
 }

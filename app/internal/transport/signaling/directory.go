@@ -1,0 +1,143 @@
+package signaling
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+)
+
+var generationPattern = regexp.MustCompile("^[0-9a-f]{32}$")
+
+// Owned は同じ所有者が仲介先で認証した端末です。
+type Owned struct {
+	Generation string `json:"generation"`
+	pairing.Device
+	Receiver bool   `json:"receiver"`
+	Name     string `json:"name"`
+	Seen     int64  `json:"seen"`
+}
+
+// Directory は仲介先と端末鍵を固定して登録を管理します。
+type Directory struct {
+	Origin string
+	Key    ed25519.PrivateKey
+	Ticket string
+}
+
+func (d Directory) post(ctx context.Context, path string, data []byte, result any) error {
+	origin, err := url.Parse(d.Origin)
+	if err != nil || origin.Scheme != "https" || origin.Hostname() == "" || origin.User != nil || d.Origin != "https://"+origin.Host+"/" || d.Ticket == "" || len(d.Key) != ed25519.PrivateKeySize {
+		return ErrAccess
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.Origin+"v2/devices"+path, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", strings.TrimSuffix(d.Origin, "/"))
+	req.Header.Set("X-Device-Key", pairing.FromKey(d.Key.Public().(ed25519.PublicKey)).Key)
+	req.AddCookie(&http.Cookie{Name: "CF_Authorization", Value: d.Ticket})
+	res, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return ErrAccess
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, transferLimit+1))
+	if err != nil || len(raw) > transferLimit {
+		return ErrAccess
+	}
+	return json.Unmarshal(raw, result)
+}
+
+// Manage は対象が空なら一覧を取得し、指定時は一覧取得時の登録だけを失効させます。
+func (d Directory) Manage(ctx context.Context, device Owned) ([]Owned, error) {
+	target := "list"
+	if device != (Owned{}) {
+		if _, err := device.PublicKey(); err != nil {
+			return nil, err
+		}
+		if !generationPattern.MatchString(device.Generation) {
+			return nil, pairing.ErrKey
+		}
+		target = device.Key + "." + device.Generation
+	}
+	return d.signed(ctx, "/challenge", target)
+}
+
+// Enroll は利用者が明示的に開始した端末登録にだけ使用する。
+func (d Directory) Enroll(ctx context.Context) error {
+	_, err := d.signed(ctx, "/enrollment", "enroll")
+	return err
+}
+
+// EnrollHost は受信用の登録を本人確認と端末署名の両方に結び付ける。
+func (d Directory) EnrollHost(ctx context.Context) error {
+	_, err := d.signed(ctx, "/enrollment", "enroll-host")
+	return err
+}
+
+func (d Directory) signed(ctx context.Context, path, target string) ([]Owned, error) {
+	var challenge struct{ Nonce string }
+	if err := d.post(ctx, path, []byte("{}"), &challenge); err != nil {
+		return nil, err
+	}
+	const nonceSize = 36
+	if len(challenge.Nonce) != nonceSize {
+		return nil, ErrAccess
+	}
+	message := "sandwich/devices/" + d.Origin + target + "/" + challenge.Nonce
+	signature := ed25519.Sign(d.Key, []byte(message))
+	body, err := json.Marshal(map[string]string{
+		"key":       pairing.FromKey(d.Key.Public().(ed25519.PublicKey)).Key,
+		"nonce":     challenge.Nonce,
+		"target":    target,
+		"signature": base64.RawURLEncoding.EncodeToString(signature),
+	})
+	if err != nil {
+		return nil, err
+	}
+	var result struct{ Devices []Owned }
+	if err = d.post(ctx, "", body, &result); err != nil {
+		return nil, err
+	}
+	if result.Devices == nil {
+		return nil, ErrAccess
+	}
+	for _, entry := range result.Devices {
+		if _, err = entry.PublicKey(); err != nil {
+			return nil, err
+		}
+	}
+	return result.Devices, nil
+}
+
+// SetReceiver は署名した端末自身の受信登録だけを変更する。
+func (d Directory) SetReceiver(ctx context.Context, device Owned, enabled bool) error {
+	if len(d.Key) != ed25519.PrivateKeySize || !generationPattern.MatchString(device.Generation) {
+		return pairing.ErrKey
+	}
+	if device.Device != pairing.FromKey(d.Key.Public().(ed25519.PublicKey)) {
+		return pairing.ErrKey
+	}
+	if enabled == device.Receiver {
+		return ErrAccess
+	}
+	role := "viewer"
+	if enabled {
+		role = "host"
+	}
+	_, err := d.signed(ctx, "/challenge", role+"."+device.Generation)
+	return err
+}

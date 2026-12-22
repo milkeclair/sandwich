@@ -73,7 +73,7 @@ func TestAutomaticMigration(t *testing.T) {
 	}
 	var automatic bool
 	err = conn.QueryRowContext(ctx, "SELECT automatic FROM devices WHERE id='GGGJ-HMMQ-TJGC' AND public_key=zeroblob(32)").Scan(&automatic)
-	if err != nil || !automatic {
-		t.Fatal("移行時に自動許可が失われた", err)
+	if err != nil || automatic {
+		t.Fatal("登録識別子のない旧端末に自動許可が残った", err)
 	}
 }

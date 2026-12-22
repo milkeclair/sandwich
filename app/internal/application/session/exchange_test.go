@@ -74,13 +74,12 @@ func TestThirdRetry(t *testing.T) {
 	}
 }
 
-func TestRetryLimit(t *testing.T) {
+func TestLongOutage(t *testing.T) {
 	flow := listening(t)
-	flow.Retry()
-	flow.Retry()
-	flow.Retry()
-	if delay := flow.Retry(); delay != 0 {
-		t.Fatalf("4回目の再試行が予約された: %v", delay)
+	for attempt, seconds := range []time.Duration{1, 2, 4, 8, 16, 30, 60, 60, 60, 60, 60} {
+		if delay := flow.Retry(); delay != seconds*time.Second {
+			t.Fatalf("%d回目の待ち時間: %v", attempt+1, delay)
+		}
 	}
 }
 
@@ -106,5 +105,18 @@ func TestStartupRetry(t *testing.T) {
 func TestViewerFailure(t *testing.T) {
 	if delay := New(false).Retry(); delay != 0 {
 		t.Fatal(delay)
+	}
+}
+
+func TestEarlyLease(t *testing.T) {
+	if listening(t).Receive([]byte(`{"type":"lease"}`)) {
+		t.Fatal("待機中に有効期限が延長されました")
+	}
+}
+
+func TestActiveLease(t *testing.T) {
+	x := Exchange{phase: answered}
+	if !x.Receive([]byte(`{"type":"lease"}`)) {
+		t.Fatal("接続中に期限を延長できません")
 	}
 }

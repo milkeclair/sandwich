@@ -36,7 +36,7 @@
       "name": "ATTEMPTS",
       "namespace_id": "482971",
       "simple": {
-        "limit": 60,
+        "limit": 120,
         "period": 60
       }
     }

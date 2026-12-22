@@ -1,46 +1,23 @@
-import { z } from 'zod'
-import { advance, encoded, type Stage } from './negotiation'
+import { type State, state } from './connection'
+import { verifyDevice } from './identity'
+import type { Room } from './index'
+import { advance } from './negotiation'
 import { version } from './release'
 
-type Device = { id: string; key: string }
-type State = {
-  role: 'host' | 'viewer'
-  target: string
-  stage: Stage
-  email: string
-  origin: string
-  nonce: string
-  expires: number
-  partner?: string
-  session?: string
-  device?: Device
-}
-const proof = z.object({
-  type: z.literal('proof'),
-  commitment: encoded.optional(),
-  nonce: z.uuid(),
-  name: z
-    .string()
-    .max(32)
-    .regex(/^[^\p{Cc}\p{Cf}]*$/u)
-    .optional(),
-  key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  signature: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
-})
-function decode(value: string) {
-  const text = atob(value.replaceAll('-', '+').replaceAll('_', '/'))
-  if (btoa(text).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') !== value)
-    throw Error()
-  return Uint8Array.from(text, (c) => c.charCodeAt(0))
-}
-function state(ws: WebSocket): State {
-  return ws.deserializeAttachment()
-}
 function send(ws: WebSocket, value: object) {
   ws.send(JSON.stringify(value))
 }
 export class Registration {
-  constructor(private ctx: DurableObjectState) {}
+  constructor(
+    private ctx: DurableObjectState,
+    private registry: () => DurableObjectStub<Room>,
+  ) {}
+  disconnect(key: string, nonce: string) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const s = state(ws)
+      if (s.device?.key === key && s.nonce === nonce) this.end(ws, 'revoked')
+    }
+  }
   private get(role: string) {
     return this.ctx.getWebSockets(role)[0]
   }
@@ -65,31 +42,40 @@ export class Registration {
       nonce: crypto.randomUUID(),
       expires: Date.now() + 30000,
     }
+    const permission = request.headers.get('X-Receiver-Permission')
+    if (permission) {
+      s.permission = permission
+      s.receiverKey = request.headers.get('X-Receiver-Key') ?? ''
+    }
     this.ctx.acceptWebSocket(ws, [role])
     ws.serializeAttachment(s)
     await this.ctx.storage.setAlarm(s.expires)
-    send(ws, { type: 'challenge', nonce: s.nonce, version })
+    send(ws, { type: 'challenge', nonce: s.nonce, version, lease: true })
     return new Response(null, { status: 101, webSocket: pair[0] })
   }
   private async verify(ws: WebSocket, s: State, raw: unknown) {
-    const m = proof.parse(raw)
-    const bytes = decode(m.key)
-    const key = await crypto.subtle.importKey('raw', bytes, 'Ed25519', false, ['verify'])
-    const input = new TextEncoder().encode(
-      'sandwich/v2/' + s.origin + s.role + '/' + s.target + '/' + s.nonce,
-    )
-    if (!(await crypto.subtle.verify('Ed25519', key, decode(m.signature), input))) throw Error()
-    const hash = await crypto.subtle.digest('SHA-256', bytes)
-    const id = deviceID(hash)
+    const { id, proof: m } = await verifyDevice(raw, s)
     if (s.expires <= Date.now() || state(ws).stage !== 'challenge' || this.get(s.role) !== ws)
       throw Error()
-    s.session = m.nonce
+    if (s.role === 'host' ? id !== s.target : id === s.target || !m.commitment) throw Error()
+    if (s.permission && (s.receiverKey !== m.key || s.role !== 'host')) throw Error()
+    s.lease = m.lease
+    s.viewerRevocation = m.viewerRevocation
     s.device = { id, key: m.key }
+    ws.serializeAttachment(s)
+    const result = await this.registry().attach(
+      s.email,
+      { ...s.device, name: m.name ?? '', seen: Date.now() },
+      s.target,
+      s.nonce,
+      s.permission,
+    )
+    if (typeof result === 'string') return this.end(ws, result)
+    s.generation = result.generation
+    if (s.expires <= Date.now() || ws.readyState !== 1 || state(ws).stage !== 'challenge')
+      throw Error()
+    s.session = m.nonce
     if (s.role === 'host') {
-      if (id !== s.target) throw Error()
-      const saved = await this.ctx.storage.get<string>('owner')
-      if (saved && saved !== m.key) throw Error()
-      if (!saved) await this.ctx.storage.put('owner', m.key)
       s.expires = 0
       s.stage = 'waiting'
       ws.serializeAttachment(s)
@@ -97,9 +83,16 @@ export class Registration {
       return
     }
     const host = this.get('host')
-    if (!host || id === s.target || !m.commitment) throw Error()
+    if (!host) throw Error()
     const owner = state(host)
-    if (owner.stage !== 'waiting' || !owner.device) throw Error()
+    if (owner.stage !== 'waiting' || !owner.device || !owner.generation) throw Error()
+    if (!(await this.valid(owner))) {
+      this.end(host, 'revoked')
+      return this.end(ws, 'denied')
+    }
+    if (!(await this.valid(s))) return this.end(ws, 'revoked')
+    if (host.readyState !== 1 || ws.readyState !== 1) throw Error()
+    const binding = [owner.generation, s.generation].sort().join('')
     owner.partner = s.nonce
     s.partner = owner.nonce
     owner.stage = s.stage = 'introduced'
@@ -107,9 +100,10 @@ export class Registration {
     host.serializeAttachment(owner)
     ws.serializeAttachment(s)
     await this.ctx.storage.setAlarm(s.expires)
-    send(ws, { type: 'owner', device: owner.device, nonce: owner.session })
+    send(ws, { type: 'owner', binding, device: owner.device, nonce: owner.session })
     send(host, {
       type: 'request',
+      binding,
       commitment: m.commitment,
       device: s.device,
       email: s.email,
@@ -117,16 +111,18 @@ export class Registration {
       name: m.name,
     })
   }
+  private valid(s: State) {
+    return (
+      s.device && s.generation && this.registry().active(s.device.key, s.generation, s.permission)
+    )
+  }
   async message(ws: WebSocket, raw: string | ArrayBuffer) {
     try {
       const s = state(ws)
       if (typeof raw !== 'string' || raw.length > 60000 || (s.expires && s.expires <= Date.now()))
         throw Error()
       const msg = JSON.parse(raw)
-      if (s.stage === 'challenge') {
-        await this.verify(ws, s, msg)
-        return
-      }
+      if (s.stage === 'challenge') return await this.verify(ws, s, msg)
       const other = this.get(s.role === 'host' ? 'viewer' : 'host')
       if (!other) throw Error()
       const peer = state(other)
@@ -145,11 +141,20 @@ export class Registration {
       )
         return this.end(ws, 'rejected')
       const [next, signal] = advance(s.role, s.stage, msg)
+      if (next === 'offered' || next === 'active') {
+        if (!(await this.valid(s))) return this.end(ws, 'revoked')
+        if (!(await this.valid(peer))) return this.end(other, 'revoked')
+        if (ws.readyState !== 1 || other.readyState !== 1 || state(ws).stage !== s.stage)
+          throw Error()
+      }
       s.stage = peer.stage = next
-      if (next === 'active') s.expires = peer.expires = 0
+      if (next === 'active') {
+        s.expires = peer.expires = 0
+      }
       ws.serializeAttachment(s)
       other.serializeAttachment(peer)
       send(other, signal)
+      if (next === 'active') await this.ctx.storage.setAlarm(Date.now() + 30000)
     } catch {
       this.end(ws, 'invalid')
     }
@@ -159,22 +164,33 @@ export class Registration {
     const other = this.get(s.role === 'host' ? 'viewer' : 'host')
     if (other && !(s.stage === 'challenge' && s.role === 'viewer')) {
       const peer = state(other)
-      if (peer.nonce === s.partner && peer.partner === s.nonce) other.close(1000, reason)
+      if (peer.nonce === s.partner && peer.partner === s.nonce) {
+        const lost = reason === 'revoked' && peer.role === 'host' && peer.viewerRevocation
+        other.close(1000, lost ? 'viewer_revoked' : reason)
+      }
     }
     ws.close(1000, reason)
   }
-  alarm() {
-    for (const ws of this.ctx.getWebSockets()) {
+  async close(ws: WebSocket) {
+    const s = state(ws)
+    this.end(ws)
+    if (s.device) await this.registry().leave(s.device.key, s.target, s.nonce)
+  }
+  async alarm() {
+    const sockets = this.ctx.getWebSockets()
+    for (const ws of sockets) {
       const s = state(ws)
       if (s.expires && s.expires <= Date.now()) this.end(ws, 'timeout')
+      const waiting = s.stage === 'waiting' && s.permission
+      if (waiting || (s.stage === 'active' && sockets.length === 2 && s.device)) {
+        await this.ctx.storage.setAlarm(Date.now() + 30000)
+        if (!(await this.valid(s))) return this.end(ws, 'revoked')
+      }
+    }
+    if (sockets.length !== 2) return
+    for (const ws of sockets) {
+      const s = state(ws)
+      if (s.lease && s.stage === 'active' && ws.readyState === 1) send(ws, { type: 'lease' })
     }
   }
-}
-
-function deviceID(hash: ArrayBuffer) {
-  const alphabet = 'ABCDEFGHJKMNPQRT'
-  const letters = Array.from(new Uint8Array(hash, 0, 6), (b) => alphabet[b >> 4] + alphabet[b & 15])
-  return [letters.slice(0, 2), letters.slice(2, 4), letters.slice(4)]
-    .map((part) => part.join(''))
-    .join('-')
 }

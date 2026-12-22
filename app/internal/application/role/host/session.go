@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
@@ -26,10 +27,13 @@ type Session struct {
 	cancel   context.CancelFunc
 	messages chan message
 	stopped  bool
+	lease    *time.Timer
+	halt     string
 }
 type message struct{ Kind, ID, SDP string }
 
 const (
+	leaseDuration  = session.LeaseDuration
 	signalBuffer   = 8
 	inputBuffer    = 128
 	connectTimeout = 30 * time.Second
@@ -56,7 +60,7 @@ func (s *Session) Stop() {
 }
 
 // Receive は端末内の承認と接続応答をセッションIDで振り分けます。
-func (s *Session) Receive(raw string, reply func(string)) {
+func (s *Session) Receive(raw string, start func(string) bool, reply func(string)) {
 	var msg message
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
 		return
@@ -67,6 +71,10 @@ func (s *Session) Receive(raw string, reply func(string)) {
 		return
 	}
 	if msg.Kind == "allow" && s.cancel == nil {
+		if start == nil || !start(msg.ID) {
+			report(msg.ID, reply)("end", "接続の許可を確認できません。")
+			return
+		}
 		ctx, cancel := context.WithCancel(context.Background())
 		s.id, s.cancel, s.messages = msg.ID, cancel, make(chan message, signalBuffer)
 		go s.run(ctx, cancel, msg.ID, s.messages, reply)
@@ -82,6 +90,17 @@ func (s *Session) Receive(raw string, reply func(string)) {
 	if msg.Kind != "answer" {
 		return
 	}
+	if s.lease == nil {
+		sessionID := s.id
+		s.lease = time.AfterFunc(leaseDuration, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.id == sessionID && s.cancel != nil && s.halt == "" {
+				s.halt = "expired"
+				s.cancel()
+			}
+		})
+	}
 	select {
 	case s.messages <- msg:
 	default:
@@ -89,19 +108,28 @@ func (s *Session) Receive(raw string, reply func(string)) {
 	}
 }
 
-func (s *Session) finish(cancel context.CancelFunc) {
+func (s *Session) finish(cancel context.CancelFunc, result string) string {
 	cancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.lease != nil {
+		s.lease.Stop()
+		s.lease = nil
+	}
 	s.cancel = nil
+	// 仲介先の切断通知より先に共有が終わっても、通常終了として受付を再開させない。
+	if s.halt != "" {
+		result = s.halt
+		s.halt = ""
+	}
+	return result
 }
 
 func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, messages <-chan message, reply func(string)) {
 	notify := report(sessionID, reply)
 	result, reason := "end", "接続を終了しました。"
 	defer func() {
-		s.finish(cancel)
-		notify(result, reason)
+		notify(s.finish(cancel, result), reason)
 	}()
 	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
 	if failure := desk.open(ctx); failure != "" {
@@ -127,7 +155,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		video.source = desk.video
 	}
 	defer video.reset()
-	channel, err := conn.CreateDataChannel("desktop", nil)
+	sound, channel, err := channels(conn)
 	if err != nil {
 		return
 	}
@@ -141,9 +169,9 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		reason = failure
 		return
 	}
-	reason = serve(ctx, cancel, sessionID, conn, channel, incoming, screens, notify, video, desk)
+	reason = serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
-	result = outcome(context.Cause(ctx), desk.gate.TimedOut())
+	result = s.termination(outcome(context.Cause(ctx), desk.gate.TimedOut()))
 	notifyViewer(channel.SendText, result, stopped)
 }
 
@@ -151,5 +179,19 @@ func report(id string, reply func(string)) func(string, string) {
 	return func(kind, value string) {
 		raw, _ := json.Marshal(map[string]string{"id": id, "kind": kind, "value": value})
 		reply(string(raw))
+	}
+}
+
+// Renew は仲介先が両端の登録を確認したときだけ共有期限を延ばします。
+func (s *Session) Renew(valid bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !valid && s.cancel != nil {
+		s.halt = "revoked"
+		s.cancel()
+		return
+	}
+	if s.lease != nil {
+		s.lease.Reset(leaseDuration)
 	}
 }

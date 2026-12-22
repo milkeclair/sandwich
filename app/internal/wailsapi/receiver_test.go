@@ -1,0 +1,93 @@
+package wailsapi
+
+import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"testing"
+)
+
+const sampleNonce = "12345678-1234-4234-9234-123456789012"
+
+func registeredReceiver(t *testing.T) *Devices {
+	t.Helper()
+	_, root, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	devices := openIdentity(t, dir, root)
+	if err := devices.rotate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := devices.store.SetReceiver(t.Context(), devices.sealed, true); err != nil {
+		t.Fatal(err)
+	}
+	devices.Close()
+	reopened := openIdentity(t, dir, root)
+	reopened.origin = "https://sandwich.example/"
+	return reopened
+}
+
+func TestReceiverRestart(t *testing.T) {
+	devices := registeredReceiver(t)
+	receiver, err := devices.Receiver(t.Context())
+	if err != nil || receiver == nil {
+		t.Fatal("受信登録が復元されない", err)
+	}
+	sig, err := receiver.Sign(t.Context(), sampleNonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(sig)
+	public, keyErr := receiver.Device.PublicKey()
+	input := "sandwich/resume/v1/https://sandwich.example/" + receiver.Device.ID + "/" + sampleNonce
+	if err != nil || keyErr != nil || !ed25519.Verify(public, []byte(input), raw) {
+		t.Fatal("再開要求を端末鍵で検証できない")
+	}
+}
+
+func TestReceiverDisabled(t *testing.T) {
+	devices := registeredReceiver(t)
+	receiver, err := devices.Receiver(t.Context())
+	if err != nil || receiver == nil {
+		t.Fatal(err)
+	}
+	if err := devices.store.SetReceiver(t.Context(), devices.sealed, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = receiver.Sign(t.Context(), sampleNonce); err == nil {
+		t.Fatal("解除前の要求に署名した")
+	}
+}
+
+func TestReceiverRotation(t *testing.T) {
+	devices := registeredReceiver(t)
+	if err := devices.rotate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if receiver, err := devices.Receiver(t.Context()); receiver != nil || err != nil {
+		t.Fatal("再登録で以前の受信設定を引き継いだ", err)
+	}
+}
+
+func TestReceiverStaleWrite(t *testing.T) {
+	devices := registeredReceiver(t)
+	before := devices.sealed
+	if err := devices.rotate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := devices.store.SetReceiver(t.Context(), before, true); err == nil {
+		t.Fatal("別の端末鍵の受信設定を書き換えた")
+	}
+}
+
+func TestReceiverNonce(t *testing.T) {
+	devices := registeredReceiver(t)
+	receiver, err := devices.Receiver(t.Context())
+	if err != nil || receiver == nil {
+		t.Fatal(err)
+	}
+	if _, err = receiver.Sign(t.Context(), "invalid"); err == nil {
+		t.Fatal("不正な要求に署名した")
+	}
+}

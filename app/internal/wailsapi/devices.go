@@ -11,6 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+
+	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/db"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
@@ -20,9 +23,11 @@ import (
 // Devices は接続中の登録変更を制限する画面側の窓口です。
 type Devices struct {
 	comparison comparison
+	recovery   session.Recovery
 	mu         sync.Mutex
 	origin     string
-	dir        string
+	tickets    keystore.Tickets
+	sealed     []byte
 	store      pairing.Store
 	key        ed25519.PrivateKey
 	closed     bool
@@ -36,7 +41,10 @@ type request struct {
 	Device      pairing.Device             `json:"device"`
 }
 type result struct {
+	Retry      *session.RetryPlan   `json:"retry,omitempty"`
+	Owned      []signaling.Owned    `json:"owned,omitempty"`
 	Proof      authentication.Proof `json:"proof"`
+	Ready      bool                 `json:"ready"`
 	Compare    bool                 `json:"compare"`
 	Code       string               `json:"code"`
 	Commitment string               `json:"commitment"`
@@ -67,6 +75,7 @@ func (d *Devices) Close() {
 		_ = d.store.DB.Close()
 	}
 	clear(d.key)
+	clear(d.tickets.Key)
 }
 
 func (d *Devices) open() error {
@@ -97,9 +106,12 @@ func (d *Devices) open() error {
 		clear(key)
 		return err
 	}
-	d.store = pairing.Store{DB: conn}
-	d.dir = dir
-	d.key = key
+	store := pairing.Store{DB: conn}
+	if err = d.restore(ctx, store, keystore.Tickets{Dir: dir, Key: key}); err != nil {
+		clear(key)
+		_ = conn.Close()
+		return err
+	}
 	return nil
 }
 
@@ -127,9 +139,12 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	var err error
 	res.Self = authentication.Identity(d.key)
 	switch req.Action {
-	case "list":
+	case "begin", "list":
+		if req.Action == "begin" {
+			d.recovery.Reset(req.Device)
+		}
 		res.Devices, err = d.store.List(ctx)
-	case "invite", "accept", "reveal", "compare", "matched", "checked", "authorize", "discard":
+	case "invite", "accept", "reveal", "compare", "matched", "checked", "consent", "authorize", "discard":
 		err = d.compare(ctx, req, res)
 	case "seal":
 		if !d.comparison.permits(req) {
@@ -144,11 +159,8 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 		d.comparison.verified = err == nil
 	case "sign":
 		res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
-	case "known":
-		res.Known, err = d.store.Known(ctx, req.Device)
-		if err == nil && res.Known {
-			res.Automatic, err = d.store.Automatic(ctx, req.Device)
-		}
+	case "known", "retry":
+		return d.lookup(ctx, req, res)
 	case "auto", "confirm":
 		if busy {
 			return pairing.ErrKey
@@ -159,6 +171,9 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 			return pairing.ErrKey
 		}
 		err = d.store.Register(ctx, req.Device)
+		if err == nil {
+			d.recovery.Reset(req.Device)
+		}
 	case "revoke":
 		err = d.store.Revoke(ctx, req.Device)
 	default:
@@ -168,32 +183,16 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	return err
 }
 
-// Cached は更新確認からOSの鍵利用ダイアログを開かないよう、読み込み済みの鍵だけを使います。
-func (d *Devices) Cached() (string, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.closed || len(d.key) == 0 {
-		return "", keystore.ErrLocked
-	}
-	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Read()
-}
-
-// Read は端末鍵を画面に渡さず認証結果を復元する。
-func (d *Devices) Read() (string, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if err := d.open(); err != nil {
-		return "", err
-	}
-	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Read()
-}
-
-// Write は端末鍵を保持している間だけ認証結果を更新する。
-func (d *Devices) Write(value string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if err := d.open(); err != nil {
+func (d *Devices) lookup(ctx context.Context, req request, res *result) error {
+	known, err := d.store.Known(ctx, req.Device)
+	if err != nil || !known {
 		return err
 	}
-	return (keystore.Tickets{Dir: d.dir, Key: d.key}).Write(value)
+	res.Known = true
+	if req.Action == "retry" {
+		res.Retry = d.recovery.Next(req.Device, req.Exchange.Reason)
+	} else {
+		res.Automatic, err = d.store.Automatic(ctx, req.Device)
+	}
+	return err
 }

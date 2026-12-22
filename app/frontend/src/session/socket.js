@@ -2,16 +2,38 @@ import { record } from '../Diagnostics'
 import { identifier, connect as signal } from '../signaling'
 import { $, closeMessage, statusText } from './status'
 
-export function socket(state, { bridge, tray, retry, finish, listen }) {
-  function start(role, id, resume) {
+export function socket(state, { bridge, tray, retry, finish, listen, waitOnline }) {
+  function start(role, id, resume, verify = false) {
     if (state.current) return
-    const ws = signal(bridge, '/v2/' + role + '/' + id, () => {
-      session.login = true
-      statusText('標準ブラウザで本人確認を完了してください。')
-    })
+    $('#enroll').hidden = true
+    $('#verifyHost').hidden = true
+    const ws = signal(
+      bridge,
+      '/v2/' + role + '/' + id,
+      () => {
+        session.login = true
+        statusText('標準ブラウザで本人確認を完了してください。')
+      },
+      verify,
+    )
     const session = { ws, role, resume, nonce: identifier() }
+    session.halt = (reason) => {
+      if (state.current !== session) return
+      state.listening = false
+      session.stop = '{"kind":"stop","expired":true}'
+      const text =
+        reason === 'revoked'
+          ? '端末の登録が失効したため接続を終了しました。'
+          : '端末登録を確認できないため接続を終了しました。'
+      finish(text, { pause: true, level: 'エラー' })
+    }
+    session.viewerRevoked = () => {
+      if (state.current !== session) return
+      session.stop = '{"kind":"stop","expired":true}'
+      finish('操作側の端末登録が失効したため共有を終了しました。')
+    }
     state.current = session
-    tray('connecting')
+    tray(resume ? 'resuming' : role === 'host' ? 'starting' : 'connecting')
     $('#home').hidden = true
     $('#end').hidden = false
     statusText('接続中…')
@@ -21,10 +43,9 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
       clearTimeout(session.wait)
       session.nonce = identifier()
       delete session.challenge
-      tray('connecting')
+      tray(resume ? 'resuming' : 'starting')
       session.waiting = false
       $('#home').hidden = true
-      $('#end').textContent = '受信を停止'
       $('#waiting').hidden = true
       statusText('受信を一時停止しました。' + seconds + '秒後に再試行します。')
     }
@@ -34,6 +55,22 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
     }
     ws.onclose = (e) => {
       if (state.current !== session) return
+      if (role === 'host' && e.reason === 'viewer_revoked') return session.viewerRevoked()
+      if (e.reason === 'paused') {
+        state.listening = false
+        return finish('受信を停止しました。', { pause: true })
+      }
+      if (e.reason === 'unregistered') {
+        state.listening = false
+        finish('本人確認したアカウントにこの端末を登録してください。', { pause: true })
+        state.enrollment = role
+        $('#enroll').textContent = role === 'host' ? '受信用にこの端末を登録' : 'この端末を登録'
+        $('#enroll').hidden = false
+        return
+      }
+      if (role === 'host' && (e.reason === 'denied' || e.reason === 'revoked'))
+        $('#verifyHost').hidden = false
+      if (e.reason === 'revoked' || e.reason === 'expired') return session.halt(e.reason)
       // 手動切断でも仲介側の終了通知が先に届くため、操作の終了は端末間の通信で判断する。
       if (session.active && e.reason === 'ended') {
         record('仲介用の通信が終了しました。', '情報')
@@ -43,8 +80,13 @@ export function socket(state, { bridge, tray, retry, finish, listen }) {
         statusText('仲介サーバーとの通信が途切れました。端末間の接続は継続中です。')
         return
       }
-      if (resume && !session.device && ['unavailable', 'failed', 'busy'].includes(e.reason))
-        return retry(session)
+      if (resume && ['unavailable', 'failed', 'busy'].includes(e.reason))
+        return retry(session, e.reason)
+      if (role === 'host' && !session.device && e.reason === 'failed' && !navigator.onLine) {
+        // 再試行を使い切った後はタイマーを張り直さず、回線の復帰だけを待つ。
+        finish('仲介先との通信に失敗しました。', { pause: true, level: 'エラー' })
+        return waitOnline()
+      }
       const reasons = {
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',

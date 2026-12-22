@@ -2,10 +2,14 @@ import { Metrics } from '../performance'
 import { $, statusText } from './status'
 
 export function bindControls(state, { video, zoom, fps, monitor, transmit, finish }) {
+  const tools = $('#tools')
+  tools.ontoggle = () => {
+    if (!tools.open && !video.hidden) video.focus({ preventScroll: true })
+  }
   function scale() {
     const fit = zoom.value === '100'
     video.style.setProperty('--zoom', fit ? '' : zoom.value + '%')
-    video.style.setProperty('--limit', fit ? '' : 'none')
+    video.style.setProperty('--height', fit ? '' : 'auto')
     video.parentElement.scrollTo(0, 0)
   }
   zoom.onchange = () => {

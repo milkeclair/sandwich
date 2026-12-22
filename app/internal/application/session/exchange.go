@@ -39,6 +39,8 @@ func (x *Exchange) Receive(data []byte) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	switch kind(data) {
+	case "lease":
+		return x.phase == answered
 	case "challenge":
 		return x.advance(initial, challenged)
 	case "ready":
@@ -88,6 +90,11 @@ func (x *Exchange) Send(data string) bool {
 	return false
 }
 
+// IsLease は登録確認の通知を接続交渉と同じ形式で判定します。
+func IsLease(data []byte) bool {
+	return kind(data) == "lease"
+}
+
 func kind(data []byte) string {
 	var msg struct{ Type string }
 	if json.Unmarshal(data, &msg) != nil {
@@ -104,8 +111,6 @@ func (x *Exchange) advance(from, to phase) bool {
 	return true
 }
 
-const maxRetries = 3
-
 // Retry は相手が決まる前の受信側の通信断だけを再試行します。
 func (x *Exchange) Retry() time.Duration {
 	x.mu.Lock()
@@ -114,11 +119,17 @@ func (x *Exchange) Retry() time.Duration {
 	if !x.host || x.phase > waiting {
 		return 0
 	}
-	if x.retries >= maxRetries {
-		return 0
+	seconds := [...]time.Duration{1, 2, 4, 8, 16, 30, 60}
+	delay := seconds[x.retries] * time.Second
+	if x.retries < len(seconds)-1 {
+		x.retries++
 	}
-	delay := time.Second << x.retries
-	x.retries++
 	x.phase = initial
 	return delay
 }
+
+// IsAnswer は操作側の登録確認期限を開始する応答を識別します。
+func IsAnswer(data string) bool { return kind([]byte(data)) == "answer" }
+
+// LeaseDuration は両端で登録の確認を待てる時間です。
+const LeaseDuration = 2 * time.Minute

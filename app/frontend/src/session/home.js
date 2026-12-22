@@ -3,7 +3,18 @@ import { clipboard, copyText } from '../clipboard'
 import { logExport } from '../Diagnostics'
 import { $, parseID, statusText } from './status'
 
-export function bindHome(state, { token, bridge, updates, transmit, connect, finish }) {
+export function bindTray(bridge) {
+  return (mode) => {
+    const end = $('#end')
+    if (mode === 'starting' || mode === 'listening' || mode === 'offline')
+      end.textContent = '受信を停止'
+    else if (mode === 'resuming') end.textContent = '再接続を取り消す'
+    else end.textContent = '切断'
+    bridge?.postMessage('sandwich:tray:' + mode)
+  }
+}
+
+export function bindHome(state, { token, bridge, updates, transmit, tray, connect, finish }) {
   clipboard(token ? bridge : undefined)
   updates.textContent = version + ' · 更新を確認'
   updates.onclick = () => bridge.postMessage('sandwich:releases')
@@ -20,8 +31,52 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
   logExport(token || window.sandwichAndroid ? bridge : undefined, () =>
     Boolean(window.sandwichAndroid && state.current?.role === 'viewer'),
   )
-  $('#host').onclick = () => {
-    connect('host')
+  const home = $('#home')
+  function startListening(verify = false) {
+    if (state.current || state.opening || home.inert) return
+    if (navigator.onLine) return connect('host', undefined, undefined, verify)
+    waitOnline(30000, verify)
+  }
+  function waitOnline(delay, verify = false) {
+    const waiting = { role: 'host', cancel }
+    state.opening = waiting
+    tray('offline')
+    home.hidden = true
+    $('#end').hidden = false
+    statusText('ネットワークの接続を待っています。')
+    // WebView の判定と Go の通信可否が異なる場合もあるため、通知だけに頼らない。
+    const timer = delay && setTimeout(resume, delay)
+    window.addEventListener('online', resume)
+    function cancel() {
+      clearTimeout(timer)
+      window.removeEventListener('online', resume)
+    }
+    function resume() {
+      cancel()
+      if (state.opening !== waiting) return
+      state.opening = undefined
+      connect('host', undefined, undefined, verify)
+    }
+  }
+  const verifyHost = $('#verifyHost')
+  verifyHost.onclick = (event) => {
+    if (!event.isTrusted || verifyHost.hidden || home.inert || state.opening || state.pendingRetry)
+      return
+    if (state.current && !state.current.waiting) return
+    if (state.current) finish('本人確認に切り替えます。', { pause: true })
+    verifyHost.hidden = true
+    bridge?.postMessage('sandwich:verifyListening')
+  }
+  $('#host').onclick = (event) => {
+    if (event.isTrusted && !home.inert) bridge?.postMessage('sandwich:enableListening')
+  }
+  window.listeningError = (stopping) => {
+    statusText(
+      stopping
+        ? '受信を停止しましたが、設定を保存できませんでした。次回起動時に受信が再開する可能性があります。'
+        : '停止設定を解除できません。設定の保存先を確認してください。',
+      'エラー',
+    )
   }
   $('#join').onclick = () => {
     const id = parseID($('#code').value)
@@ -47,6 +102,7 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
       (state.opening?.role === 'host' && !state.opening.resume)
     ) {
       state.listening = false
+      bridge?.postMessage('sandwich:stopListening')
       return finish('受信を停止しました。')
     }
     finish('切断しました。')
@@ -54,15 +110,16 @@ export function bindHome(state, { token, bridge, updates, transmit, connect, fin
   $('#end').onclick = stopSession
   $('#leave').onclick = stopSession
   if (token) window.stopSession = stopSession
-  return function resetHome() {
-    $('#home').hidden = false
+  return { resetHome, startListening, waitOnline }
+  function resetHome() {
+    home.hidden = false
     $('#receive').hidden = !bridge
-    $('#end').textContent = '切断'
     $('#saveEndpoint').disabled = false
     $('#copy').textContent = 'コピー'
     $('#number').textContent = ''
     $('#identity').textContent = ''
     $('#peers').replaceChildren()
+    $('#tools').open = false
     $('#size').textContent = ''
   }
 }

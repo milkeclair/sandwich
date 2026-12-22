@@ -24,13 +24,27 @@ export function messages(
       const nonce = session.nonce
       try {
         const msg = JSON.parse(e.data)
+        if (msg.type === 'request' || msg.type === 'owner') {
+          msg.device = { ...msg.device, binding: msg.binding }
+        }
         if (resume && (msg.type === 'request' || msg.type === 'owner')) {
-          if (msg.device.id !== resume.device.id || msg.device.key !== resume.device.key)
+          if (
+            msg.device.id !== resume.device.id ||
+            msg.device.key !== resume.device.key ||
+            msg.binding !== resume.device.binding
+          )
             return finish('直前の端末と一致しないため再接続を中止しました。')
           clearTimeout(session.wait)
         }
         switch (msg.type) {
           case 'challenge': {
+            if (msg.lease !== true) {
+              state.listening = false
+              return finish('端末登録の確認に対応した仲介サーバーに更新してください。', {
+                pause: true,
+                level: 'エラー',
+              })
+            }
             updates.textContent =
               typeof msg.version === 'string' && msg.version !== version
                 ? '仲介先とバージョンが異なります · 更新を確認'
@@ -52,6 +66,8 @@ export function messages(
               ws.send(
                 JSON.stringify({
                   type: 'proof',
+                  lease: true,
+                  viewerRevocation: role === 'host',
                   commitment,
                   nonce,
                   name: $('#nickname').value.trim(),
@@ -71,7 +87,7 @@ export function messages(
             session.device = msg.device
             break
           case 'ready':
-            tray('listening')
+            tray(resume ? 'resuming' : 'listening')
             $('#waiting').hidden = false
             $('#number').textContent = id
             if (resume) {
@@ -84,7 +100,6 @@ export function messages(
               $('#home').hidden = false
               $('#receive').hidden = true
               $('#saveEndpoint').disabled = true
-              $('#end').textContent = '受信を停止'
               statusText('受付中 · まだ画面は送信していません')
               state.deferredCheck?.()
             }
@@ -94,7 +109,7 @@ export function messages(
             $('#outcome').textContent = ''
             session.waiting = false
             $('#home').hidden = true
-            $('#end').textContent = '切断'
+            tray('request')
             session.pending = true
             session.exchanging = true
             session.remote = msg.nonce

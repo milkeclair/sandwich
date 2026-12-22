@@ -54,17 +54,13 @@ export function peer(state, { video, bridge, activate, watch, receive, retry, fi
     session.players = new Map()
     session.readers = new Map()
     peer.ontrack = (e) => {
-      if (session === state.current) watch(session, e)
+      if (session !== state.current) return
+      if (e.track.kind === 'audio') state.sound?.attach(e.track)
+      else watch(session, e)
     }
     peer.ondatachannel = (e) => {
       if (e.channel.label === 'desktop' && !session.channel) receive(session, e.channel)
-      else if (e.channel.label === 'audio' && !session.audio && session === state.current) {
-        session.audio = e.channel
-        e.channel.binaryType = 'arraybuffer'
-        e.channel.onmessage = ({ data }) => {
-          if (session === state.current) state.sound?.play(data)
-        }
-      } else e.channel.close()
+      else e.channel.close()
     }
     session.timer = setTimeout(() => {
       if (state.current === session)
@@ -75,8 +71,11 @@ export function peer(state, { video, bridge, activate, watch, receive, retry, fi
       if (peer.connectionState === 'connected') {
         if (!session.enabled) statusText('操作の準備中…')
       }
-      if (session.active && ['failed', 'disconnected'].includes(peer.connectionState))
-        return retry(session)
+      if (
+        (session.active || session.resume) &&
+        ['failed', 'disconnected'].includes(peer.connectionState)
+      )
+        return retry(session, peer.connectionState)
       if (['failed', 'disconnected', 'closed'].includes(peer.connectionState))
         finish(
           session.active

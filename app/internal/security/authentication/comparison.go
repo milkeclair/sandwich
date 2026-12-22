@@ -53,8 +53,8 @@ func (a *attempt) commitment(target, key string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-func (a *attempt) exchange(host pairing.Device, nonce, key string) string {
-	return record("sandwich/host/v1", a.origin, host.Key, a.viewer.Key, nonce, a.nonce, a.commit, key)
+func (a *attempt) exchange(host pairing.Device, nonce, key, binding string) string {
+	return record("sandwich/host/v2", a.origin, host.Key, a.viewer.Key, binding, nonce, a.nonce, a.commit, key)
 }
 
 func encode(key *ecdh.PrivateKey) string {
@@ -116,7 +116,7 @@ func Accept(origin string, host ed25519.PrivateKey, viewer pairing.Device, local
 	a := &attempt{origin: origin, viewer: viewer, nonce: remote, commit: commit}
 	a.secret.Store(key)
 	pub := encode(key)
-	transcript := a.exchange(Identity(host), local, pub)
+	transcript := a.exchange(Identity(host), local, pub, viewer.Binding)
 	return &Reply{a, transcript, Identity(host).ID}, sign(host, pub, transcript, known), nil
 }
 
@@ -127,7 +127,7 @@ func (i *Invitation) Reveal(viewer ed25519.PrivateKey, host pairing.Device, remo
 	if key == nil || len(viewer) != ed25519.PrivateKeySize || Identity(viewer) != i.viewer || i.target != host.ID || len(remote) != 36 || i.nonce == remote {
 		return Proof{}, "", pairing.ErrKey
 	}
-	transcript := i.exchange(host, remote, proof.Key)
+	transcript := i.exchange(host, remote, proof.Key, host.Binding)
 	if !proof.verify(host, transcript) {
 		return Proof{}, "", pairing.ErrKey
 	}

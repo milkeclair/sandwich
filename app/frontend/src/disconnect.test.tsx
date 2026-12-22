@@ -1,9 +1,33 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { device, listening } from './listener'
 
 describe('仲介先からの切断通知', () => {
+  it('未登録の通知でこの端末の登録ボタンを表示する', async () => {
+    const host = await listening()
+    act(() => host.event('close', 'unregistered'))
+    expect(screen.getByRole('button', { name: '受信用にこの端末を登録' })).toBeTruthy()
+  })
+  it('端末登録の確認に対応しない仲介先では更新を案内する', async () => {
+    const host = await listening()
+    host.event('retry', '1')
+    host.event('open')
+    host.event('message', JSON.stringify({ type: 'challenge', nonce: crypto.randomUUID() }))
+    expect(
+      screen.getByText('端末登録の確認に対応した仲介サーバーに更新してください。'),
+    ).toBeTruthy()
+  })
+  it('仲介先が端末登録の確認を無効と通知したら署名しない', async () => {
+    const host = await listening()
+    host.event('retry', '1')
+    host.event('open')
+    host.event(
+      'message',
+      JSON.stringify({ type: 'challenge', lease: false, nonce: crypto.randomUUID() }),
+    )
+    expect(host.pending).toHaveLength(1)
+  })
   it('承認期限切れを診断ログのエラーに表示する', async () => {
     const host = await listening()
     fireEvent.click(screen.getByText('診断ログ'))
@@ -78,4 +102,63 @@ it('承認待ちの切断で確認コードを消去する', async () => {
   await screen.findByText('123 456 789')
   host.event('close', 'ended')
   expect(screen.queryByText('123 456 789')).toBeNull()
+})
+
+it('回線が戻るまでは追加で通信せず、復帰後に一度だけ受信を再開する', async () => {
+  const host = await listening('windows', 'test')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  host.event('close', 'failed')
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(host.connections).toHaveLength(1)
+  window.dispatchEvent(new Event('online'))
+  window.dispatchEvent(new Event('online'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(host.connections).toHaveLength(2)
+})
+
+it('再試行を終えて復帰を待つ間に受信を停止できる', async () => {
+  const host = await listening('windows', 'test')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  host.event('close', 'failed')
+  expect(host.modes.at(-1)).toBe('offline')
+  window.stopSession?.()
+  window.dispatchEvent(new Event('online'))
+  expect(screen.getByText('受信を停止しました。')).toBeTruthy()
+})
+
+it('オフラインで失効の通知を受けたら復帰しても受信しない', async () => {
+  const host = await listening('windows', 'test')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  host.event('close', 'revoked')
+  window.dispatchEvent(new Event('online'))
+  expect(host.modes.at(-1)).toBe('idle')
+})
+
+it('オンラインで再試行を使い切ったら復帰通知で再試行しない', async () => {
+  const host = await listening('windows', 'test')
+  host.event('close', 'failed')
+  window.dispatchEvent(new Event('online'))
+  expect(host.modes.at(-1)).toBe('idle')
+})
+
+it('操作端末の失効で共有を終了し新しい受付に戻る', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  host.event('close', 'viewer_revoked')
+  await screen.findByText('接続中…')
+  expect(host.connections).toHaveLength(2)
+})
+
+it('ホスト側の共有停止が先に届いても受付を一度だけ再開する', async () => {
+  const host = await listening('windows', 'test', true)
+  host.event('message', JSON.stringify({ type: 'request', device, nonce: crypto.randomUUID() }))
+  await screen.findByText('端末間の通信を確立しています…')
+  host.native('active')
+  host.native('viewer_revoked')
+  host.event('close', 'viewer_revoked')
+  await screen.findByText('接続中…')
+  expect(host.connections).toHaveLength(2)
 })

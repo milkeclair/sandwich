@@ -5,13 +5,14 @@ import { channel } from './session/channel'
 import { bindControls } from './session/controls'
 import { bindDevices } from './session/devices'
 import { display } from './session/display'
-import { bindHome } from './session/home'
+import { bindHome, bindTray } from './session/home'
 import { bindHost } from './session/host'
 import { bindInput } from './session/input'
 import { messages } from './session/messages'
 import { peer } from './session/peer'
+import { recovery } from './session/retry'
 import { socket } from './session/socket'
-import { $, closeMessage, statusText } from './session/status'
+import { $, statusText } from './session/status'
 import { bindUpdates } from './session/updates'
 
 export { closeMessage, parseID } from './session/status'
@@ -29,13 +30,10 @@ export function startApp(token, platform) {
       handler.postMessage(message)
     },
   }
-  function tray(mode) {
-    if (token) bridge?.postMessage('sandwich:tray:' + mode)
-  }
+  const tray = bindTray(token ? bridge : undefined)
   const updates = $('#updates')
   const request = devices(bridge)
   const home = $('#home')
-
   const state = {
     current: null,
     opening: undefined,
@@ -48,18 +46,19 @@ export function startApp(token, platform) {
   const transmit = bindInput(state, { video, finish })
   const { scale, updateStats } = bindControls(state, { ...view, transmit, finish })
   const output = display(state, { ...view, tray, request, finish, updateStats })
+  const retry = recovery(state, { request, connect, finish })
   const receive = channel(state, { token, platform, video, fps, ...output, retry, finish })
   const viewer = peer(state, { video, bridge, ...output, receive, retry, finish, describe })
   const host = bindHost(state, { bridge, tray, request, finish, retry, describe })
   const listen = messages(state, { updates, platform, request, tray, finish, ...host, ...viewer })
-  const start = socket(state, { bridge, tray, retry, finish, listen })
-  const resetHome = bindHome(state, { token, bridge, updates, transmit, connect, finish })
+  const actions = bindHome(state, { token, bridge, updates, transmit, tray, connect, finish })
+  const start = socket(state, { bridge, tray, retry, finish, listen, ...actions })
   bindDevices(state, { bridge, home, request, connect, finish })
-  window.startListening = () => connect('host')
+  window.startListening = actions.startListening
   bindUpdates(state, { token, home, bridge, finish, connect })
-  return window.startListening
+  if (window.sandwichAndroid) bridge?.postMessage('sandwich:startup')
 
-  async function connect(role, target, resume) {
+  async function connect(role, target, resume, verify = false) {
     if (role === 'viewer' && state.current?.waiting && !home.inert)
       finish('発信に切り替えます。', { pause: true })
     if (state.current || state.opening || home.inert) return
@@ -69,13 +68,16 @@ export function startApp(token, platform) {
     if (role === 'viewer') state.cancelled = undefined
     const attempt = { role, resume }
     state.opening = attempt
-    tray('connecting')
+    tray(resume ? 'resuming' : role === 'host' ? 'starting' : 'connecting')
     if (role === 'viewer' && !resume) state.sound = playback($('#sound'))
     $('#home').hidden = true
     $('#end').hidden = false
-    statusText('端末鍵を確認中です。OSの許可画面が表示された場合は確認してください。')
+    statusText('端末鍵を確認中です。')
     try {
-      const { self, devices } = await request('list')
+      const restarting = previous && previous.id === target && performance.now() < previous.until
+      const { self, devices } = resume
+        ? await request('list')
+        : await request('begin', restarting ? previous : undefined)
       if (state.opening !== attempt) return
       if (target === self.id) return finish('この端末自身には接続できません。')
       if (resume) {
@@ -84,47 +86,31 @@ export function startApp(token, platform) {
         if (!known) return finish('登録が解除されたため再接続を中止しました。')
       }
       // 取り消した要求は再送しない。利用者が同じ登録先を選び直したときだけ受付再開を待つ。
-      const restarting = previous && previous.id === target && performance.now() < previous.until
       const saved =
-        restarting && devices.find((item) => item.id === target && item.key === previous.key)
-      start(role, target ?? self.id, saved ? { device: saved, attempt: 0 } : resume)
+        restarting &&
+        devices.find(
+          (item) =>
+            item.id === target && item.key === previous.key && item.binding === previous.binding,
+        )
+      start(role, target ?? self.id, saved ? { device: saved } : resume, verify)
     } catch {
       if (state.opening === attempt) finish('OSの鍵保管と登録情報を確認してください。')
     } finally {
       if (state.opening === attempt) state.opening = undefined
     }
   }
-  function retry(session) {
-    if (state.current !== session) return
-    const { role, device } = session
-    const attempt = session.active ? 0 : session.resume?.attempt
-    if ((!device && !session.resume) || attempt === undefined || attempt >= 3)
-      return finish(closeMessage(session, '通信が途切れたため終了しました。'))
-    const remote = session.resume?.device ?? device
-    const seconds = 2 ** attempt
-    finish(`通信が途切れました。${seconds}秒後に再接続します（${attempt + 1}/3）。`, {
-      reconnecting: true,
-    })
-    $('#home').hidden = true
-    $('#end').hidden = false
-    state.pendingRetry = setTimeout(() => {
-      state.pendingRetry = undefined
-      connect(role, role === 'viewer' ? remote.id : undefined, {
-        device: remote,
-        attempt: attempt + 1,
-      })
-    }, seconds * 1000)
-  }
   function finish(text, { reconnecting = false, pause = false, level } = {}) {
     const interrupted = !!state.pendingRetry
-    clearTimeout(state.pendingRetry)
+    clearTimeout(state.pendingRetry?.timer)
     state.pendingRetry = undefined
-    tray(reconnecting ? 'connecting' : 'idle')
-    if (!reconnecting) {
+    tray(reconnecting ? 'resuming' : 'idle')
+    if (reconnecting) state.sound?.detach()
+    else {
       state.sound?.close()
       state.sound = undefined
     }
     const opening = state.opening
+    opening?.cancel?.()
     state.opening = undefined
     $('#remote').textContent = ''
     $('#partner').hidden = true
@@ -148,7 +134,7 @@ export function startApp(token, platform) {
       clearTimeout(session.wait)
       if (!reconnecting && session.channel?.readyState === 'open') {
         try {
-          session.channel.send('{"kind":"stop"}')
+          session.channel.send(session.stop ?? '{"kind":"stop"}')
         } catch {}
       }
       for (const reader of session.readers?.values() ?? []) reader.cancel().catch(() => {})
@@ -171,7 +157,7 @@ export function startApp(token, platform) {
       $('#prompt').hidden =
       $('#tools').hidden =
         true
-    resetHome()
+    actions.resetHome()
     statusText(text, level)
     if (reconnecting || pause) return
     if (session) state.deferredCheck?.()

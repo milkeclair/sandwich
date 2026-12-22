@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { bindDevices } from './session/devices.js'
+import { bindHost } from './session/host.js'
 import { startApp } from './session.js'
 
 const device = {
@@ -71,7 +73,7 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
   if (!viewport) throw Error('操作画面がありません')
   viewport.scrollTo = vi.fn()
   startApp('', 'windows')
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('60秒以内に応答してください。')
   return operations
 }
@@ -100,7 +102,7 @@ describe('接続要求の保留中', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: '要求を終了して登録解除' }))
     const receive = screen.getByRole('button', { name: '受信を開始' })
-    fireEvent.click(receive)
+    window.startListening?.()
     const hidden = receive.closest<HTMLElement>('#home')?.hidden
     await waitFor(() => expect(seq).toBeGreaterThan(0))
     window.deviceReply?.({
@@ -114,7 +116,7 @@ describe('接続要求の保留中', () => {
     })
     expect(hidden).toBe(false)
     await screen.findByText('登録を解除できません。')
-    fireEvent.click(receive)
+    window.startListening?.()
     await screen.findByText('60秒以内に応答してください。')
   })
   it('未登録の相手には登録解除を表示しない', async () => {
@@ -135,4 +137,59 @@ it('初回は相手と見比べる9桁を3桁ずつ表示する', async () => {
 it('登録済み同士の手動承認で照合を繰り返さない', async () => {
   await incoming(true)
   expect(screen.getByRole('button', { name: '接続を許可' })).toBeTruthy()
+})
+
+it('登録済み端末ごとに現在の許可設定を表示する', async () => {
+  render(<App />)
+  const request = async () => ({
+    self,
+    devices: [{ ...device, binding: 'a'.repeat(64), automatic: true }],
+  })
+  bindDevices({}, { request, home: document.body, bridge: null, connect: vi.fn(), finish: vi.fn() })
+  fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
+  const mode = await screen.findByRole('listbox', { name: `${device.id} からの遠隔操作` })
+  expect(mode).toHaveProperty('value', 'auto')
+})
+
+it('自分の端末では他の端末だけに失効操作を表示する', async () => {
+  render(<App />)
+  const home = document.querySelector('#home')
+  const request = vi.fn().mockResolvedValue({
+    self,
+    owned: [
+      { ...device, name: 'PC', seen: 0 },
+      { ...self, name: 'Mac', seen: 0 },
+    ],
+  })
+  bindDevices({}, { home, request, bridge: null, connect: vi.fn(), finish: vi.fn() })
+  fireEvent.click(screen.getByText('自分の端末'))
+  fireEvent.click(await screen.findByText('失効'))
+  expect(screen.getByText(device.id + ' を失効')).toBeTruthy()
+  fireEvent.click(screen.getByText('取り消す'))
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('共有開始には承認を受けた接続と同じIDを使う', async () => {
+  render(<App />)
+  const nonce = crypto.randomUUID()
+  const session = { role: 'host', device, nonce, consent: true, matched: true }
+  const bridge = { postMessage: vi.fn() }
+  const request = vi.fn().mockResolvedValue({})
+  const { approve } = bindHost(
+    { current: session },
+    { bridge, request, tray: vi.fn(), describe: vi.fn(), finish: vi.fn(), retry: vi.fn() },
+  )
+  await approve(session)
+  expect(bridge.postMessage).toHaveBeenCalledWith(
+    'sandwich:' + JSON.stringify({ kind: 'allow', id: nonce }),
+  )
+})
+
+it('旧版の登録は再照合するまで自動許可を選べない', async () => {
+  render(<App />)
+  const request = async () => ({ self, devices: [{ ...device, automatic: false }] })
+  bindDevices({}, { request, home: document.body, bridge: null, connect: vi.fn(), finish: vi.fn() })
+  fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
+  const mode = await screen.findByRole('listbox', { name: `${device.id} からの遠隔操作` })
+  expect(mode).toHaveProperty('disabled', true)
 })

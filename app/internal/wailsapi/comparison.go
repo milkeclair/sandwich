@@ -15,11 +15,14 @@ type comparison struct {
 	invite                     *authentication.Invitation
 	reply                      *authentication.Reply
 	viewer                     bool
+	known, automatic           bool
+	manual, started            bool
 	receipt                    string
 	checked, allowed, verified bool
 }
 
 type exchange struct {
+	Reason     string               `json:"reason"`
 	Local      string               `json:"local"`
 	Remote     string               `json:"remote"`
 	Commitment string               `json:"commitment"`
@@ -50,6 +53,9 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 		check.invite, res.Commitment, err = authentication.Invite(d.origin, res.Self, req.Challenge, data.Local)
 		return err
 	case "accept", "reveal":
+		if !req.Device.Bound() {
+			return pairing.ErrKey
+		}
 		res.Known, err = d.store.Known(ctx, req.Device)
 		if err != nil {
 			return err
@@ -78,30 +84,12 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 func (d *Devices) approval(ctx context.Context, req request, res *result) error {
 	check := &d.comparison
 	data := req.Exchange
-	var err error
 	if !check.matches(req) {
 		return pairing.ErrKey
 	}
 	switch req.Action {
 	case "compare":
-		if check.reply == nil {
-			return pairing.ErrKey
-		}
-		res.Code, err = check.reply.Confirm(data.Proof)
-		check.reply = nil
-		if err != nil {
-			return err
-		}
-		check.receipt = data.Proof.Signature
-		res.Known, err = d.store.Known(ctx, req.Device)
-		if err != nil {
-			return err
-		}
-		res.Compare = !res.Known || !data.Proof.Known
-		if !res.Compare {
-			res.Automatic, err = d.store.Automatic(ctx, req.Device)
-		}
-		return err
+		return d.confirm(ctx, req, res)
 	case "matched":
 		if !check.viewer || check.receipt == "" || check.allowed {
 			return pairing.ErrKey
@@ -109,10 +97,23 @@ func (d *Devices) approval(ctx context.Context, req request, res *result) error 
 		res.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
 		check.allowed = true
 	case "checked":
-		return check.verify(data.Proof.Signature)
-	case "authorize":
-		if check.viewer || !check.checked || check.allowed {
+		if err := check.verify(data.Proof.Signature); err != nil {
+			return err
+		}
+		res.Ready = check.ready()
+	case "consent":
+		if check.viewer || check.receipt == "" || check.manual || check.automatic || check.allowed {
 			return pairing.ErrKey
+		}
+		check.manual = true
+		res.Ready = check.ready()
+	case "authorize":
+		if !check.ready() {
+			return pairing.ErrKey
+		}
+		if err := d.recheck(ctx); err != nil {
+			*check = comparison{}
+			return err
 		}
 		check.allowed = true
 	default:
@@ -139,5 +140,52 @@ func (check *comparison) verify(signature string) error {
 		return pairing.ErrKey
 	}
 	check.checked = true
+	return nil
+}
+
+func (d *Devices) recheck(ctx context.Context) error {
+	check := &d.comparison
+	if !check.known {
+		return nil
+	}
+	confirm := d.store.Known
+	if check.automatic {
+		confirm = d.store.Automatic
+	}
+	valid, err := confirm(ctx, check.device)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		return pairing.ErrKey
+	}
+	return nil
+}
+
+func (d *Devices) confirm(ctx context.Context, req request, res *result) error {
+	check := &d.comparison
+	data := req.Exchange
+	var err error
+	if check.reply == nil {
+		return pairing.ErrKey
+	}
+	res.Code, err = check.reply.Confirm(data.Proof)
+	check.reply = nil
+	if err != nil {
+		return err
+	}
+	res.Known, err = d.store.Known(ctx, req.Device)
+	if err != nil {
+		return err
+	}
+	res.Compare = !res.Known || !data.Proof.Known
+	if !res.Compare {
+		res.Automatic, err = d.store.Automatic(ctx, req.Device)
+		if err != nil {
+			return err
+		}
+	}
+	check.receipt = data.Proof.Signature
+	check.known, check.automatic = res.Known, res.Automatic
 	return nil
 }

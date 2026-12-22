@@ -16,7 +16,7 @@ export function channel(state, { token, platform, video, fps, activate, play, re
     channel.binaryType = 'arraybuffer'
     channel.onclose = () => {
       if (state.current !== session) return
-      if (session.active) retry(session)
+      if (session.active || session.resume) retry(session, 'disconnected')
       else finish(closeMessage(session, '操作経路が切断されました。'))
     }
     let header,
@@ -29,7 +29,10 @@ export function channel(state, { token, platform, video, fps, activate, play, re
       try {
         if (typeof e.data === 'string') {
           header = JSON.parse(e.data)
-          if (header.stop === true) return finish(closeMessage(session, '相手が切断しました。'))
+          if (header.stop === true) {
+            if (header.expired === true) return session.halt('expired')
+            return finish(closeMessage(session, '相手が切断しました。'))
+          }
           if (header.lost === true) return retry(session)
           if (header.video === 1) {
             if (

@@ -1,6 +1,10 @@
 import { DurableObject } from 'cloudflare:workers'
 import { allowed } from './access'
+import { Directory, type Entry } from './directory'
+import { management } from './management'
+import { clean, notify, pending } from './migration'
 import { Registration } from './registration'
+import { resume } from './resume'
 import { download } from './updates'
 
 interface Env {
@@ -12,11 +16,12 @@ interface Env {
 
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url)
+    if (url.pathname === '/v2/resume') return resume(request, env.ROOMS, env.ATTEMPTS)
     const identity = await ctx.access?.getIdentity()
     if (!identity?.email || !allowed(env.EMAIL, identity.email)) {
       return new Response('Forbidden', { status: 403 })
     }
-    const url = new URL(request.url)
     if (url.pathname.startsWith('/updates/')) return download(request, env.UPDATES)
     if (url.pathname === '/') {
       return new Response('sandwich', {
@@ -32,6 +37,15 @@ export default {
         },
       })
     }
+    if (
+      url.pathname === '/v2/devices' ||
+      url.pathname === '/v2/devices/challenge' ||
+      url.pathname === '/v2/devices/enrollment'
+    ) {
+      const result = await env.ATTEMPTS.limit({ key: identity.email })
+      if (!result.success) return new Response(null, { status: 429 })
+      return management(request, identity.email, env.ROOMS)
+    }
     const paired =
       /^\/v2\/(host|viewer)\/([ABCDEFGHJKMNPQRT]{4}(?:-[ABCDEFGHJKMNPQRT]{4}){2})$/.exec(
         url.pathname,
@@ -44,6 +58,8 @@ export default {
       const result = await env.ATTEMPTS.limit({ key: identity.email })
       if (!result.success) return new Response(null, { status: 429 })
       const forwarded = new Request(request)
+      forwarded.headers.delete('X-Receiver-Key')
+      forwarded.headers.delete('X-Receiver-Permission')
       forwarded.headers.set('X-Verified-Email', identity.email)
       return env.ROOMS.getByName('v2:' + paired[2]).fetch(forwarded)
     }
@@ -52,18 +68,71 @@ export default {
 } satisfies ExportedHandler<Env>
 
 export class Room extends DurableObject<Env> {
-  private registration = new Registration(this.ctx)
+  private registration = new Registration(this.ctx, () => this.env.ROOMS.getByName('devices'))
+  private registry?: Directory
+  private get directory() {
+    if (!this.registry) {
+      this.registry = new Directory(this.ctx.storage)
+      if (pending(this.ctx.storage.sql))
+        this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + 1000))
+    }
+    return this.registry
+  }
+  issue(key: string) {
+    return this.directory.recovery.issue(key)
+  }
+  async redeem(origin: string, data: unknown) {
+    const result = await this.directory.recovery.redeem(origin, data)
+    return result && allowed(this.env.EMAIL, result.owner) ? result : null
+  }
+  attach(owner: string, device: Entry, room: string, nonce: string, permission?: string) {
+    if (permission && !this.directory.recovery.accepts(device.key, permission)) return 'revoked'
+    if (!allowed(this.env.EMAIL, owner)) return 'revoked'
+    return this.directory.attach(owner, device, room, nonce)
+  }
+  leave(key: string, room: string, nonce: string) {
+    this.directory.leave(key, room, nonce)
+  }
+  active(key: string, generation: string, permission?: string) {
+    return allowed(this.env.EMAIL, this.directory.owner(key, generation, permission))
+  }
+  enrollment(owner: string, key: string) {
+    return this.directory.enrollment(owner, key)
+  }
+  challenge(owner: string, key: string) {
+    return this.directory.challenge(owner, key)
+  }
+  async manage(owner: string, origin: string, data: unknown) {
+    const result = await this.directory.manage(owner, origin, data).catch(() => null)
+    if (result?.rooms.length) {
+      const notices = result.rooms.map((route) => ({ ...route, key: result.target }))
+      await notify(this.ctx.storage, this.env.ROOMS, notices)
+    }
+    return result
+  }
+  disconnect(key: string, nonce: string) {
+    this.registration.disconnect(key, nonce)
+  }
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     return this.registration.message(ws, raw)
   }
   webSocketClose(ws: WebSocket) {
-    this.registration.end(ws)
+    return this.registration.close(ws)
   }
   webSocketError(ws: WebSocket) {
-    this.registration.end(ws)
+    return this.registration.close(ws)
+  }
+  forget(key: string) {
+    const kv = this.ctx.storage.kv
+    if (kv.get('owner') === key) kv.delete('owner')
   }
   alarm() {
-    this.registration.alarm()
+    if (this.ctx.id.equals(this.env.ROOMS.idFromName('devices'))) {
+      // 旧版で予約したアラームが更新後の最初の呼び出しになる場合も台帳を初期化する。
+      this.registry ??= new Directory(this.ctx.storage)
+      return clean(this.ctx.storage, this.env.ROOMS)
+    }
+    return this.registration.alarm()
   }
   fetch(request: Request) {
     return this.registration.connect(request)

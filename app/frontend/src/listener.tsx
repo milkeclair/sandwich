@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { App } from './App'
 import { startApp } from './session.js'
@@ -26,9 +26,12 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   const modes: string[] = []
   const sent: string[] = []
   const pending: number[] = []
+  const connections: string[] = []
   let ID = ''
-  function reply(seq: number, failed: boolean, signature: string) {
+  function reply(seq: number, failed: boolean, signature: string, ready = false, retry = false) {
     window.deviceReply?.({
+      retry: retry ? { attempt: 1, seconds: 1, limit: 3 } : undefined,
+      ready,
       seq,
       failed,
       self,
@@ -50,11 +53,14 @@ export async function listening(platform = 'windows', token = '', automatic = fa
     if (raw.startsWith('sandwich:devices:')) {
       const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
       if (action === 'sign') pending.push(seq)
-      else reply(seq, false, '')
+      else reply(seq, false, '', automatic && action === 'checked', action === 'retry')
     }
     if (raw.startsWith('sandwich:signal:')) {
       const command = JSON.parse(raw.slice('sandwich:signal:'.length))
-      if (command.Action === 'connect') ID = command.ID
+      if (command.Action === 'connect') {
+        ID = command.ID
+        connections.push(ID)
+      }
       if (command.Action === 'send') {
         const message = JSON.parse(command.Data)
         if (message.type === 'hostKey') {
@@ -64,6 +70,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
           })
         } else sent.push(message.signature)
       }
+      if (command.Action === 'online') sent.push('online')
       if (command.Action === 'close') sent.push('close')
     }
   }
@@ -74,12 +81,12 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   if (!viewport) throw Error('操作画面がありません')
   viewport.scrollTo = vi.fn()
   startApp(token, platform)
-  fireEvent.click(screen.getByRole('button', { name: '受信を開始' }))
+  window.startListening?.()
   await screen.findByText('接続中…')
   const event = (Kind: string, Data = '') => window.signalReply?.({ ID, Kind, Data })
   function challenge() {
     event('open')
-    event('message', JSON.stringify({ type: 'challenge', nonce: crypto.randomUUID() }))
+    event('message', JSON.stringify({ type: 'challenge', lease: true, nonce: crypto.randomUUID() }))
   }
   challenge()
   reply(pending[0], false, 'first')
@@ -88,7 +95,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   function native(kind: string) {
     window.sandwichReply?.({ id: session, kind })
   }
-  return { sent, pending, reply, event, challenge, modes, native }
+  return { connections, sent, pending, reply, event, challenge, modes, native }
 }
 
 declare global {

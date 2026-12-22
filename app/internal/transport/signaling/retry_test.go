@@ -108,3 +108,47 @@ func TestRenewAfterResume(t *testing.T) {
 	// 更新直後にもログインを要求されたら、ブラウザを開き続けず終了する。
 	wait("close")
 }
+
+func TestHostConflict(t *testing.T) {
+	var first sync.Once
+	events := connect(t, func(writer http.ResponseWriter, req *http.Request) {
+		conflict := false
+		first.Do(func() { conflict = true })
+		if conflict {
+			writer.WriteHeader(http.StatusConflict)
+		} else {
+			interrupt(writer, req)
+		}
+	})
+	for {
+		msg := next(t, events)
+		switch msg.Kind {
+		case "open":
+			return
+		case "close":
+			t.Fatalf("前の受付が終了した後に再試行できない: %v", msg)
+		}
+	}
+}
+
+func TestViewerConflict(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusConflict)
+	}))
+	t.Cleanup(srv.Close)
+	client := New(srv.URL + "/")
+	t.Cleanup(client.Close)
+	client.transport = srv.Client().Transport
+	client.credential = ticket
+	events := make(chan event, 8)
+	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/ABCD-EFGH-JKMN"}`, nil, func(raw string) {
+		var msg event
+		if json.Unmarshal([]byte(raw), &msg) != nil {
+			t.Error("応答を読み取れない")
+		}
+		events <- msg
+	})
+	if msg := next(t, events); msg.Kind != "close" || msg.Data != "busy" {
+		t.Fatalf("使用中の端末への発信が終了しない: %v", msg)
+	}
+}

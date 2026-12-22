@@ -22,7 +22,7 @@ func open(t *testing.T, path string) Store {
 	return Store{conn}
 }
 
-var sample = Device{"CBTR-DBQT-MBFE", "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}
+var sample = Device{Binding: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ID: "CBTR-DBQT-MBFE", Key: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}
 
 func TestRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "端末.db")
@@ -41,7 +41,7 @@ func TestRestart(t *testing.T) {
 
 func TestReplacement(t *testing.T) {
 	store := open(t, filepath.Join(t.TempDir(), "test.db"))
-	if _, err := store.DB.ExecContext(t.Context(), register, sample.ID, make([]byte, 32)); err != nil {
+	if _, err := store.DB.ExecContext(t.Context(), register, sample.ID, make([]byte, 32), sample.Binding); err != nil {
 		t.Fatal(err)
 	}
 	if !errors.Is(store.Register(t.Context(), sample), ErrKey) {

@@ -174,3 +174,12 @@ func TestChangedRegistration(t *testing.T) {
 		t.Fatal("すり替えられた登録状態を受け付けた")
 	}
 }
+
+func TestDifferentRegistration(t *testing.T) {
+	p := begin(t)
+	host := Identity(p.host)
+	host.Binding = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	if _, _, err := p.invite.Reveal(p.viewer, host, remote, p.proof, false); err == nil {
+		t.Fatal("異なる登録の組に対する署名が通った")
+	}
+}
