@@ -2,6 +2,7 @@ package keystore
 
 import (
 	"bytes"
+	"crypto/cipher"
 	"crypto/ed25519"
 	"path/filepath"
 )
@@ -39,6 +40,10 @@ func (s Signing) Open(sealed []byte) (ed25519.PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
+	return openSeed(box, sealed)
+}
+
+func openSeed(box cipher.AEAD, sealed []byte) (ed25519.PrivateKey, error) {
 	seed, err := box.Open(nil, nil, sealed, nil)
 	defer clear(seed)
 	if err != nil || len(seed) != ed25519.SeedSize {

@@ -4,6 +4,8 @@ package wailsapi
 
 import (
 	"crypto/ed25519"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"errors"
 	"os"
 	"path/filepath"
@@ -39,7 +41,7 @@ func TestServiceUnsealed(t *testing.T) {
 		t.Fatal(err)
 	}
 	openIdentity(t, filepath.Dir(path), root).Close()
-	if devices, err := openRegistration(t.Context(), firstOrigin, path, root); devices != nil || !errors.Is(err, keystore.ErrLocked) {
+	if devices, err := openRegistration(t.Context(), firstOrigin, path, signingKey(t, path, root)); devices != nil || !errors.Is(err, keystore.ErrLocked) {
 		t.Fatal("保管鍵を署名鍵として扱いました", err)
 	}
 }
@@ -56,12 +58,14 @@ func TestServiceReopen(t *testing.T) {
 	}
 	expected := authentication.Identity(first.key)
 	first.Close()
-	devices, err := openRegistration(t.Context(), firstOrigin, path, root)
+	unlock := signingKey(t, path, root)
+	clear(root)
+	devices, err := openRegistration(t.Context(), firstOrigin, path, unlock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer devices.Close()
-	clear(root)
+	clear(unlock)
 	if authentication.Identity(devices.key) != expected || devices.tickets.Key != nil {
 		t.Fatal("保管鍵を残さずに同じ署名鍵を復元できません")
 	}
@@ -82,7 +86,7 @@ func TestServiceWrongKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d, err := openRegistration(t.Context(), firstOrigin, path, other); d != nil || !errors.Is(err, keystore.ErrLocked) {
+	if d, err := openRegistration(t.Context(), firstOrigin, path, signingKey(t, path, other)); d != nil || !errors.Is(err, keystore.ErrLocked) {
 		t.Fatal("別の保管鍵で署名鍵を復元しました", err)
 	}
 }
@@ -99,5 +103,43 @@ func TestServiceLinkedDB(t *testing.T) {
 	}
 	if privateDB(link) {
 		t.Fatal("登録先のシンボリックリンクを受け付けました")
+	}
+}
+
+func signingKey(t *testing.T, path string, root ed25519.PrivateKey) []byte {
+	t.Helper()
+	scope := filepath.Base(filepath.Dir(path))
+	seed := root.Seed()
+	defer clear(seed)
+	key, err := hkdf.Key(sha256.New, seed, nil, "sandwich/signing/v1/"+scope, sha256.Size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func TestServiceLogout(t *testing.T) {
+	path := testConfig(t)
+	_, root, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := openIdentity(t, filepath.Dir(path), root)
+	if err := owner.rotate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Write("login"); err != nil {
+		t.Fatal(err)
+	}
+	service, err := openRegistration(t.Context(), firstOrigin, path, signingKey(t, path, root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer service.Close()
+	if err := service.Write(""); !errors.Is(err, keystore.ErrLocked) {
+		t.Error("復旧側がログイン情報の削除を受け付けました", err)
+	}
+	if value, err := owner.Cached(); err != nil || value != "login" {
+		t.Fatal("通常画面のログインが消えました", err)
 	}
 }

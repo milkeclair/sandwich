@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,5 +57,13 @@ func TestLogout(t *testing.T) {
 	}
 	if got, err := store.Read(); err != nil || got != "" {
 		t.Fatal("削除失敗", err)
+	}
+}
+
+func TestMissingTicketKey(t *testing.T) {
+	store := saved(t)
+	store.Key = nil
+	if token, err := store.Read(); token != "" || !errors.Is(err, ErrLocked) {
+		t.Fatal("保管鍵なしで認証情報を参照できました", err)
 	}
 }
