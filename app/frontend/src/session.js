@@ -18,7 +18,6 @@ import { $, statusText } from "./session/status";
 import { bindUpdates } from "./session/updates";
 import { identifier } from "./signaling";
 
-export { closeMessage, parseID } from "./session/status";
 export function startApp(token, platform) {
 	const video = $("canvas");
 	const monitor = $("#monitor");

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { device, dial, listening } from "./listener";
 import { connect } from "./signaling";
-import { setup } from "./startup";
+import { device, dial, listening } from "./tests/listener";
+import { setup } from "./tests/startup";
 
 it("発信の本人確認が時間切れになったら元の受付だけを再開する", async () => {
 	const host = await listening("windows", "test");

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { device, dial, listening } from "./listener";
+import { device, dial, listening } from "./tests/listener";
 
 it("失効時は再接続を行わず、遠隔操作を終了する", async () => {
 	const host = await listening("windows", "test", true);

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
-import { App } from "./App";
-import { startApp } from "./session.js";
+import { App } from "../App";
+import { startApp } from "../session.js";
 
 export const device = {
 	id: "ABCD-EFGH-JKMN",

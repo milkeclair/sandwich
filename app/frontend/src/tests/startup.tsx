@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
-import { App } from "./App";
-import { startApp } from "./session.js";
+import { App } from "../App";
+import { startApp } from "../session.js";
 
 export function setup(platform = "windows") {
 	const events: string[] = [];

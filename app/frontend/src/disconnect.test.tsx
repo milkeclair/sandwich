@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { device, dial, listening } from "./listener";
+import { device, dial, listening } from "./tests/listener";
 
 describe("仲介先からの切断通知", () => {
 	it("未登録の通知でこの端末の登録ボタンを表示する", async () => {

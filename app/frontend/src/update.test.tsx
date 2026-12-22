@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { setup } from "./startup";
+import { setup } from "./tests/startup";
 
 declare global {
 	interface Window {

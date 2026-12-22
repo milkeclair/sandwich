@@ -2,8 +2,8 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { App } from "./App";
-import { device, listening } from "./listener";
 import { bindHome } from "./session/home";
+import { device, listening } from "./tests/listener";
 
 it("受信停止の通知が再接続待ちに届いたら受信の再試行を破棄する", async () => {
 	const host = await listening("windows", "test", true);

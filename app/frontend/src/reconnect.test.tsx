@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { device, listening } from "./listener";
-import { setup } from "./startup";
+import { device, listening } from "./tests/listener";
+import { setup } from "./tests/startup";
 
 describe("デスクトップのトレイ", () => {
 	it("受信の開始をトレイに伝える", async () => {

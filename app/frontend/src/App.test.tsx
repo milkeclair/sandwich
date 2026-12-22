@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { record } from "./Diagnostics";
-import { closeMessage, parseID, startApp } from "./session.js";
+import { closeMessage, parseID } from "./session/status";
+import { startApp } from "./session.js";
 
 afterEach(cleanup);
 
