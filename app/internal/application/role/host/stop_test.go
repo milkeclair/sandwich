@@ -51,3 +51,23 @@ func TestInterruptResume(t *testing.T) {
 		t.Fatal("受信停止後に次の接続の許可を確認できない")
 	}
 }
+
+func TestDisconnect(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := Session{id: testID, cancel: cancel}
+	s.Disconnect(testID)
+	if ctx.Err() == nil {
+		t.Fatal("指定した共有が継続している")
+	}
+}
+
+func TestLateDisconnect(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := Session{id: testID, cancel: cancel}
+	s.Disconnect("previous")
+	if ctx.Err() != nil {
+		t.Fatal("以前の切断要求で現在の共有が止まった")
+	}
+}

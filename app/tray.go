@@ -26,29 +26,27 @@ func (state *runtimeState) prepareListening() {
 }
 
 func (state *runtimeState) openWindow() {
-	state.prepareListening()
 	win := state.app.Window.NewWithOptions(windowOptions(state.token))
 	if runtime.GOOS == "android" {
 		return
 	}
-	display := attachTray(state.app, win)
-	state.tray = func(mode string) {
-		display(mode)
-		if runtime.GOOS == "darwin" {
-			// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
-			state.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
+	state.tray.display = attachTray(state.app, win, func() {
+		if local := state.tray.current(); local != "" {
+			state.session.Disconnect(local)
+		} else {
+			win.ExecJS("window.stopSession?.()")
 		}
-	}
+	})
+	state.session.Sharing = state.tray.share
+	state.prepareListening()
 }
 
-func attachTray(app *application.App, win *application.WebviewWindow) func(string) {
+func attachTray(app *application.App, win *application.WebviewWindow, disconnect func()) func(string) {
 	tray := app.SystemTray.New()
 	menu := app.NewMenu()
 	title := menu.Add("sandwich").SetEnabled(false)
 	menu.Add("ウィンドウを表示").OnClick(func(*application.Context) { showWindow(win) })
-	stop := menu.Add("切断").SetEnabled(false).OnClick(func(*application.Context) {
-		win.ExecJS("window.stopSession?.()")
-	})
+	stop := menu.Add("切断").SetEnabled(false).OnClick(func(*application.Context) { disconnect() })
 	menu.AddSeparator()
 	menu.Add("終了").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetIcon(trayIcon).SetMenu(menu)
@@ -114,5 +112,13 @@ func trayTitle(mode string) string {
 		return "sandwich · 接続中"
 	default:
 		return "sandwich"
+	}
+}
+
+func (state *runtimeState) trayMessage(win application.Window, mode string) {
+	state.tray.show(mode)
+	if runtime.GOOS == "darwin" {
+		// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
+		state.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
 	}
 }
