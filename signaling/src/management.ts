@@ -5,8 +5,7 @@ const bodyLimit = 1_024;
 
 export async function management(
 	request: Request,
-	email: string,
-	rooms: DurableObjectNamespace<Room>,
+	{ email, rooms }: { email: string; rooms: DurableObjectNamespace<Room> },
 ) {
 	const url = new URL(request.url);
 	const key = encoded.safeParse(request.headers.get("X-Device-Key"));
@@ -44,7 +43,10 @@ export async function management(
 		return new Response(null, { status: 400 });
 	}
 
-	const result = await registry.manage(email, url.origin, payload);
+	const result = await registry.manage(email, {
+		origin: url.origin,
+		input: payload,
+	});
 
 	if (!result) {
 		return new Response(null, { status: 403 });

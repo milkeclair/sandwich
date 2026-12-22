@@ -15,11 +15,14 @@ function directory(
 		const signature = await sign(
 			["sandwich/devices", origin, target, nonce].join("/"),
 		);
-		const result = await registry.manage(owner, origin, {
-			key,
-			nonce,
-			target,
-			signature,
+		const result = await registry.manage(owner, {
+			origin,
+			input: {
+				key,
+				nonce,
+				target,
+				signature,
+			},
 		});
 
 		if (!result) {

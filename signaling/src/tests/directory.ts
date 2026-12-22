@@ -9,19 +9,17 @@ export async function setup() {
 	const lost = await device();
 	await enroll(registry, { email: owner, client: admin });
 	await enroll(registry, { email: owner, client: lost });
-	await registry.attach(
-		owner,
-		admin.entry,
-		admin.entry.id,
-		crypto.randomUUID(),
-	);
+	await registry.attach(owner, {
+		device: admin.entry,
+		room: admin.entry.id,
+		nonce: crypto.randomUUID(),
+	});
 	const nonce = crypto.randomUUID();
-	const registration = await registry.attach(
-		owner,
-		lost.entry,
-		lost.entry.id,
+	const registration = await registry.attach(owner, {
+		device: lost.entry,
+		room: lost.entry.id,
 		nonce,
-	);
+	});
 
 	if (typeof registration === "string") {
 		throw Error();

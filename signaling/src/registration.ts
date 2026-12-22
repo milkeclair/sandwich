@@ -108,13 +108,12 @@ export class Registration {
 		session.viewerRevocation = proof.viewerRevocation;
 		session.device = { id, key: proof.key };
 		ws.serializeAttachment(session);
-		const result = await this.registry().attach(
-			session.email,
-			{ ...session.device, name: proof.name ?? "", seen: Date.now() },
-			session.target,
-			session.nonce,
-			session.permission,
-		);
+		const result = await this.registry().attach(session.email, {
+			device: { ...session.device, name: proof.name ?? "", seen: Date.now() },
+			room: session.target,
+			nonce: session.nonce,
+			permission: session.permission,
+		});
 
 		if (typeof result === "string") {
 			return this.end(ws, result);
@@ -195,11 +194,10 @@ export class Registration {
 		return (
 			session.device &&
 			session.generation &&
-			this.registry().active(
-				session.device.key,
-				session.generation,
-				session.permission,
-			)
+			this.registry().active(session.device.key, {
+				generation: session.generation,
+				permission: session.permission,
+			})
 		);
 	}
 	async message(ws: WebSocket, raw: string | ArrayBuffer) {
@@ -320,11 +318,10 @@ export class Registration {
 		this.end(ws);
 
 		if (session.device) {
-			await this.registry().leave(
-				session.device.key,
-				session.target,
-				session.nonce,
-			);
+			await this.registry().leave(session.device.key, {
+				room: session.target,
+				nonce: session.nonce,
+			});
 		}
 	}
 	async alarm() {

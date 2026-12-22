@@ -147,7 +147,7 @@ it("別の仲介先に対する署名を拒否する", async () => {
 it("未認証の要求は上限に達すると新たに記録しない", async () => {
 	const host = await receiver();
 	const isolated = exports.Room.getByName(crypto.randomUUID());
-	await isolated.active(host.key, "missing");
+	await isolated.active(host.key, { generation: "missing" });
 	await runInDurableObject(isolated, (_room, ctx) => {
 		ctx.storage.sql.exec(
 			`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<256)

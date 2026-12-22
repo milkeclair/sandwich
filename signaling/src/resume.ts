@@ -3,8 +3,10 @@ import type { Room } from "./index";
 
 export async function resume(
 	request: Request,
-	rooms: DurableObjectNamespace<Room>,
-	attempts: RateLimit,
+	{
+		rooms,
+		attempts,
+	}: { rooms: DurableObjectNamespace<Room>; attempts: RateLimit },
 ) {
 	const url = new URL(request.url);
 	const headers = request.headers;
@@ -57,8 +59,16 @@ export async function resume(
 		return new Response(null, { status: 400 });
 	}
 
-	const device = await registry.redeem(url.origin, {
-		key: key.data,
+	return open(rooms, { origin: url.origin, key: key.data, headers });
+}
+
+async function open(
+	rooms: DurableObjectNamespace<Room>,
+	{ origin, key, headers }: { origin: string; key: string; headers: Headers },
+) {
+	const registry = rooms.getByName("devices");
+	const device = await registry.redeem(origin, {
+		key,
 		nonce: headers.get("X-Device-Nonce"),
 		signature: headers.get("X-Device-Signature"),
 	});
@@ -69,7 +79,7 @@ export async function resume(
 
 	const room = rooms.getByName("v2:" + device.id);
 
-	return room.fetch(url.origin + "/v2/host/" + device.id, {
+	return room.fetch(origin + "/v2/host/" + device.id, {
 		headers: {
 			Upgrade: "websocket",
 			"X-Verified-Email": device.owner,

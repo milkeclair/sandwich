@@ -15,7 +15,7 @@ export async function enroll(
 	const challenge = await registry.enrollment(email, client.entry.key);
 	const proof = await client.sign("enroll", challenge);
 
-	if (!(await registry.manage(email, origin, proof))) {
+	if (!(await registry.manage(email, { origin, input: proof }))) {
 		throw Error("端末登録に失敗");
 	}
 }

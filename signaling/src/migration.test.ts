@@ -14,12 +14,11 @@ it("以前の台帳に登録済みの端末でも最初の接続から登録を�
 			"INSERT INTO devices(key,owner,id,name,seen) VALUES('existing','first@example.com','device','PC',1)",
 		);
 	});
-	const result = await registry.attach(
-		"first@example.com",
-		{ key: "existing", id: "device", seen: 2, name: "PC" },
-		"device",
-		crypto.randomUUID(),
-	);
+	const result = await registry.attach("first@example.com", {
+		device: { key: "existing", id: "device", seen: 2, name: "PC" },
+		room: "device",
+		nonce: crypto.randomUUID(),
+	});
 
 	if (typeof result === "string") {
 		throw Error();

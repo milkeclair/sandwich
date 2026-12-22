@@ -37,7 +37,10 @@ it("登録削除直後に通知が中断しても台帳の再起動後に古い�
 	const lost = await waiting();
 	const { registry, origin, email, proof } = admin;
 	try {
-		const list = await registry.manage(email, origin, await proof("list"));
+		const list = await registry.manage(email, {
+			origin,
+			input: await proof("list"),
+		});
 		const device = list?.devices.find((item) => item.key === lost.key);
 
 		if (!device) {
@@ -75,7 +78,10 @@ it("通知が届いたら再試行の予約と一時保存した通知先を破�
 	const lost = await waiting();
 	const { registry, origin, email, proof } = admin;
 	try {
-		const list = await registry.manage(email, origin, await proof("list"));
+		const list = await registry.manage(email, {
+			origin,
+			input: await proof("list"),
+		});
 		const device = list?.devices.find((item) => item.key === lost.key);
 
 		if (!device) {
@@ -84,7 +90,7 @@ it("通知が届いたら再試行の予約と一時保存した通知先を破�
 
 		const request = await proof(lost.key + "." + device.generation);
 
-		if (!(await registry.manage(email, origin, request))) {
+		if (!(await registry.manage(email, { origin, input: request }))) {
 			throw Error("登録を削除できない");
 		}
 

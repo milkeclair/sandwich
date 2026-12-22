@@ -44,11 +44,14 @@ async function register({
 	const signed = await sign(
 		["sandwich/devices", origin, "enroll", token].join("/"),
 	);
-	const registered = await registry.manage(email, origin, {
-		key,
-		nonce: token,
-		target: "enroll",
-		signature: signed,
+	const registered = await registry.manage(email, {
+		origin,
+		input: {
+			key,
+			nonce: token,
+			target: "enroll",
+			signature: signed,
+		},
 	});
 
 	if (!registered) {
