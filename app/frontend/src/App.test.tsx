@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { record } from "./Diagnostics";
+import { record } from "./record";
 import { replies } from "./replies";
 import { closeMessage } from "./session/closeMessage";
 import { parseId } from "./session/parseId";

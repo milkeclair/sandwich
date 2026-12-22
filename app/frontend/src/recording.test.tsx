@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { recording } from "./Diagnostics";
+import { journal } from "./journal";
 import { clear as clearSamples } from "./samples/clear";
 import { text as samples } from "./samples/text";
 import { bindControls } from "./session/controls.js";
@@ -48,7 +48,7 @@ function controls() {
 	};
 }
 afterEach(() => {
-	if (recording()) {
+	if (journal.isEnabled) {
 		fireEvent.click(screen.getByLabelText("この起動中に記録"));
 	}
 

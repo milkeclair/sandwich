@@ -1,4 +1,4 @@
-import { recording } from "../Diagnostics";
+import { journal } from "../journal";
 import { createMetrics } from "../performance";
 import { append as addSample } from "../samples/append";
 import { query } from "./query";
@@ -31,7 +31,7 @@ function start({ session, connection, video, output }) {
 			output.textContent = text;
 		}
 
-		if (recording() && metrics.sample) {
+		if (journal.isEnabled && metrics.sample) {
 			addSample({
 				...metrics.sample,
 				width: video.width,
@@ -58,13 +58,14 @@ export function bindStats(connection, { video, transmit }) {
 	function updateStats(session) {
 		const output = query("#metrics");
 
-		if (session.enabled && recording() && session.metrics) {
+		if (session.enabled && journal.isEnabled && session.metrics) {
 			output.textContent = output.hidden ? "" : "計測中…";
 
 			return;
 		}
 
-		const isMeasuring = session.enabled && (!output.hidden || recording());
+		const isMeasuring =
+			session.enabled && (!output.hidden || journal.isEnabled);
 
 		if (session.enabled && Boolean(session.metrics) !== isMeasuring) {
 			transmit("metrics", { enabled: isMeasuring });

@@ -1,4 +1,4 @@
-import { record } from "../Diagnostics";
+import { record } from "../record";
 import { closeMessage } from "./closeMessage";
 import { query } from "./query";
 import { screenUnavailable } from "./screenUnavailable";

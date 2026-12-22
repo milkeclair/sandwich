@@ -1,4 +1,4 @@
-import { record } from "../Diagnostics";
+import { record } from "../record";
 import { query } from "./query";
 
 export function statusText(text, level) {
