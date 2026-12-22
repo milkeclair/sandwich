@@ -60,6 +60,21 @@ go test -p 1 -tags integration ./internal/media/vp9
 bash build/keyring.sh
 ```
 
+#### Omarchy でログイン後に受信を再開する
+
+受信登録を済ませたら、必要に応じて XDG のログイン項目に Sandwich を追加します。OS で本人の認証が済むと、受信が有効な場合だけ通常のウィンドウが開きます。自動許可は登録済み端末ごとの設定に従います。
+
+`~/.config/autostart/sandwich.desktop` の例です。`Exec` のパスは本人だけが書き換えられる場所に置いた AppImage の絶対パスに置き換えます。
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Sandwich
+Exec=/home/user/Applications/sandwich.AppImage --on-login
+```
+
+同じパスに更新すれば設定はそのまま使えます。起動を解除するにはこのログイン項目を削除します。現在の受付も止める場合はアプリの「受信を停止」を押します。
+
 ### Android
 
 Mac または Linux x64 で CMake、Perl、pkg-config、shasum、JDK 21、Android SDK（API 36、Build-Tools 36.0.0、NDK）を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
