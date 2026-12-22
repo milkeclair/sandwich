@@ -15,7 +15,11 @@ static const SecretSchema schema = {
 static int loadSeed(const char *scope, unsigned char *seed, int create) {
     GError *error = NULL;
     char *password = secret_password_lookup_sync(&schema,NULL,&error,"scope",scope,NULL);
-    if (error) { g_error_free(error); return 0; }
+    if (error) {
+        gboolean unavailable = g_error_matches(error, G_DBUS_ERROR, G_DBUS_ERROR_SERVICE_UNKNOWN);
+        g_error_free(error);
+        return unavailable ? -1 : 0;
+    }
     if (password) {
         gsize size = 0;
         guchar *bytes = g_base64_decode(password,&size);
@@ -53,7 +57,10 @@ func Load(dir string, create bool) (ed25519.PrivateKey, error) {
 		allowed = 1
 		rand.Read(seed)
 	}
-	if C.loadSeed(scope, (*C.uchar)(&seed[0]), allowed) == 0 {
+	switch C.loadSeed(scope, (*C.uchar)(&seed[0]), allowed) {
+	case -1:
+		return nil, ErrUnavailable
+	case 0:
 		return nil, ErrLocked
 	}
 	return ed25519.NewKeyFromSeed(seed), nil
