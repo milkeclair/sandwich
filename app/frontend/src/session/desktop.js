@@ -1,5 +1,6 @@
 import { desktop } from '../desktop'
 import { cancelMove } from '../pointer.mjs'
+import { login } from './login'
 import { $, showPartner, statusText } from './status'
 
 export function bindDesktop(state, { video, bridge, tray, finish }) {
@@ -15,10 +16,24 @@ export function bindDesktop(state, { video, bridge, tray, finish }) {
       return
     if (msg.kind === 'start' && !session.peer && !session.channel) {
       attach(session)
+    } else if (
+      msg.kind === 'login' &&
+      session.desktop &&
+      !session.active &&
+      !session.closeLogin &&
+      session.channel?.readyState === 'open'
+    ) {
+      session.closeLogin = login(session, msg, bridge)
     } else if (msg.kind === 'picture') {
       void session.desktop?.receive(msg.picture)
     } else if (msg.kind === 'end' && session.desktop) {
-      finish('Windowsの復旧接続が終了しました。')
+      const message =
+        msg.reason === 'certificate'
+          ? 'Windowsの証明書を確認できません。'
+          : msg.reason === 'login'
+            ? 'Windowsの本人認証を完了できませんでした。'
+            : 'Windowsの復旧接続が終了しました。'
+      finish(message)
     }
   }
 
@@ -69,6 +84,7 @@ export function bindDesktop(state, { video, bridge, tray, finish }) {
         if (channel.readyState === 'closed') return
         channel.readyState = 'closed'
         session.enabled = false
+        session.closeLogin?.()
         session.desktop.close()
         cancelMove(session)
         $('#monitor').parentElement.hidden = $('#stats').hidden = false
