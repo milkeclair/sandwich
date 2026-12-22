@@ -1,0 +1,143 @@
+package peer
+
+import (
+	"context"
+	"crypto/ed25519"
+	"sync"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/pion/webrtc/v4"
+)
+
+// Recovery は照合を終えた両端の情報。許可の取り消しは接続開始直前にも確認する。
+type Recovery struct {
+	Purpose       authentication.Purpose
+	Origin        string
+	Local, Remote string
+	Self, Target  pairing.Device
+	Allowed       func(context.Context, pairing.Device) (bool, error)
+}
+
+// Link は復旧用の接続を一度だけ開く。接続情報の交換は同じgoroutineで行う。
+type Link struct {
+	recovery Recovery
+	conn     *webrtc.PeerConnection
+	ready    chan *Stream
+	done     chan struct{}
+	close    sync.Once
+	accepted bool
+	taken    bool
+}
+
+// NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。
+func NewLink(ctx context.Context, recovery Recovery) (*Link, error) {
+	return newLink(ctx, recovery, webrtc.SettingEngine{}, config())
+}
+
+func newLink(ctx context.Context, recovery Recovery, settings webrtc.SettingEngine, network webrtc.Configuration) (*Link, error) {
+	if err := recovery.check(ctx); err != nil {
+		return nil, err
+	}
+	settings.DetachDataChannels()
+	settings.EnableDataChannelBlockWrite(true)
+	conn, err := connect(nil, settings, network)
+	if err != nil {
+		return nil, err
+	}
+	link := &Link{recovery: recovery, conn: conn, ready: make(chan *Stream, 1), done: make(chan struct{})}
+	// 両端が同じ番号を予約する。相手側からの追加チャネルを操作経路にしない。
+	agreed, id := true, uint16(0)
+	channel, err := conn.CreateDataChannel(string(recovery.Purpose), &webrtc.DataChannelInit{Negotiated: &agreed, ID: &id})
+	if err != nil {
+		link.Close()
+		return nil, err
+	}
+	conn.OnDataChannel(func(*webrtc.DataChannel) { go link.Close() })
+	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		switch state {
+		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
+			go link.Close()
+		}
+	})
+	channel.OnOpen(func() {
+		raw, err := channel.DetachWithDeadline()
+		if err != nil {
+			go link.Close()
+			return
+		}
+		select {
+		case link.ready <- &Stream{channel: raw, link: link}:
+		case <-link.done:
+			_ = raw.Close()
+		}
+	})
+	return link, nil
+}
+
+func (r Recovery) check(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if r.Purpose != authentication.RDP && r.Purpose != authentication.VNC {
+		return pairing.ErrKey
+	}
+	if r.Origin == "" || len(r.Local) != 36 || len(r.Remote) != 36 || r.Local == r.Remote || r.Allowed == nil || !r.Target.Bound() {
+		return pairing.ErrKey
+	}
+	if _, err := r.Self.PublicKey(); err != nil {
+		return err
+	}
+	if _, err := r.Target.PublicKey(); err != nil {
+		return err
+	}
+	ok, err := r.Allowed(ctx, r.Target)
+	if err != nil {
+		return err
+	}
+	if !ok || r.Self.Key == r.Target.Key {
+		return pairing.ErrKey
+	}
+	return ctx.Err()
+}
+
+// Open は相手の署名と現在の許可を確認した後だけデータを渡す。
+func (link *Link) Open(ctx context.Context) (*Stream, error) {
+	if !link.accepted || link.taken {
+		return nil, pairing.ErrKey
+	}
+	link.taken = true
+	select {
+	case <-ctx.Done():
+		link.Close()
+		return nil, ctx.Err()
+	case <-link.done:
+		return nil, ErrClosed
+	case stream := <-link.ready:
+		if err := link.recovery.check(ctx); err != nil {
+			link.Close()
+			return nil, err
+		}
+		select {
+		case <-link.done:
+			return nil, ErrClosed
+		default:
+			return stream, nil
+		}
+	}
+}
+
+// Close は接続の中止時にも受信待ちを解除する。
+func (link *Link) Close() {
+	link.close.Do(func() { close(link.done); _ = link.conn.Close() })
+}
+
+func (r Recovery) sign(key ed25519.PrivateKey, desc *webrtc.SessionDescription) (authentication.Description, error) {
+	if len(key) != ed25519.PrivateKeySize || authentication.Identity(key).Key != r.Self.Key {
+		return authentication.Description{}, pairing.ErrKey
+	}
+	msg := authentication.Description{Type: desc.Type.String(), Local: r.Local, Remote: r.Remote, SDP: desc.SDP}
+	sig, err := msg.Seal(r.Purpose, r.Origin, key, r.Target)
+	msg.Signature = sig
+	return msg, err
+}
