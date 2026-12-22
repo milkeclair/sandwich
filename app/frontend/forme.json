@@ -1,0 +1,6 @@
+{
+	"typescript": {
+		"engines": ["biome", "compiler"],
+		"entries": ["src/main.tsx"]
+	}
+}
