@@ -3,7 +3,8 @@ import { $, showPartner, statusText } from './status'
 
 export function display(state, { video, monitor, fps, tray, request, finish, updateStats }) {
   function activate(session, screen, count) {
-    if (session.enabled) return
+    if (session.enabled || session.channel.readyState !== 'open') return
+    session.channel.send(JSON.stringify({ kind: 'shown', screen, generation: session.generation }))
     if (!monitor.options.length) {
       for (let i = 0; i < count; i++) monitor.add(new Option(String(i + 1), String(i)))
     }
