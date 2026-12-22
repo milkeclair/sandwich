@@ -49,12 +49,12 @@ func TestInvalidRDP(t *testing.T) {
 	}
 }
 
-func pendingRDP(t *testing.T) *session.Exchange {
+func pendingOffer(t *testing.T, raw string) *session.Exchange {
 	t.Helper()
 	flow := session.New(false)
 	if !flow.Receive([]byte(`{"type":"challenge"}`)) || !flow.Send(`{"type":"proof"}`) ||
 		!flow.Receive([]byte(`{"type":"owner"}`)) || !flow.Receive([]byte(`{"type":"hostKey"}`)) ||
-		!flow.Send(`{"type":"viewerKey"}`) || !flow.Send(`{"type":"checked"}`) || !flow.Receive([]byte(recoveryOffer)) {
+		!flow.Send(`{"type":"viewerKey"}`) || !flow.Send(`{"type":"checked"}`) || !flow.Receive([]byte(raw)) {
 		t.Fatal("要求を受け取れません")
 	}
 	return flow
@@ -67,6 +67,11 @@ func desktopLink(t *testing.T) *peer.Link {
 
 func checkedLink(t *testing.T, allowed func(context.Context, pairing.Device) (bool, error)) *peer.Link {
 	t.Helper()
+	return purposeLink(t, authentication.RDP, allowed)
+}
+
+func purposeLink(t *testing.T, purpose authentication.Purpose, allowed func(context.Context, pairing.Device) (bool, error)) *peer.Link {
+	t.Helper()
 	local, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +83,7 @@ func checkedLink(t *testing.T, allowed func(context.Context, pairing.Device) (bo
 	target := pairing.FromKey(remote)
 	target.Binding = strings.Repeat("c", 64)
 	desktop, err := peer.NewLink(t.Context(), peer.Recovery{
-		Purpose: authentication.RDP, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
+		Purpose: purpose, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
 		Self: pairing.FromKey(local), Target: target, Allowed: allowed,
 	})
 	if err != nil {
@@ -131,7 +136,7 @@ func TestRDPReply(t *testing.T) {
 	}
 	start := make(chan bool, 1)
 	client.ViewRDP = func(local string, got *peer.Link) { start <- got == desktop && client.WatchViewer(local, cancel) }
-	msg, failure := owner.receive(ctx, client, link, socket, pendingRDP(t), []byte(recoveryOffer))
+	msg, failure := owner.receive(ctx, client, link, socket, pendingOffer(t, recoveryOffer), []byte(recoveryOffer))
 	if msg != "" || failure != "" {
 		t.Fatal("復旧用の応答を送れません", failure)
 	}
@@ -170,7 +175,7 @@ func TestClosedRDP(t *testing.T) {
 	}
 	client.ViewRDP = func(string, *peer.Link) { t.Error("送信に失敗した応答で画面を開始しました") }
 	var owner Owner
-	_, failure := owner.receive(ctx, client, link, socket, pendingRDP(t), []byte(recoveryOffer))
+	_, failure := owner.receive(ctx, client, link, socket, pendingOffer(t, recoveryOffer), []byte(recoveryOffer))
 	if failure != "failed" || client.viewing != nil {
 		t.Fatal("応答を送信できないまま操作を開始しました", failure)
 	}
