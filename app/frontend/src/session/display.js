@@ -2,24 +2,42 @@ import { monitorIndex, playMonitor, readFrames } from '../monitor.mjs'
 import { $, showPartner, statusText } from './status'
 
 export function display(state, { video, monitor, fps, tray, request, finish, updateStats }) {
+  async function register(session, screen, count) {
+    session.registering = true
+    const generation = session.generation
+    try {
+      await request('register', session.device, undefined, undefined, { local: session.nonce })
+    } catch {
+      if (session === state.current) finish('端末を登録できません。')
+      return
+    }
+    if (session !== state.current) return
+    session.registered = true
+    session.registering = false
+    if (session.generation === generation && session.screen === screen)
+      enable(session, screen, count)
+  }
   function activate(session, screen, count) {
-    if (session.enabled || session.channel.readyState !== 'open') return
-    session.channel.send(JSON.stringify({ kind: 'shown', screen, generation: session.generation }))
+    if (session.enabled || session.registering || session.channel.readyState !== 'open') return
+    if (session.registered) enable(session, screen, count)
+    else void register(session, screen, count)
+  }
+  function enable(session, screen, count) {
+    if (session.channel.readyState !== 'open') return
+    try {
+      session.channel.send(
+        JSON.stringify({ kind: 'shown', screen, generation: session.generation }),
+      )
+    } catch {
+      return finish('操作経路が切断されました。')
+    }
+    if (!session.active) showPartner(session)
     if (!monitor.options.length) {
       for (let i = 0; i < count; i++) monitor.add(new Option(String(i + 1), String(i)))
     }
     monitor.value = String(screen)
     monitor.disabled = false
     fps.disabled = false
-    if (!session.registered) {
-      session.registered = true
-      showPartner(session)
-      request('register', session.device, undefined, undefined, { local: session.nonce }).catch(
-        () => {
-          if (session === state.current) finish('端末を登録できません。')
-        },
-      )
-    }
     session.active = true
     session.enabled = true
     tray('viewing')
