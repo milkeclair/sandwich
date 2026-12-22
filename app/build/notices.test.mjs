@@ -19,7 +19,8 @@ test('AndroidだけがFreeRDPを利用する場合も共通の通知に原文を
   const path = join(dir, 'notices.txt')
   execFileSync(process.execPath, ['build/notices.mjs', path], {
     cwd: app,
-    env: { ...process.env, GOFLAGS: `"-overlay=${overlay}"` },
+    // macOSでは一時フォルダの別名がPWDに残ると、Goが実パスのoverlayを見落とす。
+    env: { ...process.env, PWD: app, GOFLAGS: `"-overlay=${overlay}"` },
   })
   const output = readFileSync(path, 'utf8')
   const notice = readFileSync(join(app, 'build/licenses/rdp.txt'), 'utf8')
