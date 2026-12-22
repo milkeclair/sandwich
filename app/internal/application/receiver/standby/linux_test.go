@@ -38,21 +38,21 @@ func TestLinuxStopped(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "receiving-stopped"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Run(t.Context(), filepath.Join(dir, "endpoint"), origin); !errors.Is(err, os.ErrPermission) {
+	if err := Run(t.Context(), endpoint(t, dir), origin); !errors.Is(err, os.ErrPermission) {
 		t.Fatal(err)
 	}
 }
 
 func TestLinuxUnregistered(t *testing.T) {
 	dir := linuxSocket(t)
-	if err := Run(t.Context(), filepath.Join(dir, "endpoint"), origin); !errors.Is(err, signaling.ErrRegistration) {
+	if err := Run(t.Context(), endpoint(t, dir), origin); !errors.Is(err, signaling.ErrRegistration) {
 		t.Fatal(err)
 	}
 }
 
 func TestLinuxMissing(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	if err := Run(t.Context(), filepath.Join(t.TempDir(), "endpoint"), origin); !errors.Is(err, os.ErrPermission) {
+	if err := Run(t.Context(), endpoint(t, t.TempDir()), origin); !errors.Is(err, os.ErrPermission) {
 		t.Fatal(err)
 	}
 }
@@ -61,7 +61,7 @@ func TestLinuxCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cancel()
-	if err := Run(ctx, filepath.Join(t.TempDir(), "endpoint"), origin); !errors.Is(err, context.Canceled) {
+	if err := Run(ctx, endpoint(t, t.TempDir()), origin); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }
