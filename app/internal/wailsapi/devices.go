@@ -103,7 +103,12 @@ func (d *Devices) Handle(raw string, busy bool) string {
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	if err == nil {
-		err = d.dispatch(ctx, req, &res, busy)
+		switch req.Action {
+		case "accept", "compare", "checked":
+			err = pairing.ErrKey
+		default:
+			err = d.dispatch(ctx, req, &res, busy)
+		}
 	}
 	res.Failed = err != nil
 	data, _ := json.Marshal(res)

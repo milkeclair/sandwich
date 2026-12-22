@@ -49,6 +49,7 @@ func (state *runtimeState) useEndpoint(next string) {
 	state.origin = next
 	state.devices = wailsapi.NewDevices(next)
 	state.signals = signaling.WithVault(next, state.devices)
+	state.signals.Inspect = state.devices.Inspect
 	state.signals.SignHost = state.devices.SignHost
 	state.signals.Receiver = state.devices.Receiver
 	state.signals.SetPaused(state.stopped())

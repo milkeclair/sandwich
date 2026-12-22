@@ -10,6 +10,7 @@ import (
 )
 
 type comparison struct {
+	done                       <-chan struct{}
 	local, remote              string
 	device                     pairing.Device
 	invite                     *authentication.Invitation
@@ -30,12 +31,12 @@ type exchange struct {
 }
 
 func (check *comparison) matches(req request) bool {
-	return check.local != "" && check.local == req.Exchange.Local && check.device == req.Device
+	return check.live() && check.local != "" && check.local == req.Exchange.Local && check.device == req.Device
 }
 
 func (check *comparison) permits(req request) bool {
 	desc := req.Description
-	return check.allowed && check.device == req.Device && desc.Local == check.local && desc.Remote == check.remote
+	return check.live() && check.allowed && check.device == req.Device && desc.Local == check.local && desc.Remote == check.remote
 }
 
 func (d *Devices) compare(ctx context.Context, req request, res *result) error {
