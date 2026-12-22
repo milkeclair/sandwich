@@ -141,3 +141,8 @@ func (r Recovery) sign(key ed25519.PrivateKey, desc *webrtc.SessionDescription) 
 	msg.Signature = sig
 	return msg, err
 }
+
+// Recheck は通信開始後も接続時と同じ相手に許可があるか確認する。
+func (link *Link) Recheck(ctx context.Context) error {
+	return link.recovery.check(ctx)
+}
