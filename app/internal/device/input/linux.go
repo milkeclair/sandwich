@@ -30,6 +30,7 @@ import "C"
 
 import (
 	"image"
+	"os"
 	"strings"
 
 	"github.com/godbus/dbus/v5"
@@ -44,6 +45,19 @@ var symbols = map[string]C.xkb_keysym_t{
 	"Enter": C.XKB_KEY_Return, "Escape": C.XKB_KEY_Escape, "Space": C.XKB_KEY_space, "Backspace": C.XKB_KEY_BackSpace,
 	"Tab": C.XKB_KEY_Tab, "Delete": C.XKB_KEY_Delete, "Home": C.XKB_KEY_Home, "End": C.XKB_KEY_End, "PageUp": C.XKB_KEY_Page_Up, "PageDown": C.XKB_KEY_Page_Down,
 	"Comma": C.XKB_KEY_comma, "Period": C.XKB_KEY_period, "Slash": C.XKB_KEY_slash, "Minus": C.XKB_KEY_minus, "Equal": C.XKB_KEY_equal,
+}
+
+// CanApprove は現在のセッションで承認画面を操作できるか確認する。
+func CanApprove() bool {
+	if os.Getenv("XDG_SESSION_ID") == "" {
+		return C.unlocked() != 0
+	}
+	bus, err := dbus.ConnectSystemBus()
+	if err != nil {
+		return false
+	}
+	defer func() { _ = bus.Close() }()
+	return unlocked(bus)
 }
 
 func symbol(code string) C.xkb_keysym_t {
