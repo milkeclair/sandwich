@@ -1,7 +1,16 @@
 import { keyCode } from '../keyboard.mjs'
 import { cancelMove, queueMove, released } from '../pointer.mjs'
 
+export function enableInput(session) {
+  // WebViewの配送待ちの入力と同じ時計で、画面を操作可能にした時点を記録する。
+  session.inputSince = new Event('shown').timeStamp
+  session.enabled = true
+}
+
 export function bindInput(state, { video, finish }) {
+  function stale(event) {
+    return event.timeStamp <= state.current?.inputSince
+  }
   function transmit(kind, props = {}) {
     if (kind === 'reset' && state.current) {
       cancelMove(state.current)
@@ -34,7 +43,7 @@ export function bindInput(state, { video, finish }) {
   document.addEventListener('keydown', keyboard)
   document.addEventListener('keyup', keyboard)
   function keyboard(e) {
-    if (!document.hasFocus() || document.hidden) return
+    if (stale(e) || !document.hasFocus() || document.hidden) return
     if (e.target === document.body && state.current?.enabled && state.current.role === 'viewer')
       video.focus()
     if (!controlling()) return
@@ -78,7 +87,7 @@ export function bindInput(state, { video, finish }) {
     return true
   }
   video.onpointermove = (e) => {
-    if (!controlling()) return
+    if (stale(e) || !controlling()) return
     const session = state.current
     if (session.drag && session.drag.id !== e.pointerId) return
     if (released(session.drag, e)) return endDrag(e)
@@ -88,6 +97,7 @@ export function bindInput(state, { video, finish }) {
   }
   video.onpointerdown = (e) => {
     if (
+      stale(e) ||
       !state.current?.enabled ||
       state.current.role !== 'viewer' ||
       state.current.drag ||
@@ -104,7 +114,7 @@ export function bindInput(state, { video, finish }) {
     transmit('button', { ...state.current.position, code, down: true })
   }
   function endDrag(e) {
-    if (!controlling() || state.current.drag?.id !== e.pointerId) return
+    if (stale(e) || !controlling() || state.current.drag?.id !== e.pointerId) return
     const { code } = state.current.drag
     state.current.drag = undefined
     // 短いスワイプは描画予約より先に終わるため、指を離した位置をここで確定する。
@@ -119,16 +129,18 @@ export function bindInput(state, { video, finish }) {
   }
   video.onpointerup = endDrag
   video.onlostpointercapture = (e) => {
-    if (state.current?.drag?.id === e.pointerId) transmit('reset')
+    if (!stale(e) && state.current?.drag?.id === e.pointerId) transmit('reset')
   }
-  video.onpointercancel = () => transmit('reset')
+  video.onpointercancel = (e) => {
+    if (!stale(e)) transmit('reset')
+  }
   video.oncontextmenu = (e) => {
     if (controlling()) e.preventDefault()
   }
   video.onwheel = (e) => {
     if (!controlling()) return
     e.preventDefault()
-    if (!e.deltaY) return
+    if (stale(e) || !e.deltaY) return
     // ホイールはホストの現在位置に届く。描画待ちの移動に追い越されないようにする。
     cancelMove(state.current)
     if (!move(e, true) || !controlling()) return

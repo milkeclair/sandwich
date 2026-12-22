@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { display } from './session/display.js'
+import { bindInput } from './session/input.js'
 
 afterEach(() => {
   cleanup()
@@ -16,6 +17,7 @@ function viewer() {
   if (!video) throw Error('表示先がありません')
   const events: string[] = []
   const session = {
+    role: 'viewer',
     generation: 2,
     screen: 1,
     header: { generation: 2, screen: 1, count: 2 },
@@ -67,7 +69,7 @@ function viewer() {
     return el
   })
   screen.watch(session, { track: { kind: 'video' }, streams: [{ id: 'desktop-1' }] })
-  return { events, session, request, restore, finish, state, draw: () => paint() }
+  return { video, events, session, request, restore, finish, state, draw: () => paint() }
 }
 
 it('切り替え後に描いた最初の映像だけモニターと世代を通知する', () => {
@@ -145,4 +147,20 @@ it('再接続時に最初の描画でだけ保存済みの設定を復元する'
   Object.assign(session, { enabled: false })
   draw()
   expect(restore.mock.calls).toEqual([[session, video]])
+})
+
+it('通常画面の初回表示より前に発生したキーを新しい接続に渡さない', () => {
+  vi.useFakeTimers()
+  try {
+    const { video, events, state, finish, draw } = viewer()
+    bindInput(state, { video, finish })
+    const pending = new KeyboardEvent('keydown', { code: 'KeyA', bubbles: true })
+    vi.advanceTimersByTime(50)
+    draw()
+    events.length = 0
+    video.dispatchEvent(pending)
+    expect(events).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
 })

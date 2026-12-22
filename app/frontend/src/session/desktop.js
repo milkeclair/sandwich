@@ -1,5 +1,6 @@
 import { desktop } from '../desktop'
 import { cancelMove } from '../pointer.mjs'
+import { enableInput } from './input'
 import { login } from './login'
 import { $, showPartner, statusText } from './status'
 
@@ -70,7 +71,8 @@ export function bindDesktop(state, { video, bridge, tray, finish, retry }) {
         session.drag = session.wheel = undefined
         session.generation = generation
         post({ kind: 'shown', generation })
-        session.enabled = session.active = true
+        session.active = true
+        enableInput(session)
         clearTimeout(session.timer)
         $('#monitor').parentElement.hidden = $('#stats').hidden = true
         $('#size').textContent = `${video.width} × ${video.height}`
