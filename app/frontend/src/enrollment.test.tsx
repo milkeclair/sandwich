@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { replies } from "./replies";
 import { bindDevices } from "./session/devices.js";
+import { trustedClick } from "./tests/trustedClick";
 
 afterEach(() => {
 	cleanup();
@@ -135,14 +136,8 @@ async function directory(device = local) {
 	return request;
 }
 
-async function press(label: string) {
-	const button = screen.getByText(label);
-
-	if (!button.onclick) {
-		throw Error();
-	}
-
-	await Reflect.apply(button.onclick, button, [{ isTrusted: true }]);
+function press(label: string) {
+	return trustedClick(screen.getByText(label));
 }
 
 it("別端末には受信登録の操作を表示しない", async () => {
