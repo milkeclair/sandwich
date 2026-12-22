@@ -16,6 +16,12 @@ const viewerNonce = "12345678-1234-4234-9234-123456789013"
 func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, request, signaling.Decision) {
 	t.Helper()
 	host, viewer := registeredHost(t, true)
+	req, decision := incomingRequest(ctx, t, host, viewer, sampleNonce, known)
+	return host, req, decision
+}
+
+func incomingRequest(ctx context.Context, t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string, known bool) (request, signaling.Decision) {
+	t.Helper()
 	self := authentication.Identity(host.key)
 	device := authentication.Identity(viewer)
 	invite, commit, err := authentication.Invite(host.origin, device, self.ID, viewerNonce)
@@ -24,24 +30,24 @@ func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, requ
 	}
 	device.Binding = testBinding
 	msg := signaling.Incoming{Type: "request", Device: device, Nonce: viewerNonce, Commitment: commit}
-	proof, _, err := host.Inspect(ctx, sampleNonce, msg)
+	proof, _, err := host.Inspect(ctx, local, msg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	self.Binding = testBinding
-	reveal, code, err := invite.Reveal(viewer, self, sampleNonce, proof, known)
+	reveal, code, err := invite.Reveal(viewer, self, local, proof, known)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, decision, err := host.Inspect(ctx, sampleNonce, signaling.Incoming{Type: "viewerKey", Proof: reveal})
+	_, decision, err := host.Inspect(ctx, local, signaling.Incoming{Type: "viewerKey", Proof: reveal})
 	if err != nil || decision.Code != code {
 		t.Fatal("両端の照合結果が一致しない", err)
 	}
 	check := comparison{receipt: reveal.Signature}
 	signature := ed25519.Sign(viewer, check.confirmation())
-	req := request{Device: device, Action: "consent", Exchange: exchange{Local: sampleNonce}}
+	req := request{Device: device, Action: "consent", Exchange: exchange{Local: local}}
 	req.Exchange.Proof.Signature = base64.RawURLEncoding.EncodeToString(signature)
-	return host, req, decision
+	return req, decision
 }
 
 func TestIncomingUnknown(t *testing.T) {

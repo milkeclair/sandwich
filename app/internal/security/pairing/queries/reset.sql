@@ -1,1 +1,1 @@
-UPDATE devices SET binding = '', automatic = 0;
+UPDATE devices SET binding = '', automatic = 0, screen = NULL;

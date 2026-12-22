@@ -65,7 +65,7 @@ func (s *Session) request(ctx context.Context, method string, opts options, args
 	}
 }
 
-func Open(parent context.Context) (*Session, string) {
+func Open(parent context.Context, local string, restore Restore) (*Session, string) {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
 	bus, err := dbus.ConnectSessionBus()
@@ -82,13 +82,13 @@ func Open(parent context.Context) (*Session, string) {
 		s.Close()
 		return nil, noBus
 	}
-	if reason := s.start(ctx); reason != "" {
+	if reason := s.start(ctx, local, restore); reason != "" {
 		s.Close()
 		return nil, reason
 	}
 	return s, ""
 }
-func (s *Session) start(ctx context.Context) string {
+func (s *Session) start(ctx context.Context, local string, restore Restore) string {
 	virtual := hyprland(os.Getenv("XDG_CURRENT_DESKTOP"))
 	serviceName := remote
 	if virtual {
@@ -103,7 +103,15 @@ func (s *Session) start(ctx context.Context) string {
 	if !virtual && s.request(ctx, remote+"SelectDevices", options{"types": dbus.MakeVariant(uint32(3))}, s.handle) == nil {
 		return noInput
 	}
-	if s.request(ctx, cast+"SelectSources", options{"types": dbus.MakeVariant(uint32(1)), "multiple": dbus.MakeVariant(true)}, s.handle) == nil {
+	var selection Selection
+	if virtual && restore != nil && s.persistent(ctx) {
+		var err error
+		selection, err = restore(ctx, local)
+		if err != nil {
+			return noRestore
+		}
+	}
+	if s.request(ctx, cast+"SelectSources", selection.sources(), s.handle) == nil {
 		return noSources
 	}
 	granted := s.request(ctx, serviceName+"Start", options{}, s.handle, "")
@@ -123,6 +131,9 @@ func (s *Session) start(ctx context.Context) string {
 	s.layout = displays(granted["streams"])
 	if len(s.layout) == 0 {
 		return noSize
+	}
+	if !selection.remember(ctx, granted) {
+		return noRestore
 	}
 	return ""
 }
