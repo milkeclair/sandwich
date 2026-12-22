@@ -14,11 +14,31 @@ const (
 
 // New はTURNを使わずに直接接続を試みます。
 func New() (*webrtc.PeerConnection, error) {
+	return connect(nil, webrtc.SettingEngine{}, config())
+}
+
+// NewSender はこの接続に限って送信側の帯域推定を有効にする。
+func NewSender() (*webrtc.PeerConnection, *Bandwidth, error) {
+	estimate := new(Bandwidth)
+	conn, err := connect(estimate, webrtc.SettingEngine{}, config())
+	return conn, estimate, err
+}
+
+func config() webrtc.Configuration {
+	return webrtc.Configuration{ICEServers: []webrtc.ICEServer{{URLs: []string{"stun:stun.cloudflare.com:3478"}}}}
+}
+
+func connect(estimate *Bandwidth, settings webrtc.SettingEngine, config webrtc.Configuration) (*webrtc.PeerConnection, error) {
 	engine := &webrtc.MediaEngine{}
 	if err := engine.RegisterDefaultCodecs(); err != nil {
 		return nil, err
 	}
 	registry := &interceptor.Registry{}
+	if estimate != nil {
+		if err := estimate.install(engine, registry); err != nil {
+			return nil, err
+		}
+	}
 	if err := webrtc.RegisterDefaultInterceptors(engine, registry); err != nil {
 		return nil, err
 	}
@@ -27,8 +47,8 @@ func New() (*webrtc.PeerConnection, error) {
 		return nil, err
 	}
 	registry.Add(delayFactory{})
-	api := webrtc.NewAPI(webrtc.WithMediaEngine(engine), webrtc.WithInterceptorRegistry(registry))
-	return api.NewPeerConnection(webrtc.Configuration{ICEServers: []webrtc.ICEServer{{URLs: []string{"stun:stun.cloudflare.com:3478"}}}})
+	api := webrtc.NewAPI(webrtc.WithMediaEngine(engine), webrtc.WithInterceptorRegistry(registry), webrtc.WithSettingEngine(settings))
+	return api.NewPeerConnection(config)
 }
 
 // Offer はICE候補をまとめて送るため収集を待ちます。
