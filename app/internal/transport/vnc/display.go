@@ -15,14 +15,18 @@ type Screen struct {
 	Generation uint64
 }
 
-// Display は接続ごとに差分の基準と入力先の世代を持つ。
-type Display struct {
-	mu         sync.Mutex
-	controls   controls
-	stream     io.ReadWriter
+type frameState struct {
 	size       image.Rectangle
 	generation uint64
 	last       *image.RGBA
+}
+
+// Display は接続ごとに差分の基準と入力先の世代を持つ。
+type Display struct {
+	frameState
+	mu       sync.Mutex
+	controls controls
+	stream   io.ReadWriter
 }
 
 // start はRFBの認証が完了した後に呼び出す。既存の操作端末を切断しない。

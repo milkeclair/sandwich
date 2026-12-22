@@ -10,24 +10,32 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-// Recovery は照合を終えた両端の情報。許可の取り消しは接続開始直前にも確認する。
-type Recovery struct {
-	Purpose       authentication.Purpose
-	Origin        string
-	Local, Remote string
+type participants struct {
 	Self, Target  pairing.Device
-	Allowed       func(context.Context, pairing.Device) (bool, error)
+	Local, Remote string
 }
 
-// Link は復旧用の接続を一度だけ開く。接続情報の交換は同じgoroutineで行う。
-type Link struct {
-	recovery Recovery
-	conn     *webrtc.PeerConnection
-	ready    chan *Stream
+// Recovery は照合を終えた両端の情報。許可の取り消しは接続開始直前にも確認する。
+type Recovery struct {
+	participants
+	Purpose authentication.Purpose
+	Origin  string
+	Allowed func(context.Context, pairing.Device) (bool, error)
+}
+
+type lifecycle struct {
 	done     chan struct{}
 	close    sync.Once
 	accepted bool
 	taken    bool
+}
+
+// Link は復旧用の接続を一度だけ開く。接続情報の交換は同じgoroutineで行う。
+type Link struct {
+	lifecycle
+	recovery Recovery
+	conn     *webrtc.PeerConnection
+	ready    chan *Stream
 }
 
 // NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。

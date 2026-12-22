@@ -10,25 +10,33 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
+type identification struct {
+	Device  pairing.Device
+	Binding string
+	Nonce   string
+}
+
 // Incoming は着信した通信から読み取った照合情報。
 type Incoming struct {
+	identification
 	Type       string
-	Device     pairing.Device
-	Binding    string
-	Nonce      string
 	SDP        string
 	Commitment string
 	authentication.Proof
 }
 
+type approval struct {
+	Known     bool `json:"known"`
+	Automatic bool `json:"automatic"`
+}
+
 // Decision は画面に表示する照合結果。相手の署名は画面を経由させない。
 type Decision struct {
-	Type      string `json:"type"`
-	Known     bool   `json:"known"`
-	Automatic bool   `json:"automatic"`
-	Compare   bool   `json:"compare"`
-	Code      string `json:"code"`
-	Ready     bool   `json:"ready"`
+	approval
+	Type    string `json:"type"`
+	Compare bool   `json:"compare"`
+	Code    string `json:"code"`
+	Ready   bool   `json:"ready"`
 }
 
 func (c *Client) incoming(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, raw []byte) (string, string) {
