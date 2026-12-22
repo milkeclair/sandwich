@@ -100,3 +100,71 @@ it('通常画面を待つ間は次の接続にも同じ登録先と方式の制�
     document.body.replaceChildren()
   }
 })
+
+function resumeViewer(desktopOnly: boolean) {
+  document.body.innerHTML =
+    '<div id="home"></div><div id="end"></div><div id="status"></div><div id="enroll"></div><div id="verifyHost"></div>'
+  const device = { id: 'ABCD-EFGH-JKMN', key: 'test', binding: 'a'.repeat(64) }
+  const state = { current: null }
+  const postMessage = vi.fn()
+  const retry = vi.fn()
+  const start = socket(state, {
+    bridge: { postMessage },
+    tray: vi.fn(),
+    retry,
+    finish: vi.fn(),
+    listen: vi.fn(),
+    waitOnline: vi.fn(),
+  })
+  start('viewer', device.id, { device, local: 'original', desktopOnly })
+  const { ID } = JSON.parse(postMessage.mock.calls[0][0].slice('sandwich:signal:'.length))
+  return {
+    retry,
+    close(reason: string) {
+      window.signalReply?.({ ID, Kind: 'close', Data: reason })
+      delete window.signalReply
+      document.body.replaceChildren()
+    },
+  }
+}
+
+it('通常画面への引き継ぎ中に画面が準備できていなければ残りの試行を問い合わせる', () => {
+  const viewer = resumeViewer(true)
+  viewer.close('screen_unavailable')
+  expect(viewer.retry).toHaveBeenCalledWith(expect.anything(), 'screen_unavailable')
+})
+
+it('通常の再接続で画面を共有できない場合は再送しない', () => {
+  const viewer = resumeViewer(false)
+  viewer.close('screen_unavailable')
+  expect(viewer.retry).not.toHaveBeenCalled()
+})
+
+it('通常画面への引き継ぎを相手が拒否したら再送しない', () => {
+  const viewer = resumeViewer(true)
+  viewer.close('rejected')
+  expect(viewer.retry).not.toHaveBeenCalled()
+})
+
+it('引き継ぎの上限に達したら通信断と区別して画面の確認を案内する', async () => {
+  document.body.innerHTML = '<div id="home"></div><div id="end"></div>'
+  const current = {
+    role: 'viewer',
+    resume: { device: { id: 'ABCD-EFGH-JKMN' }, local: 'original', desktopOnly: true },
+  }
+  const finish = vi.fn()
+  const retry = recovery(
+    { current },
+    {
+      request: vi.fn().mockResolvedValue({ known: true }),
+      connect: vi.fn(),
+      finish,
+    },
+  )
+  try {
+    await retry(current, 'screen_unavailable')
+    expect(finish).toHaveBeenLastCalledWith(expect.stringContaining('画面ロック'))
+  } finally {
+    document.body.replaceChildren()
+  }
+})
