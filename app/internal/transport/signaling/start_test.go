@@ -76,3 +76,34 @@ func TestRevokedBeforeAttach(t *testing.T) {
 		t.Fatal("失効通知を受けても共有の引継ぎが残った")
 	}
 }
+
+func TestLockedBeforeConsent(t *testing.T) {
+	client := New("https://example.org/")
+	client.active = &connection{host: true, nonce: "current", notify: func(string, string) {}, out: make(chan string, 1)}
+	client.CanShare = func() bool { return false }
+	client.Start = func(string, func(string)) {
+		t.Fatal("手動許可の直前にロックした画面で共有準備を始めた")
+	}
+	client.Begin("current")
+	select {
+	case msg := <-client.active.out:
+		if msg != `{"type":"reject","reason":"screen_unavailable"}` {
+			t.Fatal(msg)
+		}
+	default:
+		t.Fatal("操作側へ画面を利用できない理由を返さなかった")
+	}
+}
+
+func TestStoppedDuringConsent(t *testing.T) {
+	client := New("https://example.org/")
+	_, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	client.active = &connection{host: true, nonce: "current", notify: func(string, string) {}, cancel: cancel}
+	client.CanShare = func() bool {
+		client.SetPaused(true)
+		return true
+	}
+	client.Start = func(string, func(string)) { t.Fatal("画面の確認中に停止した受付を使った") }
+	client.Begin("current")
+}
