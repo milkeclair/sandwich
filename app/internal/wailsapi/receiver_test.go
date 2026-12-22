@@ -163,3 +163,14 @@ func TestReceiverDeadline(t *testing.T) {
 		t.Fatal("登録の読み出し期限を識別できない", err)
 	}
 }
+
+func TestCancelledReceiver(t *testing.T) {
+	devices := registeredReceiver(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	cancel()
+
+	if _, err := devices.Receiver(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("キャンセル済みの受付で端末を照会しました: %v", err)
+	}
+}

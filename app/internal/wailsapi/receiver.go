@@ -23,7 +23,7 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if err := d.load(false); err != nil || d.store.DB == nil {
+	if err := d.load(ctx, existingOnly); err != nil || d.store.DB == nil {
 		return nil, err
 	}
 
@@ -82,7 +82,7 @@ func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, s
 		return "", "", err
 	}
 
-	if err := d.open(); err != nil {
+	if err := d.load(ctx, allowCreate); err != nil {
 		return "", "", err
 	}
 

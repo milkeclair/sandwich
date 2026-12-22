@@ -36,7 +36,7 @@ func (d *Devices) grants(req selection, reply *result) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if err := d.load(false); err != nil || d.store.DB == nil {
+	if err := d.load(context.Background(), existingOnly); err != nil || d.store.DB == nil {
 		return pairing.ErrKey
 	}
 

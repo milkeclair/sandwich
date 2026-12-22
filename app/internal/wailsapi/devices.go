@@ -5,12 +5,10 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/db"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
@@ -61,67 +59,6 @@ func (d *Devices) Close() {
 		_ = d.reservation.Close()
 		d.reservation = nil
 	}
-}
-
-func (d *Devices) open() error {
-	return d.load(true)
-}
-
-func (d *Devices) load(allowCreate bool) error {
-	if d.closed {
-		return keystore.ErrLocked
-	}
-
-	if d.store.DB != nil {
-		return nil
-	}
-
-	path, err := devicePath(d.origin)
-	if err != nil {
-		return err
-	}
-
-	create, err := missing(path)
-	if err != nil || (create && !allowCreate) {
-		return err
-	}
-
-	dir := filepath.Dir(path)
-	open := db.OpenExisting
-
-	if create {
-		if err = os.MkdirAll(dir, privateDir); err != nil {
-			return err
-		}
-
-		open = db.Open
-	}
-
-	key, err := keystore.Load(dir, create)
-	if err != nil {
-		return err
-	}
-
-	// OSの鍵利用確認にかかる時間をDBの制限時間に含めない。
-	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-	defer cancel()
-
-	conn, err := open(ctx, path)
-	if err != nil {
-		clear(key)
-
-		return err
-	}
-
-	store := pairing.Store{DB: conn}
-	if err = d.restore(ctx, store, keystore.Tickets{Dir: dir, Key: key}); err != nil {
-		clear(key)
-		_ = conn.Close()
-
-		return err
-	}
-
-	return nil
 }
 
 // Handle は画面に返す結果と、許可が確定した場合だけ開始する接続のIDを返す。
