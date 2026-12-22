@@ -18,7 +18,7 @@ type challenge struct {
 }
 
 // 署名は要求を受け取った通信に直接返す。再試行間で共有する送信待ち行列には入れない。
-func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, path, name string) (string, string) {
+func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, path string, link *connection) (string, string) {
 	wait, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	kind, data, err := socket.Read(wait)
@@ -42,7 +42,7 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 	}
 	local := uuid.NewString()
 	proof, err := json.Marshal(map[string]any{
-		"type": "proof", "nonce": local, "name": name, "lease": true,
+		"type": "proof", "nonce": local, "name": link.name, "lease": true,
 		"key": key, "signature": signature, "viewerRevocation": true,
 	})
 	if err != nil || !flow.Send(string(proof)) {
@@ -62,5 +62,6 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 	if err != nil {
 		return "", "invalid"
 	}
+	link.nonce = local
 	return string(ready), ""
 }

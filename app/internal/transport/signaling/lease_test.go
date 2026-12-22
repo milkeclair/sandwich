@@ -2,13 +2,19 @@ package signaling
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 )
+
+func inspectTest(_ context.Context, _ string, _ Incoming) (authentication.Proof, Decision, error) {
+	return authentication.Proof{}, Decision{}, nil
+}
 
 func TestLeaseNotice(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -41,6 +47,7 @@ func TestLeaseNotice(t *testing.T) {
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
 	client.SignHost = testSignature
+	client.Inspect = inspectTest
 	client.transport = srv.Client().Transport
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -53,13 +60,13 @@ func TestLeaseNotice(t *testing.T) {
 		}
 	}
 	client.exchangeLoop(ctx, link, "/v2/host/ABCD-EFGH-JKMN", "local", nil, func(_ string, data string) {
-		switch data {
-		case `{ "type": "lease" }`:
+		var msg challenge
+		_ = json.Unmarshal([]byte(data), &msg)
+		switch msg.Type {
+		case "lease":
 			t.Error("登録確認が画面にも転送された")
 
-		case `{"type":"request"}`:
-			link.out <- `{"type":"hostKey"}`
-		case `{"type":"checked"}`:
+		case "checked":
 			link.out <- `{"type":"offer"}`
 		}
 	})

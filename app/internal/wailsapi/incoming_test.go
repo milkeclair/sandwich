@@ -1,0 +1,106 @@
+package wailsapi
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+)
+
+const viewerNonce = "12345678-1234-4234-9234-123456789013"
+
+func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, request, signaling.Decision) {
+	t.Helper()
+	host, viewer := registeredHost(t, "https://example.org/", true)
+	self := authentication.Identity(host.key)
+	device := authentication.Identity(viewer)
+	invite, commit, err := authentication.Invite(host.origin, device, self.ID, viewerNonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device.Binding = testBinding
+	msg := signaling.Incoming{Type: "request", Device: device, Nonce: viewerNonce, Commitment: commit}
+	proof, _, err := host.Inspect(ctx, sampleNonce, msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	self.Binding = testBinding
+	reveal, code, err := invite.Reveal(viewer, self, sampleNonce, proof, known)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, decision, err := host.Inspect(ctx, sampleNonce, signaling.Incoming{Type: "viewerKey", Proof: reveal})
+	if err != nil || decision.Code != code {
+		t.Fatal("両端の照合結果が一致しない", err)
+	}
+	check := comparison{receipt: reveal.Signature}
+	signature := ed25519.Sign(viewer, check.confirmation())
+	req := request{Device: device, Action: "authorize", Exchange: exchange{Local: sampleNonce}}
+	req.Exchange.Proof.Signature = base64.RawURLEncoding.EncodeToString(signature)
+	return host, req, decision
+}
+
+func TestIncomingUnknown(t *testing.T) {
+	_, _, decision := incomingHost(t.Context(), t, false)
+	if !decision.Compare || decision.Automatic || decision.Code == "" {
+		t.Fatal("片側だけの登録で照合を省略した")
+	}
+}
+
+func TestIncomingOtherSocket(t *testing.T) {
+	host, req, _ := incomingHost(t.Context(), t, true)
+	other, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	_, _, err := host.Inspect(other, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
+	if err == nil {
+		t.Fatal("別の通信で確認を受け付けた")
+	}
+}
+
+func TestIncomingCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	host, req, _ := incomingHost(ctx, t, true)
+	_, decision, err := host.Inspect(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
+	if err != nil || !decision.Ready {
+		t.Fatal("登録済みの端末を確認できない", err)
+	}
+	if err := host.dispatch(ctx, req, &result{}, true); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if host.StartHost(sampleNonce) {
+		t.Fatal("取り消した通信の許可で共有を開始した")
+	}
+}
+
+func TestIncomingFromUI(t *testing.T) {
+	host, req, _ := incomingHost(t.Context(), t, true)
+	req.Action = "checked"
+	raw, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var res result
+	if json.Unmarshal([]byte(host.Handle(string(raw), true)), &res) != nil || !res.Failed {
+		t.Fatal("画面が相手の確認を代行できた")
+	}
+}
+
+func TestIncomingWithdrawn(t *testing.T) {
+	host, req, _ := incomingHost(t.Context(), t, true)
+	_, decision, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
+	if err != nil || !decision.Ready {
+		t.Fatal("自動許可に進めない", err)
+	}
+	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.dispatch(t.Context(), req, &result{}, true); err == nil {
+		t.Fatal("撤回後に以前の自動許可で共有を承認した")
+	}
+}

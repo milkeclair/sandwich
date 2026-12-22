@@ -13,7 +13,7 @@ func (d *Devices) StartHost(id string) bool {
 	// OSの画面共有ダイアログを開いている間に許可が取り消されることがある。
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	if d.recheck(ctx) != nil {
+	if d.recheck(ctx) != nil || !check.live() {
 		*check = comparison{}
 		return false
 	}

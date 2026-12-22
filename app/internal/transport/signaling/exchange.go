@@ -75,7 +75,7 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 	attempt, cancel := context.WithCancel(ctx)
 	notify("open", "")
 	if link.host {
-		ready, failure := c.register(attempt, socket, flow, path, link.name)
+		ready, failure := c.register(attempt, socket, flow, path, link)
 		if failure != "" {
 			cancel()
 			return failure
@@ -100,7 +100,15 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 			c.renew(link, notify)
 			continue
 		}
-		notify("message", string(data))
+		message := string(data)
+		if link.host {
+			var failure string
+			message, failure = c.incoming(attempt, link, socket, flow, data)
+			if failure != "" {
+				return failure
+			}
+		}
+		notify("message", message)
 	}
 	return "failed"
 }

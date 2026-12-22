@@ -16,6 +16,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       },
       verify,
       role === 'host' ? $('#nickname').value.trim() : '',
+      role === 'host' ? resume?.device : undefined,
     )
     const session = { ws, role, resume, nonce: role === 'viewer' ? identifier() : undefined }
     session.halt = (reason) => {
@@ -89,6 +90,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         return waitOnline()
       }
       const reasons = {
+        mismatch: '直前の端末と一致しないため再接続を中止しました。',
         unsupported: '端末登録の確認に対応した仲介サーバーに更新してください。',
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',

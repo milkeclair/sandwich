@@ -34,6 +34,9 @@ func startupServer(attempts *atomic.Int32, request chan<- struct{}) *httptest.Se
 		}
 		_ = socket.Write(ctx, websocket.MessageText, []byte(`{"type":"ready"}`))
 		_ = socket.Write(ctx, websocket.MessageText, []byte(`{"type":"request"}`))
+		if _, _, err := socket.Read(ctx); err != nil {
+			return
+		}
 		request <- struct{}{}
 		_, _, _ = socket.Read(ctx)
 	}))
@@ -56,6 +59,7 @@ func TestStartupAttach(t *testing.T) {
 		return &Receiver{Device: device, Sign: func(context.Context, string) (string, error) { return "signed", nil }}, nil
 	}
 	app.SignHost = testSignature
+	app.Inspect = inspectTest
 	app.Listen()
 	select {
 	case <-request:
