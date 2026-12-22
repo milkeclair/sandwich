@@ -138,7 +138,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 		return ""
 	}
 	if len(f.video.tracks) > 0 {
-		reason := f.sendVideo(channel, view, data, elapsed)
+		reason := f.sendVideo(channel, view, data, elapsed, started)
 		f.load.record(time.Since(started))
 		return reason
 	}
@@ -167,7 +167,7 @@ func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, da
 	return true
 }
 
-func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []byte, elapsed time.Duration) string {
+func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []byte, elapsed time.Duration, captured time.Time) string {
 	if f.last == nil || time.Since(f.sent) >= time.Second {
 		header := map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
@@ -186,7 +186,7 @@ func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []b
 	if f.metrics != nil {
 		started = time.Now()
 	}
-	if f.video.write(view.Index, data) != nil {
+	if f.video.write(view.Index, data, captured) != nil {
 		return end
 	}
 	if f.metrics != nil {
