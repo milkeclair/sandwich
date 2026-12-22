@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
@@ -46,7 +47,7 @@ func TestPanelMissingLease(t *testing.T) {
 	view, link := panelLink(t)
 	win := &listeningWindow{}
 	view.window = win
-	err := view.run(t.Context(), state, state.host.Signals, link, nil)
+	err := view.run(t.Context(), state, state.host.Signals, link)
 	if !errors.Is(err, rdp.ErrStream) || len(win.calls) != 0 {
 		t.Fatal("期限のない接続で画面を開始しました", err)
 	}
@@ -56,12 +57,49 @@ func TestPanelUnverified(t *testing.T) {
 	state, _ := openedPanel(t)
 	state.closePanel()
 	view, link := panelLink(t)
-	prompt := func(context.Context, string) (rdp.Account, error) {
-		t.Error("照合前に認証画面が開きました")
-		return rdp.Account{}, rdp.ErrLogin
+	win := &listeningWindow{}
+	view.window = win
+	err := view.display(t.Context(), state, state.host.Signals, link)
+	for _, call := range win.calls {
+		if strings.Contains(call, `"login"`) {
+			t.Fatal("照合前に認証画面が開きました")
+		}
 	}
-	err := view.display(t.Context(), state, state.host.Signals, link, prompt)
 	if !errors.Is(err, pairing.ErrKey) || state.panel != nil {
 		t.Fatal("照合のない接続を終了できません", err)
+	}
+}
+
+func TestPanelBinding(t *testing.T) {
+	state, _ := openedPanel(t)
+	state.closePanel()
+	win := &listeningWindow{}
+	state.window = win
+	view, link := panelLink(t)
+	if state.host.Signals.ViewRDP == nil {
+		t.Fatal("復旧画面が未設定です")
+	}
+	state.host.Signals.ViewRDP(view.id, link)
+	if len(win.calls) > 0 {
+		t.Fatal("登録期限のない要求で画面が開きました")
+	}
+}
+
+func TestPanelLoginReply(t *testing.T) {
+	state, _ := openedPanel(t)
+	state.closePanel()
+	win := &listeningWindow{}
+	state.window = win
+	id := strings.Repeat("a", 36)
+	panel := viewer.NewPanel(id)
+	state.panel = panel
+	prompt := panel.Prompt(func(_, token string) {
+		raw := "sandwich:test:desktop:login:" + `{"id":"` + id + `","token":"` + token + `","user":"test","password":"fixture"}`
+		state.receive(win, raw, nil)
+	})
+	account, err := prompt(t.Context(), "pc.example")
+	defer clear(account.Password)
+	if err != nil || string(account.Password) != "fixture" || len(win.calls) != 0 {
+		t.Fatal("認証の回答をローカルで処理できません", err)
 	}
 }
