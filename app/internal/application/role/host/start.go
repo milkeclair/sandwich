@@ -23,17 +23,20 @@ func (s *Session) Receive(raw string, start func(string) bool, reply func(string
 // Begin は共有開始直前の確認を通過した接続だけを開始する。
 func (s *Session) Begin(local string, start func(string) bool, reply func(string)) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.stopped || len(local) != 36 || s.cancel != nil {
+		s.mu.Unlock()
 		return
 	}
 	if !start(local) {
+		s.mu.Unlock()
 		report(local, reply)("end", "接続の許可を確認できません。")
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s.id, s.cancel, s.answer = local, cancel, make(chan string, 1)
-	go s.run(ctx, cancel, local, s.answer, reply)
+	answer := make(chan string, 1)
+	s.id, s.cancel, s.answer = local, cancel, answer
+	s.mu.Unlock()
+	go s.run(ctx, cancel, local, answer, reply)
 }
 
 // CancelPending は応答を受け取る前に仲介通信が切れたときだけ準備を中止する。
