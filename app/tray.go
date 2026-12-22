@@ -22,7 +22,7 @@ func (state *runtimeState) prepareListening() {
 	// 更新後は画面が起動を通知してから、更新前の受付状態に戻す。
 	if runtime.GOOS != "android" && os.Getenv("SANDWICH_RESTART") != "1" && !state.stopped() {
 		if state.tray.display != nil {
-			state.tray.show("starting")
+			state.signals.StartupStatus = state.tray.startup
 		}
 		state.signals.Listen()
 	}
