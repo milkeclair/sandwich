@@ -27,3 +27,13 @@ test('AndroidだけがFreeRDPを利用する場合も共通の通知に原文を
   const apache = readFileSync(join(app, 'build/licenses/Apache-2.0.txt'), 'utf8')
   assert.equal(output.split(`${notice}\n${apache}`).length - 1, 1)
 })
+
+test('Macの復旧用タグで実際のGo依存に含まれるFreeRDPを通知する', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sandwich-mac-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const path = join(dir, 'notices.txt')
+  execFileSync(process.execPath, ['build/notices.mjs', path, '--mac-rdp'], { cwd: app })
+  const text = readFileSync(path, 'utf8')
+  const notice = readFileSync(join(app, 'build/licenses/rdp.txt'), 'utf8')
+  assert.equal(text.split(notice).length - 1, 1)
+})
