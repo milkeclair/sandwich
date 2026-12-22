@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/coder/websocket"
 )
 
 func TestRoute(t *testing.T) {
@@ -28,12 +26,13 @@ func connect(t *testing.T, h http.HandlerFunc) <-chan event {
 	t.Helper()
 	srv := httptest.NewTLSServer(h)
 	t.Cleanup(srv.Close)
-	c := New(srv.URL + "/")
-	t.Cleanup(c.Close)
-	c.transport = srv.Client().Transport
-	c.login = func(context.Context, string, func(string) error) (string, error) { return "mock-secret", nil }
+	client := New(srv.URL + "/")
+	t.Cleanup(client.Close)
+	client.SignHost = testSignature
+	client.transport = srv.Client().Transport
+	client.login = func(context.Context, string, func(string) error) (string, error) { return "mock-secret", nil }
 	events := make(chan event, 8)
-	c.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, nil, func(raw string) {
+	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, nil, func(raw string) {
 		var e event
 		if strings.Contains(raw, "mock-secret") || json.Unmarshal([]byte(raw), &e) != nil {
 			t.Error("不正なイベント")
@@ -60,12 +59,7 @@ func TestAccess(t *testing.T) {
 			w.WriteHeader(403)
 			return
 		}
-		ws, err := websocket.Accept(w, req, nil)
-		if err != nil {
-			return
-		}
-		defer func() { _ = ws.CloseNow() }()
-		_ = ws.Write(req.Context(), websocket.MessageText, []byte(`{"type":"challenge"}`))
+		interrupt(w, req)
 	})
 	for {
 		reply := next(t, events)
@@ -73,7 +67,8 @@ func TestAccess(t *testing.T) {
 			t.Fatal("受信前に切断")
 		}
 		if reply.Kind == "message" {
-			if reply.Data != `{"type":"challenge"}` {
+			var msg challenge
+			if json.Unmarshal([]byte(reply.Data), &msg) != nil || msg.Type != "ready" || msg.Nonce == "" || msg.Version != "test" {
 				t.Fatal(reply)
 			}
 			return

@@ -20,7 +20,7 @@ func interrupt(w http.ResponseWriter, req *http.Request) {
 	defer func() { _ = socket.CloseNow() }()
 	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 	defer cancel()
-	if socket.Write(ctx, websocket.MessageText, []byte(`{"type":"challenge"}`)) != nil {
+	if socket.Write(ctx, websocket.MessageText, []byte(hostChallenge)) != nil {
 		return
 	}
 	if _, _, err = socket.Read(ctx); err != nil {
@@ -35,9 +35,10 @@ func TestResume(t *testing.T) {
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
 	client.transport = srv.Client().Transport
+	client.SignHost = testSignature
 	client.credential = "local"
 	events := make(chan event, 16)
-	link := &connection{id: "12345678-1234-1234-1234-123456789012", out: make(chan string, queueSize)}
+	link := &connection{host: true, id: "12345678-1234-1234-1234-123456789012", out: make(chan string, queueSize)}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	link.cancel = cancel
@@ -48,22 +49,30 @@ func TestResume(t *testing.T) {
 		}
 		events <- msg
 	})
-	wait := func(kind, data string) {
+	wait := func(kind string) string {
 		t.Helper()
 		msg := next(t, events)
-		if msg.Kind != kind || msg.Data != data {
-			t.Fatalf("受信 %v 期待 %s %s", msg, kind, data)
+		if msg.Kind != kind {
+			t.Fatalf("受信 %v 期待 %s", msg, kind)
 		}
+		return msg.Data
 	}
-	wait("open", "")
-	wait("message", `{"type":"challenge"}`)
-	link.out <- `{"type":"proof"}`
-	wait("message", `{"type":"ready"}`)
-	wait("retry", "1")
-	wait("open", "")
-	wait("message", `{"type":"challenge"}`)
-	link.out <- `{"type":"proof"}`
-	wait("message", `{"type":"ready"}`)
+	ready := func() string {
+		t.Helper()
+		wait("open")
+		var msg challenge
+		if json.Unmarshal([]byte(wait("message")), &msg) != nil || msg.Type != "ready" || msg.Nonce == "" {
+			t.Fatal("受付未完了")
+		}
+		return msg.Nonce
+	}
+	first := ready()
+	if wait("retry") != "1" {
+		t.Fatal("初回の再試行間隔が不正")
+	}
+	if ready() == first {
+		t.Fatal("前回の識別子を再利用")
+	}
 }
 
 func TestRenewAfterResume(t *testing.T) {
@@ -81,6 +90,7 @@ func TestRenewAfterResume(t *testing.T) {
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
 	client.transport = srv.Client().Transport
+	client.SignHost = testSignature
 	client.login = func(context.Context, string, func(string) error) (string, error) {
 		return ticket, nil
 	}
@@ -100,8 +110,6 @@ func TestRenewAfterResume(t *testing.T) {
 	}
 	wait("login")
 	wait("open")
-	wait("message")
-	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"send","Data":"{\"type\":\"proof\"}"}`, nil, nil)
 	wait("message")
 	wait("retry")
 	wait("login")

@@ -20,7 +20,7 @@ func TestLeaseNotice(t *testing.T) {
 		ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 		defer cancel()
 		send := func(data string) { _ = socket.Write(ctx, websocket.MessageText, []byte(data)) }
-		send(`{"type":"challenge"}`)
+		send(hostChallenge)
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
@@ -40,6 +40,7 @@ func TestLeaseNotice(t *testing.T) {
 	t.Cleanup(srv.Close)
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
+	client.SignHost = testSignature
 	client.transport = srv.Client().Transport
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -55,8 +56,7 @@ func TestLeaseNotice(t *testing.T) {
 		switch data {
 		case `{ "type": "lease" }`:
 			t.Error("登録確認が画面にも転送された")
-		case `{"type":"challenge"}`:
-			link.out <- `{"type":"proof"}`
+
 		case `{"type":"request"}`:
 			link.out <- `{"type":"hostKey"}`
 		case `{"type":"checked"}`:

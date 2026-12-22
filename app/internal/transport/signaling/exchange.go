@@ -73,21 +73,25 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 	defer func() { _ = socket.CloseNow() }()
 	socket.SetReadLimit(messageLimit)
 	attempt, cancel := context.WithCancel(ctx)
+	notify("open", "")
+	if link.host {
+		ready, failure := c.register(attempt, socket, flow, path, link.name)
+		if failure != "" {
+			cancel()
+			return failure
+		}
+		notify("message", ready)
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		c.write(attempt, link, socket, flow, cancel, notify)
 	}()
 	defer func() { cancel(); <-done }()
-	notify("open", "")
 	for attempt.Err() == nil {
 		kind, data, err := socket.Read(attempt)
 		if err != nil {
-			var end websocket.CloseError
-			if errors.As(err, &end) && end.Reason != "" && end.Reason != "login" {
-				return end.Reason
-			}
-			return "failed"
+			return closeReason(err)
 		}
 		if kind != websocket.MessageText || !flow.Receive(data) {
 			return "invalid"
@@ -162,4 +166,12 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 		return nil, reason
 	}
 	return socket, reason
+}
+
+func closeReason(err error) string {
+	var end websocket.CloseError
+	if errors.As(err, &end) && end.Reason != "" && end.Reason != "login" {
+		return end.Reason
+	}
+	return "failed"
 }

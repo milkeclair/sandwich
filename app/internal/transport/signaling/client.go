@@ -24,24 +24,11 @@ type Client struct {
 	paused        bool
 	credential    string
 	store         Vault
+	SignHost      func(context.Context, string, string) (string, string, error)
 	Receiver      func(context.Context) (*Receiver, error)
 	Registration  func(bool)
 	ViewerRevoked func()
 }
-type connection struct {
-	receiver *Receiver
-	lease    *time.Timer
-	host     bool
-	verify   bool
-	id       string
-	cancel   context.CancelFunc
-	out      chan string
-	online   chan struct{}
-}
-type (
-	command struct{ ID, Action, Path, Data string }
-	event   struct{ ID, Kind, Data string }
-)
 
 var route = regexp.MustCompile(`^/v2/(host|viewer)/` + deviceid.Pattern + `$`)
 
@@ -88,7 +75,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 			c.active.cancel()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		s := &connection{host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
+		s := &connection{name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 		c.enrollment = ""
 		c.active = s
 		go c.run(ctx, s, cmd.Path, "", open, reply)

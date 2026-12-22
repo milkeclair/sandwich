@@ -91,3 +91,34 @@ func TestReceiverNonce(t *testing.T) {
 		t.Fatal("不正な要求に署名した")
 	}
 }
+
+func TestOtherHost(t *testing.T) {
+	devices := registeredReceiver(t)
+	if _, _, err := devices.SignHost(t.Context(), "ABCD-EFGH-JKMN", sampleNonce); err == nil {
+		t.Fatal("別の端末の受付を署名した")
+	}
+}
+
+func TestHostFromUI(t *testing.T) {
+	devices := registeredReceiver(t)
+	receiver, err := devices.Receiver(t.Context())
+	if err != nil || receiver == nil {
+		t.Fatal("受信登録を取得できない")
+	}
+	req := request{Action: "sign", Challenge: "host/" + receiver.Device.ID + "/" + sampleNonce}
+	if devices.dispatch(t.Context(), req, &result{}, false) == nil {
+		t.Fatal("画面から受付署名を取得できた")
+	}
+}
+
+func TestViewerSignature(t *testing.T) {
+	devices := registeredReceiver(t)
+	if _, err := devices.Receiver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	req := request{Action: "sign", Challenge: "viewer/ABCD-EFGH-JKMN/" + sampleNonce}
+	var reply result
+	if err := devices.dispatch(t.Context(), req, &reply, false); err != nil || reply.Signature == "" {
+		t.Fatal("発信の署名に失敗", err)
+	}
+}
