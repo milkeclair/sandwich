@@ -23,11 +23,7 @@ func TestTone(t *testing.T) {
 
 	defer dec.Close()
 
-	var packet audio.Packet
-	for i := range samples {
-		binary.LittleEndian.PutUint16(packet[i*2:], uint16(int16(8000*math.Sin(2*math.Pi*1000*float64(i)/rate))))
-	}
-
+	packet := tone(t)
 	var out audio.Packet
 
 	for range 4 {
@@ -44,18 +40,7 @@ func TestTone(t *testing.T) {
 		}
 	}
 
-	crossings := 0
-	prev := int16(0)
-
-	for i := range samples {
-		v := int16(binary.LittleEndian.Uint16(out[i*2:]))
-		if prev <= 0 && v > 0 {
-			crossings++
-		}
-
-		prev = v
-	}
-
+	crossings := rising(t, out)
 	if crossings != 10 {
 		t.Fatalf("1kHzの10ms分が復元されていません: %d", crossings)
 	}
@@ -72,4 +57,39 @@ func TestEmptyPayload(t *testing.T) {
 	if _, ok := dec.Decode([]byte{}); ok {
 		t.Fatal("空のRTPペイロードを受理しました")
 	}
+}
+
+func tone(t *testing.T) audio.Packet {
+	t.Helper()
+	var packet audio.Packet
+
+	for i := range samples {
+		sample := int16(8000 * math.Sin(2*math.Pi*1000*float64(i)/rate))
+		if _, err := binary.Encode(packet[i*2:], binary.LittleEndian, sample); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return packet
+}
+
+func rising(t *testing.T, out audio.Packet) int {
+	t.Helper()
+	crossings := 0
+	prev := int16(0)
+
+	for i := range samples {
+		var sample int16
+		if _, err := binary.Decode(out[i*2:], binary.LittleEndian, &sample); err != nil {
+			t.Fatal(err)
+		}
+
+		if prev <= 0 && sample > 0 {
+			crossings++
+		}
+
+		prev = sample
+	}
+
+	return crossings
 }

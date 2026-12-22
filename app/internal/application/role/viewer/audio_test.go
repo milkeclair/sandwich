@@ -82,7 +82,12 @@ func TestPlayback(t *testing.T) {
 
 func audible(encodedAudio []byte) bool {
 	for i := 0; i < len(encodedAudio); i += 2 {
-		if int16(binary.LittleEndian.Uint16(encodedAudio[i:])) > 1000 {
+		var sample int16
+		if _, err := binary.Decode(encodedAudio[i:], binary.LittleEndian, &sample); err != nil {
+			return false
+		}
+
+		if sample > 1000 {
 			return true
 		}
 	}
@@ -95,7 +100,10 @@ func tone(t *testing.T) []byte {
 
 	var packet audio.Packet
 	for i := range len(packet) / 2 {
-		binary.LittleEndian.PutUint16(packet[i*2:], uint16(int16(8000*math.Sin(2*math.Pi*1000*float64(i)/48000))))
+		sample := int16(8000 * math.Sin(2*math.Pi*1000*float64(i)/48000))
+		if _, err := binary.Encode(packet[i*2:], binary.LittleEndian, sample); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	enc := opus.NewEncoder()

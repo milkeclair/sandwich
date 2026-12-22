@@ -3,6 +3,7 @@ package viewer
 import (
 	"context"
 	"encoding/base64"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -127,7 +128,9 @@ func (a *assembler) Push(pkt *rtp.Packet) {
 
 	if a.waiting {
 		const window = videoClock * maxDelay / time.Second
-		if int32(pkt.Timestamp-a.gap) <= int32(window) {
+		// RTP時刻は32ビットで周回する。半周以上の差は遅着として扱う。
+		elapsed := pkt.Timestamp - a.gap
+		if elapsed > math.MaxInt32 || elapsed <= uint32(window) {
 			return
 		}
 
