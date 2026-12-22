@@ -12,13 +12,10 @@ if [[ "${EDITION:-generic}" == private ]]; then
 fi
 node build/notices.mjs "$dest/THIRD_PARTY_NOTICES.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$dest/THIRD_PARTY_NOTICES.txt"
-build() {
-    go build -p 1 -trimpath -tags production -ldflags "$flags" -o "$1" .
-}
 case "$(go env GOOS)" in
 windows)
     flags="$flags -H windowsgui"
-    build "$dest/sandwich.exe"
+    go build -p 1 -trimpath -tags production -ldflags "$flags" -o "$dest/sandwich.exe" .
     ;;
 darwin)
     if [[ ${2:-} == --intermediate ]]; then
@@ -48,19 +45,8 @@ darwin)
     ;;
 linux)
     root="$(mktemp -d)"
-    build "$root/AppRun"
-    export LC_ALL=C
-    readelf -d "$root/AppRun" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | sort > "$root/needed"
-    case "$(go env GOARCH)" in
-        amd64) loader=ld-linux-x86-64.so.2 ;;
-        arm64) loader=ld-linux-aarch64.so.1 ;;
-        *) exit 1 ;;
-    esac
-    {
-        if grep -Fxq "$loader" "$root/needed"; then echo "$loader"; fi
-        grep '^lib.*\.so\.' build/licenses/linux.txt
-    } | diff -u - "$root/needed"
-    rm "$root/needed"
+    trap 'rm -rf -- "$root"' EXIT
+    bash build/rdp-linux.sh "$root/AppRun" "$flags"
     chmod 0755 "$root"
     cp "$dest/THIRD_PARTY_NOTICES.txt" build/sandwich.{desktop,png} "$root/"
     tool=$(mktemp)
