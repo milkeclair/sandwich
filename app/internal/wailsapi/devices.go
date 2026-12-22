@@ -3,10 +3,7 @@ package wailsapi
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/sha256"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,21 +58,17 @@ func (d *Devices) open() error {
 	if d.store.DB != nil {
 		return nil
 	}
-	root, err := os.UserConfigDir()
+	path, err := devicePath(d.origin)
 	if err != nil {
 		return err
 	}
-	scope := sha256.Sum256([]byte(d.origin))
-	dir := filepath.Join(root, "sandwich", fmt.Sprintf("%x", scope[:16]))
+	dir := filepath.Dir(path)
 	if err = os.MkdirAll(dir, privateDir); err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "devices.db")
-	// 鍵保管先だけが空の場合に別の端末IDで既存の登録を開かない。
-	_, statErr := os.Lstat(path)
-	create := errors.Is(statErr, os.ErrNotExist)
-	if statErr != nil && !create {
-		return statErr
+	create, err := missing(path)
+	if err != nil {
+		return err
 	}
 	key, err := keystore.Load(dir, create)
 	if err != nil {
