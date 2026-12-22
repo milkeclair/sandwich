@@ -5,6 +5,7 @@ export function bindInput(state, { video, finish }) {
   function transmit(kind, props = {}) {
     if (kind === 'reset' && state.current) {
       cancelMove(state.current)
+      state.current.keys?.clear()
       state.current.drag = undefined
       state.current.wheel = undefined
     }
@@ -39,7 +40,18 @@ export function bindInput(state, { video, finish }) {
     if (!controlling()) return
     e.preventDefault()
     const code = keyCode(e)
-    if (code) transmit('key', { code, down: e.type === 'keydown' })
+    if (!code) return
+    state.current.keys ??= new Set()
+    const { keys } = state.current
+    const down = e.type === 'keydown'
+    // 切り替え中もOSのキーリピートは続くため、今の画面で押し始めたキーだけを送る。
+    if (down) {
+      if (e.repeat && !keys.has(code)) return
+      keys.add(code)
+    } else if (!keys.delete(code)) {
+      return
+    }
+    transmit('key', { code, down })
   }
   function move(e, wheel = false) {
     const rect = video.getBoundingClientRect()

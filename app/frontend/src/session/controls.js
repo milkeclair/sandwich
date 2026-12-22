@@ -128,6 +128,7 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
   function adapt(session, header) {
     if (
       session.drag ||
+      session.keys?.size ||
       !session.enabled ||
       resolution.value !== 'auto' ||
       header.suggested === header.limit
