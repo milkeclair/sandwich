@@ -58,7 +58,7 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 		check.invite, outcome.Commitment, err = authentication.Invite(d.origin, outcome.Self, req.Challenge, exchange.Local)
 
 		return err
-	case "accept":
+	case actionAccept:
 		if !req.Device.Bound() {
 			return pairing.ErrKey
 		}
@@ -86,7 +86,7 @@ func (d *Devices) approval(ctx context.Context, req request, reply *result) erro
 	}
 
 	switch req.Action {
-	case "compare":
+	case actionCompare:
 		return d.confirm(ctx, req, reply)
 	case "matched":
 		if !check.viewer || check.receipt == "" || check.allowed {
@@ -101,11 +101,11 @@ func (d *Devices) approval(ctx context.Context, req request, reply *result) erro
 
 		reply.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
 		check.allowed = true
-	case "checked":
+	case actionChecked:
 		if err := check.verify(exchange.Proof.Signature); err != nil {
 			return err
 		}
-	case "consent":
+	case actionConsent:
 		if check.viewer || check.receipt == "" || check.manual || check.automatic || check.allowed {
 			return pairing.ErrKey
 		}

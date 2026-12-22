@@ -27,12 +27,12 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	req := request{Device: d.comparison.device, Exchange: exchange{Local: local, Proof: msg.Proof}}
 	switch msg.Type {
 	case "request":
-		req.Action = "accept"
+		req.Action = actionAccept
 		req.Device = msg.Device
 		req.Exchange.Remote = msg.Nonce
 		req.Exchange.Commitment = msg.Commitment
 	case "viewerKey":
-		req.Action = "compare"
+		req.Action = actionCompare
 	case "answer":
 		check := &d.comparison
 		if check.done != ctx.Done() || check.viewer || !check.started || check.verified || !check.matches(req) {
@@ -49,13 +49,13 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 		check.verified = true
 
 		return reply.Proof, decision, nil
-	case "checked":
-		req.Action = "checked"
+	case actionChecked:
+		req.Action = actionChecked
 	default:
 		return reply.Proof, decision, pairing.ErrKey
 	}
 
-	if req.Action != "accept" && d.comparison.done != ctx.Done() {
+	if req.Action != actionAccept && d.comparison.done != ctx.Done() {
 		return reply.Proof, decision, pairing.ErrKey
 	}
 
@@ -63,7 +63,7 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 		return reply.Proof, decision, err
 	}
 
-	if req.Action == "accept" {
+	if req.Action == actionAccept {
 		d.comparison.done = ctx.Done()
 		context.AfterFunc(ctx, func() {
 			d.mu.Lock()

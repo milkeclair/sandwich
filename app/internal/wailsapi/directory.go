@@ -19,7 +19,7 @@ type management struct {
 func (d *Devices) Directory(raw string, busy bool, claim func(string) bool) string {
 	var req management
 	if json.Unmarshal([]byte(raw), &req) != nil {
-		return "null"
+		return nullReply
 	}
 
 	reply := result{Seq: req.Seq}
@@ -68,7 +68,7 @@ func (d *Devices) manage(req management, reply *result) error {
 	reply.Self = authentication.Identity(d.key)
 
 	directory := signaling.Directory{Origin: d.origin, Key: d.key, Ticket: ticket}
-	if req.Action == "enroll-host" {
+	if req.Action == actionEnrollHost {
 		if err := directory.EnrollHost(ctx); err != nil {
 			return err
 		}
@@ -76,12 +76,12 @@ func (d *Devices) manage(req management, reply *result) error {
 		return d.store.SetReceiver(ctx, d.sealed, true)
 	}
 
-	if req.Action == "enroll" {
+	if req.Action == actionEnroll {
 		return directory.Enroll(ctx)
 	}
 
-	if req.Action == "enable-host" || req.Action == "disable-host" {
-		enabled := req.Action == "enable-host"
+	if req.Action == actionEnableHost || req.Action == "disable-host" {
+		enabled := req.Action == actionEnableHost
 		if err := directory.SetReceiver(ctx, req.Device, enabled); err != nil {
 			return err
 		}
@@ -103,14 +103,14 @@ func (d *Devices) manage(req management, reply *result) error {
 }
 
 func (req management) enrolling() bool {
-	return req.Action == "enroll" || req.Action == "enroll-host"
+	return req.Action == actionEnroll || req.Action == actionEnrollHost
 }
 
 func (req management) valid() bool {
 	switch req.Action {
-	case "owned", "enroll", "enroll-host":
+	case "owned", actionEnroll, actionEnrollHost:
 		return req.Device == (signaling.Owned{})
-	case "disable", "enable-host", "disable-host":
+	case "disable", actionEnableHost, "disable-host":
 		return req.Device != (signaling.Owned{})
 	default:
 		return false

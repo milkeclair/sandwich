@@ -131,7 +131,7 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 
 	var req request
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &req) != nil {
-		return "null", ""
+		return nullReply, ""
 	}
 
 	reply := result{Seq: req.Seq}
@@ -141,7 +141,7 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 
 	if err == nil {
 		switch req.Action {
-		case "accept", "compare", "checked":
+		case actionAccept, actionCompare, actionChecked:
 			err = pairing.ErrKey
 		default:
 			err = d.dispatch(ctx, req, &reply, busy)
@@ -151,7 +151,7 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 	reply.Failed = err != nil
 
 	payload, _ := json.Marshal(reply)
-	if err == nil && req.Action == "consent" && reply.Ready {
+	if err == nil && req.Action == actionConsent && reply.Ready {
 		return string(payload), req.Exchange.Local
 	}
 
@@ -170,7 +170,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, reply *result, busy
 		}
 
 		reply.Devices, err = d.store.List(ctx)
-	case "invite", "accept", "compare", "matched", "checked", "consent", "discard":
+	case "invite", actionAccept, actionCompare, "matched", actionChecked, actionConsent, "discard":
 		err = d.compare(ctx, req, reply)
 	case "seal":
 		if !d.comparison.viewer || req.Description.Type != "answer" || !d.comparison.verified || !d.comparison.permits(req) {
@@ -179,7 +179,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, reply *result, busy
 
 		reply.Signature, err = req.Description.Seal(authentication.Desktop, d.origin, d.key, req.Device)
 	case "verify":
-		if !d.comparison.viewer || req.Description.Type != "offer" || !d.comparison.permits(req) {
+		if !d.comparison.viewer || req.Description.Type != offerType || !d.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 

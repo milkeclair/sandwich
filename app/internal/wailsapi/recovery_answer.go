@@ -66,7 +66,7 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 		return empty, nil, pairing.ErrKey
 	}
 
-	if offer.Type != "offer" || offer.Local != check.remote || offer.Remote != check.local || peer.OfferPurpose(offer.SDP) != purpose {
+	if offer.Type != offerType || offer.Local != check.remote || offer.Remote != check.local || peer.OfferPurpose(offer.SDP) != purpose {
 		return empty, nil, pairing.ErrKey
 	}
 

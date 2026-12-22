@@ -22,7 +22,7 @@ type selection struct {
 func (d *Devices) Grants(raw string, allowed bool) string {
 	var req selection
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &req) != nil {
-		return "null"
+		return nullReply
 	}
 
 	reply := result{Seq: req.Seq}
