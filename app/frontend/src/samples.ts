@@ -1,5 +1,6 @@
 const hostFields = [
   'hostIntervalUs',
+  'targetBps',
   'hostFrames',
   'hostBuffered',
   'captureUsMean',

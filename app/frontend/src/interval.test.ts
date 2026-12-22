@@ -80,3 +80,9 @@ it('映像情報が届かなかった区間に前の集計を再掲しない', a
   await metrics.read(reports())
   expect(metrics.sample?.hostFrames).toBeUndefined()
 })
+it('ホストの目標帯域を実際の受信量と分けて記録する', async () => {
+  const metrics = new Metrics('VP9')
+  metrics.host = { hostFrames: 30, targetBps: 2500000 }
+  await metrics.read(reports())
+  expect(metrics.sample?.targetBps).toBe(2500000)
+})
