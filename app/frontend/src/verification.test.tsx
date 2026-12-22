@@ -1,9 +1,37 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { listening } from './listener'
+import { device, dial, listening } from './listener'
 import { connect } from './signaling'
 import { setup } from './startup'
+
+it('発信の本人確認が時間切れになったら元の受付だけを再開する', async () => {
+  const host = await listening('windows', 'test')
+  await dial()
+  host.event('login')
+  host.event('close', 'login')
+  await vi.waitFor(() =>
+    expect(host.paths).toEqual([host.paths[0], `/v2/viewer/${device.id}`, host.paths[0]]),
+  )
+})
+
+it('受信停止中に発信の本人確認が時間切れになっても受付を開始しない', async () => {
+  const host = await listening('windows', 'test')
+  window.stopSession?.()
+  await dial()
+  host.event('login')
+  host.event('close', 'login')
+  await Promise.resolve()
+  expect(host.modes.at(-1)).toBe('idle')
+})
+
+it('受信自体の本人確認が時間切れになったら再度ログインを要求しない', async () => {
+  const host = await listening('windows', 'test')
+  host.event('login')
+  host.event('close', 'login')
+  await Promise.resolve()
+  expect(host.modes.at(-1)).toBe('idle')
+})
 
 it('受信再開が拒否された後は本人確認の操作を待つ', async () => {
   const host = await listening()

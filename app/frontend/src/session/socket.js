@@ -128,9 +128,10 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       finish(
         reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
         {
-          pause: ['denied', 'login', 'storage', 'in_use', 'limited', 'unsupported'].includes(
-            e.reason,
-          ),
+          // 発信の本人確認が時間切れでも、登録済み端末の受信は端末鍵で再開できる。
+          pause:
+            (role === 'host' && e.reason === 'login') ||
+            ['denied', 'storage', 'in_use', 'limited', 'unsupported'].includes(e.reason),
           level: e.reason === 'ended' ? undefined : 'エラー',
         },
       )
