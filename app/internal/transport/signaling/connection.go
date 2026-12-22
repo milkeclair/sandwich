@@ -7,6 +7,7 @@ import (
 
 type connection struct {
 	receiver *Receiver
+	startup  *startup
 	lease    *time.Timer
 	name     string
 	host     bool

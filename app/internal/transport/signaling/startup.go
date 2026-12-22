@@ -1,0 +1,94 @@
+package signaling
+
+import (
+	"context"
+	"encoding/json"
+	"sync"
+)
+
+// startup は画面と接続するまでの受付状況を保持する。path は Client.mu で保護する。
+type startup struct {
+	cancel  context.CancelFunc
+	path    string
+	mu      sync.Mutex
+	pending []event
+	id      string
+	reply   func(string)
+}
+
+// Listen は通常起動時に受信登録済みの端末だけで受付を先に始める。
+func (c *Client) Listen() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.paused || c.active != nil || c.viewing != nil || c.startup != nil || c.Receiver == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	start := &startup{cancel: cancel}
+	c.startup = start
+	go c.listen(ctx, start)
+}
+
+func (c *Client) listen(ctx context.Context, start *startup) {
+	receiver, err := c.Receiver(ctx)
+	c.mu.Lock()
+	if c.startup != start {
+		c.mu.Unlock()
+		return
+	}
+	if err != nil || receiver == nil || receiver.Sign == nil {
+		c.cancelStartup()
+		c.mu.Unlock()
+		return
+	}
+	if _, err = receiver.Device.PublicKey(); err != nil {
+		c.cancelStartup()
+		c.mu.Unlock()
+		return
+	}
+	start.path = "/v2/host/" + receiver.Device.ID
+	link := &connection{host: true, receiver: receiver, startup: start, cancel: start.cancel, out: make(chan string, queueSize)}
+	c.active = link
+	c.mu.Unlock()
+	c.run(ctx, link, start.path, "", nil, nil)
+}
+
+func (c *Client) cancelStartup() {
+	if c.startup != nil {
+		c.startup.cancel()
+		c.startup = nil
+	}
+}
+
+func (s *startup) notify(kind, data string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	msg := event{Kind: kind, Data: data}
+	if s.reply != nil {
+		s.send(msg)
+		return
+	}
+	// 次の試行や切断後に、以前の受付や期限切れの着信を画面に復元しない。
+	switch kind {
+	case "open", "retry", "close":
+		s.pending = nil
+	}
+	s.pending = append(s.pending, msg)
+}
+
+func (s *startup) attach(id string, reply func(string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.id = id
+	s.reply = reply
+	for _, msg := range s.pending {
+		s.send(msg)
+	}
+	s.pending = nil
+}
+
+func (s *startup) send(msg event) {
+	msg.ID = s.id
+	data, _ := json.Marshal(msg)
+	s.reply(string(data))
+}

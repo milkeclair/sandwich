@@ -1,0 +1,77 @@
+package signaling
+
+// Busy は本人確認を含む仲介先への接続中に true を返します。
+func (c *Client) Busy() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.active != nil
+}
+
+// ClaimEnrollment は未登録通知の後の一度だけ、登録操作を受け付ける。
+func (c *Client) ClaimEnrollment(action string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.active != nil || c.enrollment == "" || c.enrollment != action {
+		return false
+	}
+	c.enrollment = ""
+	return true
+}
+
+// SetPaused は受信待機の再試行だけを終了し、操作側からの発信は維持する。
+func (c *Client) SetPaused(paused bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.paused = paused
+	if paused {
+		c.cancelStartup()
+	}
+	if paused && c.active != nil && c.active.host {
+		c.active.cancel()
+		c.active = nil
+	}
+}
+
+func (link *connection) purpose() string {
+	if link.host {
+		return "enroll-host"
+	}
+	return "enroll"
+}
+
+func (c *Client) finish(link *connection, reason string, notify func(string, string)) {
+	link.cancel()
+	c.mu.Lock()
+	if c.active != link {
+		c.mu.Unlock()
+		notify("close", reason)
+		return
+	}
+	c.active = nil
+	switch reason {
+	case "unregistered":
+		if link.receiver == nil {
+			c.enrollment = link.purpose()
+		}
+	case "revoked":
+		if c.Registration != nil {
+			c.Registration(false)
+		}
+	case "viewer_revoked":
+		if c.ViewerRevoked != nil {
+			c.ViewerRevoked()
+		}
+	}
+	if c.startup == nil || c.startup != link.startup {
+		c.mu.Unlock()
+		notify("close", reason)
+		return
+	}
+	defer c.mu.Unlock()
+	// 画面が古い着信を読み出す前に、次の受付か終了通知に切り替える。
+	if reason == "timeout" || reason == "ended" {
+		c.cancelStartup()
+	} else {
+		c.startup.notify("close", reason)
+	}
+}

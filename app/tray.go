@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"os"
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -17,7 +18,15 @@ func showWindow(win application.Window) {
 	win.Focus()
 }
 
+func (state *runtimeState) prepareListening() {
+	// 更新後は画面が起動を通知してから、更新前の受付状態に戻す。
+	if runtime.GOOS != "android" && os.Getenv("SANDWICH_RESTART") != "1" && !state.stopped() {
+		state.signals.Listen()
+	}
+}
+
 func (state *runtimeState) openWindow() {
+	state.prepareListening()
 	win := state.app.Window.NewWithOptions(windowOptions(state.token))
 	if runtime.GOOS == "android" {
 		return

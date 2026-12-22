@@ -20,7 +20,7 @@ type Receiver struct {
 }
 
 func (c *Client) prepare(ctx context.Context, link *connection, path string) error {
-	if !link.host || link.verify || c.Receiver == nil {
+	if !link.host || link.receiver != nil || link.verify || c.Receiver == nil {
 		return nil
 	}
 	receiver, err := c.Receiver(ctx)
