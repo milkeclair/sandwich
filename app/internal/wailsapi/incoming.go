@@ -34,7 +34,7 @@ func (d *Devices) Inspect(ctx context.Context, local string, msg signaling.Incom
 		desc := authentication.Description{
 			Type: msg.Type, Local: local, Remote: check.remote, SDP: msg.SDP, Signature: msg.Signature,
 		}
-		if err := desc.Verify(d.origin, authentication.Identity(d.key), check.device); err != nil {
+		if err := desc.Verify(authentication.Desktop, d.origin, authentication.Identity(d.key), check.device); err != nil {
 			return res.Proof, decision, err
 		}
 		check.verified = true

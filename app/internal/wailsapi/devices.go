@@ -151,12 +151,12 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 		if !d.comparison.viewer || req.Description.Type != "answer" || !d.comparison.verified || !d.comparison.permits(req) {
 			return pairing.ErrKey
 		}
-		res.Signature, err = req.Description.Seal(d.origin, d.key, req.Device)
+		res.Signature, err = req.Description.Seal(authentication.Desktop, d.origin, d.key, req.Device)
 	case "verify":
 		if !d.comparison.viewer || req.Description.Type != "offer" || !d.comparison.permits(req) {
 			return pairing.ErrKey
 		}
-		err = req.Description.Verify(d.origin, res.Self, req.Device)
+		err = req.Description.Verify(authentication.Desktop, d.origin, res.Self, req.Device)
 		d.comparison.verified = err == nil
 	case "sign":
 		if !strings.HasPrefix(req.Challenge, "viewer/") {
