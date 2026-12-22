@@ -50,6 +50,7 @@ func TestDuplicateConfirmation(t *testing.T) {
 func TestBeforeVerification(t *testing.T) {
 	check, _ := viewerProof(t)
 	check.local = "current"
+	check.viewer = true
 	check.allowed = true
 	devices := Devices{comparison: check}
 	_, key, err := ed25519.GenerateKey(nil)

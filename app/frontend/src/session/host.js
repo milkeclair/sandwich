@@ -53,11 +53,6 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
       case 'active':
         tray('sharing')
         session.active = true
-        request('register', session.device, undefined, undefined, { local: session.nonce }).catch(
-          () => {
-            if (session === state.current) finish('端末を登録できません。')
-          },
-        )
         showPartner(session)
         statusText(
           window.sandwichAndroid ? '遠隔操作中 · 「切断」で共有停止' : '遠隔操作中 · F12 で切断',

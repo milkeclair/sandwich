@@ -9,9 +9,11 @@ import (
 func connectedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
 	host, req := approvedHost(t)
+	if !host.StartHost(req.Exchange.Local) {
+		t.Fatal("共有開始が拒否された")
+	}
 	host.comparison.verified = true
-	req.Action = "register"
-	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
+	if err := host.RegisterViewer(t.Context(), req.Exchange.Local); err != nil {
 		t.Fatal(err)
 	}
 	req.Action = "retry"
@@ -86,8 +88,7 @@ func TestRetryBeforeStart(t *testing.T) {
 func TestRetryReset(t *testing.T) {
 	host, req := connectedHost(t)
 	nextRetry(t, host, req)
-	req.Action = "register"
-	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
+	if err := host.RegisterViewer(t.Context(), req.Exchange.Local); err != nil {
 		t.Fatal(err)
 	}
 	req.Action = "retry"

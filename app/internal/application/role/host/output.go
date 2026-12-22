@@ -14,21 +14,10 @@ import (
 
 const end = "操作を終了しました。"
 
-func serve(ctx context.Context, cancel context.CancelFunc, id string, sound *webrtc.TrackLocalStaticSample, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
+func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionID string, sound *webrtc.TrackLocalStaticSample, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
 	gate := desk.gate
 	defer gate.Stop()
-	seq := 0
-	apply := func(e input.Event) {
-		e.ID, e.Seq = id, seq
-		seq++
-		raw, _ := json.Marshal(e)
-		gate.Receive(string(raw), func(reply string) {
-			var result struct{ Enabled bool }
-			if json.Unmarshal([]byte(reply), &result) != nil || !result.Enabled {
-				cancel()
-			}
-		})
-	}
+	apply := inputHandler(gate, sessionID, cancel)
 	apply(input.Event{Kind: "allow"})
 
 	if ctx.Err() != nil {
@@ -39,8 +28,10 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, sound *web
 		}
 		return end
 	}
+	if reason := s.activate(ctx, sessionID, notify); reason != "" {
+		return reason
+	}
 	view := selection{Layout: screens, Generation: 1}
-	notify("active", "")
 	stopAudio := shareAudio(ctx, sound)
 	defer stopAudio()
 	ticker := time.NewTicker(video.interval)
@@ -75,6 +66,21 @@ func serve(ctx context.Context, cancel context.CancelFunc, id string, sound *web
 				return reason
 			}
 		}
+	}
+}
+
+func inputHandler(gate *input.Gate, sessionID string, cancel context.CancelFunc) func(input.Event) {
+	seq := 0
+	return func(e input.Event) {
+		e.ID, e.Seq = sessionID, seq
+		seq++
+		raw, _ := json.Marshal(e)
+		gate.Receive(string(raw), func(reply string) {
+			var result struct{ Enabled bool }
+			if json.Unmarshal([]byte(reply), &result) != nil || !result.Enabled {
+				cancel()
+			}
+		})
 	}
 }
 

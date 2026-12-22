@@ -22,14 +22,15 @@ type desktop struct {
 
 // Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
-	Offer   func(string, string) bool
-	mu      sync.Mutex
-	id      string
-	cancel  context.CancelFunc
-	answer  chan string
-	stopped bool
-	lease   *time.Timer
-	halt    string
+	Offer    func(string, string) bool
+	Register func(context.Context, string) error
+	mu       sync.Mutex
+	id       string
+	cancel   context.CancelFunc
+	answer   chan string
+	stopped  bool
+	lease    *time.Timer
+	halt     string
 }
 type message struct{ Kind, ID string }
 
@@ -139,7 +140,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		reason = failure
 		return
 	}
-	reason = serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
+	reason = s.serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
 	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
 	result = s.termination(outcome(context.Cause(ctx), desk.gate.TimedOut()))
 	notifyViewer(channel.SendText, result, stopped)
@@ -164,4 +165,17 @@ func (s *Session) Renew(valid bool) {
 	if s.lease != nil {
 		s.lease.Reset(leaseDuration)
 	}
+}
+
+func (s *Session) activate(ctx context.Context, id string, notify func(string, string)) string {
+	if s.Register == nil || s.Register(ctx, id) != nil {
+		const reason = "端末を登録できません。"
+		notify("blocked", reason)
+		return reason
+	}
+	if ctx.Err() != nil {
+		return end
+	}
+	notify("active", "")
+	return ""
 }
