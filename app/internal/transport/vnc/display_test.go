@@ -20,7 +20,7 @@ func openDisplay(t *testing.T, updates []byte) (*Display, *bytes.Buffer) {
 	init[1] = 2
 	init[3] = 1
 	sent := new(bytes.Buffer)
-	display, err := Start(wire{iotest.OneByteReader(bytes.NewReader(append(init, updates...))), sent})
+	display, err := start(wire{iotest.OneByteReader(bytes.NewReader(append(init, updates...))), sent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestBounds(t *testing.T) {
 func TestLargeDisplay(t *testing.T) {
 	header := make([]byte, 24)
 	header[0], header[2] = 32, 32
-	if _, err := Start(wire{bytes.NewReader(header), io.Discard}); !errors.Is(err, ErrProtocol) {
+	if _, err := start(wire{bytes.NewReader(header), io.Discard}); !errors.Is(err, ErrProtocol) {
 		t.Fatal(err)
 	}
 }
