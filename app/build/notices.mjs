@@ -38,14 +38,25 @@ for(const name of ['virtual','wlr']){
   if(!notice)throw Error('Waylandのライセンス文がありません')
   modules.set('Wayland '+name,notice[0])
 }
+const rdp='FreeRDP / WinPR / OpenSSL'
+const rdpNotice=readFileSync('build/licenses/rdp.txt','utf8')
+modules.set(rdp,rdpNotice+'\n'+apache)
+let usesRDP=false
+const packages=[
+  '{{range .CgoPkgConfig}}{{if eq . "freerdp3"}}freerdp3{{"\\n"}}{{end}}{{end}}',
+  '{{$dir := .Dir}}{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{"\t"}}{{.Dir}}{{"\t"}}{{$dir}}{{end}}{{end}}',
+].join('')
 const visited=new Set()
 for(const target of ['darwin/arm64','windows/amd64','linux/amd64','android/arm64']){
   const [GOOS,GOARCH]=target.split('/')
-  const list=execFileSync('go',['list','-deps','-tags','production','-f',
-    '{{$dir := .Dir}}{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{"\\t"}}{{.Dir}}{{"\\t"}}{{$dir}}{{end}}{{end}}','.'],
+  const list=execFileSync('go',['list','-deps','-tags','production','-f',packages,'.'],
     {encoding:'utf8',env:{...process.env,GOOS,GOARCH,CGO_ENABLED:'1'}})
   for(const entry of new Set(list.trim().split('\n'))){
     if(!entry)continue
+    if(entry==='freerdp3'){
+      usesRDP=true
+      continue
+    }
     const [name,base,folder]=entry.split('\t')
     if(!modules.has(name))add(name,base)
     // モジュールの中に、別の条件で配布されるコードが含まれることがある。
@@ -74,8 +85,10 @@ if(target==='--list'){
   const changed=[...names].filter(name=>baseline[name]!==hashes[name])
   if(changed.length)throw Error('ライセンス通知の差分を確認してください '+changed.join(', '))
   if(target!=='--check'){
-    const output=entries.map(([name,text])=>name+'\n'+text).join('\n\n')
+    // 未使用の構成でも通知の改変を検出するため、ハッシュの照合後に絞り込む。
+    const notices=entries.filter(([name])=>usesRDP||name!==rdp)
+    const output=notices.map(([name,text])=>name+'\n'+text).join('\n\n')
     writeFileSync(target,output)
-    console.log(modules.size+' 件のライセンス通知を生成しました')
+    console.log((notices.length-1)+' 件のライセンス通知を生成しました')
   }
 }
