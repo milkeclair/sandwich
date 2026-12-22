@@ -3,6 +3,7 @@
 package portal
 
 const (
+	noLogin   = "受信側のログイン状態とロック解除を確認できません。"
 	noRestore = "画面選択の復元情報を確認できません。"
 	noBus     = "デスクトップポータルに接続できません。"
 	noSession = "画面共有セッションを作成できません。"
