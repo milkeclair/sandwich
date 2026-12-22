@@ -70,15 +70,12 @@ export function activation(connection, options) {
 		const generation = session.generation;
 
 		try {
-			const result = await request(
-				"register",
-				session.device,
-				undefined,
-				undefined,
-				{
+			const result = await request("register", {
+				device: session.device,
+				exchange: {
 					local: session.nonce,
 				},
-			);
+			});
 
 			if (session !== connection.current) {
 				return;

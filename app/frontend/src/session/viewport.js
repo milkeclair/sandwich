@@ -46,7 +46,7 @@ function bindVisibility(connection, { transmit, finish }) {
 			if (!document.hidden && connection.current.challenge) {
 				const challenge = connection.current.challenge;
 				delete connection.current.challenge;
-				connection.current.ws.onmessage(challenge);
+				connection.current.ws.events.onmessage(challenge);
 			}
 
 			return;

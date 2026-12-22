@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
+
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { replies } from "./replies";
 import { startApp } from "./session.js";
 
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
-	delete window.deviceReply;
+	delete replies.deviceReply;
 });
 
 function launch(platform: string, token = "test") {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import {
 	cleanup,
 	fireEvent,
@@ -8,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { replies } from "./replies";
 import { bindDevices } from "./session/devices.js";
 import { bindHost } from "./session/host.js";
 import { startApp } from "./session.js";
@@ -39,7 +41,7 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
 				return hold(seq);
 			}
 
-			window.deviceReply?.({
+			replies.deviceReply?.({
 				seq,
 				failed: false,
 				self,
@@ -55,13 +57,13 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
 
 			if (Action === "connect") {
 				queueMicrotask(() => {
-					window.signalReply?.({ ID, Kind: "open", Data: "" });
-					window.signalReply?.({
+					replies.signalReply?.({ ID, Kind: "open", Data: "" });
+					replies.signalReply?.({
 						ID,
 						Kind: "message",
 						Data: JSON.stringify({ type: "ready", nonce: crypto.randomUUID() }),
 					});
-					window.signalReply?.({
+					replies.signalReply?.({
 						ID,
 						Kind: "message",
 						Data: JSON.stringify({
@@ -72,7 +74,7 @@ async function incoming(known: boolean, hold?: (seq: number) => void) {
 							nonce: crypto.randomUUID(),
 						}),
 					});
-					window.signalReply?.({
+					replies.signalReply?.({
 						ID,
 						Kind: "message",
 						Data: JSON.stringify({
@@ -116,8 +118,8 @@ afterEach(() => {
 	vi.useRealTimers();
 	delete window.sandwichReply;
 	delete window.stopSession;
-	delete window.signalReply;
-	delete window.deviceReply;
+	delete replies.signalReply;
+	delete replies.deviceReply;
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -145,7 +147,7 @@ describe("接続要求の保留中", () => {
 		window.startListening?.();
 		const hidden = receive.closest<HTMLElement>("#home")?.hidden;
 		await waitFor(() => expect(seq).toBeGreaterThan(0));
-		window.deviceReply?.({
+		replies.deviceReply?.({
 			seq,
 			failed: true,
 			self,

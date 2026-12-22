@@ -6,7 +6,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 	async function change(action, device) {
 		home.inert = true;
 		try {
-			return await request(action, device);
+			return await request(action, { device });
 		} finally {
 			home.inert = false;
 		}

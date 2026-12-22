@@ -1,5 +1,6 @@
 import { record } from "../Diagnostics";
-import { identifier, connect as signal } from "../signaling";
+import { identifier } from "../identifier";
+import { connect as signal } from "../signaling";
 import { closeMessage } from "./closeMessage";
 import { query } from "./query";
 import { screenUnavailable } from "./screenUnavailable";
@@ -17,19 +18,20 @@ export function socket(
 		query("#enroll").hidden = true;
 		query("#verifyHost").hidden = true;
 		const nonce = role === "viewer" ? identifier() : undefined;
-		const ws = signal(
-			bridge,
-			"/v2/" + role + "/" + id,
-			() => {
+		const ws = signal(bridge, {
+			path: "/v2/" + role + "/" + id,
+			login() {
 				session.login = true;
 				statusText("標準ブラウザで本人確認を完了してください。");
 			},
-			verify,
-			role === "host" ? query("#nickname").value.trim() : "",
-			resume?.device,
-			nonce,
-			resume?.desktopOnly,
-		);
+			shouldVerify: verify,
+			target: {
+				name: role === "host" ? query("#nickname").value.trim() : "",
+				expected: resume?.device,
+				local: nonce,
+				isDesktopOnly: resume?.desktopOnly,
+			},
+		});
 		const session = { ws, role, resume, nonce };
 		session.halt = (reason) => {
 			if (state.current !== session) {
@@ -62,7 +64,7 @@ export function socket(
 		query("#home").hidden = true;
 		query("#end").hidden = false;
 		statusText("接続中…");
-		ws.onretry = (seconds) => {
+		ws.events.onretry = (seconds) => {
 			if (state.current !== session) {
 				return;
 			}
@@ -77,7 +79,7 @@ export function socket(
 			query("#waiting").hidden = true;
 			statusText("受信を一時停止しました。" + seconds + "秒後に再試行します。");
 		};
-		ws.onopen = () => {
+		ws.events.onopen = () => {
 			if (!document.hidden) {
 				session.login = false;
 			}
@@ -86,7 +88,7 @@ export function socket(
 				statusText("承認を待っています…");
 			}
 		};
-		ws.onclose = (e) => {
+		ws.events.onclose = (e) => {
 			if (state.current !== session) {
 				return;
 			}

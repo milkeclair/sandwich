@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "../App";
+import { replies } from "../replies";
 import { startApp } from "../session.js";
 
 export function setup(platform = "windows") {
@@ -18,7 +19,7 @@ export function setup(platform = "windows") {
 
 		if (message.startsWith("devices:")) {
 			const { seq } = JSON.parse(message.slice("devices:".length));
-			window.deviceReply?.({
+			replies.deviceReply?.({
 				seq,
 				failed: false,
 				self,
@@ -34,7 +35,7 @@ export function setup(platform = "windows") {
 			if (Action === "connect") {
 				socket = ID;
 				queueMicrotask(() =>
-					window.signalReply?.({
+					replies.signalReply?.({
 						ID,
 						Kind: "message",
 						Data: JSON.stringify({ type: "ready", nonce: crypto.randomUUID() }),
@@ -70,7 +71,7 @@ export function setup(platform = "windows") {
 				id: "ABCD-EFGH-JKMN",
 				key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 			};
-			window.signalReply?.({
+			replies.signalReply?.({
 				ID: socket,
 				Kind: "message",
 				Data: JSON.stringify({

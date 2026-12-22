@@ -45,14 +45,11 @@ function bindSettings(
 ) {
 	function save(session) {
 		const settings = { resolution: resolution.value, fps: Number(fps.value) };
-		request(
-			"video",
-			session.device,
-			undefined,
-			undefined,
-			{ local: session.nonce },
-			settings,
-		).catch(() => {
+		request("video", {
+			device: session.device,
+			exchange: { local: session.nonce },
+			video: settings,
+		}).catch(() => {
 			if (connection.current === session) {
 				statusText("映像設定を保存できませんでした。");
 			}

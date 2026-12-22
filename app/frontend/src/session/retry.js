@@ -27,16 +27,13 @@ export function recovery(state, { request, connect, finish }) {
 		try {
 			// 再試行中は通信ごとにnonceが変わるため、映像が届くまで元の接続を引き継ぐ。
 			const local = session.active ? session.nonce : session.resume.local;
-			const { known, retry } = await request(
-				"retry",
+			const { known, retry } = await request("retry", {
 				device,
-				undefined,
-				undefined,
-				{
+				exchange: {
 					local,
 					reason,
 				},
-			);
+			});
 			// 登録の照合中にも利用者が取り消せる。
 
 			if (state.pendingRetry !== pending) {

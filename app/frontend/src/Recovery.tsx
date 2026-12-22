@@ -115,7 +115,9 @@ export function bindRecovery(
 				save.disabled = true;
 				cancel.disabled = true;
 				try {
-					await request("recovery-save", { self: reply.self, selected });
+					await request("recovery-save", {
+						device: { self: reply.self, selected },
+					});
 					dialog.close();
 				} catch {
 					status.textContent =

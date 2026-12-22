@@ -1,5 +1,6 @@
 import { playback } from "./audio.mjs";
 import { devices } from "./devices";
+import { identifier } from "./identifier";
 import { cancelMove } from "./pointer/cancelMove.mjs";
 import { bindRecovery } from "./Recovery";
 import { channel } from "./session/channel";
@@ -17,7 +18,6 @@ import { recovery } from "./session/retry";
 import { socket } from "./session/socket";
 import { statusText } from "./session/status";
 import { bindUpdates } from "./session/updates";
-import { identifier } from "./signaling";
 
 export function startApp(token, platform) {
 	const video = query("canvas");
@@ -177,13 +177,10 @@ export function startApp(token, platform) {
 			const local = restarting ? identifier() : undefined;
 			const { self, devices } = resume
 				? await request("list")
-				: await request(
-						"begin",
-						restarting ? previous : undefined,
-						undefined,
-						undefined,
-						{ local },
-					);
+				: await request("begin", {
+						device: restarting ? previous : undefined,
+						exchange: { local },
+					});
 
 			if (state.opening !== attempt) {
 				return;
@@ -194,7 +191,7 @@ export function startApp(token, platform) {
 			}
 
 			if (resume) {
-				const { known } = await request("known", resume.device);
+				const { known } = await request("known", { device: resume.device });
 
 				if (state.opening !== attempt) {
 					return;
@@ -256,8 +253,10 @@ export function startApp(token, platform) {
 		query("#match").hidden = true;
 
 		if (session?.nonce && session.exchanging) {
-			request("discard", undefined, undefined, undefined, {
-				local: session.nonce,
+			request("discard", {
+				exchange: {
+					local: session.nonce,
+				},
 			}).catch(() => {});
 		}
 
@@ -337,11 +336,14 @@ export function startApp(token, platform) {
 	}
 
 	async function describe(session, type, sdp) {
-		const { signature } = await request("seal", session.device, undefined, {
-			type,
-			sdp,
-			local: session.nonce,
-			remote: session.remote,
+		const { signature } = await request("seal", {
+			device: session.device,
+			description: {
+				type,
+				sdp,
+				local: session.nonce,
+				remote: session.remote,
+			},
 		});
 
 		if (state.current === session) {

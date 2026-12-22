@@ -18,15 +18,12 @@ export function comparisons(state, { request, finish, tray, approve }) {
 		}
 
 		session.sent = true;
-		const { signature } = await request(
-			"matched",
-			session.device,
-			undefined,
-			undefined,
-			{
+		const { signature } = await request("matched", {
+			device: session.device,
+			exchange: {
 				local: session.nonce,
 			},
-		);
+		});
 
 		if (state.current !== session) {
 			return;

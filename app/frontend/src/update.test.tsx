@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { replies } from "./replies";
 import { setup } from "./tests/startup";
 
 declare global {
@@ -16,8 +18,8 @@ afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
 	delete window.startListening;
-	delete window.signalReply;
-	delete window.deviceReply;
+	delete replies.signalReply;
+	delete replies.deviceReply;
 	delete window.scheduleUpdate;
 	delete window.prepareUpdate;
 	delete window.finishUpdate;

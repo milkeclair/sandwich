@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { devices } from "./devices";
 import { bindRecovery, Recovery } from "./Recovery";
+import { replies } from "./replies";
 
 const self = { id: "HOST", key: "host-key" };
 const peer = { id: "VIEWER", key: "viewer-key", binding: "registration" };
 
 afterEach(() => {
 	cleanup();
-	delete window.deviceReply;
+	delete replies.deviceReply;
 });
 
 function setup(platform: "windows" | "linux" = "windows") {
@@ -42,7 +44,7 @@ function setup(platform: "windows" | "linux" = "windows") {
 	}
 
 	function reply(seq: number, recovery = false, failed = false) {
-		window.deviceReply?.({
+		replies.deviceReply?.({
 			seq,
 			failed,
 			self,

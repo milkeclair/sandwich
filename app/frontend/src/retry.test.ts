@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { afterEach, expect, it, vi } from "vitest";
+import { replies } from "./replies";
 import { channel } from "./session/channel";
 
 import { recovery } from "./session/retry";
@@ -103,7 +105,7 @@ it("通常画面を待つ間は次の接続にも同じ登録先と方式の制�
 			DesktopOnly: true,
 		});
 	} finally {
-		delete window.signalReply;
+		delete replies.signalReply;
 		document.body.replaceChildren();
 	}
 });
@@ -131,8 +133,8 @@ function resumeViewer(desktopOnly: boolean) {
 	return {
 		retry,
 		close(reason: string) {
-			window.signalReply?.({ ID, Kind: "close", Data: reason });
-			delete window.signalReply;
+			replies.signalReply?.({ ID, Kind: "close", Data: reason });
+			delete replies.signalReply;
 			document.body.replaceChildren();
 		},
 	};

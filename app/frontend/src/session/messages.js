@@ -19,12 +19,15 @@ export function messages(
 ) {
 	const exchange = comparisons(state, { request, tray, finish, approve });
 	async function verify(session, msg) {
-		await request("verify", session.device, undefined, {
-			type: msg.type,
-			sdp: msg.sdp,
-			signature: msg.signature,
-			local: session.nonce,
-			remote: session.remote,
+		await request("verify", {
+			device: session.device,
+			description: {
+				type: msg.type,
+				sdp: msg.sdp,
+				signature: msg.signature,
+				local: session.nonce,
+				remote: session.remote,
+			},
 		});
 	}
 
@@ -32,15 +35,15 @@ export function messages(
 		const { ws, role, resume } = session;
 
 		if (role === "host") {
-			ws.onstarting = (local) => {
+			ws.events.onstarting = (local) => {
 				if (session.nonce === local && session.pending) {
 					approve(session);
 				}
 			};
-			ws.onhost = (data) => window.sandwichReply?.(JSON.parse(data));
+			ws.events.onhost = (data) => window.sandwichReply?.(JSON.parse(data));
 		}
 
-		ws.onmessage = async (e) => {
+		ws.events.onmessage = async (payload) => {
 			if (state.current !== session) {
 				return;
 			}
@@ -48,7 +51,7 @@ export function messages(
 
 			const nonce = session.nonce;
 			try {
-				const msg = JSON.parse(e.data);
+				const msg = JSON.parse(payload);
 
 				if (msg.type === "request") {
 					msg.device = { ...msg.device, binding: msg.binding };
@@ -81,32 +84,27 @@ export function messages(
 						}
 
 						if (window.sandwichAndroid && session.login && document.hidden) {
-							session.challenge = e;
+							session.challenge = payload;
 
 							return;
 						}
 
 						session.login = false;
-						const signed = await request(
-							"sign",
-							undefined,
-							role + "/" + id + "/" + msg.nonce,
-						);
+						const signed = await request("sign", {
+							challenge: role + "/" + id + "/" + msg.nonce,
+						});
 
 						if (state.current !== session || nonce !== session.nonce) {
 							return;
 						}
 
 						session.exchanging = true;
-						const { commitment } = await request(
-							"invite",
-							undefined,
-							id,
-							undefined,
-							{
+						const { commitment } = await request("invite", {
+							challenge: id,
+							exchange: {
 								local: nonce,
 							},
-						);
+						});
 
 						if (state.current === session && nonce === session.nonce) {
 							ws.send(

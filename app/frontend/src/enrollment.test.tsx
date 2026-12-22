@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { replies } from "./replies";
 import { bindDevices } from "./session/devices.js";
 
 afterEach(() => {
 	cleanup();
-	delete window.signalReply;
-	delete window.deviceReply;
+	delete replies.signalReply;
+	delete replies.deviceReply;
 	vi.unstubAllGlobals();
 });
 
@@ -39,8 +41,7 @@ function setup(role: "host" | "viewer", request = enrolled) {
 
 	return {
 		connect,
-		submit: () =>
-			button.onclick?.call(button, { isTrusted: true } as PointerEvent),
+		submit: () => press("この端末を登録"),
 	};
 }
 it("受信の初回登録に成功したら受付を再開する", async () => {
@@ -83,14 +84,14 @@ it("受信の登録では受信用の署名を依頼する", async () => {
 	const request = vi.fn(enrolled);
 	const { submit } = setup("host", request);
 	await submit();
-	expect(request).toHaveBeenCalledWith("enroll-host", undefined);
+	expect(request).toHaveBeenCalledWith("enroll-host", { device: undefined });
 });
 
 it("操作側の登録では受信用の署名を依頼しない", async () => {
 	const request = vi.fn(enrolled);
 	const { submit } = setup("viewer", request);
 	await submit();
-	expect(request).toHaveBeenCalledWith("enroll", undefined);
+	expect(request).toHaveBeenCalledWith("enroll", { device: undefined });
 });
 
 it("自分の端末では受信用に登録した端末を識別できる", async () => {
@@ -109,10 +110,11 @@ it("自分の端末では受信用に登録した端末を識別できる", asyn
 	expect(await screen.findByText(/受信登録済み/)).toBeTruthy();
 });
 
+const generationLength = 32;
 const local = {
 	id: "ABCD-EFGH-JKMN",
 	key: "key",
-	generation: "1".repeat(32),
+	generation: "1".repeat(generationLength),
 	receiver: false,
 };
 
@@ -153,7 +155,7 @@ it("受信登録の変更後に台帳を読み直す", async () => {
 	await press("受信用に登録");
 	expect(request.mock.calls).toEqual([
 		["owned"],
-		["enable-host", { ...local, seen: 0 }],
+		["enable-host", { device: { ...local, seen: 0 } }],
 		["owned"],
 	]);
 });
@@ -162,7 +164,9 @@ it("受信登録を解除しても端末を失効させない", async () => {
 	const device = { ...local, receiver: true };
 	const request = await directory(device);
 	await press("受信登録を解除");
-	expect(request).toHaveBeenCalledWith("disable-host", { ...device, seen: 0 });
+	expect(request).toHaveBeenCalledWith("disable-host", {
+		device: { ...device, seen: 0 },
+	});
 });
 
 it("登録結果が不明なら一覧の再取得を案内する", async () => {

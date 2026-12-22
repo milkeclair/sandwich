@@ -29,15 +29,12 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
 		});
 	};
 	async function consent(session) {
-		const { ready } = await request(
-			"consent",
-			session.device,
-			undefined,
-			undefined,
-			{
+		const { ready } = await request("consent", {
+			device: session.device,
+			exchange: {
 				local: session.nonce,
 			},
-		);
+		});
 
 		if (ready && window.sandwichAndroid) {
 			approve(session);

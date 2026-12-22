@@ -1,73 +1,65 @@
-type Event = { ID: string; Kind: string; Data: string };
-type Bridge = { postMessage: (raw: string) => void };
-declare global {
-	interface Window {
-		signalReply?: (event: Event) => void;
-	}
-}
-export function identifier() {
-	const bytes = crypto.getRandomValues(new Uint8Array(16));
-	bytes[6] = (bytes[6] & 15) | 64;
-	bytes[8] = (bytes[8] & 63) | 128;
+import { identifier } from "./identifier";
+import { replies } from "./replies";
 
-	return Array.from(
-		bytes,
-		(b, i) =>
-			([4, 6, 8, 10].includes(i) ? "-" : "") + b.toString(16).padStart(2, "0"),
-	).join("");
+type Event = Record<"ID" | "Kind" | "Data", string>;
+type Bridge = { postMessage: (raw: string) => void };
+type Target = {
+	name?: string;
+	expected?: { id: string; key: string; binding?: string };
+	local?: string;
+	isDesktopOnly?: boolean;
+};
+type Options = {
+	path: string;
+	login: () => void;
+	shouldVerify?: boolean;
+	target?: Target;
+};
+type Events = {
+	onstarting?: (local: string) => void;
+	onhost?: (payload: string) => void;
+	onretry?: (seconds: number) => void;
+	onopen?: () => void;
+	onmessage?: (payload: string) => void;
+	onclose?: (event: { reason: string }) => void;
+};
+function sender(
+	bridge: Bridge,
+	{ id, path, target }: { id: string; path: string; target: Target },
+) {
+	return (action: string, payload = "") => {
+		const connecting = action === "connect";
+		bridge.postMessage(
+			"sandwich:signal:" +
+				JSON.stringify({
+					ID: id,
+					Action: action,
+					Path: path,
+					Data: payload,
+					Local: connecting ? target.local : undefined,
+					DesktopOnly: connecting && target.isDesktopOnly ? true : undefined,
+					Expected: connecting ? target.expected : undefined,
+					Name: connecting ? (target.name ?? "") : undefined,
+				}),
+		);
+	};
 }
 
 export function connect(
 	bridge: Bridge,
-	path: string,
-	login: () => void,
-	verify = false,
-	name = "",
-	expected?: { id: string; key: string; binding?: string },
-	local?: string,
-	desktopOnly = false,
+	{ path, login, shouldVerify = false, target = {} }: Options,
 ) {
-	const Id = identifier();
-	const post = (Action: string, Data = "") =>
-		bridge.postMessage(
-			"sandwich:signal:" +
-				JSON.stringify({
-					ID: Id,
-					Action,
-					Path: path,
-					Data,
-					Local: Action === "connect" ? local : undefined,
-					DesktopOnly: Action === "connect" && desktopOnly ? true : undefined,
-					Expected: Action === "connect" ? expected : undefined,
-					Name: Action === "connect" ? name : undefined,
-				}),
-		);
-
+	const id = identifier();
+	const post = sender(bridge, { id, path, target });
+	const events: Events = {};
 	function online() {
-		if (window.signalReply === receive) {
+		if (replies.signalReply === receive) {
 			post("online");
 		}
 	}
-	const socket = {
-		onstarting: undefined as ((local: string) => void) | undefined,
-		onhost: undefined as ((data: string) => void) | undefined,
-		onretry: undefined as ((seconds: number) => void) | undefined,
-		onopen: undefined as (() => void) | undefined,
-		onmessage: undefined as ((message: { data: string }) => void) | undefined,
-		onclose: undefined as ((event: { reason: string }) => void) | undefined,
-		send: (data: string) => post("send", data),
-		close() {
-			window.removeEventListener("online", online);
 
-			if (window.signalReply === receive) {
-				delete window.signalReply;
-			}
-
-			post("close");
-		},
-	};
 	function receive(event: Event) {
-		if (event.ID !== Id) {
+		if (event.ID !== id) {
 			return;
 		}
 
@@ -79,27 +71,39 @@ export function connect(
 				break;
 			case "retry":
 				window.addEventListener("online", online, { once: true });
-				socket.onretry?.(Number(event.Data));
+				events.onretry?.(Number(event.Data));
 				break;
 			case "open":
-				socket.onopen?.();
+				events.onopen?.();
 				break;
 			case "starting":
-				socket.onstarting?.(event.Data);
+				events.onstarting?.(event.Data);
 				break;
 			case "host":
-				socket.onhost?.(event.Data);
+				events.onhost?.(event.Data);
 				break;
 			case "message":
-				socket.onmessage?.({ data: event.Data });
+				events.onmessage?.(event.Data);
 				break;
 			case "close":
-				socket.onclose?.({ reason: event.Data });
+				events.onclose?.({ reason: event.Data });
 				break;
 		}
 	}
-	window.signalReply = receive;
-	post("connect", verify ? "verify" : "");
+	replies.signalReply = receive;
+	post("connect", shouldVerify ? "verify" : "");
 
-	return socket;
+	return {
+		events,
+		send: (payload: string) => post("send", payload),
+		close() {
+			window.removeEventListener("online", online);
+
+			if (replies.signalReply === receive) {
+				delete replies.signalReply;
+			}
+
+			post("close");
+		},
+	};
 }

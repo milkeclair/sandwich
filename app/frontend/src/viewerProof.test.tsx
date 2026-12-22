@@ -1,28 +1,58 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { replies } from "./replies";
 import { messages } from "./session/messages";
 import { socket } from "./session/socket";
-import { startApp } from "./session.js";
+import { registered } from "./tests/registered";
 
-const device = { id: "ABCD-EFGH-JKMN", key: "key", binding: "a".repeat(64) };
+const bindingLength = 64;
+const device = {
+	id: "ABCD-EFGH-JKMN",
+	key: "key",
+	binding: "a".repeat(bindingLength),
+};
 
 afterEach(() => {
 	cleanup();
-	delete window.signalReply;
-	delete window.deviceReply;
+	delete replies.signalReply;
+	delete replies.deviceReply;
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
-function viewer(resume = false) {
+function capture() {
+	const sent: string[] = [];
+	const target: { id: string; local: string; expected?: typeof device } = {
+		id: "",
+		local: "",
+	};
+	const bridge = {
+		postMessage(raw: string) {
+			const command = JSON.parse(raw.slice("sandwich:signal:".length));
+
+			if (command.Action === "connect") {
+				target.id = command.ID;
+				target.expected = command.Expected;
+				target.local = command.Local;
+			} else if (command.Action === "send") {
+				sent.push(JSON.parse(command.Data).type);
+			}
+		},
+	};
+
+	return { bridge, sent, target };
+}
+
+function viewer(isResuming = false) {
 	render(<App />);
-	const state = {};
+	const connection = {};
 	const request = vi.fn().mockResolvedValue({ signature: "signed" });
 	const finish = vi.fn();
 	const tray = vi.fn();
-	const listen = messages(state, {
+	const listen = messages(connection, {
 		updates: document.querySelector("#updates"),
 		platform: "windows",
 		request,
@@ -34,25 +64,8 @@ function viewer(resume = false) {
 		send: vi.fn(),
 	});
 
-	const sent: string[] = [];
-	let id = "";
-	let expected: typeof device | undefined;
-	let local = "";
-	const bridge = {
-		postMessage(raw: string) {
-			const data = JSON.parse(raw.slice("sandwich:signal:".length));
-
-			if (data.Action === "connect") {
-				id = data.ID;
-				expected = data.Expected;
-				local = data.Local;
-			} else if (data.Action === "send") {
-				sent.push(JSON.parse(data.Data).type);
-			}
-		},
-	};
-
-	const start = socket(state, {
+	const { bridge, sent, target } = capture();
+	const start = socket(connection, {
 		bridge,
 		tray,
 		retry: vi.fn(),
@@ -60,23 +73,29 @@ function viewer(resume = false) {
 		listen,
 		waitOnline: vi.fn(),
 	});
-	start("viewer", device.id, resume ? { device } : undefined);
-	function decision(compare: boolean) {
-		const data = {
+	start("viewer", device.id, isResuming ? { device } : undefined);
+	function decision(shouldCompare: boolean) {
+		const proof = {
 			type: "hostKey",
 			device,
 			nonce: "remote",
-			compare,
+			compare: shouldCompare,
 			code: "123 456 789",
 		};
-		window.signalReply?.({
-			ID: id,
+		replies.signalReply?.({
+			ID: target.id,
 			Kind: "message",
-			Data: JSON.stringify(data),
+			Data: JSON.stringify(proof),
 		});
 	}
 
-	return { request, decision, expected, sent, local };
+	return {
+		request,
+		decision,
+		expected: target.expected,
+		sent,
+		local: target.local,
+	};
 }
 
 it("初回はGoの照合結果を表示し、本人が確認するまで応答しない", () => {
@@ -94,87 +113,22 @@ it("登録済み同士なら同じ発信の確認だけを送り、鍵は再送�
 	const { decision, request, sent, local } = viewer(true);
 	decision(false);
 	await Promise.resolve();
-	expect(request).toHaveBeenCalledWith(
-		"matched",
+	expect(request).toHaveBeenCalledWith("matched", {
 		device,
-		undefined,
-		undefined,
-		{ local },
-	);
+		exchange: { local },
+	});
 	expect(sent).toEqual(["checked"]);
 });
 
-function registered() {
-	vi.useFakeTimers();
-	const attempts: { at: number; ID: string; Path: string; Local: string }[] =
-		[];
-	const origins: string[] = [];
-	const self = { id: "PQRT-ABCD-EFGH", key: "local" };
-	const retries = [
-		{ attempt: 1, seconds: 1, limit: 3 },
-		{ attempt: 2, seconds: 2, limit: 3 },
-		{ attempt: 3, seconds: 4, limit: 3 },
-	];
-	function postMessage(raw: string) {
-		if (raw.startsWith("sandwich:devices:")) {
-			const { action, seq, exchange } = JSON.parse(
-				raw.slice("sandwich:devices:".length),
-			);
+const second = 1000;
+const minute = 60000;
+const secondDelay = 2000;
+const thirdDelay = 4000;
+const finalAttempt = 5;
 
-			if (action === "retry" || (action === "begin" && exchange?.local)) {
-				origins.push(exchange?.local);
-			}
-
-			window.deviceReply?.({
-				seq,
-				self,
-				retry: action === "retry" ? retries.shift() : undefined,
-				devices: [{ ...device, automatic: false }],
-				known: true,
-				automatic: false,
-				failed: false,
-				signature: "signed",
-			});
-		} else if (raw.startsWith("sandwich:signal:")) {
-			const command = JSON.parse(raw.slice("sandwich:signal:".length));
-
-			if (command.Action === "connect") {
-				attempts.push({ ...command, at: Date.now() });
-			}
-		}
-	}
-	vi.stubGlobal("chrome", { webview: { postMessage } });
-	const { container } = render(<App />);
-	const viewport = container.querySelector("canvas")?.parentElement;
-
-	if (!viewport) {
-		throw Error("操作画面がありません");
-	}
-
-	viewport.scrollTo = vi.fn();
-	startApp("", "windows");
-	async function choose() {
-		fireEvent.click(screen.getByRole("button", { name: "登録済み端末" }));
-		await vi.advanceTimersByTimeAsync(0);
-		fireEvent.click(screen.getByRole("button", { name: device.id }));
-		await vi.advanceTimersByTimeAsync(0);
-	}
-
-	function event(Kind: string, Data: string) {
-		const current = attempts.at(-1);
-
-		if (!current) {
-			throw Error("発信されていません");
-		}
-
-		window.signalReply?.({ ID: current.ID, Kind, Data });
-	}
-
-	return { attempts, choose, event, origins };
-}
-
+const attemptsTotal = 6;
 async function reconnect() {
-	const { attempts, choose, event, origins } = registered();
+	const { attempts, choose, event, origins } = registered(device);
 	await choose();
 	event(
 		"message",
@@ -195,7 +149,7 @@ async function reconnect() {
 it("手動で選び直した発信から始まる再試行を同じ接続としてGoに照会する", async () => {
 	const { origins, event } = await reconnect();
 	event("close", "unavailable");
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(second);
 	event("close", "busy");
 	await vi.advanceTimersByTimeAsync(0);
 	expect(origins[0]).toBeTruthy();
@@ -205,27 +159,30 @@ it("手動で選び直した発信から始まる再試行を同じ接続とし�
 it("再試行中に相手が拒否したらその後の要求を送らない", async () => {
 	const { attempts, event } = await reconnect();
 	event("close", "unavailable");
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(second);
+	const beforeRejection = 3;
 	event("close", "rejected");
-	await vi.advanceTimersByTimeAsync(60000);
-	expect(attempts).toHaveLength(3);
+	await vi.advanceTimersByTimeAsync(minute);
+	expect(attempts).toHaveLength(beforeRejection);
 });
 
 it("受信PCの再起動が3回の再試行より長くても一覧から同じ端末を選び直せる", async () => {
 	const { attempts, choose, event } = await reconnect();
 	event("close", "unavailable");
-	await vi.advanceTimersByTimeAsync(1000);
+	await vi.advanceTimersByTimeAsync(second);
 	event("close", "unavailable");
-	await vi.advanceTimersByTimeAsync(2000);
+	await vi.advanceTimersByTimeAsync(secondDelay);
 	event("close", "unavailable");
-	await vi.advanceTimersByTimeAsync(4000);
+	await vi.advanceTimersByTimeAsync(thirdDelay);
 	event("close", "unavailable");
-	await vi.advanceTimersByTimeAsync(60000);
+	await vi.advanceTimersByTimeAsync(minute);
 	const start = attempts[1].at;
 	expect(attempts.slice(2).map(({ at }) => at - start)).toEqual([
-		1000, 3000, 7000,
+		second,
+		second + secondDelay,
+		second + secondDelay + thirdDelay,
 	]);
 	await choose();
-	expect(attempts[5]?.Path).toBe(`/v2/viewer/${device.id}`);
-	expect(new Set(attempts.map(({ Local }) => Local)).size).toBe(6);
+	expect(attempts[finalAttempt]?.path).toBe(`/v2/viewer/${device.id}`);
+	expect(new Set(attempts.map(({ local }) => local)).size).toBe(attemptsTotal);
 });

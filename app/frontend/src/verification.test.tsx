@@ -65,9 +65,7 @@ it("本人確認を選んだ接続だけGoに確認を依頼する", () => {
 	const postMessage = vi.fn();
 	const socket = connect(
 		{ postMessage },
-		"/v2/host/ABCD-EFGH-JKMN",
-		vi.fn(),
-		true,
+		{ path: "/v2/host/ABCD-EFGH-JKMN", login: vi.fn(), shouldVerify: true },
 	);
 	socket.close();
 	expect(postMessage.mock.calls[0][0]).toContain('"Data":"verify"');
@@ -75,7 +73,10 @@ it("本人確認を選んだ接続だけGoに確認を依頼する", () => {
 
 it("通常の受付開始は本人確認方式を上書きしない", () => {
 	const postMessage = vi.fn();
-	const socket = connect({ postMessage }, "/v2/host/ABCD-EFGH-JKMN", vi.fn());
+	const socket = connect(
+		{ postMessage },
+		{ path: "/v2/host/ABCD-EFGH-JKMN", login: vi.fn() },
+	);
 	socket.close();
 	expect(postMessage.mock.calls[0][0]).toContain('"Data":""');
 });
@@ -101,7 +102,9 @@ it("ログアウトしても次回起動時の受信停止を保存できなか�
 		throw Error();
 	}
 
-	reply(true, false);
+	const hasLoggedOut = true;
+	const isSaved = false;
+	reply(hasLoggedOut, isSaved);
 	expect(
 		screen.getByText(/ログアウトしました。停止設定を保存できず/),
 	).toBeTruthy();
@@ -113,4 +116,34 @@ it("別のSandwichが受信しているときはローカルの重複と案内�
 	expect(
 		screen.getByText("別のSandwichがこの端末の受信を管理しています。"),
 	).toBeTruthy();
+});
+
+it("登録済みの発信では接続先の鍵と発信番号を開始時だけ送る", () => {
+	const sent: string[] = [];
+	const path = `/v2/viewer/${device.id}`;
+	const socket = connect(
+		{ postMessage: (raw) => sent.push(raw) },
+		{
+			path,
+			login: vi.fn(),
+			target: { expected: device, local: "nonce", isDesktopOnly: true },
+		},
+	);
+	socket.close();
+	const prefix = "sandwich:signal:";
+	const { ID } = JSON.parse(sent[0].slice(prefix.length));
+	expect(sent).toEqual([
+		prefix +
+			JSON.stringify({
+				ID,
+				Action: "connect",
+				Path: path,
+				Data: "",
+				Local: "nonce",
+				DesktopOnly: true,
+				Expected: device,
+				Name: "",
+			}),
+		prefix + JSON.stringify({ ID, Action: "close", Path: path, Data: "" }),
+	]);
 });

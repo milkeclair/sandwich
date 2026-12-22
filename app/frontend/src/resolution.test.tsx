@@ -110,7 +110,7 @@ it("自動で一段下げた値は保存しない", () => {
 it("選んだ固定解像度を保存する", () => {
 	const { resolution, request } = viewer();
 	fireEvent.change(resolution, { target: { value: "1080" } });
-	expect(request.mock.lastCall?.at(-1)).toEqual({
+	expect(request.mock.lastCall?.[1].video).toEqual({
 		resolution: "1080",
 		fps: 30,
 	});

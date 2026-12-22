@@ -90,7 +90,9 @@ export function bindDirectory(state, home, request, invalidate) {
 			button.disabled = true;
 			home.inert = true;
 			try {
-				await request(device.receiver ? "disable-host" : "enable-host", device);
+				await request(device.receiver ? "disable-host" : "enable-host", {
+					device,
+				});
 			} catch {
 				if (available() && revision === current) {
 					statusText(
@@ -143,7 +145,7 @@ export function bindDirectory(state, home, request, invalidate) {
 
 				home.inert = true;
 				try {
-					await request("disable", device);
+					await request("disable", { device });
 					row.remove();
 
 					if (available() && revision === current) {

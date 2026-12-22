@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { App } from "../App";
+import { replies } from "../replies";
 import { startApp } from "../session.js";
 
 export const device = {
@@ -17,8 +18,8 @@ afterEach(() => {
 	delete window.sandwichReply;
 	delete window.stopSession;
 	delete window.listeningStopped;
-	delete window.signalReply;
-	delete window.deviceReply;
+	delete replies.signalReply;
+	delete replies.deviceReply;
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -39,7 +40,7 @@ export async function listening(
 	const expected: unknown[] = [];
 	let Id = "";
 	function reply(seq: number, retry: boolean) {
-		window.deviceReply?.({
+		replies.deviceReply?.({
 			retry: retry ? { attempt: 1, seconds: 1, limit: 3 } : undefined,
 			seq,
 			failed: false,
@@ -122,7 +123,7 @@ export async function listening(
 	window.startListening?.();
 	await screen.findByText("接続中…");
 	function event(Kind: string, Data = "") {
-		window.signalReply?.({ ID: Id, Kind, Data });
+		replies.signalReply?.({ ID: Id, Kind, Data });
 
 		if (Kind === "message" && JSON.parse(Data).type === "request") {
 			event(

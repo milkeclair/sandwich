@@ -1,5 +1,5 @@
 import { Frames } from "./frames.mjs";
-import { identifier } from "./signaling";
+import { identifier } from "./identifier";
 import type { Channel, Receiver, Reply } from "./viewerTypes";
 export function linuxViewer(sdp: string, receiver: Receiver) {
 	const id = identifier();
