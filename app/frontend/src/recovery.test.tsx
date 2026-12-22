@@ -12,7 +12,7 @@ afterEach(() => {
   delete window.deviceReply
 })
 
-function setup() {
+function setup(platform: 'windows' | 'linux' = 'windows') {
   const sent: string[] = []
   const { container } = render(<Recovery />)
   const dialog = container.querySelector('dialog')
@@ -29,6 +29,7 @@ function setup() {
         sent.push(raw)
       },
     }),
+    platform,
   )
   function click(text: string) {
     const button = screen.getByText(text)
@@ -97,4 +98,15 @@ it('スクリプトからのクリックでは保存しない', async () => {
   fireEvent.click(screen.getByText('保存'))
   await Promise.resolve()
   expect(sent).toHaveLength(1)
+})
+
+it('LinuxでWayVNCの復旧許可をすべて解除できる', async () => {
+  const { open, click, sent, reply } = setup('linux')
+  await open(true)
+  fireEvent.click(screen.getByLabelText(peer.id))
+  const save = click('保存')
+  await Promise.resolve()
+  reply(2)
+  await save
+  expect(sent[1]).toContain('"selected":[]')
 })

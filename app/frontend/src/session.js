@@ -36,7 +36,8 @@ export function startApp(token, platform) {
   const tray = bindTray(token ? bridge : undefined)
   const updates = $('#updates')
   const request = devices(bridge)
-  if (platform === 'windows' && token && bridge) bindRecovery(request)
+  if (token && bridge && (platform === 'linux' || platform === 'windows'))
+    bindRecovery(request, platform)
   const home = $('#home')
   const state = {
     current: null,
