@@ -30,7 +30,7 @@ func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.
 		return "invalid"
 	}
 	defer desktop.Close()
-	if offer.Type != "offer" || offer.Local != local || !peer.RDPOffer(offer.SDP) || offer.Signature == "" {
+	if offer.Type != "offer" || offer.Local != local || peer.OfferPurpose(offer.SDP) != desktop.Purpose() || offer.Signature == "" {
 		return "invalid"
 	}
 	data, err := json.Marshal(map[string]string{"type": "offer", "sdp": offer.SDP, "signature": offer.Signature})
