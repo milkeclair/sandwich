@@ -75,11 +75,12 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 	attempt, cancel := context.WithCancel(ctx)
 	notify("open", "")
 	if link.host {
-		ready, failure := c.register(attempt, socket, flow, path, link)
+		ready, failure := c.register(attempt, socket, flow, path, link, notify)
 		if failure != "" {
 			cancel()
 			return failure
 		}
+		defer c.release(link)
 		notify("message", ready)
 	}
 	done := make(chan struct{})

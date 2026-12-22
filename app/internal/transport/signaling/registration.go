@@ -18,7 +18,7 @@ type challenge struct {
 }
 
 // 署名は要求を受け取った通信に直接返す。再試行間で共有する送信待ち行列には入れない。
-func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, path string, link *connection) (string, string) {
+func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, path string, link *connection, notify func(string, string)) (string, string) {
 	wait, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	kind, data, err := socket.Read(wait)
@@ -63,7 +63,7 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 		return "", "invalid"
 	}
 	c.mu.Lock()
-	link.nonce = local
+	link.nonce, link.notify = local, notify
 	c.mu.Unlock()
 	return string(ready), ""
 }

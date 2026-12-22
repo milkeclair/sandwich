@@ -68,6 +68,10 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		}
 		return string(raw), ""
 	}
+	if msg.Type == "checked" && result.Ready && c.Start != nil {
+		c.Begin(link.nonce)
+		return "", ""
+	}
 	result.Type = msg.Type
 	data, err := json.Marshal(result)
 	if err != nil {
