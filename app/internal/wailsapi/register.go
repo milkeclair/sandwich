@@ -37,7 +37,7 @@ func (d *Devices) Displayed(local string) {
 		return
 	}
 	check.pendingDisplay = false
-	d.recovery.Reset(check.device)
+	d.recovery.Reset(check.device, check.local)
 }
 
 func (d *Devices) record(ctx context.Context) error {
@@ -56,7 +56,7 @@ func (d *Devices) record(ctx context.Context) error {
 	}
 	// 操作側からの登録要求は、最初の映像を描画した後に届く。
 	if check.viewer {
-		d.recovery.Reset(check.device)
+		d.recovery.Reset(check.device, check.local)
 	}
 	return nil
 }

@@ -55,6 +55,26 @@ func TestRetryLimit(t *testing.T) {
 	}
 }
 
+func TestStaleRetry(t *testing.T) {
+	host, req := connectedHost(t)
+	stale := req
+	stale.Exchange.Local = viewerNonce
+	if nextRetry(t, host, stale) != nil {
+		t.Fatal("同じ端末の古い接続から再試行を予約した")
+	}
+}
+
+func TestStaleCancellation(t *testing.T) {
+	host, req := connectedHost(t)
+	stale := req
+	stale.Exchange.Local = viewerNonce
+	stale.Exchange.Reason = "ended"
+	nextRetry(t, host, stale)
+	if plan := nextRetry(t, host, req); plan == nil || plan.Attempt != 1 {
+		t.Fatal("古い接続の終了で現在の再試行を取り消した")
+	}
+}
+
 func TestRetryRevoked(t *testing.T) {
 	host, req := connectedHost(t)
 	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
