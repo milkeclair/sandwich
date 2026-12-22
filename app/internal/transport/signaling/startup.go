@@ -106,9 +106,19 @@ func (s *startup) keepSharing(reason string) bool {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !slices.ContainsFunc(s.pending, func(msg event) bool { return msg.Kind == "starting" }) {
+	if !s.started() {
 		return false
 	}
 	s.pending = append(s.pending, event{Kind: "close", Data: reason})
 	return true
+}
+
+func (s *startup) sharing() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.started()
+}
+
+func (s *startup) started() bool {
+	return slices.ContainsFunc(s.pending, func(msg event) bool { return msg.Kind == "starting" })
 }
