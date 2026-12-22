@@ -5,6 +5,7 @@ package viewer
 import (
 	"context"
 	"image"
+	"io"
 	"testing"
 	"time"
 
@@ -100,5 +101,34 @@ func TestPanelGap(t *testing.T) {
 	panel.Handle(`{"id":"` + panelID + `","seq":33,"kind":"next"}`)
 	if !panel.closed {
 		t.Fatal("順序を復元できない入力を受け付けました")
+	}
+}
+
+func TestPanelHandoff(t *testing.T) {
+	panel := NewPanel(panelID)
+	panel.sent = 1
+	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
+	panel.Close()
+	if !panel.CanResume(io.EOF) {
+		t.Fatal("表示後の通信終了を判別できません")
+	}
+}
+
+func TestPanelCancelled(t *testing.T) {
+	panel := NewPanel(panelID)
+	panel.sent = 1
+	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
+	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"stop"}`)
+	if panel.CanResume(io.EOF) {
+		t.Fatal("手動で終了した画面から再接続します")
+	}
+}
+
+func TestPanelNoFrame(t *testing.T) {
+	panel := NewPanel(panelID)
+	panel.sent = 1
+	panel.Close()
+	if panel.CanResume(io.ErrUnexpectedEOF) {
+		t.Fatal("表示前に再接続します")
 	}
 }

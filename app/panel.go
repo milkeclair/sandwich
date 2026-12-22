@@ -68,12 +68,15 @@ func (w desktopWindow) display(ctx context.Context, state *runtimeState, signals
 	err := panel.Run(ctx, link, prompt, func(pic viewer.Picture) {
 		w.send(desktopEvent{Kind: "picture", Picture: &pic})
 	})
+	end := desktopEvent{Kind: "end"}
 	state.lock.Lock()
 	if state.panel == panel {
+		if state.host.Signals == signals && panel.CanResume(err) && state.host.Devices.ResumeDesktop(ctx, link, w.id) {
+			end.Reason = "handoff"
+		}
 		state.closePanel()
 	}
 	state.lock.Unlock()
-	end := desktopEvent{Kind: "end"}
 	switch {
 	case errors.Is(err, rdp.ErrCertificate), errors.Is(err, vnc.ErrCertificate), errors.Is(err, peer.ErrName):
 		end.Reason = "certificate"

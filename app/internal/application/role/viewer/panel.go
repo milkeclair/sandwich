@@ -5,6 +5,8 @@ package viewer
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/device/input"
@@ -118,6 +120,7 @@ func (p *Panel) Handle(raw string) {
 		return
 	}
 	if msg.Kind == "stop" {
+		p.shown = 0
 		p.stop()
 		return
 	}
@@ -168,4 +171,11 @@ func (p *Panel) apply(msg action) {
 			p.stop()
 		}
 	}
+}
+
+// CanResume は認証中の切断と表示済みの画面の通信終了を区別する。
+func (p *Panel) CanResume(err error) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.shown != 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF))
 }
