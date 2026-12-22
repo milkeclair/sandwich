@@ -33,7 +33,7 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
   )
   const home = $('#home')
   function startListening(verify = false) {
-    if (state.current || state.opening || home.inert) return
+    if (state.current || state.opening || state.pendingRetry || home.inert) return
     if (navigator.onLine) return connect('host', undefined, undefined, verify)
     waitOnline(30000, verify)
   }
@@ -113,7 +113,11 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
     window.stopSession = stopSession
     window.listeningStopped = () => {
       state.listening = false
-      if (state.current?.role === 'host' || state.opening?.role === 'host')
+      if (
+        state.current?.role === 'host' ||
+        state.opening?.role === 'host' ||
+        state.pendingRetry?.role === 'host'
+      )
         finish('受信を停止しました。', { pause: true })
     }
   }
