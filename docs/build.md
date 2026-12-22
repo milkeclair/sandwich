@@ -29,11 +29,14 @@ Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCr
 
 対象端末に復旧を許可して受信を再開し、Windows 標準のリモートデスクトップとネットワークレベル認証を有効にしておく必要があります。現地でサインインすると復旧受付は正常終了します。
 
-### MacからWindowsへの復旧接続
+### Mac・Linux から Windows への復旧接続
 
-Mac のパッケージ作成時は OpenSSL と FreeRDP のソースを取得し、Info.plist の最低対応 OS に合わせて静的リンクします。別途ライブラリをインストールする必要はありません。
+ビルドには CMake、Perl、shasum、pkg-config、zlib の開発ファイルが必要です。OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。
 
-署名や配布物の作成をせずに検査するには、画面と映像ライブラリを用意した後、`app/` で `bash build/rdp-macos.sh` を実行します。Windows 側の起動時の受付は別途必要です。
+署名や配布物の作成をせずに検査するには、画面と映像ライブラリを用意した後、`app/` で次のコマンドを実行します。実際の接続には Windows 側の復旧受付も必要です。
+
+- Mac は `bash build/rdp-macos.sh` で Info.plist の最低対応 OS と照合します。
+- Linux は `bash build/rdp-linux.sh` で実行ファイルの共有ライブラリを通知一覧と照合します。
 
 ### Linux
 
