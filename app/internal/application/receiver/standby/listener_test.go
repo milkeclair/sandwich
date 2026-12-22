@@ -19,7 +19,7 @@ func TestStopped(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "receiving-stopped"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := listen(t.Context(), filepath.Join(dir, "endpoint"), origin, func() error {
+	err := listen(t.Context(), endpoint(t, dir), origin, func() error {
 		t.Fatal("停止中に標準RDPを照会しました")
 		return nil
 	}, nil)
@@ -29,7 +29,7 @@ func TestStopped(t *testing.T) {
 }
 
 func TestDisabled(t *testing.T) {
-	err := listen(t.Context(), filepath.Join(t.TempDir(), "endpoint"), origin, func() error { return rdphost.ErrDisabled }, nil)
+	err := listen(t.Context(), endpoint(t, t.TempDir()), origin, func() error { return rdphost.ErrDisabled }, nil)
 	if !errors.Is(err, rdphost.ErrDisabled) {
 		t.Fatal(err)
 	}
@@ -40,12 +40,13 @@ func TestMissingRegistration(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("AppData", dir)
-	err := listen(t.Context(), filepath.Join(dir, "endpoint"), origin, func() error { return nil }, nil)
+	file := endpoint(t, dir)
+	err := listen(t.Context(), file, origin, func() error { return nil }, nil)
 	if !errors.Is(err, signaling.ErrRegistration) {
 		t.Fatal(err)
 	}
 	files, err := os.ReadDir(dir)
-	if err != nil || len(files) != 0 {
+	if err != nil || len(files) != 1 || files[0].Name() != filepath.Base(file) {
 		t.Fatal("未登録の状態で登録情報を作成しました", err)
 	}
 }

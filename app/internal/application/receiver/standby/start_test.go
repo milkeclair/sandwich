@@ -16,7 +16,7 @@ import (
 )
 
 func TestServiceStarting(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "endpoint")
+	file := endpoint(t, t.TempDir())
 	synctest.Test(t, func(t *testing.T) {
 		checks := 0
 		err := listen(t.Context(), file, origin, func() error {
@@ -33,7 +33,7 @@ func TestServiceStarting(t *testing.T) {
 }
 
 func TestConsoleStarting(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "endpoint")
+	file := endpoint(t, t.TempDir())
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 		var times []time.Duration
@@ -49,8 +49,9 @@ func TestConsoleStarting(t *testing.T) {
 
 func TestPauseDuringStartup(t *testing.T) {
 	dir := t.TempDir()
+	file := endpoint(t, dir)
 	synctest.Test(t, func(t *testing.T) {
-		err := listen(t.Context(), filepath.Join(dir, "endpoint"), origin, func() error {
+		err := listen(t.Context(), file, origin, func() error {
 			if err := os.WriteFile(filepath.Join(dir, "receiving-stopped"), nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -63,7 +64,7 @@ func TestPauseDuringStartup(t *testing.T) {
 }
 
 func TestCancelStartup(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "endpoint")
+	file := endpoint(t, t.TempDir())
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 		defer cancel()
@@ -75,7 +76,7 @@ func TestCancelStartup(t *testing.T) {
 }
 
 func TestUnsafeSettings(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "endpoint")
+	file := endpoint(t, t.TempDir())
 	checks := 0
 	err := listen(t.Context(), file, origin, func() error {
 		checks++

@@ -15,17 +15,29 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func listen(ctx context.Context, file, origin string, check func() error, configure func(*wailsapi.Devices) *signaling.Recovery) error {
+func guard(file, origin string, check func() error) func() error {
 	marker := filepath.Join(filepath.Dir(file), "receiving-stopped")
-	available := func() error {
+	return func() error {
 		if !filepath.IsAbs(file) {
 			return os.ErrInvalid
 		}
 		if _, err := os.Lstat(marker); !os.IsNotExist(err) {
 			return os.ErrPermission
 		}
+		info, err := os.Lstat(file)
+		if err != nil || !info.Mode().IsRegular() {
+			return os.ErrPermission
+		}
+		raw, err := os.ReadFile(file)
+		if err != nil || origin == "" || signaling.Address(string(raw)) != origin {
+			return os.ErrPermission
+		}
 		return check()
 	}
+}
+
+func listen(ctx context.Context, file, origin string, check func() error, configure func(*wailsapi.Devices) *signaling.Recovery) error {
+	available := guard(file, origin, check)
 	if err := prepare(ctx, available); err != nil {
 		return err
 	}
