@@ -158,10 +158,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 		if !d.comparison.viewer || !d.comparison.matches(req) || !d.comparison.verified {
 			return pairing.ErrKey
 		}
-		err = d.store.Register(ctx, req.Device)
-		if err == nil {
-			d.recovery.Reset(req.Device)
-		}
+		return d.record(ctx)
 	case "revoke":
 		err = d.store.Revoke(ctx, req.Device)
 	default:

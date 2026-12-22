@@ -15,7 +15,7 @@ const viewerNonce = "12345678-1234-4234-9234-123456789013"
 
 func incomingHost(ctx context.Context, t *testing.T, known bool) (*Devices, request, signaling.Decision) {
 	t.Helper()
-	host, viewer := registeredHost(t, "https://example.org/", true)
+	host, viewer := registeredHost(t, true)
 	self := authentication.Identity(host.key)
 	device := authentication.Identity(viewer)
 	invite, commit, err := authentication.Invite(host.origin, device, self.ID, viewerNonce)
