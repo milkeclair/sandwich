@@ -17,14 +17,17 @@ func (d *Devices) Standby(ctx context.Context) (*signaling.Receiver, error) {
 func (d *Devices) InspectRecovery(ctx context.Context, local string, msg signaling.Incoming) (authentication.Proof, signaling.Decision, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	proof, decision, err := d.inspect(ctx, local, msg)
 	if err != nil || msg.Type != "viewerKey" || !decision.Automatic {
 		return proof, decision, err
 	}
+
 	enabled, err := d.store.Recovery(ctx, d.sealed, d.comparison.device)
 	if err != nil || !enabled {
 		d.comparison = comparison{}
 		decision.Automatic = false
 	}
+
 	return proof, decision, err
 }

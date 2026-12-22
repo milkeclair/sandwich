@@ -12,13 +12,16 @@ import (
 
 func TestMissingPackage(t *testing.T) {
 	dir := t.TempDir()
+
 	current := filepath.Join(dir, "app")
 	if err := os.WriteFile(current, []byte("old"), privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := replace(current, filepath.Join(dir, "missing"), false); err == nil {
 		t.Fatal("更新失敗を検出できません")
 	}
+
 	got, err := os.ReadFile(current)
 	if err != nil || string(got) != "old" {
 		t.Fatal("旧版を復元できません")
@@ -29,15 +32,19 @@ func TestBrokenPackage(t *testing.T) {
 	dir := t.TempDir()
 	current := filepath.Join(dir, "app")
 	next := filepath.Join(dir, "next")
+
 	if err := os.WriteFile(current, []byte("old"), privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(next, nil, privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := replace(current, next, false); err == nil {
 		t.Fatal("起動失敗を検出できません")
 	}
+
 	got, err := os.ReadFile(current)
 	if err != nil || string(got) != "old" {
 		t.Fatal("旧版を復元できません")
@@ -46,11 +53,13 @@ func TestBrokenPackage(t *testing.T) {
 
 func TestConcurrentUpdate(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app")
+
 	release, err := exclusive(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
+
 	if unlock, err := exclusive(path); err == nil {
 		unlock()
 		t.Fatal("同時に交換できてしまいます")
@@ -59,18 +68,22 @@ func TestConcurrentUpdate(t *testing.T) {
 
 func TestChangedFile(t *testing.T) {
 	dir := t.TempDir()
+
 	current := filepath.Join(dir, "app")
 	if err := os.WriteFile(current, []byte("old"), privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	original, err := os.Stat(current)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	path := filepath.Join(dir, "package")
 	if err := os.WriteFile(path, []byte("changed"), privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	sum := sha256.Sum256([]byte("new"))
 	if err := validate(current, original, path, hex.EncodeToString(sum[:])); err == nil {
 		t.Fatal("取得後に変わったファイルを許可")
@@ -79,18 +92,22 @@ func TestChangedFile(t *testing.T) {
 
 func TestUnchangedFile(t *testing.T) {
 	dir := t.TempDir()
+
 	current := filepath.Join(dir, "app")
 	if err := os.WriteFile(current, []byte("old"), privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	original, err := os.Stat(current)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	path := filepath.Join(dir, "package")
 	if err := os.WriteFile(path, []byte("new"), privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	sum := sha256.Sum256([]byte("new"))
 	if err := validate(current, original, path, hex.EncodeToString(sum[:])); err != nil {
 		t.Fatal(err)

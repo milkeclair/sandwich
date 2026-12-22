@@ -17,6 +17,7 @@ func TestSwitchQueued(t *testing.T) {
 	defer gate.Stop()
 	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":2,"monitor":1,"code":"KeyB","down":true}`, ignore)
 	gate.Receive(press, ignore)
+
 	if len(driver.events) != 1 {
 		t.Fatalf("画面切替後の待機入力も処理した %+v", driver.events)
 	}
@@ -27,6 +28,7 @@ func TestSwitchRelease(t *testing.T) {
 	gate := active(driver)
 	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":2,"monitor":1,"code":"KeyB","down":true}`, ignore)
 	gate.Receive(press, ignore)
+
 	if driver.releases != 1 || gate.queue != nil || gate.active != "" {
 		t.Fatal("操作できなくなった接続の押下状態または未処理入力が残った")
 	}
@@ -42,6 +44,7 @@ func TestSwitchIdle(t *testing.T) {
 		gate.Receive(press, ignore)
 		time.Sleep(watchInterval)
 		synctest.Wait()
+
 		var reply struct {
 			ID      string
 			Enabled bool

@@ -10,17 +10,21 @@ type heartbeat struct {
 func (h *heartbeat) set(viewing bool, send func()) {
 	if !viewing {
 		h.stop()
+
 		return
 	}
+
 	if h.done != nil {
 		return
 	}
+
 	done := make(chan struct{})
 	h.done = done
 	go func() {
 		const interval = 900 * time.Millisecond
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
+
 		for {
 			select {
 			case <-done:

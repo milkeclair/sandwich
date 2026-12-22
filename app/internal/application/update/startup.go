@@ -19,12 +19,14 @@ func Ready() (restarted, resume bool) {
 	if os.Getenv("SANDWICH_RESTART") != "1" {
 		return false, false
 	}
+
 	_ = os.Unsetenv("SANDWICH_RESTART")
 	resume = os.Getenv("SANDWICH_RESUME") == "1"
 	_ = os.Unsetenv("SANDWICH_RESUME")
 	afterExit(os.Getenv("SANDWICH_STAGE"))
 	_ = os.Unsetenv("SANDWICH_STAGE")
 	_, err := os.Stdout.WriteString(readyLine + "\n")
+
 	return true, err == nil && resume
 }
 
@@ -33,17 +35,21 @@ func launch(path, stage string, resume bool) error {
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = reader.Close() }()
 	cmd := exec.Command(path)
+
 	cmd.Env = append(os.Environ(), "SANDWICH_RESTART=1", "SANDWICH_STAGE="+stage)
 	if resume {
 		cmd.Env = append(cmd.Env, "SANDWICH_RESUME=1")
 	} else {
 		cmd.Env = append(cmd.Env, "SANDWICH_RESUME=0")
 	}
+
 	cmd.Stdout = writer
 	err = cmd.Start()
 	_ = writer.Close()
+
 	if err != nil {
 		return err
 	}
@@ -55,22 +61,28 @@ func launch(path, stage string, resume bool) error {
 		for lines.Scan() {
 			if lines.Text() == readyLine {
 				ready <- true
+
 				return
 			}
 		}
+
 		ready <- false
 	}()
 	timer := time.NewTimer(launchLimit)
 	defer timer.Stop()
+
 	select {
 	case ok := <-ready:
 		if ok {
 			_ = cmd.Process.Release()
+
 			return nil
 		}
 	case <-timer.C:
 	}
+
 	_ = cmd.Process.Kill()
 	_ = cmd.Wait()
+
 	return errLaunch
 }

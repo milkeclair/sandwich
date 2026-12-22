@@ -17,21 +17,26 @@ import (
 
 func guard(file, origin string, check func() error) func() error {
 	marker := filepath.Join(filepath.Dir(file), "receiving-stopped")
+
 	return func() error {
 		if !filepath.IsAbs(file) {
 			return os.ErrInvalid
 		}
+
 		if _, err := os.Lstat(marker); !os.IsNotExist(err) {
 			return os.ErrPermission
 		}
+
 		info, err := os.Lstat(file)
 		if err != nil || !info.Mode().IsRegular() {
 			return os.ErrPermission
 		}
+
 		raw, err := os.ReadFile(file)
 		if err != nil || origin == "" || signaling.Address(string(raw)) != origin {
 			return os.ErrPermission
 		}
+
 		return check()
 	}
 }
@@ -41,27 +46,33 @@ func listen(ctx context.Context, file, origin string, check func() error, config
 	if err := prepare(ctx, available); err != nil {
 		return err
 	}
+
 	devices, err := wailsapi.OpenStandby(ctx, origin)
 	if err != nil {
 		return err
 	}
 	defer devices.Close()
+
 	registration, err := devices.Standby(ctx)
 	if err != nil {
 		return err
 	}
+
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+
 	if registration == nil {
 		return signaling.ErrRegistration
 	}
+
 	signals := signaling.New(origin)
 	signals.Receiver = devices.Standby
 	signals.SignHost = devices.SignHost
 	signals.Inspect = devices.InspectRecovery
 	signals.CanShare = func() bool { return available() == nil }
 	signals.Recovery = configure(devices)
+
 	return wait(ctx, signals, available)
 }
 
@@ -70,11 +81,13 @@ func prepare(ctx context.Context, available func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	err := available()
 	for _, delay := range [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second} {
 		if !errors.Is(err, rdphost.ErrStopped) && !errors.Is(err, errSwitching) {
 			break
 		}
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -82,6 +95,7 @@ func prepare(ctx context.Context, available func() error) error {
 			err = available()
 		}
 	}
+
 	return err
 }
 
@@ -98,6 +112,7 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 	signals.Recovery.Serve = func(run context.Context, link *peer.Link) {
 		active.Lock()
 		defer active.Unlock()
+
 		if ctx.Err() == nil && run.Err() == nil && available() == nil {
 			serve(run, link)
 		}
@@ -109,12 +124,14 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 	// 次の受付に端末の占有を渡す前に、画面の中継の終了も待つ。
 	active.Lock()
 	defer active.Unlock()
+
 	return err
 }
 
 func monitor(ctx context.Context, available func() error) error {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():

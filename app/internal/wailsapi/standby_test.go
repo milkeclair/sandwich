@@ -19,16 +19,20 @@ func TestStandbySelected(t *testing.T) {
 	host := registeredReceiver(t)
 	ctx := t.Context()
 	device := pairing.FromKey(make([]byte, 32))
+
 	device.Binding = testBinding
 	if err := host.store.Register(ctx, device); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := host.store.SetApproval(ctx, device, true); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := host.store.SetRecovery(ctx, host.sealed, []pairing.Device{device}); err != nil {
 		t.Fatal(err)
 	}
+
 	receiver, err := host.Standby(ctx)
 	if err != nil || receiver == nil || receiver.Device != authentication.Identity(host.key) {
 		t.Fatal("現在の端末で復旧を待機できません", err)
@@ -37,14 +41,17 @@ func TestStandbySelected(t *testing.T) {
 
 func TestRecoveryUnselected(t *testing.T) {
 	ctx := t.Context()
+
 	host, viewer := registeredHost(t, true)
 	if err := host.store.SetReceiver(ctx, host.sealed, true); err != nil {
 		t.Fatal(err)
 	}
+
 	req, decision := incomingWith(ctx, t, host, viewer, sampleNonce, true, host.InspectRecovery)
 	if decision.Automatic {
 		t.Fatal("通常の自動許可だけで復旧が進みました")
 	}
+
 	_, result, err := host.InspectRecovery(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err == nil || result.Ready {
 		t.Fatal("拒否した着信に確認署名を送ると復旧できました")
@@ -56,13 +63,17 @@ func TestRecoverySelected(t *testing.T) {
 	host, viewer := registeredHost(t, true)
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
+
 	if err := host.store.SetReceiver(ctx, host.sealed, true); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := host.store.SetRecovery(ctx, host.sealed, []pairing.Device{device}); err != nil {
 		t.Fatal(err)
 	}
+
 	req, _ := incomingWith(ctx, t, host, viewer, sampleNonce, true, host.InspectRecovery)
+
 	_, decision, err := host.InspectRecovery(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || !decision.Ready {
 		t.Fatal("導入時に確認した端末を許可できません", err)

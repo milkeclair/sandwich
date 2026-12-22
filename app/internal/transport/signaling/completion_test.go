@@ -13,10 +13,13 @@ func sharingHost(t *testing.T, check func()) (*Client, *connection, func(string)
 	var send func(string)
 	client.Start = func(_ string, reply func(string)) { send = reply }
 	client.Begin(link.nonce)
+
 	if send == nil {
 		t.Fatal("共有準備を開始できない")
 	}
+
 	send(`{"kind":"active","id":"current"}`)
+
 	return client, link, send
 }
 
@@ -27,6 +30,7 @@ func TestEndAfterSignaling(t *testing.T) {
 		client.finish(link, "ended", link.startup.notify)
 		send(`{"kind":"end","id":"current"}`)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("仲介通信が先に終了した場合の次の受付回数", checks)
 		}
@@ -40,6 +44,7 @@ func TestEndBeforeSignaling(t *testing.T) {
 		send(`{"kind":"end","id":"current"}`)
 		client.finish(link, "ended", link.startup.notify)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("共有が先に終了した場合の次の受付回数", checks)
 		}
@@ -52,6 +57,7 @@ func TestLostBeforeWindow(t *testing.T) {
 		_, _, send := sharingHost(t, func() { checks++ })
 		send(`{"kind":"lost","id":"current"}`)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("通信断後の次の受付回数", checks)
 		}
@@ -85,6 +91,7 @@ func TestEndAfterAttach(t *testing.T) {
 		delivered = 0
 		send(`{"kind":"end","id":"current"}`)
 		synctest.Wait()
+
 		if delivered != 1 {
 			t.Fatal("参加した画面への終了通知の回数", delivered)
 		}

@@ -15,6 +15,7 @@ func TestViewerDeadline(t *testing.T) {
 		client.active = nil
 		time.Sleep(121 * time.Second)
 		synctest.Wait()
+
 		select {
 		case reason := <-notices:
 			if reason != "expired" {

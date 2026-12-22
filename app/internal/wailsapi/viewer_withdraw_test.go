@@ -20,30 +20,39 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 	self := authentication.Identity(viewer.key)
 	self.Binding = testBinding
 	req := request{Action: "invite", Challenge: host.ID, Exchange: exchange{Local: local}}
+
 	var invite result
 	if err := viewer.dispatch(t.Context(), req, &invite, true); err != nil {
 		t.Fatal(err)
 	}
+
 	_, proof, err := authentication.Accept(origin, key, self, remote, local, invite.Commitment, true)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	req.Device = host
+
 	_, revealed, err := viewer.Reveal(t.Context(), local, signaling.Owner{Device: host, Nonce: remote}, proof, true)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if revealed.Compare || !revealed.Known {
 		t.Fatal("登録済み端末の照合が必要になりました")
 	}
+
 	offer := authentication.Description{Type: "offer", Local: remote, Remote: local, SDP: "v=0"}
+
 	offer.Signature, err = offer.Seal(authentication.Desktop, origin, key, self)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	offer.Local, offer.Remote = local, remote
 	req.Description = offer
 	req.Action = "matched"
+
 	return viewer, req
 }
 
@@ -52,6 +61,7 @@ func TestViewerWithdrawBeforeMatch(t *testing.T) {
 	if err := viewer.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := viewer.dispatch(t.Context(), req, &result{}, true); !errors.Is(err, pairing.ErrKey) {
 		t.Fatalf("登録解除後の照合結果 %v", err)
 	}
@@ -59,22 +69,28 @@ func TestViewerWithdrawBeforeMatch(t *testing.T) {
 
 func TestViewerWithdrawBeforeDisplay(t *testing.T) {
 	viewer, req := pendingViewer(t)
+
 	ctx := t.Context()
 	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
+
 	req.Action = "verify"
 	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := viewer.store.Revoke(ctx, req.Device); err != nil {
 		t.Fatal(err)
 	}
+
 	req.Action = "register"
+
 	err := viewer.dispatch(ctx, req, &result{}, true)
 	if !errors.Is(err, pairing.ErrKey) {
 		t.Errorf("登録解除後の接続結果 %v", err)
 	}
+
 	known, err := viewer.store.Known(ctx, req.Device)
 	if err != nil || known {
 		t.Fatalf("解除した端末の登録状態 %t %v", known, err)

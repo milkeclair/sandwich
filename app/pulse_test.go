@@ -16,6 +16,7 @@ func TestViewerPulse(t *testing.T) {
 		pulse.set(true, send)
 		time.Sleep(time.Second)
 		synctest.Wait()
+
 		if calls != 1 {
 			t.Fatalf("画面切り替え後の生存通知 %d 回", calls)
 		}
@@ -33,6 +34,7 @@ func TestPulseStops(t *testing.T) {
 		before := calls
 		time.Sleep(5 * time.Second)
 		synctest.Wait()
+
 		if calls != before {
 			t.Fatal("切断後の生存通知")
 		}

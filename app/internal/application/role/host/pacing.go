@@ -26,11 +26,14 @@ func (b *budget) reserve(now time.Time, size int, bps int64) time.Duration {
 	delta := min(now.Sub(b.last), time.Second)
 	b.last = now
 	b.credit = min(burstBytes*second, b.credit+int64(delta)*rate)
+
 	cost := int64(size) * second
 	if cost > b.credit {
 		return time.Duration((cost - b.credit + rate - 1) / rate)
 	}
+
 	b.credit -= cost
+
 	return 0
 }
 
@@ -58,6 +61,7 @@ func (p *pacer) send(ctx context.Context, stream *videoTrack, data []byte, captu
 	p.metrics, p.encode, p.size = metrics, elapsed, len(data)
 	p.stream = stream
 	p.packets = stream.split(data, captured)
+
 	return p.flush(ctx)
 }
 
@@ -67,6 +71,7 @@ func (p *pacer) flush(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+
 		packet := p.packets[0]
 		if pause := p.budget.reserve(time.Now(), packet.MarshalSize(), p.bps); pause > 0 {
 			if p.timer == nil {
@@ -74,18 +79,24 @@ func (p *pacer) flush(ctx context.Context) error {
 			} else {
 				p.timer.Reset(pause)
 			}
+
 			p.wait = p.timer.C
+
 			return nil
 		}
+
 		if err := p.stream.track.WriteRTP(packet); err != nil {
 			return err
 		}
+
 		p.packets = p.packets[1:]
 	}
+
 	p.packets = nil
 	if p.metrics != nil {
 		p.metrics.record(p.metrics.frame, p.encode, time.Since(p.start), p.size)
 		p.metrics = nil
 	}
+
 	return nil
 }

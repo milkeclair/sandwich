@@ -22,7 +22,9 @@ func TestHostUnsupported(t *testing.T) {
 		if err != nil {
 			return
 		}
+
 		defer func() { _ = socket.CloseNow() }()
+
 		_ = socket.Write(req.Context(), websocket.MessageText, []byte(`{"type":"challenge"}`))
 		if _, _, err = socket.Read(req.Context()); err == nil {
 			t.Error("登録確認が無効でも署名を送信")
@@ -34,6 +36,7 @@ func TestHostUnsupported(t *testing.T) {
 			if msg.Data != "unsupported" {
 				t.Fatal(msg)
 			}
+
 			return
 		}
 	}
@@ -46,6 +49,7 @@ func TestCancelSignature(t *testing.T) {
 		if err != nil {
 			return
 		}
+
 		defer func() { _ = socket.CloseNow() }()
 		_ = socket.Write(req.Context(), websocket.MessageText, []byte(hostChallenge))
 		_, _, err = socket.Read(req.Context())
@@ -61,13 +65,16 @@ func TestCancelSignature(t *testing.T) {
 	client.SignHost = func(context.Context, string, string) (string, string, error) {
 		signed = true
 		cancel()
+
 		return "public", "signature", nil
 	}
 	link := &connection{host: true, cancel: cancel}
 	client.exchangeLoop(ctx, link, "/v2/host/ABCD-EFGH-JKMN", "local", nil, func(string, string) {})
+
 	if !signed {
 		t.Fatal("署名要求を受け取れない")
 	}
+
 	select {
 	case sent := <-received:
 		if sent {
@@ -81,6 +88,7 @@ func TestCancelSignature(t *testing.T) {
 func TestLateSignature(t *testing.T) {
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
+
 	if got := signatureFailure(ctx, nil, "storage"); got != "failed" {
 		t.Fatal("期限後の署名で再試行できない", got)
 	}
@@ -89,6 +97,7 @@ func TestLateSignature(t *testing.T) {
 func TestDeniedAtDeadline(t *testing.T) {
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
+
 	if got := signatureFailure(ctx, ErrRegistration, "denied"); got != "denied" {
 		t.Fatal("登録失効が期限切れ扱いになった", got)
 	}
@@ -98,6 +107,7 @@ func TestCancelledSignature(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cancel()
+
 	if got := signatureFailure(ctx, nil, "storage"); got == "failed" || got == "" {
 		t.Fatal("取り消した署名を送信または再試行できる", got)
 	}

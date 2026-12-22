@@ -4,6 +4,7 @@ import "testing"
 
 func approvedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
+
 	return pendingHost(t, true)
 }
 
@@ -26,6 +27,7 @@ func TestSingleStart(t *testing.T) {
 	if !host.StartHost(req.Exchange.Local) {
 		t.Fatal("承認された要求を開始できない")
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("同じ要求を再利用した")
 	}
@@ -33,10 +35,12 @@ func TestSingleStart(t *testing.T) {
 
 func TestCancelledStart(t *testing.T) {
 	host, req := approvedHost(t)
+
 	req.Action = "discard"
 	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("取り消した要求を開始した")
 	}
@@ -47,6 +51,7 @@ func TestRemovedStart(t *testing.T) {
 	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("登録を削除した後で開始した")
 	}
@@ -57,6 +62,7 @@ func TestWithdrawnStart(t *testing.T) {
 	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
 		t.Fatal(err)
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("自動許可を取り消した後で開始した")
 	}

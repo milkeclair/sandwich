@@ -16,13 +16,16 @@ func supported(code string) bool {
 	if len(code) == 4 && code[:3] == "Key" {
 		return code[3] >= 'A' && code[3] <= 'Z'
 	}
+
 	if len(code) == 6 && code[:5] == "Digit" {
 		return code[5] >= '0' && code[5] <= '9'
 	}
+
 	switch code {
 	case "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backspace", "Delete", "Home", "End", "Enter", "Space", "Tab", "Escape", "PageUp", "PageDown", "Comma", "Period", "Slash", "Minus", "Equal":
 		return true
 	}
+
 	return false
 }
 
@@ -42,5 +45,6 @@ func (k *Keyboard) Press(code string, down bool) *Stroke {
 			return &Stroke{code, k.leftShift || k.rightShift, k.leftCtrl || k.rightCtrl}
 		}
 	}
+
 	return nil
 }

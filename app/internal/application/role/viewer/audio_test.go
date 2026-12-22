@@ -31,21 +31,27 @@ func TestPlayback(t *testing.T) {
 		}
 	}}
 	call.listen(ctx)
+
 	if _, err := left.CreateDataChannel("desktop", nil); err != nil {
 		t.Fatal(err)
 	}
+
 	offer, err := left.CreateOffer(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	ready := webrtc.GatheringCompletePromise(left)
 	if err := left.SetLocalDescription(offer); err != nil {
 		t.Fatal(err)
 	}
+
 	<-ready
+
 	if err := call.answer(ctx, left.LocalDescription().SDP); err != nil {
 		t.Fatal(err)
 	}
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -65,6 +71,7 @@ func TestPlayback(t *testing.T) {
 				if err != nil || len(raw) != audio.Size || !audible(raw) {
 					t.Fatal("音声が一致しません")
 				}
+
 				return
 			case "end":
 				t.Fatal(msg.Value)
@@ -79,31 +86,39 @@ func audible(data []byte) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
 func tone(t *testing.T) []byte {
 	t.Helper()
+
 	var packet audio.Packet
-	for i := 0; i < len(packet)/2; i++ {
+	for i := range len(packet) / 2 {
 		binary.LittleEndian.PutUint16(packet[i*2:], uint16(int16(8000*math.Sin(2*math.Pi*1000*float64(i)/48000))))
 	}
+
 	enc := opus.NewEncoder()
 	if enc == nil {
 		t.Fatal("初期化失敗")
 	}
+
 	defer enc.Close()
+
 	return enc.Encode(packet)
 }
 
 func audioTrack(t *testing.T, left *webrtc.PeerConnection) *webrtc.TrackLocalStaticSample {
 	t.Helper()
+
 	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: 48000, Channels: 2}, "audio", "playback")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err = left.AddTransceiverFromTrack(track, webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionSendonly}); err != nil {
 		t.Fatal(err)
 	}
+
 	return track
 }

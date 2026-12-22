@@ -54,7 +54,7 @@ func TestPipeWire(t *testing.T) {
 	if s.Frame(m) == nil {
 		t.Fatal("描画の再開に失敗")
 	}
-	if err := os.WriteFile(os.Getenv("XDG_RUNTIME_DIR")+"/stop", nil, 0600); err != nil {
+	if err := os.WriteFile(os.Getenv("XDG_RUNTIME_DIR")+"/stop", nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(time.Second)

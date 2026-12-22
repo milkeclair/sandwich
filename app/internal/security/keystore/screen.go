@@ -14,8 +14,10 @@ func (s Screen) Seal(value string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	data := []byte(value)
 	defer clear(data)
+
 	return box.Seal(nil, nil, data, []byte(s.Scope)), nil
 }
 
@@ -25,10 +27,12 @@ func (s Screen) Open(sealed []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	data, err := box.Open(nil, nil, sealed, []byte(s.Scope))
 	if err != nil {
 		return "", ErrLocked
 	}
 	defer clear(data)
+
 	return string(data), nil
 }

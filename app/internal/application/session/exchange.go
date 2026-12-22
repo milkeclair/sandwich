@@ -38,6 +38,7 @@ func New(host bool) *Exchange { return &Exchange{host: host} }
 func (x *Exchange) Receive(data []byte) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
+
 	switch kind(data) {
 	case "lease":
 		return x.phase == answered
@@ -47,7 +48,9 @@ func (x *Exchange) Receive(data []byte) bool {
 		if !x.host || !x.advance(proved, waiting) {
 			return false
 		}
+
 		x.retries = 0
+
 		return true
 	case "request":
 		return x.host && x.advance(waiting, introduced)
@@ -64,6 +67,7 @@ func (x *Exchange) Receive(data []byte) bool {
 	case "answer":
 		return x.host && x.advance(offered, answered)
 	}
+
 	return false
 }
 
@@ -71,6 +75,7 @@ func (x *Exchange) Receive(data []byte) bool {
 func (x *Exchange) Send(data string) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
+
 	switch kind([]byte(data)) {
 	case "proof":
 		return x.advance(challenged, proved)
@@ -87,6 +92,7 @@ func (x *Exchange) Send(data string) bool {
 	case "answer":
 		return !x.host && x.advance(offered, answered)
 	}
+
 	return false
 }
 
@@ -100,6 +106,7 @@ func kind(data []byte) string {
 	if json.Unmarshal(data, &msg) != nil {
 		return ""
 	}
+
 	return msg.Type
 }
 
@@ -107,7 +114,9 @@ func (x *Exchange) advance(from, to phase) bool {
 	if x.phase != from {
 		return false
 	}
+
 	x.phase = to
+
 	return true
 }
 
@@ -119,12 +128,16 @@ func (x *Exchange) Retry() time.Duration {
 	if !x.host || x.phase > waiting {
 		return 0
 	}
+
 	seconds := [...]time.Duration{1, 2, 4, 8, 16, 30, 60}
+
 	delay := seconds[x.retries] * time.Second
 	if x.retries < len(seconds)-1 {
 		x.retries++
 	}
+
 	x.phase = initial
+
 	return delay
 }
 

@@ -22,6 +22,7 @@ type Stream struct {
 func (s *Stream) Prepare(width, height int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.done != nil || width <= 0 || height <= 0 || width > 8192 || height > 8192 {
 		return false
 	}
@@ -29,6 +30,7 @@ func (s *Stream) Prepare(width, height int) bool {
 	s.display = capture.Display{ID: 1, Bounds: image.Rect(0, 0, width, height)}
 	s.ready = make(chan struct{})
 	s.done = make(chan struct{})
+
 	return true
 }
 
@@ -36,9 +38,11 @@ func (s *Stream) Prepare(width, height int) bool {
 func (s *Stream) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.done != nil {
 		close(s.done)
 	}
+
 	s.started, s.updated = false, false
 	s.latest, s.reading = nil, nil
 	s.done = nil
@@ -49,9 +53,11 @@ func (s *Stream) Stop() {
 func (s *Stream) Screens() capture.Layout {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.done == nil {
 		return nil
 	}
+
 	return capture.Layout{s.display}
 }
 
@@ -59,6 +65,7 @@ func (s *Stream) Screens() capture.Layout {
 func (s *Stream) Started() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	return s.started
 }
 
@@ -67,11 +74,14 @@ func (s *Stream) Start(ctx context.Context) bool {
 	s.mu.Lock()
 	if ctx.Err() != nil || s.done == nil || s.started {
 		s.mu.Unlock()
+
 		return false
 	}
+
 	s.started = true
 	ready, done := s.ready, s.done
 	s.mu.Unlock()
+
 	select {
 	case <-ctx.Done():
 		return false
@@ -80,6 +90,7 @@ func (s *Stream) Start(ctx context.Context) bool {
 	case <-ready:
 		s.mu.Lock()
 		defer s.mu.Unlock()
+
 		return ctx.Err() == nil && done == s.done
 	}
 }
@@ -90,21 +101,26 @@ func (s *Stream) Publish(data []byte, stride int) bool {
 	defer s.mu.Unlock()
 	bounds := s.display.Bounds
 	const pixelBytes = 4
+
 	width, height := bounds.Dx()*pixelBytes, bounds.Dy()
 	if !s.started || stride < width || stride > 1<<26 || int64(stride)*int64(height-1)+int64(width) > int64(len(data)) {
 		return false
 	}
+
 	if s.latest == nil {
 		s.latest = image.NewRGBA(bounds)
 	}
+
 	for y := range height {
 		copy(s.latest.Pix[y*width:(y+1)*width], data[y*stride:y*stride+width])
 	}
+
 	s.updated = true
 	if s.ready != nil {
 		close(s.ready)
 		s.ready = nil
 	}
+
 	return true
 }
 
@@ -112,12 +128,15 @@ func (s *Stream) Publish(data []byte, stride int) bool {
 func (s *Stream) Frame(d capture.Display) *image.RGBA {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if !s.started || s.display != d {
 		return nil
 	}
+
 	if s.updated {
 		s.updated = false
 		s.reading, s.latest = s.latest, s.reading
 	}
+
 	return s.reading
 }

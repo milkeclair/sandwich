@@ -15,25 +15,31 @@ import (
 func (s *Session) termination(result string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.halt != "" {
 		return s.halt
 	}
+
 	return result
 }
 
 func notifyViewer(send func(string) error, result string, stopped <-chan struct{}) {
 	if result == "lost" {
 		_ = send(`{"lost":true}`)
+
 		return
 	}
+
 	message := `{"stop":true}`
 	// 相手は失効の判定を仲介先に任せ、直接通知だけなら登録の確認切れとして止める。
 	if result == "revoked" || result == "viewer_revoked" || result == "expired" {
 		message = `{"stop":true,"expired":true}`
 	}
+
 	if send(message) != nil {
 		return
 	}
+
 	// 送信直後に接続を閉じると、相手が手動切断を通信断と判定して再接続する。
 	select {
 	case <-stopped:
@@ -45,9 +51,11 @@ func outcome(cause error, expired bool) string {
 	if errors.Is(cause, errLease) {
 		return "expired"
 	}
+
 	if expired || errors.Is(cause, io.ErrUnexpectedEOF) {
 		return "lost"
 	}
+
 	return "end"
 }
 
@@ -56,15 +64,18 @@ func (s *Session) negotiate(ctx context.Context, sessionID string, conn *webrtc.
 	if err != nil || offer == nil {
 		return end
 	}
+
 	if ctx.Err() != nil || s.Offer == nil || !s.Offer(sessionID, offer.SDP) {
 		return "接続情報を送信できません。"
 	}
+
 	return await(ctx, conn, opened, answer)
 }
 
 func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, answer <-chan string) string {
 	timeout := time.NewTimer(connectTimeout)
 	defer timeout.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -102,23 +113,29 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 		var cmd command
 		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
 			cancel(nil)
+
 			return
 		}
+
 		if cmd.Kind == "stop" {
 			stop()
+
 			if cmd.Expired {
 				cancel(errLease)
 			} else {
 				cancel(nil)
 			}
+
 			return
 		}
+
 		select {
 		case incoming <- cmd:
 		default:
 			cancel(nil)
 		}
 	})
+
 	return opened, incoming, stopped
 }
 
@@ -126,6 +143,7 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 func (s *Session) ViewerRevoked() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.cancel != nil && s.halt == "" {
 		s.halt = "viewer_revoked"
 		s.cancel()

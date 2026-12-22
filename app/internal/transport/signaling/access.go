@@ -26,51 +26,64 @@ func authorize(ctx context.Context, origin string, open func(string) error) (str
 	if err != nil || target.Scheme != "https" || target.Hostname() == "" || target.Path != "/" || target.User != nil || target.RawQuery != "" || target.Fragment != "" {
 		return "", ErrAccess
 	}
+
 	info, err := token.GetAppInfo(target)
 	if err != nil || info.AppAUD == "" || ctx.Err() != nil {
 		return "", ErrAccess
 	}
+
 	box, err := token.NewEncrypter()
 	if err != nil {
 		return "", ErrAccess
 	}
+
 	key := box.PublicKey()
 	loginURL(target, key, info.AppAUD)
+
 	if ctx.Err() != nil || open(target.String()) != nil {
 		return "", ErrAccess
 	}
+
 	wait, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
+
 	for wait.Err() == nil {
 		data, server, err := poll(wait, key)
 		if err != nil {
 			return "", ErrAccess
 		}
+
 		if len(data) == 0 {
 			select {
 			case <-wait.Done():
 				return "", ErrAccess
 			case <-time.After(time.Second):
 			}
+
 			continue
 		}
+
 		sealed, err := base64.StdEncoding.DecodeString(string(data))
 		if err != nil {
 			return "", ErrAccess
 		}
+
 		plain, err := box.Decrypt(sealed, server)
 		if err != nil {
 			return "", ErrAccess
 		}
 		defer clear(plain)
+
 		var result struct {
 			App string `json:"app_token"`
 		}
 		if json.Unmarshal(plain, &result) != nil || result.App == "" || strings.ContainsAny(result.App, "\r\n; ") {
 			return "", ErrAccess
 		}
+
 		return result.App, nil
 	}
+
 	return "", ErrAccess
 }
 
@@ -79,16 +92,20 @@ func poll(ctx context.Context, key string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", ErrAccess
 	}
+
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, "", ErrAccess
 	}
+
 	defer func() { _ = resp.Body.Close() }()
+
 	switch resp.StatusCode {
 	case http.StatusAccepted, http.StatusNoContent, http.StatusNotFound:
 		return nil, "", nil
 	case http.StatusOK:
 		data, err := io.ReadAll(io.LimitReader(resp.Body, transferLimit))
+
 		return data, resp.Header.Get("service-public-key"), err
 	default:
 		return nil, "", ErrAccess
@@ -110,10 +127,12 @@ func loginRequired(res *http.Response) bool {
 	if res.StatusCode != http.StatusFound || res.Request == nil || res.Request.URL == nil {
 		return false
 	}
+
 	dest, err := url.Parse(res.Header.Get("Location"))
 	if err != nil || dest.Scheme != "https" || dest.User != nil || dest.Port() != "" {
 		return false
 	}
+
 	return strings.HasSuffix(strings.ToLower(dest.Hostname()), ".cloudflareaccess.com") &&
 		dest.Path == token.AccessLoginWorkerPath+"/"+res.Request.URL.Hostname()
 }

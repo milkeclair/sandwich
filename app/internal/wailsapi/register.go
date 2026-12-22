@@ -10,21 +10,27 @@ import (
 func (d *Devices) RegisterViewer(ctx context.Context, local string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	check := &d.comparison
 	if d.closed || check.viewer || !check.started || !check.verified || local == "" || check.local != local {
 		return pairing.ErrKey
 	}
+
 	select {
 	case <-check.done:
 		return pairing.ErrKey
 	default:
 	}
+
 	save, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
+
 	if err := d.record(save); err != nil {
 		return err
 	}
+
 	check.pendingDisplay = true
+
 	return nil
 }
 
@@ -32,10 +38,12 @@ func (d *Devices) RegisterViewer(ctx context.Context, local string) error {
 func (d *Devices) Displayed(local string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	check := &d.comparison
 	if !check.pendingDisplay || local != check.local {
 		return
 	}
+
 	check.pendingDisplay = false
 	d.recovery.Reset(check.device, check.local)
 }
@@ -46,18 +54,22 @@ func (d *Devices) record(ctx context.Context) error {
 	if check.known {
 		if err := d.recheck(ctx); err != nil {
 			*check = comparison{}
+
 			return err
 		}
 	} else {
 		if err := d.store.Register(ctx, check.device); err != nil {
 			return err
 		}
+
 		check.known = true
 	}
+
 	// 操作側からの登録要求は、最初の映像を描画した後に届く。
 	if check.viewer {
 		d.recovery.Reset(check.device, check.local)
 	}
+
 	return nil
 }
 
@@ -65,13 +77,17 @@ func (d *Devices) viewerSettings(ctx context.Context, req request, res *result) 
 	if !d.comparison.viewer || !d.comparison.matches(req) || !d.comparison.verified {
 		return pairing.ErrKey
 	}
+
 	if req.Action == "video" {
 		return d.store.SaveVideo(ctx, req.Device, req.Video)
 	}
+
 	if err := d.record(ctx); err != nil {
 		return err
 	}
+
 	settings, err := d.store.Video(ctx, req.Device)
 	res.Video = &settings
+
 	return err
 }

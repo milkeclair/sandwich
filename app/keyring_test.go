@@ -35,12 +35,14 @@ func delayedKeyring(t *testing.T) (*runtimeState, *lookupWindow) {
 		if time.Now().Before(ready) {
 			return nil, keystore.ErrUnavailable
 		}
+
 		return nil, nil
 	}
 	state.host.Listen()
 	synctest.Wait()
 	win := &lookupWindow{started: make(chan struct{}, 2)}
 	state.receive(win, "sandwich:test:ready", nil)
+
 	return state, win
 }
 
@@ -51,8 +53,10 @@ func TestDelayedKeyring(t *testing.T) {
 		if len(win.started) != 0 {
 			t.Fatal("鍵保管の起動前に画面から端末を読み出そうとした")
 		}
+
 		time.Sleep(time.Second)
 		synctest.Wait()
+
 		if len(win.started) != 1 {
 			t.Fatal("鍵保管の起動後に受付を画面に引き継げない")
 		}
@@ -66,6 +70,7 @@ func TestStopDuringKeyring(t *testing.T) {
 		state.receive(win, "sandwich:test:stopListening", nil)
 		time.Sleep(time.Minute)
 		synctest.Wait()
+
 		if len(win.started) != 0 {
 			t.Fatal("停止後に古い起動要求を画面へ渡した")
 		}

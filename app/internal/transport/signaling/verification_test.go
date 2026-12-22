@@ -17,11 +17,14 @@ func TestManualVerification(t *testing.T) {
 		if request.URL.Path != "/v2/host/ABCD-EFGH-JKMN" || request.Header.Get("Cookie") != "CF_Authorization="+ticket {
 			t.Error("所有者の本人確認付き受付を使用していない")
 		}
+
 		socket, err := websocket.Accept(writer, request, nil)
 		if err != nil {
 			t.Error(err)
+
 			return
 		}
+
 		_ = socket.Close(websocket.StatusPolicyViolation, "unregistered")
 	}))
 	defer server.Close()
@@ -37,14 +40,17 @@ func TestManualVerification(t *testing.T) {
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			t.Error("イベントを読み取れない")
 		}
+
 		events <- msg
 	})
+
 	for {
 		msg := next(t, events)
 		if msg.Kind == "close" {
 			if msg.Data != "unregistered" || !app.ClaimEnrollment("enroll-host") {
 				t.Fatal("本人確認後に端末を再登録できない", msg.Data)
 			}
+
 			return
 		}
 	}
@@ -59,6 +65,7 @@ func TestPausedVerification(t *testing.T) {
 			t.Error("イベントを読み取れない")
 		}
 	})
+
 	if reply.Data != "paused" {
 		t.Fatal("受信停止中に本人確認を開始した")
 	}

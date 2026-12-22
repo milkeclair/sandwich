@@ -15,10 +15,12 @@ func TestReadyFrame(t *testing.T) {
 
 func TestPendingFrame(t *testing.T) {
 	var frames output
+
 	frames.sender.wait = make(chan time.Time)
 	if frames.tick() {
 		t.Fatal("送出中に画面を取得")
 	}
+
 	frames.sender.wait = nil
 	if !frames.resume() {
 		t.Fatal("送出後も次の周期まで待っている")
@@ -29,6 +31,7 @@ func TestPartialFrame(t *testing.T) {
 	var frames output
 	frames.sender.wait = make(chan time.Time)
 	frames.tick()
+
 	if frames.resume() {
 		t.Fatal("送出の途中で次の画面を取得")
 	}
@@ -40,6 +43,7 @@ func TestCoalescedTicks(t *testing.T) {
 	frames.tick()
 	frames.tick()
 	frames.tick()
+
 	frames.sender.wait = nil
 	if !frames.resume() || frames.resume() || frames.metrics.skipped != 2 {
 		t.Fatal("最新の取得要求だけを残せていない")
@@ -59,10 +63,12 @@ func TestInputDuringSend(t *testing.T) {
 	incoming := make(chan command, 2)
 	incoming <- command{Kind: "move"}
 	incoming <- command{Kind: "key"}
+
 	reason := frames.awaitFrame(t.Context(), nil, nil, incoming, func(cmd command) string {
 		if cmd.Kind == "key" {
 			return end
 		}
+
 		return ""
 	})
 	if reason != end {
@@ -75,10 +81,12 @@ func TestResumeAfterFlush(t *testing.T) {
 		var frames output
 		tick := time.After(time.Millisecond)
 		frames.sender.wait = time.After(2 * time.Millisecond)
+
 		deadline := time.After(3 * time.Millisecond)
 		if reason := frames.awaitFrame(t.Context(), deadline, tick, nil, nil); reason != "" {
 			t.Fatal("送出が終わっても取得を再開できなかった", reason)
 		}
+
 		if frames.sender.wait != nil {
 			t.Fatal("送出完了を待たずに取得を再開した")
 		}

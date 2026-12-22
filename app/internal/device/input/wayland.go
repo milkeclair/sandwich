@@ -9,6 +9,7 @@ func (d *wayland) key(k int32, state uint32) bool {
 	}
 	return d.session.Notify("KeyboardKeysym", k, state)
 }
+
 func (d *wayland) button(b int32, state uint32) bool {
 	if d.native != nil {
 		client := d.native[d.pointer]

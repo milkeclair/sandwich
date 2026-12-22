@@ -10,12 +10,15 @@ import (
 
 func viewerProof(t *testing.T) (comparison, string) {
 	t.Helper()
+
 	_, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	check := comparison{device: authentication.Identity(key), receipt: "signed exchange"}
 	sig := ed25519.Sign(key, check.confirmation())
+
 	return check, base64.RawURLEncoding.EncodeToString(sig)
 }
 
@@ -24,6 +27,7 @@ func TestNoConsent(t *testing.T) {
 	if err := check.verify(sig); err != nil {
 		t.Fatal(err)
 	}
+
 	if check.allowed {
 		t.Fatal("相手の確認だけでホストが許可した")
 	}
@@ -31,6 +35,7 @@ func TestNoConsent(t *testing.T) {
 
 func TestOtherExchange(t *testing.T) {
 	check, sig := viewerProof(t)
+
 	check.receipt = "another exchange"
 	if check.verify(sig) == nil {
 		t.Fatal("別の照合に対する確認を受け付けた")
@@ -42,6 +47,7 @@ func TestDuplicateConfirmation(t *testing.T) {
 	if err := check.verify(sig); err != nil {
 		t.Fatal(err)
 	}
+
 	if check.verify(sig) == nil {
 		t.Fatal("同じ確認を再び受け付けた")
 	}
@@ -53,11 +59,14 @@ func TestBeforeVerification(t *testing.T) {
 	check.viewer = true
 	check.allowed = true
 	devices := Devices{comparison: check}
+
 	_, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	devices.key = key
+
 	req := request{Action: "register", Device: check.device, Exchange: exchange{Local: check.local}}
 	if devices.dispatch(t.Context(), req, &result{}, true) == nil {
 		t.Fatal("接続情報の検証前に登録した")
@@ -68,10 +77,12 @@ func TestDiscard(t *testing.T) {
 	check, _ := viewerProof(t)
 	check.local = "current"
 	devices := Devices{comparison: check}
+
 	req := request{Action: "discard", Exchange: exchange{Local: check.local}}
 	if err := devices.compare(t.Context(), req, &result{}); err != nil {
 		t.Fatal(err)
 	}
+
 	if devices.comparison != (comparison{}) {
 		t.Fatal("取り消した照合の情報が残った")
 	}

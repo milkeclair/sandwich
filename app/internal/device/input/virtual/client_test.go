@@ -11,6 +11,7 @@ func TestUnavailable(t *testing.T) {
 		t.Fatal("存在しない画面で入力開始")
 	}
 }
+
 func TestOutside(t *testing.T) {
 	var client Client
 	if client.Move(1280, 0, 1280, 800) {

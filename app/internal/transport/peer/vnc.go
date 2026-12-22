@@ -17,6 +17,7 @@ func (link *Link) OpenVNC(ctx context.Context) (VNCConn, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &vncConn{Stream: stream}, nil
 }
 
@@ -39,12 +40,14 @@ type vncConn struct {
 func (c *vncConn) Read(buf []byte) (int, error) {
 	c.read.Lock()
 	defer c.read.Unlock()
+
 	return c.Stream.Read(buf)
 }
 
 func (c *vncConn) Write(buf []byte) (int, error) {
 	c.write.Lock()
 	defer c.write.Unlock()
+
 	return c.Stream.Write(buf)
 }
 
@@ -63,15 +66,19 @@ func (c *vncConn) SetDeadline(deadline time.Time) error {
 // TLSの診断情報に端末IDやICEのアドレスを含めない。
 type channelAddr string
 
-func (channelAddr) Network() string     { return "webrtc" }
+func (channelAddr) Network() string { return "webrtc" }
+
 func (addr channelAddr) String() string { return string(addr) }
-func (c *vncConn) LocalAddr() net.Addr  { return channelAddr("local") }
+
+func (c *vncConn) LocalAddr() net.Addr { return channelAddr("local") }
+
 func (c *vncConn) RemoteAddr() net.Addr { return channelAddr("remote") }
 
 // 直後に接続全体を閉じると、認証拒否の応答より先にSCTPが切断される。
 func (c *vncConn) CloseWrite() error {
 	c.write.Lock()
 	defer c.write.Unlock()
+
 	return c.channel.Close()
 }
 
@@ -79,6 +86,7 @@ func (c *vncConn) CloseWrite() error {
 func (c *vncConn) SendName(ctx context.Context, name string) error {
 	c.write.Lock()
 	defer c.write.Unlock()
+
 	return c.sendName(ctx, name)
 }
 
@@ -86,6 +94,7 @@ func (c *vncConn) SendName(ctx context.Context, name string) error {
 func (c *vncConn) ReadName(ctx context.Context) (string, error) {
 	c.read.Lock()
 	defer c.read.Unlock()
+
 	return c.receiveName(ctx)
 }
 
@@ -94,5 +103,6 @@ func (link *Link) VNCTarget(local string) (pairing.Device, bool) {
 	if !link.accepted || !link.taken || link.Purpose() != authentication.VNC || local != link.recovery.Local {
 		return pairing.Device{}, false
 	}
+
 	return link.recovery.Target, true
 }

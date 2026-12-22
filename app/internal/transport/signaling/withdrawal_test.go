@@ -20,22 +20,29 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "registration.db")
 	link := registeredLink(t, path)
+
 	flow := hostFlow(t)
 	if !flow.Send(vncOffer) || !flow.Receive([]byte(`{"type":"answer"}`)) {
 		t.Fatal("応答を確認できません")
 	}
+
 	socket := recoverySocket(t, func(conn *websocket.Conn) { _, _, _ = conn.Read(ctx) })
+
 	admin, err := db.OpenExisting(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = admin.Close() }()
 	control := pairing.Store{DB: admin}
+
 	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
 		if err := control.SetRecovery(run, nil, nil); err != nil {
 			t.Error(err)
+
 			return
 		}
+
 		<-run.Done()
 	}}
 	if reason := recovery.serve(ctx, link, socket, flow); reason != "approval_required" || ctx.Err() != nil {
@@ -46,34 +53,44 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 func registeredLink(t *testing.T, path string) *peer.Link {
 	t.Helper()
 	ctx := t.Context()
+
 	conn, err := db.Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = conn.Close() })
 	store := pairing.Store{DB: conn}
+
 	local, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	remote, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	target := pairing.FromKey(remote)
+
 	target.Binding = strings.Repeat("c", 64)
 	if err := store.Register(ctx, target); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := store.SetApproval(ctx, target, true); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := store.SetReceiver(ctx, nil, true); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := store.SetRecovery(ctx, nil, []pairing.Device{target}); err != nil {
 		t.Fatal(err)
 	}
+
 	link, err := peer.NewLink(ctx, peer.Recovery{
 		Purpose: authentication.VNC, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
 		Self: pairing.FromKey(local), Target: target,
@@ -84,7 +101,9 @@ func registeredLink(t *testing.T, path string) *peer.Link {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(link.Close)
+
 	return link
 }
 
@@ -102,12 +121,15 @@ func TestRecoveryStillAllowed(t *testing.T) {
 			}
 		default:
 		}
+
 		return true, nil
 	})
+
 	flow := hostFlow(t)
 	if !flow.Send(recoveryOffer) || !flow.Receive([]byte(`{"type":"answer"}`)) {
 		t.Fatal("応答を確認できません")
 	}
+
 	socket := recoverySocket(t, func(conn *websocket.Conn) {
 		select {
 		case <-checked:
@@ -115,6 +137,7 @@ func TestRecoveryStillAllowed(t *testing.T) {
 		case <-ctx.Done():
 		}
 	})
+
 	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
 		close(started)
 		<-run.Done()

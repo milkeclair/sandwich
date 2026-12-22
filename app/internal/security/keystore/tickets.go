@@ -22,13 +22,16 @@ func storageBox(root ed25519.PrivateKey, info string) (cipher.AEAD, error) {
 	if len(root) != ed25519.PrivateKeySize {
 		return nil, ErrLocked
 	}
+
 	seed := root.Seed()
 	defer clear(seed)
+
 	key, err := hkdf.Key(sha256.New, seed, nil, info, sha256.Size)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(key)
+
 	return openBox(key)
 }
 
@@ -37,6 +40,7 @@ func openBox(key []byte) (cipher.AEAD, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return cipher.NewGCMWithRandomNonce(block)
 }
 
@@ -50,27 +54,34 @@ func (s Tickets) Read() (string, error) {
 	if len(s.Key) != ed25519.PrivateKeySize {
 		return "", ErrLocked
 	}
+
 	file, err := os.Open(filepath.Join(s.Dir, ticketFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
+
 	if err != nil {
 		return "", err
 	}
+
 	defer func() { _ = file.Close() }()
+
 	box, err := storageBox(s.Key, "sandwich/access/v1/"+filepath.Base(s.Dir))
 	if err != nil {
 		return "", err
 	}
+
 	raw, err := io.ReadAll(io.LimitReader(file, ticketLimit))
 	if err != nil {
 		return "", err
 	}
+
 	data, err := box.Open(nil, nil, raw, nil)
 	if err != nil {
 		return "", ErrLocked
 	}
 	defer clear(data)
+
 	return string(data), nil
 }
 
@@ -80,33 +91,42 @@ func (s Tickets) Write(value string) error {
 	if len(s.Key) != ed25519.PrivateKeySize {
 		return ErrLocked
 	}
+
 	target := filepath.Join(s.Dir, ticketFile)
 	if value == "" {
 		err := os.Remove(target)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
+
 		return err
 	}
+
 	box, err := storageBox(s.Key, "sandwich/access/v1/"+filepath.Base(s.Dir))
 	if err != nil {
 		return err
 	}
+
 	data := []byte(value)
 	defer clear(data)
 	sealed := box.Seal(nil, nil, data, nil)
+
 	file, err := os.CreateTemp(s.Dir, ".access-*")
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = os.Remove(file.Name()) }()
 	_, err = file.Write(sealed)
 	closeErr := file.Close()
+
 	if err != nil {
 		return err
 	}
+
 	if closeErr != nil {
 		return closeErr
 	}
+
 	return os.Rename(file.Name(), target)
 }

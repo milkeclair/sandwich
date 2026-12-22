@@ -15,14 +15,18 @@ func TestVideoOffer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = conn.Close() }()
+
 	if _, err = conn.AddTransceiverFromKind(webrtc.RTPCodecTypeVideo, webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionSendonly}); err != nil {
 		t.Fatal(err)
 	}
+
 	offer, err := conn.CreateOffer(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !strings.Contains(offer.SDP, "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay") {
 		t.Fatal("映像の再生遅延を交渉できません")
 	}
@@ -30,22 +34,28 @@ func TestVideoOffer(t *testing.T) {
 
 func writeHeader(t *testing.T, ext interceptor.RTPHeaderExtension) *rtp.Header {
 	t.Helper()
+
 	hook, err := (delayFactory{}).NewInterceptor("video")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	info := &interceptor.StreamInfo{RTPHeaderExtensions: []interceptor.RTPHeaderExtension{ext}}
 	var sent *rtp.Header
+
 	writer := hook.BindLocalStream(info, interceptor.RTPWriterFunc(func(header *rtp.Header, data []byte, _ interceptor.Attributes) (int, error) {
 		sent = header
+
 		return len(data), nil
 	}))
 	if _, err = writer.Write(&rtp.Header{}, []byte{1}, nil); err != nil {
 		t.Fatal(err)
 	}
+
 	if sent == nil {
 		t.Fatal("パケットが届きません")
 	}
+
 	return sent
 }
 

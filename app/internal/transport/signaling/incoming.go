@@ -36,26 +36,33 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 	if c.Inspect == nil || json.Unmarshal(raw, &msg) != nil {
 		return "", "invalid"
 	}
+
 	if msg.Type == "request" {
 		msg.Device.Binding = msg.Binding
 		if link.expected != nil && *link.expected != msg.Device {
 			return "", "mismatch"
 		}
+
 		link.request = checkingRequest
 	}
+
 	proof, result, err := c.Inspect(ctx, link.nonce, msg)
 	if err != nil || ctx.Err() != nil {
 		return "", "invalid"
 	}
+
 	if reason := c.unavailable(msg.Type, result); reason != "" {
 		return "", rejectIncoming(ctx, socket, flow, reason)
 	}
+
 	if msg.Type == "answer" {
 		if c.Answer == nil || !c.Answer(link.nonce, msg.SDP) {
 			return "", "invalid"
 		}
+
 		return "", ""
 	}
+
 	if msg.Type == "request" {
 		reply, err := json.Marshal(struct {
 			Type string `json:"type"`
@@ -64,27 +71,37 @@ func (c *Client) incoming(ctx context.Context, link *connection, socket *websock
 		if err != nil || !flow.Send(string(reply)) {
 			return "", "invalid"
 		}
+
 		if socket.Write(ctx, websocket.MessageText, reply) != nil {
 			return "", "failed"
 		}
+
 		link.request = deliveredRequest
+
 		return string(raw), ""
 	}
+
 	if msg.Type == "checked" && c.Recovery != nil {
 		if !result.Ready || !c.canRecover(link) {
 			return "", "invalid"
 		}
+
 		return "", c.Recovery.receive(ctx, link.nonce, socket, flow)
 	}
+
 	if msg.Type == "checked" && result.Ready && c.Start != nil {
 		c.begin(link.nonce, true)
+
 		return "", ""
 	}
+
 	result.Type = msg.Type
+
 	data, err := json.Marshal(result)
 	if err != nil {
 		return "", "invalid"
 	}
+
 	return string(data), ""
 }
 
@@ -92,10 +109,12 @@ func (c *Client) unavailable(kind string, result Decision) string {
 	if kind == "viewerKey" && !result.Automatic && (c.Recovery != nil || (c.CanApprove != nil && !c.CanApprove())) {
 		return "approval_required"
 	}
+
 	// 照合中にロックや利用者切り替えが起きる場合がある。
 	if kind == "checked" && result.Ready && c.CanShare != nil && !c.CanShare() {
 		return "screen_unavailable"
 	}
+
 	return ""
 }
 
@@ -104,10 +123,13 @@ func rejectIncoming(ctx context.Context, socket *websocket.Conn, flow *session.E
 	if !flow.Send(string(data)) {
 		return "invalid"
 	}
+
 	if socket.Write(ctx, websocket.MessageText, data) != nil {
 		return "failed"
 	}
+
 	// 操作側から既に届いている照合完了を次の承認に進めない。
 	_ = socket.Close(websocket.StatusNormalClosure, "")
+
 	return reason
 }

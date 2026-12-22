@@ -18,6 +18,7 @@ var reset string
 func (s Store) Identity(ctx context.Context) ([]byte, error) {
 	var sealed []byte
 	err := s.DB.QueryRowContext(ctx, identity).Scan(&sealed)
+
 	return sealed, err
 }
 
@@ -26,25 +27,32 @@ func (s Store) ReplaceIdentity(ctx context.Context, previous, sealed []byte) err
 	if sealed == nil {
 		return ErrKey
 	}
+
 	transaction, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = transaction.Rollback() }()
+
 	result, err := transaction.ExecContext(ctx, replace, sealed, previous)
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
+
 	if count != 1 {
 		return ErrKey
 	}
+
 	if _, err = transaction.ExecContext(ctx, reset); err != nil {
 		return err
 	}
+
 	return transaction.Commit()
 }
 
@@ -58,6 +66,7 @@ var reception string
 func (s Store) Receiver(ctx context.Context, sealed []byte) (bool, error) {
 	var enabled bool
 	err := s.DB.QueryRowContext(ctx, receiver, sealed).Scan(&enabled)
+
 	return enabled, err
 }
 
@@ -67,13 +76,16 @@ func (s Store) SetReceiver(ctx context.Context, sealed []byte, enabled bool) err
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
+
 	if count != 1 {
 		return ErrKey
 	}
+
 	return nil
 }
 
@@ -86,10 +98,13 @@ func (s Store) Recovery(ctx context.Context, sealed []byte, device Device) (bool
 	if err != nil {
 		return false, err
 	}
+
 	if !device.Bound() {
 		return false, nil
 	}
+
 	var allowed bool
 	err = s.DB.QueryRowContext(ctx, recovery, sealed, device.ID, key, device.Binding).Scan(&allowed)
+
 	return allowed, err
 }

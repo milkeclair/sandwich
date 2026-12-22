@@ -19,11 +19,13 @@ func TestServiceStarting(t *testing.T) {
 	file := endpoint(t, t.TempDir())
 	synctest.Test(t, func(t *testing.T) {
 		checks := 0
+
 		err := listen(t.Context(), file, origin, func() error {
 			checks++
 			if checks == 1 {
 				return rdphost.ErrStopped
 			}
+
 			return rdphost.ErrSignedIn
 		}, nil)
 		if !errors.Is(err, rdphost.ErrSignedIn) {
@@ -37,8 +39,10 @@ func TestConsoleStarting(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 		var times []time.Duration
+
 		err := listen(t.Context(), file, origin, func() error {
 			times = append(times, time.Since(start))
+
 			return errSwitching
 		}, nil)
 		if !errors.Is(err, errSwitching) || !slices.Equal(times, []time.Duration{0, time.Second, 3 * time.Second, 7 * time.Second}) {
@@ -55,6 +59,7 @@ func TestPauseDuringStartup(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "receiving-stopped"), nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
+
 			return rdphost.ErrStopped
 		}, nil)
 		if !errors.Is(err, os.ErrPermission) {
@@ -68,6 +73,7 @@ func TestCancelStartup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 		defer cancel()
+
 		err := listen(ctx, file, origin, func() error { return errSwitching }, nil)
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatal("起動待ちがキャンセルされません", err)
@@ -78,8 +84,10 @@ func TestCancelStartup(t *testing.T) {
 func TestUnsafeSettings(t *testing.T) {
 	file := endpoint(t, t.TempDir())
 	checks := 0
+
 	err := listen(t.Context(), file, origin, func() error {
 		checks++
+
 		return rdphost.ErrAuthentication
 	}, nil)
 	if !errors.Is(err, rdphost.ErrAuthentication) || checks != 1 {
@@ -93,19 +101,24 @@ func TestReadyAfterDelay(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("AppData", dir)
 	file := filepath.Join(dir, "endpoint")
+
 	const target = "https://example.net:8443/"
 	if err := os.WriteFile(file, []byte(target), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
+
 		err := listen(t.Context(), file, target, func() error {
 			if time.Since(start) < time.Second {
 				return rdphost.ErrStopped
 			}
+
 			return nil
 		}, func(*wailsapi.Devices) *signaling.Recovery {
 			t.Error("未登録の端末で復旧を開始しました")
+
 			return nil
 		})
 		if !errors.Is(err, signaling.ErrRegistration) {

@@ -45,11 +45,13 @@ type Reply struct {
 
 func record(fields ...string) string {
 	data, _ := json.Marshal(fields)
+
 	return string(data)
 }
 
 func (a *attempt) commitment(target, key string) string {
 	sum := sha256.Sum256([]byte(record("sandwich/commit/v1", a.origin, target, a.viewer.Key, a.nonce, key)))
+
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
@@ -63,10 +65,12 @@ func encode(key *ecdh.PrivateKey) string {
 
 func decode(s string, n int) ([]byte, error) {
 	enc := base64.RawURLEncoding.Strict()
+
 	b, err := enc.DecodeString(s)
 	if err != nil || len(b) != n || enc.EncodeToString(b) != s {
 		return nil, pairing.ErrKey
 	}
+
 	return b, nil
 }
 
@@ -79,7 +83,9 @@ func (p Proof) verify(device pairing.Device, payload string) bool {
 	if err != nil {
 		return false
 	}
+
 	sig, err := decode(p.Signature, ed25519.SignatureSize)
+
 	return err == nil && ed25519.Verify(pub, []byte(record(payload, strconv.FormatBool(p.Known))), sig)
 }
 
@@ -88,13 +94,16 @@ func Invite(origin string, viewer pairing.Device, target, nonce string) (*Invita
 	if _, err := viewer.PublicKey(); err != nil || target == viewer.ID || origin == "" || len(nonce) != 36 {
 		return nil, "", pairing.ErrKey
 	}
+
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		return nil, "", err
 	}
+
 	a := &attempt{origin: origin, viewer: viewer, nonce: nonce}
 	a.secret.Store(key)
 	a.commit = a.commitment(target, encode(key))
+
 	return &Invitation{a, target}, a.commit, nil
 }
 
@@ -103,20 +112,25 @@ func Accept(origin string, host ed25519.PrivateKey, viewer pairing.Device, local
 	if len(host) != ed25519.PrivateKeySize || origin == "" || len(local) != 36 || len(remote) != 36 || local == remote {
 		return nil, Proof{}, pairing.ErrKey
 	}
+
 	if _, err := viewer.PublicKey(); err != nil || viewer.ID == Identity(host).ID {
 		return nil, Proof{}, pairing.ErrKey
 	}
+
 	if _, err := decode(commit, sha256.Size); err != nil {
 		return nil, Proof{}, err
 	}
+
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		return nil, Proof{}, err
 	}
+
 	a := &attempt{origin: origin, viewer: viewer, nonce: remote, commit: commit}
 	a.secret.Store(key)
 	pub := encode(key)
 	transcript := a.exchange(Identity(host), local, pub, viewer.Binding)
+
 	return &Reply{a, transcript, Identity(host).ID}, sign(host, pub, transcript, known), nil
 }
 
@@ -127,16 +141,20 @@ func (i *Invitation) Reveal(viewer ed25519.PrivateKey, host pairing.Device, remo
 	if key == nil || len(viewer) != ed25519.PrivateKeySize || Identity(viewer) != i.viewer || i.target != host.ID || len(remote) != 36 || i.nonce == remote {
 		return Proof{}, "", pairing.ErrKey
 	}
+
 	transcript := i.exchange(host, remote, proof.Key, host.Binding)
 	if !proof.verify(host, transcript) {
 		return Proof{}, "", pairing.ErrKey
 	}
+
 	pub := encode(key)
 	payload := record("sandwich/viewer/v1", transcript, pub)
+
 	code, err := compare(key, proof.Key, payload)
 	if err != nil {
 		return Proof{}, "", err
 	}
+
 	return sign(viewer, pub, payload, known), code, nil
 }
 
@@ -146,29 +164,35 @@ func (r *Reply) Confirm(proof Proof) (string, error) {
 	if key == nil || r.commitment(r.target, proof.Key) != r.commit {
 		return "", pairing.ErrKey
 	}
+
 	payload := record("sandwich/viewer/v1", r.transcript, proof.Key)
 	if !proof.verify(r.viewer, payload) {
 		return "", pairing.ErrKey
 	}
+
 	return compare(key, proof.Key, payload)
 }
 
 func compare(key *ecdh.PrivateKey, peer, payload string) (string, error) {
 	const keyBytes = 32
+
 	raw, err := decode(peer, keyBytes)
 	if err != nil {
 		return "", err
 	}
+
 	public, err := ecdh.X25519().NewPublicKey(raw)
 	if err != nil {
 		return "", pairing.ErrKey
 	}
+
 	shared, err := key.ECDH(public)
 	if err != nil {
 		return "", pairing.ErrKey
 	}
 	defer clear(shared)
 	info := record("sandwich/check/v1", payload)
+
 	data, err := hkdf.Key(sha256.New, shared, nil, info, sha256.Size)
 	if err != nil {
 		return "", err
@@ -177,13 +201,17 @@ func compare(key *ecdh.PrivateKey, peer, payload string) (string, error) {
 	const codes = 1_000_000_000
 	// 32ビットの範囲で各コードの出現回数をそろえる。
 	const limit = (math.MaxUint32 + 1) / codes * codes
+
 	for len(data) >= 4 {
 		value := binary.BigEndian.Uint32(data)
 		if value < limit {
 			digits := fmt.Sprintf("%09d", value%codes)
+
 			return digits[:3] + " " + digits[3:6] + " " + digits[6:], nil
 		}
+
 		data = data[4:]
 	}
+
 	return "", pairing.ErrKey
 }

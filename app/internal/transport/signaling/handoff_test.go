@@ -11,6 +11,7 @@ func handoffOffer(t *testing.T, raw string) (string, string) {
 	t.Helper()
 	owner := Owner{Device: pairing.Device{Binding: strings.Repeat("a", 64)}}
 	link := &connection{desktopOnly: true, expected: &owner.Device}
+
 	return owner.receive(t.Context(), &Client{}, link, nil, nil, []byte(raw))
 }
 
@@ -36,6 +37,7 @@ func TestHandoffRDP(t *testing.T) {
 func TestHandoffMissing(t *testing.T) {
 	var owner Owner
 	link := &connection{desktopOnly: true}
+
 	_, reason := owner.receive(t.Context(), &Client{}, link, nil, nil, []byte(`{"type":"offer"}`))
 	if reason != "invalid" {
 		t.Fatal("登録先の指定がありません")

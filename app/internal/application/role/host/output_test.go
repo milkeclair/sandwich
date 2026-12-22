@@ -15,8 +15,10 @@ func TestQueuedKeys(t *testing.T) {
 	var keys []bool
 	beforeFrame(incoming, func(cmd command) string {
 		keys = append(keys, cmd.Down)
+
 		return ""
 	})
+
 	if !slices.Equal(keys, []bool{true, false}) {
 		t.Fatalf("描画前のキー押下と解放の順序が不正です %v", keys)
 	}
@@ -29,8 +31,10 @@ func TestNewMotion(t *testing.T) {
 		if cmd.X == 1 {
 			incoming <- command{Kind: "move", X: 2}
 		}
+
 		return ""
 	})
+
 	select {
 	case next := <-incoming:
 		if next.X != 2 {
@@ -48,6 +52,7 @@ func TestInvalidSwitch(t *testing.T) {
 	incoming := make(chan command, 2)
 	incoming <- command{Kind: "select", Screen: len(view.Layout)}
 	incoming <- command{Kind: "key"}
+
 	reason := beforeFrame(incoming, func(cmd command) string {
 		return frames.control(cmd, &view, desktop{}, func(event input.Event) {
 			if event.Kind == "key" {
@@ -63,6 +68,7 @@ func TestInvalidSwitch(t *testing.T) {
 func TestCanceledFrame(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
+
 	frames := output{}
 	if frames.draw(ctx, nil, displays(), desktop{}) != end {
 		t.Fatal("入力処理中に切断した後も画面を取得しました")

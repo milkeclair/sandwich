@@ -64,10 +64,12 @@ func (c *Client) Close() {
 	defer c.mu.Unlock()
 	c.stopViewing()
 	c.cancelStartup()
+
 	if c.active != nil {
 		c.active.cancel()
 		c.active = nil
 	}
+
 	c.credential = ""
 	c.enrollment = ""
 }
@@ -78,33 +80,44 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 	if len(raw) > 65000 || json.Unmarshal([]byte(raw), &cmd) != nil || len(cmd.ID) != 36 {
 		return
 	}
+
 	if cmd.Action == "connect" && route.MatchString(cmd.Path) {
 		c.connect(cmd, open, reply)
+
 		return
 	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if cmd.Action == "close" && c.viewing != nil && c.viewing.id == cmd.ID {
 		c.stopViewing()
 	}
+
 	link := c.active
 	if link == nil || cmd.ID != link.id {
 		return
 	}
+
 	if cmd.Action == "online" && link.online != nil {
 		close(link.online)
 		link.online = nil
+
 		return
 	}
+
 	if cmd.Action == "close" {
 		link.cancel()
 		c.active = nil
+
 		return
 	}
+
 	if cmd.Action == "send" && len(cmd.Data) <= messageLimit {
 		if !link.permits(cmd.Data) {
 			return
 		}
+
 		select {
 		case link.out <- cmd.Data:
 		default:
@@ -115,11 +128,13 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 
 func (c *Client) connect(cmd command, open func(string) error, reply func(string)) {
 	c.mu.Lock()
+
 	host := strings.HasPrefix(cmd.Path, "/v2/host/")
 	if c.paused && host {
 		c.mu.Unlock()
 		raw, _ := json.Marshal(event{cmd.ID, "close", "paused"})
 		reply(string(raw))
+
 		return
 	}
 
@@ -128,16 +143,21 @@ func (c *Client) connect(cmd command, open func(string) error, reply func(string
 		if c.active != nil {
 			c.active.id = cmd.ID
 		}
+
 		c.mu.Unlock()
 		start.attach(cmd.ID, reply)
+
 		return
 	}
+
 	defer c.mu.Unlock()
 	c.cancelStartup()
 	c.stopViewing()
+
 	if c.active != nil {
 		c.active.cancel()
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &connection{nonce: cmd.Local, expected: cmd.Expected, desktopOnly: cmd.DesktopOnly, name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 	c.enrollment = ""
@@ -149,8 +169,10 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 	notify := func(kind, data string) {
 		if link.startup != nil {
 			link.startup.notify(kind, data)
+
 			return
 		}
+
 		encoded, _ := json.Marshal(event{link.id, kind, data})
 		reply(string(encoded))
 	}
@@ -158,22 +180,28 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 	defer func() {
 		c.finish(link, reason, notify)
 	}()
+
 	if err := c.prepare(ctx, link, path); err != nil {
 		reason = "storage"
 		if errors.Is(err, ErrInUse) {
 			reason = "in_use"
 		}
+
 		return
 	}
+
 	if link.receiver == nil && key == "" {
 		c.mu.Lock()
 		var err error
 		key, err = c.restore()
 		c.mu.Unlock()
+
 		if err != nil {
 			reason = "storage"
+
 			return
 		}
 	}
+
 	reason = c.exchangeLoop(ctx, link, path, key, open, notify)
 }

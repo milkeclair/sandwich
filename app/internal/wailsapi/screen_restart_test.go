@@ -13,58 +13,74 @@ const nextNonce = "12345678-1234-4234-9234-123456789014"
 
 func trustedViewer(t *testing.T, host *Devices) ed25519.PrivateKey {
 	t.Helper()
+
 	_, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	device := authentication.Identity(key)
+
 	device.Binding = testBinding
 	if err := host.store.Register(t.Context(), device); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := host.store.SetApproval(t.Context(), device, true); err != nil {
 		t.Fatal(err)
 	}
+
 	return key
 }
 
 func selectScreen(t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string) portal.Selection {
 	t.Helper()
 	ctx := t.Context()
+
 	req, decision := incomingRequest(ctx, t, host, viewer, local, true)
 	if !decision.Automatic {
 		t.Fatal("自動許可の対象外")
 	}
+
 	_, ready, err := host.Inspect(ctx, local, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || !ready.Ready || !host.StartHost(local) {
 		t.Fatal("共有要求を開始できない", err)
 	}
+
 	selection, err := host.Restore(ctx, local)
 	if err != nil || selection.Save == nil {
 		t.Fatal("画面を選択できない", err)
 	}
+
 	return selection
 }
 
 func TestScreenRestart(t *testing.T) {
 	dir := t.TempDir()
+
 	_, root, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	first := openIdentity(t, dir, root)
+
 	first.origin = "https://example.org/"
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+
 	viewer := trustedViewer(t, first)
+
 	selection := selectScreen(t, first, viewer, sampleNonce)
 	if err := selection.Save(t.Context(), "grant"); err != nil {
 		t.Fatal(err)
 	}
+
 	first.Close()
 
 	next := openIdentity(t, dir, root)
+
 	next.origin = first.origin
 	if selectScreen(t, next, viewer, nextNonce).Token != "grant" {
 		t.Fatal("再起動後に同じ登録の画面選択を失った")
@@ -73,21 +89,26 @@ func TestScreenRestart(t *testing.T) {
 
 func TestSeparateViewers(t *testing.T) {
 	dir := t.TempDir()
+
 	_, root, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	first := openIdentity(t, dir, root)
 	first.origin = "https://example.org/"
 	viewer := trustedViewer(t, first)
 	other := trustedViewer(t, first)
+
 	selection := selectScreen(t, first, viewer, sampleNonce)
 	if err := selection.Save(t.Context(), "grant"); err != nil {
 		t.Fatal(err)
 	}
+
 	first.Close()
 
 	next := openIdentity(t, dir, root)
+
 	next.origin = first.origin
 	if selectScreen(t, next, other, nextNonce).Token != "" {
 		t.Fatal("別の自動許可端末が画面選択を引き継いだ")

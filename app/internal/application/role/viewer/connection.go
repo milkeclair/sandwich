@@ -12,25 +12,32 @@ func (call *stream) answer(ctx context.Context, sdp string) error {
 	if err := call.peer.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: sdp}); err != nil {
 		return err
 	}
+
 	answer, err := call.peer.CreateAnswer(nil)
 	if err != nil {
 		return err
 	}
+
 	ready := webrtc.GatheringCompletePromise(call.peer)
 	if err = call.peer.SetLocalDescription(answer); err != nil {
 		return err
 	}
+
 	const timeout = 5 * time.Second
 	wait, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
 	select {
 	case <-ready:
 	case <-wait.Done():
 	}
+
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+
 	call.emit(event{Kind: "answer", Value: call.peer.LocalDescription().SDP})
+
 	return nil
 }
 
@@ -54,8 +61,10 @@ func (call *stream) listen(ctx context.Context) {
 	call.peer.OnDataChannel(func(channel *webrtc.DataChannel) {
 		if channel.Label() != "desktop" || !call.channel.CompareAndSwap(nil, channel) {
 			call.end()
+
 			return
 		}
+
 		channel.OnOpen(func() { call.emit(event{Kind: "open"}) })
 		channel.OnClose(func() {
 			stop()
@@ -64,17 +73,23 @@ func (call *stream) listen(ctx context.Context) {
 		channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 			if !msg.IsString || len(msg.Data) > maxControl {
 				call.end()
+
 				return
 			}
+
 			if string(msg.Data) == `{"stop":true}` {
 				stop()
 				call.emit(event{Kind: "end", Value: "相手が切断しました。"})
+
 				return
 			}
+
 			if string(msg.Data) == `{"lost":true}` {
 				call.emit(event{Kind: "lost"})
+
 				return
 			}
+
 			call.emit(event{Kind: "header", Value: string(msg.Data)})
 		})
 	})
@@ -82,5 +97,6 @@ func (call *stream) listen(ctx context.Context) {
 
 func (call *stream) send(value string) bool {
 	channel := call.channel.Load()
+
 	return channel != nil && len(value) <= maxControl && channel.BufferedAmount() < maxMessage && channel.SendText(value) == nil
 }

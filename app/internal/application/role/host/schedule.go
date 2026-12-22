@@ -12,6 +12,7 @@ func beforeFrame(incoming <-chan command, handle func(command) string) string {
 			return reason
 		}
 	}
+
 	return ""
 }
 
@@ -21,10 +22,13 @@ func (f *output) tick() bool {
 	if f.sender.wait == nil {
 		return true
 	}
+
 	if f.pending && f.metrics != nil {
 		f.metrics.skipped++
 	}
+
 	f.pending = true
+
 	return false
 }
 
@@ -32,7 +36,9 @@ func (f *output) resume() bool {
 	if f.sender.wait != nil || !f.pending {
 		return false
 	}
+
 	f.pending = false
+
 	return true
 }
 
@@ -47,11 +53,13 @@ func (f *output) awaitFrame(ctx context.Context, deadline, ticks <-chan time.Tim
 			if reason := handle(cmd); reason != "" {
 				return reason
 			}
+
 			continue
 		case <-f.sender.wait:
 			if f.sender.flush(ctx) != nil {
 				return end
 			}
+
 			if !f.resume() {
 				continue
 			}
@@ -60,6 +68,7 @@ func (f *output) awaitFrame(ctx context.Context, deadline, ticks <-chan time.Tim
 				continue
 			}
 		}
+
 		return beforeFrame(incoming, handle)
 	}
 }

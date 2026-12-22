@@ -17,6 +17,7 @@ func TestSwitch(t *testing.T) {
 	if !s.change(command{Screen: 1}) {
 		t.Fatal("切替失敗")
 	}
+
 	e, ok := s.event(command{Generation: 1, Kind: "move"})
 	if !ok || e.X != -1920 {
 		t.Fatal(e)
@@ -26,6 +27,7 @@ func TestSwitch(t *testing.T) {
 func TestStale(t *testing.T) {
 	s := displays()
 	s.change(command{Screen: 1})
+
 	if _, ok := s.event(command{Kind: "button", Down: true}); ok {
 		t.Fatal("旧画面の入力")
 	}
@@ -47,6 +49,7 @@ func TestRemoteApproval(t *testing.T) {
 func TestSelectedMonitor(t *testing.T) {
 	s := displays()
 	s.change(command{Screen: 1})
+
 	e, ok := s.event(command{Kind: "key", Generation: 1, Screen: 0, Down: true})
 	if !ok || e.Monitor != 2 {
 		t.Fatal("ホスト側の選択画面と異なる")
@@ -56,6 +59,7 @@ func TestSelectedMonitor(t *testing.T) {
 func TestPointerTarget(t *testing.T) {
 	view := displays()
 	view.change(command{Screen: 1})
+
 	event, ok := view.event(command{Kind: "button", Generation: 1, Down: true})
 	if !ok || event.Monitor != 2 {
 		t.Fatal(event)
@@ -73,6 +77,7 @@ func TestKeyAfterRemoval(t *testing.T) {
 	view.shown = true
 	desk := desktop{screens: func() capture.Layout { return view.Layout[:1] }}
 	frames := output{}
+
 	reason := frames.control(command{Kind: "key", Down: true, Code: "KeyA"}, &view, desk, func(input.Event) {
 		t.Error("別のモニターが外れた後も以前の画面にキーを送った")
 	})
@@ -100,6 +105,7 @@ func TestResetAfterRemoval(t *testing.T) {
 	frames := output{}
 	released := false
 	frames.control(command{Kind: "reset"}, &view, desk, func(e input.Event) { released = e.Kind == "reset" })
+
 	if !released {
 		t.Fatal("画面が消えた後に押下を解除できない")
 	}
@@ -112,6 +118,7 @@ func TestWheelOnSameLayout(t *testing.T) {
 	frames := output{}
 	var wheel int
 	frames.control(command{Kind: "wheel", Y: 120}, &view, desk, func(e input.Event) { wheel = e.Y })
+
 	if wheel != 120 {
 		t.Fatal("画面構成が同じでもスクロールが届かない")
 	}

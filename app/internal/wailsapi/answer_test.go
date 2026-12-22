@@ -18,17 +18,23 @@ func signedAnswer(ctx context.Context, t *testing.T) (*Devices, signaling.Incomi
 		allowed: true, started: true,
 	}
 	desc := authentication.Description{Type: "answer", Local: viewerNonce, Remote: sampleNonce, SDP: "sample"}
+
 	signature, err := desc.Seal(authentication.Desktop, host.origin, viewer, authentication.Identity(host.key))
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg := signaling.Incoming{Type: desc.Type, SDP: desc.SDP}
-	msg.Signature = signature
+
+	msg := signaling.Incoming{
+		Type: desc.Type, SDP: desc.SDP,
+		Signature: signature,
+	}
+
 	return host, msg
 }
 
 func TestSignedAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
+
 	_, _, err := host.Inspect(t.Context(), sampleNonce, msg)
 	if err != nil || !host.comparison.verified {
 		t.Fatal("署名のある応答を確認できない", err)
@@ -37,6 +43,7 @@ func TestSignedAnswer(t *testing.T) {
 
 func TestChangedAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
+
 	msg.SDP = "changed"
 	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil || host.comparison.verified {
 		t.Fatal("署名と一致しない応答を受理した")
@@ -47,6 +54,7 @@ func TestStaleAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 	other, cancel := context.WithCancel(t.Context())
 	defer cancel()
+
 	if _, _, err := host.Inspect(other, sampleNonce, msg); err == nil {
 		t.Fatal("別の通信からの応答を受理した")
 	}
@@ -54,6 +62,7 @@ func TestStaleAnswer(t *testing.T) {
 
 func TestEarlyAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
+
 	host.comparison.started = false
 	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil {
 		t.Fatal("共有開始前の応答を受理した")
@@ -62,23 +71,29 @@ func TestEarlyAnswer(t *testing.T) {
 
 func TestViewerPurpose(t *testing.T) {
 	viewer, req := pendingViewer(t)
+
 	ctx := t.Context()
 	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
+
 	req.Action = "verify"
 	if err := viewer.dispatch(ctx, req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
+
 	req.Action = "seal"
 	req.Description.Type = "answer"
 	req.Description.Signature = ""
+
 	var res result
 	if err := viewer.dispatch(ctx, req, &res, true); err != nil {
 		t.Fatal(err)
 	}
+
 	desc := req.Description
 	desc.Signature = res.Signature
+
 	desc.Local, desc.Remote = desc.Remote, desc.Local
 	if desc.Verify(authentication.RDP, viewer.origin, req.Device, res.Self) == nil {
 		t.Fatal("通常共有の応答をRDPとして受理")

@@ -12,23 +12,31 @@ func (state *runtimeState) launch(args []string, preset string) bool {
 		if len(args) != 2 || args[1] != "--on-login" || runtime.GOOS == "android" || os.Getenv("SANDWICH_RESTART") == "1" {
 			return false
 		}
+
 		saved := configured(state.file, "")
 		if saved == "" {
 			return false
 		}
+
 		state.useEndpoint(saved)
+
 		if !state.host.Signals.Resume() {
 			state.host.Close()
+
 			return false
 		}
+
 		return true
 	}
+
 	if runtime.GOOS != "android" {
 		preset = configured(state.file, preset)
 	}
+
 	if preset != "" {
 		state.useEndpoint(preset)
 		state.host.Listen()
 	}
+
 	return true
 }

@@ -56,6 +56,7 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 	if len(raw) > 512 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
 		return
 	}
+
 	g.mu.Lock()
 	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
 		g.blocked = ""
@@ -73,23 +74,31 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 				g.blocked = device.blockReason()
 			}
 		}
+
 		enabled := g.active == msg.ID
 		g.mu.Unlock()
 		respond(reply, msg.ID, enabled)
+
 		return
 	}
+
 	if g.active != msg.ID {
 		g.mu.Unlock()
+
 		return
 	}
+
 	safe := g.driver.safe()
+
 	g.expired = msg.Kind != "stop" && safe && time.Now().After(g.deadline)
 	if msg.Kind == "stop" || g.expired || !safe || !g.ordered(msg) {
 		g.close()
 		g.mu.Unlock()
 		respond(reply, msg.ID, false)
+
 		return
 	}
+
 	g.mu.Unlock()
 }
 
@@ -98,17 +107,21 @@ func (g *Gate) ordered(event Event) bool {
 	if event.Seq < g.next || event.Seq-g.next >= 32 {
 		return false
 	}
+
 	g.queue[event.Seq] = event
 	for {
 		item, ok := g.queue[g.next]
 		if !ok {
 			return true
 		}
+
 		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
 		if item.Seq != event.Seq && !g.driver.safe() {
 			return false
 		}
+
 		delete(g.queue, g.next)
+
 		g.next++
 		if !g.process(item) {
 			return false
@@ -120,46 +133,58 @@ func (g *Gate) process(msg Event) bool {
 	switch msg.Kind {
 	case "alive":
 		g.deadline = time.Now().Add(inputTimeout)
+
 		return true
 	case "reset":
 		g.driver.release()
+
 		return true
 	case "focus":
 		if msg.Monitor != 0 && g.driver.foreground() != msg.Monitor {
 			return g.driver.apply(msg)
 		}
+
 		return true
 	case "key":
 		// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
 		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
 			g.driver.release()
+
 			return true
 		}
+
 		return g.driver.apply(msg)
 	case "move", "button", "wheel":
 		return g.driver.apply(msg)
 	}
+
 	return false
 }
 
 func (g *Gate) watch(session string) {
 	ticker := time.NewTicker(watchInterval)
 	defer ticker.Stop()
+
 	for range ticker.C {
 		g.mu.Lock()
 		if g.active != session {
 			g.mu.Unlock()
+
 			return
 		}
+
 		safe := g.driver.safe()
+
 		g.expired = safe && time.Now().After(g.deadline)
 		if !safe || g.expired {
 			reply := g.reply
 			g.close()
 			g.mu.Unlock()
 			respond(reply, session, false)
+
 			return
 		}
+
 		g.mu.Unlock()
 	}
 }
@@ -168,6 +193,7 @@ func (g *Gate) watch(session string) {
 func (g *Gate) BlockReason() string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
 	return g.blocked
 }
 
@@ -175,6 +201,7 @@ func (g *Gate) BlockReason() string {
 func (g *Gate) TimedOut() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
 	return g.expired
 }
 

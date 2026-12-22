@@ -17,9 +17,11 @@ func pendingHost(t *testing.T, check func()) (*Client, *connection) {
 	client.startup = start
 	client.Receiver = func(context.Context) (*Receiver, error) {
 		check()
+
 		return nil, nil
 	}
 	t.Cleanup(client.Close)
+
 	return client, link
 }
 
@@ -29,6 +31,7 @@ func TestStartupCancelled(t *testing.T) {
 		client, link := pendingHost(t, func() { checks++ })
 		client.finish(link, "ended", link.startup.notify)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("取り消し後の受信登録の確認回数", checks)
 		}
@@ -41,6 +44,7 @@ func TestApprovalTimeout(t *testing.T) {
 		client, link := pendingHost(t, func() { checked = true })
 		client.finish(link, "timeout", link.startup.notify)
 		synctest.Wait()
+
 		if !checked {
 			t.Fatal("承認期限が切れた後に次の受付を開始しない")
 		}
@@ -71,6 +75,7 @@ func TestStartupViewerRevoked(t *testing.T) {
 		link.startup.notify("starting", "previous")
 		client.finish(link, "viewer_revoked", link.startup.notify)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("操作端末の失効後の受信登録の確認回数", checks)
 		}
@@ -120,6 +125,7 @@ func TestInvalidIncoming(t *testing.T) {
 		client, link := pendingHost(t, func() { checks++ })
 		client.finish(link, "invalid", link.startup.notify)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("無効な着信を破棄した後の受信登録の確認回数", checks)
 		}
@@ -132,6 +138,7 @@ func TestScreenUnavailable(t *testing.T) {
 		client, link := pendingHost(t, func() { checks++ })
 		client.finish(link, "screen_unavailable", link.startup.notify)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("画面を共有できなかった後の受付再開回数", checks)
 		}
@@ -147,6 +154,7 @@ func TestStartupLease(t *testing.T) {
 		client.finish(link, "failed", link.startup.notify)
 		client.complete(link, `{"kind":"expired","id":"previous"}`)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatal("共有の確認期限が切れた後の受信登録の確認回数", checks)
 		}

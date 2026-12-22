@@ -27,6 +27,7 @@ const (
 func screenIndex(track *webrtc.TrackRemote) (int, bool) {
 	name, ok := strings.CutPrefix(track.StreamID(), "desktop-")
 	index, err := strconv.Atoi(name)
+
 	return index, ok && err == nil && index >= 0 && index < maxScreens
 }
 
@@ -34,32 +35,43 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	index, ok := screenIndex(track)
 	if !ok {
 		call.end()
+
 		return
 	}
+
 	mime := track.Codec().MimeType
 	if mime != webrtc.MimeTypeVP9 {
 		call.end()
+
 		return
 	}
+
 	builder := newBuilder()
 	var requested time.Time
+
 	for {
 		pkt, _, err := track.ReadRTP()
 		if err != nil {
 			return
 		}
+
 		builder.Push(pkt)
+
 		for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
 			if !call.frame(ctx, index, mime, sample.Data) {
 				call.end()
+
 				return
 			}
 		}
+
 		if builder.lost && time.Since(requested) >= refreshInterval {
 			requested = time.Now()
+
 			loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(track.SSRC())}
 			if err := call.peer.WriteRTCP([]rtcp.Packet{loss}); err != nil {
 				call.end()
+
 				return
 			}
 		}
@@ -70,10 +82,13 @@ func (call *stream) frame(ctx context.Context, index int, mime string, data []by
 	if len(data) == 0 || len(data) > maxFrame {
 		return false
 	}
+
 	if !call.reserve(ctx) {
 		return false
 	}
+
 	call.emit(event{Kind: "frame", Screen: index, Codec: mime, Value: base64.StdEncoding.EncodeToString(data)})
+
 	return true
 }
 
@@ -104,17 +119,21 @@ func (a *assembler) Push(pkt *rtp.Packet) {
 		a.waiting = true
 		a.gap = pkt.Timestamp
 	}
+
 	a.next = pkt.SequenceNumber + 1
 	if !pkt.Marker {
 		return
 	}
+
 	if a.waiting {
 		const window = videoClock * maxDelay / time.Second
 		if int32(pkt.Timestamp-a.gap) <= int32(window) {
 			return
 		}
+
 		a.waiting = false
 	}
+
 	// WebCodecsには受信時刻を渡すため、次の画像から再生時間を算出する必要がない。
 	a.Flush()
 }
@@ -124,13 +143,16 @@ func (call *stream) reserve(ctx context.Context) bool {
 	if ctx.Err() != nil {
 		return false
 	}
+
 	select {
 	case call.queued <- struct{}{}:
 		return true
 	default:
 	}
+
 	timer := time.NewTimer(time.Second)
 	defer timer.Stop()
+
 	select {
 	case call.queued <- struct{}{}:
 		return ctx.Err() == nil

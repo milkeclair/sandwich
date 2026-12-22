@@ -12,6 +12,7 @@ import (
 // LetterID は公開鍵と承認設定を維持したまま接続先を更新します。
 func LetterID() *goose.Migration {
 	const version = 3
+
 	return goose.NewGoMigration(version, &goose.GoFunc{RunTx: convert}, nil)
 }
 
@@ -24,10 +25,13 @@ func convert(ctx context.Context, transaction *sql.Tx) error {
 	if err != nil {
 		return err
 	}
+
 	if err = copyDevices(ctx, transaction); err != nil {
 		return err
 	}
+
 	_, err = transaction.ExecContext(ctx, "DROP TABLE devices; ALTER TABLE next_devices RENAME TO devices;")
+
 	return err
 }
 
@@ -36,16 +40,21 @@ func copyDevices(ctx context.Context, transaction *sql.Tx) error {
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = rows.Close() }()
+
 	for rows.Next() {
 		var key []byte
+
 		var automatic bool
 		if err = rows.Scan(&key, &automatic); err != nil {
 			return err
 		}
+
 		if _, err = transaction.ExecContext(ctx, "INSERT INTO next_devices(id, public_key, automatic) VALUES(?, ?, ?)", deviceid.FromKey(key), key, automatic); err != nil {
 			return err
 		}
 	}
+
 	return rows.Err()
 }

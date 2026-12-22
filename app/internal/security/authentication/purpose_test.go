@@ -9,18 +9,22 @@ import (
 
 func TestDesktopFormat(t *testing.T) {
 	desc, self, peer := signed(t)
+
 	payload, err := json.Marshal([]string{"sandwich/sdp/v1", "https://example.org/", peer.Key, self.Key, desc.Type, desc.Remote, desc.Local, desc.SDP})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	key, err := peer.PublicKey()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	sig, err := base64.RawURLEncoding.DecodeString(desc.Signature)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !ed25519.Verify(key, payload, sig) {
 		t.Fatal("通常共有の署名形式が変わった")
 	}
@@ -70,10 +74,12 @@ func TestMissingPurpose(t *testing.T) {
 
 func TestUnknownPurpose(t *testing.T) {
 	desc, _, peer := signed(t)
+
 	_, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := desc.Seal("other", "https://example.org/", key, peer); err == nil {
 		t.Fatal("未対応の用途に署名")
 	}

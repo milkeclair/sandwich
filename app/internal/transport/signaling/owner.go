@@ -23,6 +23,7 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 	if json.Unmarshal(raw, &msg) != nil {
 		return "", "invalid"
 	}
+
 	switch msg.Type {
 	case "offer":
 		return o.offer(ctx, client, link, socket, flow, msg, string(raw))
@@ -33,22 +34,28 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 		if link.expected != nil && *link.expected != msg.Device {
 			return "", "mismatch"
 		}
+
 		if !msg.Device.Bound() || msg.Nonce == "" {
 			return "", "invalid"
 		}
+
 		o.Device, o.Nonce = msg.Device, msg.Nonce
+
 		return "", ""
 	case "hostKey":
 		if client.Reveal == nil || o.Nonce == "" {
 			return "", "invalid"
 		}
+
 		proof, decision, err := client.Reveal(ctx, link.nonce, *o, msg.Proof, link.expected != nil)
 		if errors.Is(err, ErrRegistration) {
 			return "", "mismatch"
 		}
+
 		if err != nil || ctx.Err() != nil {
 			return "", "invalid"
 		}
+
 		reply, err := json.Marshal(struct {
 			Type string `json:"type"`
 			authentication.Proof
@@ -56,10 +63,13 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 		if err != nil || !flow.Send(string(reply)) {
 			return "", "invalid"
 		}
+
 		if socket.Write(ctx, websocket.MessageText, reply) != nil {
 			return "", "failed"
 		}
+
 		decision.Type = msg.Type
+
 		result, err := json.Marshal(struct {
 			Owner
 			Decision
@@ -67,6 +77,7 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 		if err != nil {
 			return "", "invalid"
 		}
+
 		return string(result), ""
 	default:
 		return "", "invalid"
@@ -77,10 +88,12 @@ func (link *connection) permits(data string) bool {
 	if link.host {
 		return session.HostCommand(data)
 	}
+
 	var msg struct{ Type, Nonce string }
 	if json.Unmarshal([]byte(data), &msg) != nil {
 		return false
 	}
+
 	switch msg.Type {
 	case "proof":
 		return link.nonce != "" && msg.Nonce == link.nonce
@@ -95,12 +108,15 @@ func (o *Owner) checkOffer(link *connection, purpose authentication.Purpose) str
 	if !link.desktopOnly {
 		return ""
 	}
+
 	if link.expected == nil || !link.expected.Bound() || *link.expected != o.Device {
 		return "invalid"
 	}
+
 	if purpose == authentication.VNC || purpose == authentication.RDP {
 		return "busy"
 	}
+
 	return ""
 }
 
@@ -109,9 +125,12 @@ func (o *Owner) offer(ctx context.Context, client *Client, link *connection, soc
 	if reason := o.checkOffer(link, purpose); reason != "" {
 		return "", reason
 	}
+
 	if purpose != authentication.Desktop {
 		offer := authentication.Description{Type: msg.Type, Local: o.Nonce, Remote: link.nonce, SDP: msg.SDP, Signature: msg.Signature}
+
 		return "", client.respond(ctx, link, socket, flow, offer, purpose)
 	}
+
 	return raw, ""
 }

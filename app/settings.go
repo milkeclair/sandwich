@@ -23,11 +23,14 @@ func configured(file, preset string) string {
 		if target == "" || save(file, target) != nil {
 			return ""
 		}
+
 		return target
 	}
+
 	if err != nil {
 		return ""
 	}
+
 	return signaling.Address(string(raw))
 }
 
@@ -35,5 +38,6 @@ func save(file, target string) error {
 	if err := os.MkdirAll(filepath.Dir(file), privateDir); err != nil {
 		return err
 	}
+
 	return os.WriteFile(file, []byte(target), privateFile)
 }

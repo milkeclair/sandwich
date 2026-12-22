@@ -65,6 +65,7 @@ func TestSwitchDisplay(t *testing.T) {
 	frames.last = []byte{2}
 	frames.control(command{Kind: "shown", Screen: 1, Generation: 2}, &view, desk, apply)
 	frames.control(command{Kind: "key", Generation: 2}, &view, desk, apply)
+
 	if !slices.Equal(events, []string{"reset", "alive", "focus", "key"}) {
 		t.Fatal("切り替え前後の入力順", events)
 	}
@@ -75,6 +76,7 @@ func TestDisplayLayout(t *testing.T) {
 	view.Generation = 1
 	desk := desktop{screens: func() capture.Layout { return view.Layout[:1] }}
 	frames := output{last: []byte{1}}
+
 	reason := frames.control(command{Kind: "shown", Generation: 1}, &view, desk, func(input.Event) {})
 	if reason != end {
 		t.Fatal("画面構成が変わった後も操作を受け付けている")
@@ -93,18 +95,24 @@ func TestFirstDisplay(t *testing.T) {
 	})
 	desk := desktop{screens: func() capture.Layout { return view.Layout }}
 	frames := output{}
+
 	apply := func(input.Event) {}
 	frames.control(command{Kind: "shown", Generation: 1}, &view, desk, apply)
+
 	if calls != 0 {
 		t.Fatal("映像送信前に操作開始を通知した")
 	}
+
 	frames.last = []byte{1}
 	frames.control(command{Kind: "shown", Generation: 1}, &view, desk, apply)
+
 	if calls != 1 {
 		t.Fatal("初回描画の完了を通知しなかった")
 	}
+
 	view.change(command{Screen: 1, Generation: 1})
 	frames.control(command{Kind: "shown", Generation: 2, Screen: 1}, &view, desk, apply)
+
 	if calls != 1 {
 		t.Fatal("画面変更で操作開始を再通知した")
 	}
@@ -120,6 +128,7 @@ func TestDisplayDeadline(t *testing.T) {
 		desk := desktop{screens: func() capture.Layout { return view.Layout }}
 		frames.control(command{Kind: "shown", Generation: 1}, &view, desk, func(input.Event) {})
 		time.Sleep(connectTimeout + time.Second)
+
 		select {
 		case <-deadline.C:
 			t.Fatal("操作開始後も初回表示期限が残っている")
@@ -138,6 +147,7 @@ func TestPendingDisplay(t *testing.T) {
 		frames.control(command{Kind: "alive"}, &view, desktop{}, func(input.Event) {})
 		frames.control(command{Kind: "shown", Generation: 1, Screen: 1}, &view, desktop{}, func(input.Event) {})
 		time.Sleep(connectTimeout + time.Second)
+
 		select {
 		case <-deadline.C:
 		default:
@@ -159,6 +169,7 @@ func TestDisplayedSession(t *testing.T) {
 	frames := output{last: []byte{1}}
 	desk := desktop{screens: func() capture.Layout { return view.Layout }}
 	frames.control(command{Kind: "shown", Generation: 1}, &view, desk, func(input.Event) {})
+
 	if displayed != testID {
 		t.Fatal("表示した接続が異なる", displayed)
 	}

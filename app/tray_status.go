@@ -26,12 +26,14 @@ func (t *trayStatus) render() {
 func (t *trayStatus) current() (string, string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	return t.local, t.mode
 }
 
 func (t *trayStatus) share(local string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	t.local = local
 	if local == "" {
 		t.mode = t.next
@@ -41,6 +43,7 @@ func (t *trayStatus) share(local string) {
 	} else {
 		t.mode = "sharing"
 	}
+
 	t.next = ""
 	t.render()
 }
@@ -49,10 +52,13 @@ func (t *trayStatus) share(local string) {
 func (t *trayStatus) startup(mode string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	if t.local != "" {
 		t.next = mode
+
 		return
 	}
+
 	t.mode = mode
 	t.render()
 }

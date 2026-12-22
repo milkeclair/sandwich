@@ -21,6 +21,7 @@ type Recovery struct {
 func (c *Client) canRecover(link *connection) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	return link.host && link.receiver != nil && link.startup != nil && c.startup == link.startup &&
 		c.active == link && !c.paused && c.Start == nil && c.Recovery.Offer != nil && c.Recovery.Serve != nil
 }
@@ -30,42 +31,53 @@ func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.
 	if err != nil || desktop == nil {
 		return "invalid"
 	}
+
 	defer desktop.Close()
+
 	if offer.Type != "offer" || offer.Local != local || peer.OfferPurpose(offer.SDP) != desktop.Purpose() || offer.Signature == "" {
 		return "invalid"
 	}
+
 	data, err := json.Marshal(map[string]string{"type": "offer", "sdp": offer.SDP, "signature": offer.Signature})
 	if err != nil || len(data) > messageLimit || !flow.Send(string(data)) {
 		return "invalid"
 	}
+
 	if socket.Write(ctx, websocket.MessageText, data) != nil {
 		return "failed"
 	}
+
 	raw, reason := readRecovery(ctx, socket, flow, dialTimeout)
 	if reason != "" {
 		return reason
 	}
+
 	var msg Incoming
 	if json.Unmarshal(raw, &msg) != nil || msg.Type != "answer" {
 		return "invalid"
 	}
+
 	answer := authentication.Description{Type: "answer", Local: offer.Remote, Remote: local, SDP: msg.SDP, Signature: msg.Signature}
 	if desktop.Accept(ctx, answer) != nil || ctx.Err() != nil {
 		return "invalid"
 	}
+
 	return r.serve(ctx, desktop, socket, flow)
 }
 
 func readRecovery(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, timeout time.Duration) ([]byte, string) {
 	wait, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
 	kind, data, err := socket.Read(wait)
 	if err != nil {
 		return nil, closeReason(err)
 	}
+
 	if kind != websocket.MessageText || wait.Err() != nil || !flow.Receive(data) {
 		return nil, "invalid"
 	}
+
 	return data, ""
 }
 
@@ -84,6 +96,7 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 	// 仲介先に通知されないローカルの許可撤回は、通知が途切れても検出する。
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -94,6 +107,7 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 			}
 		case <-ticker.C:
 		}
+
 		if desktop.Recheck(ctx) != nil {
 			return "approval_required"
 		}
@@ -106,11 +120,13 @@ func readLeases(ctx context.Context, socket *websocket.Conn, flow *session.Excha
 		if reason == "" && !session.IsLease(data) {
 			reason = "invalid"
 		}
+
 		select {
 		case <-ctx.Done():
 			return
 		case notices <- reason:
 		}
+
 		if reason != "" {
 			return
 		}

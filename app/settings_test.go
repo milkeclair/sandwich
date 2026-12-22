@@ -24,6 +24,7 @@ func TestOverride(t *testing.T) {
 	if err := save(file, target); err != nil {
 		t.Fatal(err)
 	}
+
 	if configured(file, "https://old.example/") != target {
 		t.Fatal("手動設定が使用されない")
 	}
@@ -50,6 +51,7 @@ func TestPath(t *testing.T) {
 func TestPersistPreset(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "endpoint")
 	configured(file, target)
+
 	if configured(file, "https://changed.example/") != target {
 		t.Fatal("更新時に仲介先が変わった")
 	}
@@ -59,10 +61,12 @@ func TestSwitchEndpoint(t *testing.T) {
 	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	state.useEndpoint(target)
 	defer state.shutdown()
+
 	previous := state.host.Devices
 	if !state.changeEndpoint("https://next.example") || previous == state.host.Devices {
 		t.Fatal("登録先が分離されていない")
 	}
+
 	if configured(state.file, target) != "https://next.example/" {
 		t.Fatal("保存先が変わらない")
 	}
@@ -72,6 +76,7 @@ func TestRejectEndpoint(t *testing.T) {
 	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
 	state.useEndpoint(target)
 	defer state.shutdown()
+
 	if state.changeEndpoint("http://invalid.example") || state.origin != target {
 		t.Fatal("無効な設定で仲介先が変わった")
 	}
@@ -81,6 +86,7 @@ func TestFailedChange(t *testing.T) {
 	state := runtimeState{file: t.TempDir()}
 	state.useEndpoint(target)
 	defer state.shutdown()
+
 	if state.changeEndpoint("https://next.example/") || state.origin != target {
 		t.Fatal("保存失敗後に仲介先が変わった")
 	}

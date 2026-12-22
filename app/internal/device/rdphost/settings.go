@@ -16,23 +16,29 @@ func check(read lookup, running func() (bool, error)) error {
 	if err := read.required(server, deny, 0, ErrDisabled); err != nil {
 		return err
 	}
+
 	if err := read.required(listener, require, 1, ErrAuthentication); err != nil {
 		return err
 	}
+
 	value, ok, err := read(listener, port)
 	if err != nil || !ok {
 		return ErrUnavailable
 	}
+
 	if value != defaultPort {
 		return ErrPort
 	}
+
 	active, err := running()
 	if err != nil {
 		return ErrUnavailable
 	}
+
 	if !active {
 		return ErrStopped
 	}
+
 	return nil
 }
 
@@ -42,15 +48,19 @@ func (read lookup) required(path, key string, want uint64, reason error) error {
 	if err != nil || !ok {
 		return ErrUnavailable
 	}
+
 	if local != want {
 		return reason
 	}
+
 	enforced, present, err := read(policy, key)
 	if err != nil {
 		return ErrUnavailable
 	}
+
 	if present && enforced != want {
 		return reason
 	}
+
 	return nil
 }

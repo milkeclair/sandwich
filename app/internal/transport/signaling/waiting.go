@@ -17,11 +17,13 @@ func readFrame(ctx context.Context, socket *websocket.Conn, waiting bool) (webso
 	if !waiting {
 		return socket.Read(ctx)
 	}
+
 	wait, cancel := context.WithCancel(ctx)
 	defer cancel()
 	arrived := make(chan struct{})
 	defer close(arrived)
 	go watch(ctx, socket.Ping, arrived, cancel)
+
 	return socket.Read(wait)
 }
 
@@ -29,6 +31,7 @@ func readFrame(ctx context.Context, socket *websocket.Conn, waiting bool) (webso
 func watch(ctx context.Context, ping func(context.Context) error, arrived <-chan struct{}, cancel context.CancelFunc) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -42,6 +45,7 @@ func watch(ctx context.Context, ping func(context.Context) error, arrived <-chan
 				default:
 					cancel()
 				}
+
 				return
 			}
 		}
@@ -51,5 +55,6 @@ func watch(ctx context.Context, ping func(context.Context) error, arrived <-chan
 func responsive(ctx context.Context, ping func(context.Context) error) bool {
 	wait, cancel := context.WithTimeout(ctx, pongTimeout)
 	defer cancel()
+
 	return ping(wait) == nil
 }

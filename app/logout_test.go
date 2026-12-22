@@ -22,6 +22,7 @@ func TestLogoutRestart(t *testing.T) {
 	defer next.shutdown()
 	win.calls = nil
 	next.receive(win, "sandwich:test:startup", nil)
+
 	if len(win.calls) != 0 {
 		t.Fatal("ログアウト後の再起動で受付が再開された")
 	}
@@ -36,6 +37,7 @@ func TestLogoutResume(t *testing.T) {
 	state.receive(win, "sandwich:test:logout", nil)
 	win.calls = nil
 	state.receive(win, "sandwich:test:enableListening", nil)
+
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
 		t.Fatal("手動で受付を再開できない")
 	}
@@ -46,12 +48,14 @@ func TestLogoutWriteFailure(t *testing.T) {
 	if err := os.WriteFile(dir, nil, privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	state := runtimeState{token: "test", file: filepath.Join(dir, "endpoint")}
 	state.useEndpoint(target)
 	state.host.Signals = signaling.New(target)
 	defer state.shutdown()
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:logout", nil)
+
 	if len(win.calls) != 1 || win.calls[0] != "window.logoutReply?.(true,false)" {
 		t.Fatal("受信停止を保存できないことが画面に伝わらない")
 	}

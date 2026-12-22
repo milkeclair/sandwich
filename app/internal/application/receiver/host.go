@@ -33,6 +33,7 @@ func (h *Host) Configure(file, origin string, status, sharing func(string)) {
 		Displayed: devices.Displayed,
 		Offer: func(local, sdp string) bool {
 			signature, err := devices.SignOffer(local, sdp)
+
 			return err == nil && signals.SendOffer(local, sdp, signature)
 		},
 	}
@@ -45,6 +46,7 @@ func (h *Host) Configure(file, origin string, status, sharing func(string)) {
 			current.Begin(local, devices.StartHost, reply)
 		}
 	}
+
 	signals.CancelPending = current.CancelPending
 	signals.Answer = current.Answer
 	signals.Inspect = devices.Inspect
@@ -69,6 +71,7 @@ func (h *Host) Close() {
 	if h.Session == nil {
 		return
 	}
+
 	h.Session.Stop()
 	h.Signals.Close()
 	h.Devices.Close()

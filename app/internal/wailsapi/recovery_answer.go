@@ -22,46 +22,58 @@ func (d *Devices) AnswerVNC(ctx context.Context, offer authentication.Descriptio
 
 func (d *Devices) answerRecovery(ctx context.Context, offer authentication.Description, purpose authentication.Purpose) (*peer.Link, authentication.Description, error) {
 	var empty authentication.Description
+
 	setup, key, err := d.claimOffer(ctx, offer, purpose)
 	if err != nil {
 		return nil, empty, err
 	}
 	defer clear(key)
+
 	link, err := peer.NewLink(ctx, setup)
 	if err != nil {
 		return nil, empty, err
 	}
+
 	answer, err := link.Answer(ctx, key, offer)
 	if err == nil {
 		err = ctx.Err()
 	}
+
 	if err != nil {
 		link.Close()
+
 		return nil, empty, err
 	}
+
 	return link, answer, nil
 }
 
 func (d *Devices) claimOffer(ctx context.Context, offer authentication.Description, purpose authentication.Purpose) (peer.Recovery, ed25519.PrivateKey, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	var empty peer.Recovery
 	if purpose != authentication.RDP && purpose != authentication.VNC {
 		return empty, nil, pairing.ErrKey
 	}
+
 	check := d.comparison
 	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() {
 		return empty, nil, pairing.ErrKey
 	}
+
 	if !check.viewer || !check.mutual || !check.allowed || check.verified || !check.known {
 		return empty, nil, pairing.ErrKey
 	}
+
 	if offer.Type != "offer" || offer.Local != check.remote || offer.Remote != check.local || peer.OfferPurpose(offer.SDP) != purpose {
 		return empty, nil, pairing.ErrKey
 	}
+
 	if err := d.recheck(ctx); err != nil {
 		return empty, nil, err
 	}
+
 	setup := peer.Recovery{
 		Purpose: purpose, Origin: d.origin,
 		Local: check.local, Remote: check.remote,
@@ -69,6 +81,7 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 	}
 	// ICE候補の収集中に同じ照合結果から通常共有の署名を発行させない。
 	d.comparison = comparison{}
+
 	return setup, slices.Clone(d.key), nil
 }
 
@@ -76,10 +89,13 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	target, ok := link.VNCTarget(local)
 	if !ok || d.closed || ctx.Err() != nil {
 		return false
 	}
+
 	d.recovery.Handoff(target, local)
+
 	return true
 }

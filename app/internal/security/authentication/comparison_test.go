@@ -14,10 +14,12 @@ const (
 
 func signingKey(t *testing.T) ed25519.PrivateKey {
 	t.Helper()
+
 	_, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return key
 }
 
@@ -31,33 +33,40 @@ type trial struct {
 func begin(t *testing.T) trial {
 	t.Helper()
 	host, viewer := signingKey(t), signingKey(t)
+
 	invite, commit, err := Invite(site, Identity(viewer), Identity(host).ID, local)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	reply, proof, err := Accept(site, host, Identity(viewer), remote, local, commit, false)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return trial{host, viewer, invite, reply, proof}
 }
 
 func (p trial) reveal(t *testing.T) (Proof, string) {
 	t.Helper()
+
 	proof, code, err := p.invite.Reveal(p.viewer, Identity(p.host), remote, p.proof, false)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return proof, code
 }
 
 func TestSameCode(t *testing.T) {
 	p := begin(t)
 	proof, viewer := p.reveal(t)
+
 	host, err := p.reply.Confirm(proof)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if host != viewer {
 		t.Fatal("両端のコードが異なる")
 	}
@@ -72,6 +81,7 @@ func TestGroups(t *testing.T) {
 
 func TestHostChanged(t *testing.T) {
 	p := begin(t)
+
 	_, _, err := p.invite.Reveal(p.viewer, Identity(signingKey(t)), remote, p.proof, false)
 	if err == nil {
 		t.Fatal("指定した端末と異なるホストを受理した")
@@ -80,10 +90,12 @@ func TestHostChanged(t *testing.T) {
 
 func TestChangedCommitment(t *testing.T) {
 	p := begin(t)
+
 	_, proof, err := Accept(site, p.host, Identity(p.viewer), remote, local, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", false)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, _, err = p.invite.Reveal(p.viewer, Identity(p.host), remote, proof, false); err == nil {
 		t.Fatal("別のコミットメントに対する応答を受理した")
 	}
@@ -91,10 +103,12 @@ func TestChangedCommitment(t *testing.T) {
 
 func TestOtherOrigin(t *testing.T) {
 	p := begin(t)
+
 	_, proof, err := Accept("https://other.example/", p.host, Identity(p.viewer), remote, local, p.invite.commit, false)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, _, err = p.invite.Reveal(p.viewer, Identity(p.host), remote, proof, false); err == nil {
 		t.Fatal("別の仲介先の応答を受理した")
 	}
@@ -102,6 +116,7 @@ func TestOtherOrigin(t *testing.T) {
 
 func TestChangedHostKey(t *testing.T) {
 	p := begin(t)
+
 	p.proof.Key = begin(t).proof.Key
 	if _, _, err := p.invite.Reveal(p.viewer, Identity(p.host), remote, p.proof, false); err == nil {
 		t.Fatal("署名と異なる一時鍵を受理した")
@@ -111,6 +126,7 @@ func TestChangedHostKey(t *testing.T) {
 func TestChangedViewerKey(t *testing.T) {
 	p := begin(t)
 	proof, _ := p.reveal(t)
+
 	proof.Key = begin(t).proof.Key
 	if _, err := p.reply.Confirm(proof); err == nil {
 		t.Fatal("事前に固定した鍵と異なる開示を受理した")
@@ -120,6 +136,7 @@ func TestChangedViewerKey(t *testing.T) {
 func TestUsedInvitation(t *testing.T) {
 	p := begin(t)
 	p.reveal(t)
+
 	if _, _, err := p.invite.Reveal(p.viewer, Identity(p.host), remote, p.proof, false); err == nil {
 		t.Fatal("鍵を再開示した")
 	}
@@ -127,10 +144,12 @@ func TestUsedInvitation(t *testing.T) {
 
 func TestFailedAttempt(t *testing.T) {
 	p := begin(t)
+
 	proof, _ := p.reveal(t)
 	if _, err := p.reply.Confirm(Proof{}); err == nil {
 		t.Fatal("空の応答を受理した")
 	}
+
 	if _, err := p.reply.Confirm(proof); err == nil {
 		t.Fatal("失敗した試行を再利用した")
 	}
@@ -139,6 +158,7 @@ func TestFailedAttempt(t *testing.T) {
 func TestChangedSignature(t *testing.T) {
 	p := begin(t)
 	proof, _ := p.reveal(t)
+
 	proof.Signature = p.proof.Signature
 	if _, err := p.reply.Confirm(proof); err == nil {
 		t.Fatal("操作側の署名が異なる開示を受理した")
@@ -161,6 +181,7 @@ func TestSimultaneousReveal(t *testing.T) {
 	}
 	go reveal()
 	go reveal()
+
 	first := <-done
 	if first == <-done {
 		t.Fatal("同じ招待に対する同時要求の成功が1件ではない")
@@ -169,6 +190,7 @@ func TestSimultaneousReveal(t *testing.T) {
 
 func TestChangedRegistration(t *testing.T) {
 	trial := begin(t)
+
 	trial.proof.Known = true
 	if _, _, err := trial.invite.Reveal(trial.viewer, Identity(trial.host), remote, trial.proof, false); err == nil {
 		t.Fatal("すり替えられた登録状態を受け付けた")
@@ -178,6 +200,7 @@ func TestChangedRegistration(t *testing.T) {
 func TestDifferentRegistration(t *testing.T) {
 	p := begin(t)
 	host := Identity(p.host)
+
 	host.Binding = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	if _, _, err := p.invite.Reveal(p.viewer, host, remote, p.proof, false); err == nil {
 		t.Fatal("異なる登録の組に対する署名が通った")

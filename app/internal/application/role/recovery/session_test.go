@@ -20,12 +20,15 @@ func TestUnsigned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	second, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	target := pairing.FromKey(second)
 	target.Binding = strings.Repeat("a", 64)
+
 	link, err := peer.NewLink(t.Context(), peer.Recovery{
 		Purpose: authentication.RDP, Origin: "https://example.org/", Self: pairing.FromKey(first), Target: target,
 		Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
@@ -34,8 +37,10 @@ func TestUnsigned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	err = serve(t.Context(), link, func(context.Context) (net.Conn, string, error) {
 		t.Fatal("応答署名の検証前に接続しました")
+
 		return nil, "", io.EOF
 	})
 	if !errors.Is(err, pairing.ErrKey) {
@@ -61,22 +66,27 @@ func connect(t *testing.T) pipes {
 		_ = server.Close()
 		pair.wait(t)
 	})
+
 	deadline := time.Now().Add(5 * time.Second)
 	if err := viewer.SetDeadline(deadline); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := server.SetDeadline(deadline); err != nil {
 		t.Fatal(err)
 	}
+
 	go func() {
 		defer close(pair.done)
 		transfer(ctx, remote, local)
 	}()
+
 	return pair
 }
 
 func (p pipes) wait(t *testing.T) {
 	t.Helper()
+
 	select {
 	case <-p.done:
 	case <-time.After(5 * time.Second):
@@ -89,10 +99,12 @@ func send(t *testing.T, src, dst net.Conn) {
 	payload := strings.Repeat("test", 18000)
 	result := make(chan error, 1)
 	go func() { _, err := io.WriteString(src, payload); result <- err }()
+
 	received := make([]byte, len(payload))
 	if _, err := io.ReadFull(dst, received); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := <-result; err != nil || string(received) != payload {
 		t.Fatal("受信内容が一致しません", err)
 	}
@@ -112,6 +124,7 @@ func TestViewerClosed(t *testing.T) {
 	p := connect(t)
 	_ = p.remote.Close()
 	p.wait(t)
+
 	if _, err := p.local.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}
@@ -121,6 +134,7 @@ func TestWindowsClosed(t *testing.T) {
 	p := connect(t)
 	_ = p.local.Close()
 	p.wait(t)
+
 	if _, err := p.remote.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}
@@ -130,6 +144,7 @@ func TestRevoked(t *testing.T) {
 	p := connect(t)
 	p.stop()
 	p.wait(t)
+
 	if _, err := p.local.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}

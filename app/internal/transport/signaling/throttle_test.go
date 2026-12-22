@@ -23,8 +23,10 @@ func TestLimitedUpgrade(t *testing.T) {
 	result := receiverAttempt(t, func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodPost {
 			_, _ = writer.Write([]byte(`{"nonce":"12345678-1234-4234-9234-123456789012"}`))
+
 			return
 		}
+
 		writer.Header().Set("Retry-After", "95")
 		writer.WriteHeader(http.StatusTooManyRequests)
 	})
@@ -36,6 +38,7 @@ func TestLimitedUpgrade(t *testing.T) {
 func TestLimitedViewer(t *testing.T) {
 	link := connection{}
 	reason := link.limited(&http.Response{})
+
 	client := New("https://example.org/")
 	if client.waitRetry(t.Context(), &link, session.New(false), reason, func(string, string) { t.Fatal("発信が再送された") }) {
 		t.Fatal("操作側の要求を再送した")
@@ -49,6 +52,7 @@ func TestLimitedOnline(t *testing.T) {
 		client := &Client{active: link}
 		reason := link.limited(&http.Response{})
 		begin := time.Now()
+
 		resumed := client.waitRetry(t.Context(), link, session.New(true), reason, func(string, string) {
 			client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"online"}`, nil, nil)
 		})
@@ -66,6 +70,7 @@ func TestStopLimited(t *testing.T) {
 		client := &Client{active: link}
 		reason := link.limited(&http.Response{})
 		begin := time.Now()
+
 		resumed := client.waitRetry(ctx, link, session.New(true), reason, func(string, string) {
 			client.SetPaused(true)
 		})
@@ -82,6 +87,7 @@ func TestLimitedDate(t *testing.T) {
 		response := http.Response{Header: make(http.Header)}
 		response.Header.Set("Retry-After", time.Now().UTC().Add(90*time.Second).Format(http.TimeFormat))
 		link.limited(&response)
+
 		if link.retryAfter != 90*time.Second {
 			t.Fatal("再開時刻までの待ち時間", link.retryAfter)
 		}
@@ -91,6 +97,7 @@ func TestLimitedDate(t *testing.T) {
 func TestLimitedLogin(t *testing.T) {
 	link := connection{host: true, verify: true}
 	reason := link.limited(&http.Response{})
+
 	client := New("https://example.org/")
 	if client.waitRetry(t.Context(), &link, session.New(true), reason, func(string, string) { t.Fatal("本人確認を繰り返した") }) {
 		t.Fatal("端末鍵での受付以外を再試行した")

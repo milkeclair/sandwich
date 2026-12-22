@@ -9,6 +9,7 @@ import (
 func TestOwnerChanged(t *testing.T) {
 	link := &connection{expected: &pairing.Device{ID: "same", Key: "key", Binding: "previous"}}
 	var owner Owner
+
 	_, reason := owner.receive(t.Context(), nil, link, nil, nil, []byte(`{"type":"owner","device":{"id":"same","key":"key"},"binding":"new"}`))
 	if reason != "mismatch" {
 		t.Fatal(reason)
@@ -18,6 +19,7 @@ func TestOwnerChanged(t *testing.T) {
 func TestOwnerKeyChanged(t *testing.T) {
 	link := &connection{expected: &pairing.Device{ID: "same", Key: "key", Binding: "same"}}
 	var owner Owner
+
 	_, reason := owner.receive(t.Context(), nil, link, nil, nil, []byte(`{"type":"owner","device":{"id":"same","key":"different"},"binding":"same"}`))
 	if reason != "mismatch" {
 		t.Fatal(reason)

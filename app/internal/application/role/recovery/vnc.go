@@ -24,13 +24,16 @@ func relay(ctx context.Context, remote sender, local net.Conn) {
 	})
 	finished.Go(func() {
 		defer cancel()
+
 		if _, err := io.Copy(remote, local); err != nil {
 			return
 		}
+
 		// 認証拒否の直後にWayVNCが閉じても、最後の応答を読む前に通信全体を切らない。
 		if remote.CloseWrite() != nil {
 			return
 		}
+
 		select {
 		case <-ctx.Done():
 		case <-time.After(drainTimeout):

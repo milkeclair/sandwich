@@ -19,12 +19,15 @@ func (s Signing) Generate() (ed25519.PrivateKey, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+
 	_, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		return nil, nil, err
 	}
+
 	seed := key.Seed()
 	defer clear(seed)
+
 	return key, box.Seal(nil, nil, seed, nil), nil
 }
 
@@ -33,21 +36,26 @@ func (s Signing) Open(sealed []byte) (ed25519.PrivateKey, error) {
 	if len(s.Root) != ed25519.PrivateKeySize {
 		return nil, ErrLocked
 	}
+
 	if sealed == nil {
 		return bytes.Clone(s.Root), nil
 	}
+
 	box, err := storageBox(s.Root, "sandwich/signing/v1/"+filepath.Base(s.Dir))
 	if err != nil {
 		return nil, err
 	}
+
 	return openSeed(box, sealed)
 }
 
 func openSeed(box cipher.AEAD, sealed []byte) (ed25519.PrivateKey, error) {
 	seed, err := box.Open(nil, nil, sealed, nil)
 	defer clear(seed)
+
 	if err != nil || len(seed) != ed25519.SeedSize {
 		return nil, ErrLocked
 	}
+
 	return ed25519.NewKeyFromSeed(seed), nil
 }

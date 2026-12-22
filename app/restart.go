@@ -25,9 +25,11 @@ func (u *updater) stop() {
 // handleUpdate は runtimeState のロック下で呼び出す。
 func (state *runtimeState) handleUpdate(msg string, win application.Window) bool {
 	updates := &state.updates
+
 	switch msg {
 	case "sandwich:ready":
 		restarted, resume := update.Ready()
+
 		feed := update.Configured()
 		if feed.URL != "" {
 			if restarted {
@@ -38,10 +40,12 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 				win.ExecJS("window.scheduleUpdate?.(false)")
 			}
 		}
+
 		if (!restarted || resume) && !state.host.Stopped() {
 			if resume {
 				state.host.Listen()
 			}
+
 			state.attachReceiver(win)
 		}
 	case "sandwich:check":
@@ -59,12 +63,14 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 	default:
 		return false
 	}
+
 	return true
 }
 
 func check(ctx context.Context, feed update.Feed, win application.Window, app *application.App, answer <-chan string) {
 	started, err := feed.Start(ctx, func() (bool, bool) {
 		win.ExecJS("window.prepareUpdate?.()")
+
 		select {
 		case action := <-answer:
 			return action != "sandwich:later", action == "sandwich:resume"
@@ -76,13 +82,17 @@ func check(ctx context.Context, feed update.Feed, win application.Window, app *a
 	})
 	if started {
 		app.Quit()
+
 		return
 	}
+
 	if ctx.Err() != nil {
 		return
 	}
+
 	if err != nil {
 		log.Print("更新を見送りました。", err)
 	}
+
 	win.ExecJS("window.finishUpdate?.()")
 }

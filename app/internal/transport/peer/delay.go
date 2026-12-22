@@ -17,6 +17,7 @@ func (delayFactory) NewInterceptor(string) (interceptor.Interceptor, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &playout{data: data}, nil
 }
 
@@ -30,13 +31,17 @@ func (p *playout) BindLocalStream(info *interceptor.StreamInfo, writer intercept
 		if ext.URI != delayURI || ext.ID <= 0 || ext.ID > math.MaxUint8 {
 			continue
 		}
+
 		id := uint8(ext.ID)
+
 		return interceptor.RTPWriterFunc(func(header *rtp.Header, payload []byte, attrs interceptor.Attributes) (int, error) {
 			if err := header.SetExtension(id, p.data); err != nil {
 				return 0, err
 			}
+
 			return writer.Write(header, payload, attrs)
 		})
 	}
+
 	return writer
 }

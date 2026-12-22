@@ -22,6 +22,7 @@ func NewHostDevices(origin, marker string) *Devices {
 	devices := NewDevices(origin)
 	devices.marker = marker
 	devices.handoff = devices.handoff || runtime.GOOS == "windows" || runtime.GOOS == "linux"
+
 	return devices
 }
 
@@ -31,21 +32,28 @@ func (d *Devices) reserve(ctx context.Context) error {
 	if d.reservation != nil {
 		return nil
 	}
+
 	file, err := os.OpenFile(filepath.Join(d.tickets.Dir, "receiver.lock"), os.O_RDWR|os.O_CREATE, privateFile)
 	if err != nil {
 		return err
 	}
+
 	err = lockReceiver(file)
 	if d.handoff && errors.Is(err, signaling.ErrInUse) {
 		// 旧版の終了や現地サインインの検知が、通常画面の起動より遅れることがある。
 		err = waitReceiver(ctx, file)
 	}
+
 	d.handoff = false
+
 	if err != nil {
 		_ = file.Close()
+
 		return err
 	}
+
 	d.reservation = file
+
 	return nil
 }
 
@@ -54,6 +62,7 @@ func waitReceiver(ctx context.Context, file *os.File) error {
 	defer cancel()
 	ticker := time.NewTicker(lockInterval)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-deadline.Done():

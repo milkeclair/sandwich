@@ -17,15 +17,19 @@ func interrupt(w http.ResponseWriter, req *http.Request) {
 	if err != nil {
 		return
 	}
+
 	defer func() { _ = socket.CloseNow() }()
 	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 	defer cancel()
+
 	if socket.Write(ctx, websocket.MessageText, []byte(hostChallenge)) != nil {
 		return
 	}
+
 	if _, _, err = socket.Read(ctx); err != nil {
 		return
 	}
+
 	_ = socket.Write(ctx, websocket.MessageText, []byte(`{"type":"ready"}`))
 }
 
@@ -47,29 +51,36 @@ func TestResume(t *testing.T) {
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			msg.Kind = "invalid"
 		}
+
 		events <- msg
 	})
 	wait := func(kind string) string {
 		t.Helper()
+
 		msg := next(t, events)
 		if msg.Kind != kind {
 			t.Fatalf("受信 %v 期待 %s", msg, kind)
 		}
+
 		return msg.Data
 	}
 	ready := func() string {
 		t.Helper()
 		wait("open")
+
 		var msg challenge
 		if json.Unmarshal([]byte(wait("message")), &msg) != nil || msg.Type != "ready" || msg.Nonce == "" {
 			t.Fatal("受付未完了")
 		}
+
 		return msg.Nonce
 	}
 	first := ready()
+
 	if wait("retry") != "1" {
 		t.Fatal("初回の再試行間隔が不正")
 	}
+
 	if ready() == first {
 		t.Fatal("前回の識別子を再利用")
 	}
@@ -80,6 +91,7 @@ func TestRenewAfterResume(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 		accepted := false
 		first.Do(func() { accepted = true })
+
 		if accepted {
 			interrupt(writer, req)
 		} else {
@@ -100,10 +112,12 @@ func TestRenewAfterResume(t *testing.T) {
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			msg.Kind = "invalid"
 		}
+
 		events <- msg
 	})
 	wait := func(kind string) {
 		t.Helper()
+
 		if msg := next(t, events); msg.Kind != kind {
 			t.Fatalf("受信 %v 期待 %s", msg, kind)
 		}
@@ -119,9 +133,11 @@ func TestRenewAfterResume(t *testing.T) {
 
 func TestHostConflict(t *testing.T) {
 	var first sync.Once
+
 	events := connect(t, func(writer http.ResponseWriter, req *http.Request) {
 		conflict := false
 		first.Do(func() { conflict = true })
+
 		if conflict {
 			writer.WriteHeader(http.StatusConflict)
 		} else {
@@ -154,8 +170,10 @@ func TestViewerConflict(t *testing.T) {
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			t.Error("応答を読み取れない")
 		}
+
 		events <- msg
 	})
+
 	if msg := next(t, events); msg.Kind != "close" || msg.Data != "busy" {
 		t.Fatalf("使用中の端末への発信が終了しない: %v", msg)
 	}

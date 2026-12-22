@@ -31,7 +31,9 @@ func (desc Description) payload(purpose Purpose, origin, sender, recipient strin
 	if (desc.Type != "offer" && desc.Type != "answer") || len(desc.Local) != 36 || len(desc.Remote) != 36 || desc.Local == desc.Remote || desc.SDP == "" || len(desc.SDP) > 50000 || sender == recipient {
 		return nil, pairing.ErrKey
 	}
+
 	var scope string
+
 	switch purpose {
 	case Desktop:
 		scope = "sandwich/sdp/v1"
@@ -40,6 +42,7 @@ func (desc Description) payload(purpose Purpose, origin, sender, recipient strin
 	default:
 		return nil, pairing.ErrKey
 	}
+
 	return json.Marshal([]string{scope, origin, sender, recipient, desc.Type, desc.Local, desc.Remote, desc.SDP})
 }
 
@@ -48,10 +51,12 @@ func (desc Description) Seal(purpose Purpose, origin string, key ed25519.Private
 	if _, err := peer.PublicKey(); err != nil {
 		return "", err
 	}
+
 	payload, err := desc.payload(purpose, origin, Identity(key).Key, peer.Key)
 	if err != nil {
 		return "", err
 	}
+
 	return base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, payload)), nil
 }
 
@@ -61,14 +66,18 @@ func (desc Description) Verify(purpose Purpose, origin string, self, peer pairin
 	if err != nil {
 		return pairing.ErrKey
 	}
+
 	signature, err := base64.RawURLEncoding.Strict().DecodeString(desc.Signature)
 	if err != nil {
 		return pairing.ErrKey
 	}
+
 	desc.Local, desc.Remote = desc.Remote, desc.Local
+
 	payload, err := desc.payload(purpose, origin, peer.Key, self.Key)
 	if err != nil || !ed25519.Verify(key, payload, signature) {
 		return pairing.ErrKey
 	}
+
 	return nil
 }

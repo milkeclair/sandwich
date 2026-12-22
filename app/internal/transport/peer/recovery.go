@@ -39,20 +39,26 @@ func newLink(ctx context.Context, recovery Recovery, settings webrtc.SettingEngi
 	if err := recovery.check(ctx); err != nil {
 		return nil, err
 	}
+
 	settings.DetachDataChannels()
 	settings.EnableDataChannelBlockWrite(true)
+
 	conn, err := connect(nil, settings, network)
 	if err != nil {
 		return nil, err
 	}
+
 	link := &Link{recovery: recovery, conn: conn, ready: make(chan *Stream, 1), done: make(chan struct{})}
 	// 両端が同じ番号を予約する。相手側からの追加チャネルを操作経路にしない。
 	agreed, id := true, uint16(0)
+
 	channel, err := conn.CreateDataChannel(string(recovery.Purpose), &webrtc.DataChannelInit{Negotiated: &agreed, ID: &id})
 	if err != nil {
 		link.Close()
+
 		return nil, err
 	}
+
 	conn.OnDataChannel(func(*webrtc.DataChannel) { go link.Close() })
 	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		switch state {
@@ -64,14 +70,17 @@ func newLink(ctx context.Context, recovery Recovery, settings webrtc.SettingEngi
 		raw, err := channel.DetachWithDeadline()
 		if err != nil {
 			go link.Close()
+
 			return
 		}
+
 		select {
 		case link.ready <- &Stream{channel: raw, link: link}:
 		case <-link.done:
 			_ = raw.Close()
 		}
 	})
+
 	return link, nil
 }
 
@@ -79,25 +88,32 @@ func (r Recovery) check(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	if r.Purpose != authentication.RDP && r.Purpose != authentication.VNC {
 		return pairing.ErrKey
 	}
+
 	if r.Origin == "" || len(r.Local) != 36 || len(r.Remote) != 36 || r.Local == r.Remote || r.Allowed == nil || !r.Target.Bound() {
 		return pairing.ErrKey
 	}
+
 	if _, err := r.Self.PublicKey(); err != nil {
 		return err
 	}
+
 	if _, err := r.Target.PublicKey(); err != nil {
 		return err
 	}
+
 	ok, err := r.Allowed(ctx, r.Target)
 	if err != nil {
 		return err
 	}
+
 	if !ok || r.Self.Key == r.Target.Key {
 		return pairing.ErrKey
 	}
+
 	return ctx.Err()
 }
 
@@ -106,18 +122,22 @@ func (link *Link) Open(ctx context.Context, purpose authentication.Purpose) (*St
 	if purpose != link.recovery.Purpose || !link.accepted || link.taken {
 		return nil, pairing.ErrKey
 	}
+
 	link.taken = true
 	select {
 	case <-ctx.Done():
 		link.Close()
+
 		return nil, ctx.Err()
 	case <-link.done:
 		return nil, ErrClosed
 	case stream := <-link.ready:
 		if err := link.recovery.check(ctx); err != nil {
 			link.Close()
+
 			return nil, err
 		}
+
 		select {
 		case <-link.done:
 			return nil, ErrClosed
@@ -136,9 +156,11 @@ func (r Recovery) sign(key ed25519.PrivateKey, desc *webrtc.SessionDescription) 
 	if len(key) != ed25519.PrivateKeySize || authentication.Identity(key).Key != r.Self.Key {
 		return authentication.Description{}, pairing.ErrKey
 	}
+
 	msg := authentication.Description{Type: desc.Type.String(), Local: r.Local, Remote: r.Remote, SDP: desc.SDP}
 	sig, err := msg.Seal(r.Purpose, r.Origin, key, r.Target)
 	msg.Signature = sig
+
 	return msg, err
 }
 

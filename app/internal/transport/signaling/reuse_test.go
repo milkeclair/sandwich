@@ -14,7 +14,8 @@ import (
 
 type memory struct{ value string }
 
-func (m *memory) Read() (string, error)    { return m.value, nil }
+func (m *memory) Read() (string, error) { return m.value, nil }
+
 func (m *memory) Write(value string) error { m.value = value; return nil }
 
 const ticket = "header.eyJleHAiOjQxMDI0NDQ4MDB9.signature"
@@ -31,23 +32,29 @@ func attempt(t *testing.T, srv *httptest.Server, store Vault) <-chan event {
 		if json.Unmarshal([]byte(raw), &e) != nil {
 			t.Error("不正なイベント")
 		}
+
 		events <- e
 	})
+
 	return events
 }
 
 func TestRestart(t *testing.T) {
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
+
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	store := keystore.Tickets{Dir: t.TempDir(), Key: key}
+
 	first := attempt(t, srv, store)
 	if next(t, first).Kind != "login" || next(t, first).Data != "unavailable" {
 		t.Fatal("初回失敗")
 	}
+
 	reopened := keystore.Tickets{Dir: store.Dir, Key: key}
 	if next(t, attempt(t, srv, reopened)).Data != "unavailable" {
 		t.Fatal("再起動後に再認証")
@@ -58,6 +65,7 @@ func TestForbidden(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }))
 	t.Cleanup(srv.Close)
 	store := &memory{ticket}
+
 	events := attempt(t, srv, store)
 	if next(t, events).Data != "denied" || store.value != ticket {
 		t.Fatal("403で再認証または削除が発生")
@@ -68,6 +76,7 @@ func TestExpiration(t *testing.T) {
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 	const past = "header.eyJleHAiOjF9.signature"
+
 	store := &memory{past}
 	if next(t, attempt(t, srv, store)).Data != "unavailable" || store.value != past {
 		t.Fatal("端末の時計で期限を判定した")
@@ -78,12 +87,15 @@ func TestAccessLogin(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Cookie") == "CF_Authorization="+ticket {
 			http.NotFound(w, r)
+
 			return
 		}
+
 		http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1?test=1", http.StatusFound)
 	}))
 	t.Cleanup(srv.Close)
 	store := &memory{"previous"}
+
 	events := attempt(t, srv, store)
 	if next(t, events).Kind != "login" || next(t, events).Data != "unavailable" || store.value != ticket {
 		t.Fatal("Accessの要求に従って本人確認を更新できない")
@@ -95,6 +107,7 @@ func TestOtherRedirect(t *testing.T) {
 		http.Redirect(w, r, "https://team.cloudflareaccess.com.example.org/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
 	}))
 	t.Cleanup(srv.Close)
+
 	store := &memory{ticket}
 	if next(t, attempt(t, srv, store)).Data != "denied" || store.value != ticket {
 		t.Fatal("別ドメインへの転送で認証を変更した")
@@ -103,10 +116,12 @@ func TestOtherRedirect(t *testing.T) {
 
 func TestLogout(t *testing.T) {
 	store := &memory{ticket}
+
 	app := WithVault("https://example.org/", store)
 	if err := app.Logout(); err != nil {
 		t.Fatal(err)
 	}
+
 	if store.value != "" {
 		t.Fatal("ログアウト後に認証情報が残存")
 	}
@@ -130,8 +145,10 @@ func TestInterruptedLogin(t *testing.T) {
 		if err := json.Unmarshal([]byte(raw), &msg); err != nil {
 			t.Error(err)
 		}
+
 		events <- msg
 	})
+
 	if next(t, events).Kind != "login" || next(t, events).Kind != "close" || store.value != ticket {
 		t.Fatal("本人確認の中断で保存済みの認証を失った")
 	}

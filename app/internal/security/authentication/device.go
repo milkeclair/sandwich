@@ -21,6 +21,8 @@ func Sign(key ed25519.PrivateKey, origin, request string) (string, error) {
 	if !challenge.MatchString(request) {
 		return "", pairing.ErrKey
 	}
+
 	sig := ed25519.Sign(key, []byte("sandwich/registration/v1/"+origin+request))
+
 	return base64.RawURLEncoding.EncodeToString(sig), nil
 }

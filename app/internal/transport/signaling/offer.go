@@ -8,12 +8,15 @@ func (c *Client) SendOffer(local, sdp, signature string) bool {
 	if err != nil || len(data) > messageLimit {
 		return false
 	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	link := c.active
 	if link == nil || !link.host || local == "" || link.nonce != local {
 		return false
 	}
+
 	select {
 	case link.out <- string(data):
 		return true

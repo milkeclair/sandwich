@@ -21,6 +21,7 @@ func (l Layout) Desktop() image.Rectangle {
 	for _, d := range l {
 		r = r.Union(d.Bounds)
 	}
+
 	return r
 }
 
@@ -29,9 +30,11 @@ func (l Layout) Point(index, posX, posY int) (image.Point, bool) {
 	if index < 0 || index >= len(l) || posX < 0 || posY < 0 || posX > axisMax || posY > axisMax {
 		return image.Point{}, false
 	}
+
 	r := l[index].Bounds
 	if r.Empty() {
 		return image.Point{}, false
 	}
+
 	return r.Min.Add(image.Pt((posX*(r.Dx()-1)+axisMax/2)/axisMax, (posY*(r.Dy()-1)+axisMax/2)/axisMax)), true
 }

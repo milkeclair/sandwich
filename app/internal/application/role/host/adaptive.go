@@ -19,9 +19,12 @@ func (p *pressure) suggest(now time.Time, fps int, size resolution) int {
 	span := now.Sub(p.start)
 	if p.start.IsZero() || span < time.Second || span >= 2*time.Second {
 		*p = pressure{start: now}
+
 		return size.limit
 	}
+
 	const low, high, spare = 0.85, 0.95, 0.65
+
 	ratio := float64(p.frames) / (span.Seconds() * float64(fps))
 	if ratio < low {
 		p.slow++
@@ -32,15 +35,21 @@ func (p *pressure) suggest(now time.Time, fps int, size resolution) int {
 	} else {
 		p.fast, p.slow = 0, 0
 	}
+
 	p.start, p.frames, p.busy = now, 0, 0
+
 	const down, up = 3, 10
 	if p.slow >= down {
 		p.slow = 0
+
 		return size.lower()
 	}
+
 	if p.fast >= up {
 		p.fast = 0
+
 		return size.higher()
 	}
+
 	return size.limit
 }

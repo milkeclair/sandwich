@@ -34,6 +34,7 @@ func TestStoppedRestart(t *testing.T) {
 	defer next.shutdown()
 	win.calls = nil
 	next.receive(win, "sandwich:test:ready", nil)
+
 	for _, script := range win.calls {
 		if strings.Contains(script, "startListening") {
 			t.Fatal("受信停止後の通常起動で受付を再開した")
@@ -50,13 +51,16 @@ func TestManualResume(t *testing.T) {
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:stopListening", nil)
 	state.receive(win, "sandwich:test:startup", nil)
+
 	if len(win.calls) != 0 {
 		t.Fatalf("停止中の起動: %v", win.calls)
 	}
+
 	state.receive(win, "sandwich:test:enableListening", nil)
 	next := runtimeState{file: state.file}
 	next.useEndpoint(target)
 	defer next.shutdown()
+
 	if next.host.Stopped() || len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
 		t.Fatalf("手動再開: %v", win.calls)
 	}
@@ -67,10 +71,12 @@ func TestInvalidMarker(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(filepath.Dir(state.file), "receiving-stopped"), privateDir); err != nil {
 		t.Fatal(err)
 	}
+
 	state.useEndpoint(target)
 	defer state.shutdown()
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:enableListening", nil)
+
 	if !state.host.Stopped() || len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(false)" {
 		t.Fatalf("停止設定の異常: %v", win.calls)
 	}
@@ -81,17 +87,22 @@ func TestStopWriteFailure(t *testing.T) {
 	state := runtimeState{token: "test", file: filepath.Join(dir, "endpoint")}
 	state.useEndpoint(target)
 	defer state.shutdown()
+
 	if err := os.WriteFile(dir, nil, privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:stopListening", nil)
+
 	if len(win.calls) != 1 || win.calls[0] != "window.listeningError?.(true)" {
 		t.Fatalf("保存エラー: %v", win.calls)
 	}
+
 	if err := os.Remove(dir); err != nil {
 		t.Fatal(err)
 	}
+
 	if !state.host.Stopped() {
 		t.Fatal("保存失敗後に受信が再開された")
 	}
@@ -104,11 +115,14 @@ func TestVerifiedListening(t *testing.T) {
 	win := &listeningWindow{}
 	state.receive(win, "sandwich:test:stopListening", nil)
 	state.receive(win, "sandwich:test:verifyListening", nil)
+
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.(true)" {
 		t.Fatalf("本人確認付きの受付を明示できない: %v", win.calls)
 	}
+
 	win.calls = nil
 	state.receive(win, "sandwich:test:startup", nil)
+
 	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.()" {
 		t.Fatal("通常起動でも本人確認が指定された")
 	}
@@ -125,6 +139,7 @@ func TestResumeWithoutWindow(t *testing.T) {
 		state.host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			checks++
 			<-ctx.Done()
+
 			return nil, ctx.Err()
 		}
 		win := &listeningWindow{}
@@ -132,6 +147,7 @@ func TestResumeWithoutWindow(t *testing.T) {
 		state.receive(win, "sandwich:test:enableListening", nil)
 		state.receive(win, "sandwich:test:enableListening", nil)
 		synctest.Wait()
+
 		if checks != 1 {
 			t.Fatalf("画面の応答前に受信登録を確認した回数 %d", checks)
 		}
@@ -147,6 +163,7 @@ func TestVerifySkipsResume(t *testing.T) {
 		defer state.shutdown()
 		state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 			t.Error("本人確認の指定時に端末鍵だけで受信を再開した")
+
 			return nil, nil
 		}
 		win := &listeningWindow{}

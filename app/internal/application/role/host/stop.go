@@ -21,6 +21,7 @@ func (s *Session) interrupt() {
 		if s.halt == "" {
 			s.halt = "end"
 		}
+
 		s.cancel()
 	}
 }
@@ -29,6 +30,7 @@ func (s *Session) interrupt() {
 func (s *Session) Disconnect(local string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if local != "" && s.id == local {
 		s.interrupt()
 	}

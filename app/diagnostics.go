@@ -16,18 +16,24 @@ func (state *runtimeState) handleOutput(win application.Window, msg string) bool
 	if text, ok := strings.CutPrefix(msg, "sandwich:save:"); ok {
 		// 保存先を選んでいる間も、接続と切断のメッセージを処理する。
 		go state.saveLog(win, text, "sandwich.log", logLimit)
+
 		return true
 	}
+
 	if text, ok := strings.CutPrefix(msg, "sandwich:metrics:"); ok {
 		go state.saveLog(win, text, "sandwich.jsonl", metricsLimit)
+
 		return true
 	}
+
 	if raw, ok := strings.CutPrefix(msg, "sandwich:copy:"); ok {
 		if reply := copyReply(raw, state.app.Clipboard.SetText); reply != "" {
 			win.ExecJS(reply)
 		}
+
 		return true
 	}
+
 	return false
 }
 
@@ -41,20 +47,25 @@ func exportLog(text string, limit int, choose func() (string, error)) string {
 	if text == "" || len(text) > limit || strings.ContainsRune(text, 0) {
 		return "failed"
 	}
+
 	path, err := choose()
 	if err != nil {
 		// Windows版Wailsの取り消しエラーはinternalにあり、errors.Isで参照できない。
 		if err.Error() == "cancelled by user" {
 			return "cancelled"
 		}
+
 		return "failed"
 	}
+
 	if path == "" {
 		return "cancelled"
 	}
+
 	const ownerOnly = 0o600
 	if os.WriteFile(path, []byte(text), ownerOnly) != nil {
 		return "failed"
 	}
+
 	return "saved"
 }

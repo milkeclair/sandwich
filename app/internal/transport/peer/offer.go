@@ -21,6 +21,7 @@ func New() (*webrtc.PeerConnection, error) {
 func NewSender() (*webrtc.PeerConnection, *Bandwidth, error) {
 	estimate := new(Bandwidth)
 	conn, err := connect(estimate, webrtc.SettingEngine{}, config())
+
 	return conn, estimate, err
 }
 
@@ -33,21 +34,26 @@ func connect(estimate *Bandwidth, settings webrtc.SettingEngine, config webrtc.C
 	if err := engine.RegisterDefaultCodecs(); err != nil {
 		return nil, err
 	}
+
 	registry := &interceptor.Registry{}
 	if estimate != nil {
 		if err := estimate.install(engine, registry); err != nil {
 			return nil, err
 		}
 	}
+
 	if err := webrtc.RegisterDefaultInterceptors(engine, registry); err != nil {
 		return nil, err
 	}
+
 	delay := webrtc.RTPHeaderExtensionCapability{URI: delayURI}
 	if err := engine.RegisterHeaderExtension(delay, webrtc.RTPCodecTypeVideo); err != nil {
 		return nil, err
 	}
+
 	registry.Add(delayFactory{})
 	api := webrtc.NewAPI(webrtc.WithMediaEngine(engine), webrtc.WithInterceptorRegistry(registry), webrtc.WithSettingEngine(settings))
+
 	return api.NewPeerConnection(config)
 }
 
@@ -57,17 +63,21 @@ func Offer(ctx context.Context, conn *webrtc.PeerConnection) (*webrtc.SessionDes
 	if err != nil {
 		return nil, err
 	}
+
 	ready := webrtc.GatheringCompletePromise(conn)
 	if err = conn.SetLocalDescription(offer); err != nil {
 		return nil, err
 	}
+
 	timer := time.NewTimer(gatherTimeout)
 	defer timer.Stop()
+
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-ready:
 	case <-timer.C:
 	}
+
 	return conn.LocalDescription(), nil
 }

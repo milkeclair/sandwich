@@ -22,24 +22,31 @@ func TestLeaseNotice(t *testing.T) {
 		if err != nil {
 			return
 		}
+
 		defer func() { _ = socket.CloseNow() }()
 		ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 		defer cancel()
 		send := func(data string) { _ = socket.Write(ctx, websocket.MessageText, []byte(data)) }
 		send(hostChallenge)
+
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
+
 		send(`{"type":"ready"}`)
 		send(`{"type":"request"}`)
+
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
+
 		send(`{"type":"viewerKey"}`)
 		send(`{"type":"checked"}`)
+
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
+
 		send(`{"type":"answer"}`)
 		send(`{ "type": "lease" }`)
 	}))
@@ -62,6 +69,7 @@ func TestLeaseNotice(t *testing.T) {
 	}
 	client.exchangeLoop(ctx, link, "/v2/host/ABCD-EFGH-JKMN", "local", nil, func(_ string, data string) {
 		var msg challenge
+
 		_ = json.Unmarshal([]byte(data), &msg)
 		switch msg.Type {
 		case "lease":
@@ -71,6 +79,7 @@ func TestLeaseNotice(t *testing.T) {
 			link.out <- `{"type":"offer"}`
 		}
 	})
+
 	if renewals != 1 {
 		t.Fatalf("登録確認1回に対する期限延長は%d回", renewals)
 	}
@@ -82,23 +91,30 @@ func TestAnswerDeadline(t *testing.T) {
 		if err != nil {
 			return
 		}
+
 		defer func() { _ = socket.CloseNow() }()
 		ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
 		defer cancel()
 		send := func(data string) { _ = socket.Write(ctx, websocket.MessageText, []byte(data)) }
 		send(`{"type":"challenge"}`)
+
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
+
 		send(`{"type":"owner","binding":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","nonce":"remote"}`)
 		send(`{"type":"hostKey"}`)
+
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
+
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
+
 		send(`{"type":"offer"}`)
+
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
@@ -116,6 +132,7 @@ func TestAnswerDeadline(t *testing.T) {
 	client.active = link
 	client.exchangeLoop(ctx, link, "/v2/viewer/ABCD-EFGH-JKMN", "local", nil, func(_ string, data string) {
 		var msg challenge
+
 		_ = json.Unmarshal([]byte(data), &msg)
 		switch msg.Type {
 		case "challenge":
@@ -128,6 +145,7 @@ func TestAnswerDeadline(t *testing.T) {
 	})
 	client.mu.Lock()
 	defer client.mu.Unlock()
+
 	if client.viewing != link || link.lease == nil {
 		t.Fatal("操作側の応答後、最初の登録確認を待つ期限がない")
 	}

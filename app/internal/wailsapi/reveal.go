@@ -14,37 +14,47 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 	defer d.mu.Unlock()
 	var empty authentication.Proof
 	var result signaling.Decision
+
 	check := &d.comparison
 	if d.closed || ctx.Err() != nil || !check.viewer || check.invite == nil || check.local != local {
 		return empty, result, pairing.ErrKey
 	}
+
 	invite := check.invite
 	check.invite = nil
+
 	if !owner.Device.Bound() || !receiverNonce.MatchString(owner.Nonce) {
 		return empty, result, pairing.ErrKey
 	}
+
 	known, err := d.store.Known(ctx, owner.Device)
 	if err != nil {
 		return empty, result, err
 	}
+
 	if resume && !known {
 		return empty, result, signaling.ErrRegistration
 	}
+
 	reply, code, err := invite.Reveal(d.key, owner.Device, owner.Nonce, proof, known)
 	if err != nil {
 		return empty, result, err
 	}
+
 	if err = ctx.Err(); err != nil {
 		return empty, result, err
 	}
+
 	check.remote, check.device = owner.Nonce, owner.Device
 	check.known, check.receipt = known, reply.Signature
 	check.done = ctx.Done()
 	result.Known = known
 	result.Compare = !known || !proof.Known
+
 	check.mutual = !result.Compare
 	if result.Compare {
 		result.Code = code
 	}
+
 	return reply, result, nil
 }

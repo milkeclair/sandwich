@@ -12,22 +12,27 @@ func (call *stream) stats(request uint64) {
 	if err != nil {
 		raw = []byte("{}")
 	}
+
 	call.emit(event{Kind: "stats", Request: request, Value: string(raw)})
 }
 
 func reports(conn *webrtc.PeerConnection) map[string]any {
 	screens := map[webrtc.SSRC]string{}
+
 	for _, receiver := range conn.GetReceivers() {
 		for _, track := range receiver.Tracks() {
 			if track == nil || track.Kind() != webrtc.RTPCodecTypeVideo {
 				continue
 			}
+
 			if index, ok := screenIndex(track); ok {
 				screens[track.SSRC()] = "screen-" + strconv.Itoa(index)
 			}
 		}
 	}
+
 	result := map[string]any{}
+
 	for _, entry := range conn.GetStats() {
 		switch stat := entry.(type) {
 		case webrtc.ICECandidatePairStats:
@@ -47,5 +52,6 @@ func reports(conn *webrtc.PeerConnection) map[string]any {
 			}
 		}
 	}
+
 	return result
 }

@@ -34,5 +34,6 @@ func (v *videoTrack) split(data []byte, at time.Time) []*rtp.Packet {
 		v.packets.SkipSamples(uint32((ticks - v.ticks) & mask))
 		v.ticks = ticks
 	}
+
 	return v.packets.Packetize(data, 0)
 }

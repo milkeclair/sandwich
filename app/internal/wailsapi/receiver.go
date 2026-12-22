@@ -22,42 +22,54 @@ func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, context.Context, []byte) (bool, error)) (*signaling.Receiver, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	if err := d.load(false); err != nil || d.store.DB == nil {
 		return nil, err
 	}
+
 	enabled, err := allowed(d.store, ctx, d.sealed)
 	if err != nil || !enabled {
 		return nil, err
 	}
+
 	if err := d.reserve(ctx); err != nil {
 		return nil, err
 	}
+
 	// 占有を待つ間に前の受付が受信停止や登録解除を保存することがある。
 	if d.marker != "" {
 		if _, err := os.Lstat(d.marker); !os.IsNotExist(err) {
 			return nil, nil
 		}
 	}
+
 	if enabled, err = allowed(d.store, ctx, d.sealed); err != nil || !enabled {
 		return nil, err
 	}
+
 	device := authentication.Identity(d.key)
 	sign := func(ctx context.Context, nonce string) (string, error) {
 		d.mu.Lock()
 		defer d.mu.Unlock()
+
 		if d.closed || !receiverNonce.MatchString(nonce) || authentication.Identity(d.key) != device {
 			return "", pairing.ErrKey
 		}
+
 		enabled, err := allowed(d.store, ctx, d.sealed)
 		if err != nil {
 			return "", err
 		}
+
 		if !enabled {
 			return "", pairing.ErrKey
 		}
+
 		message := "sandwich/resume/v1/" + d.origin + device.ID + "/" + nonce
+
 		return base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, []byte(message))), nil
 	}
+
 	return &signaling.Receiver{Device: device, Sign: sign}, nil
 }
 
@@ -65,19 +77,25 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	if err := ctx.Err(); err != nil {
 		return "", "", err
 	}
+
 	if err := d.open(); err != nil {
 		return "", "", err
 	}
+
 	self := authentication.Identity(d.key)
 	if self.ID != target || !receiverNonce.MatchString(nonce) {
 		return "", "", pairing.ErrKey
 	}
+
 	if err := d.reserve(ctx); err != nil {
 		return "", "", err
 	}
+
 	signature, err := authentication.Sign(d.key, d.origin, "host/"+target+"/"+nonce)
+
 	return self.Key, signature, err
 }

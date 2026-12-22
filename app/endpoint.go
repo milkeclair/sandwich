@@ -15,9 +15,11 @@ func browser(app *application.App, win application.Window) func(string) error {
 		open = func(url string) error {
 			data, _ := json.Marshal(url)
 			win.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(data) + ")")
+
 			return nil
 		}
 	}
+
 	return open
 }
 
@@ -26,18 +28,23 @@ func (state *runtimeState) configure(win application.Window, msg string) {
 	if !ok {
 		return
 	}
+
 	next := signaling.Address(raw)
 	if next == "" || save(state.file, next) != nil {
 		win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
+
 		return
 	}
+
 	state.useEndpoint(next)
 	state.host.Listen()
 	state.openWindow()
+
 	if state.removeHook != nil {
 		state.removeHook()
 		state.removeHook = nil
 	}
+
 	win.Close()
 }
 
@@ -53,13 +60,17 @@ func (state *runtimeState) changeEndpoint(raw string) bool {
 	if next == "" || state.host.Busy() {
 		return false
 	}
+
 	if next == state.origin {
 		return true
 	}
+
 	if save(state.file, next) != nil {
 		return false
 	}
+
 	state.useEndpoint(next)
+
 	return true
 }
 
@@ -68,6 +79,7 @@ func (state *runtimeState) endpointMessage(msg string, win application.Window) b
 	if !edit && msg != "sandwich:endpoint" {
 		return false
 	}
+
 	result := "null"
 	if edit {
 		result = "false"
@@ -75,7 +87,9 @@ func (state *runtimeState) endpointMessage(msg string, win application.Window) b
 			result = "true"
 		}
 	}
+
 	value, _ := json.Marshal(state.origin)
 	win.ExecJS("window.endpointReply?.(" + string(value) + "," + result + ")")
+
 	return true
 }

@@ -44,6 +44,7 @@ const (
 
 func (call *stream) emit(e event) {
 	e.ID = call.id
+
 	raw, err := json.Marshal(e)
 	if err == nil {
 		call.reply(string(raw))
@@ -71,6 +72,7 @@ func (call *stream) waitStop() {
 	if !call.stopping {
 		return
 	}
+
 	select {
 	case <-call.stopped:
 	case <-time.After(stopTimeout):
@@ -83,14 +85,18 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	if len(raw) > maxMessage || json.Unmarshal([]byte(raw), &cmd) != nil || len(cmd.ID) != idLength {
 		return
 	}
+
 	if cmd.Kind == "offer" && v.active == nil {
 		v.start(cmd, reply)
+
 		return
 	}
+
 	call := v.active
 	if call == nil || call.id != cmd.ID {
 		return
 	}
+
 	switch cmd.Kind {
 	case "stop":
 		v.Close()
@@ -112,11 +118,14 @@ func (v *Session) Handle(raw string, reply func(string)) {
 
 func (v *Session) start(cmd event, reply func(string)) {
 	conn, err := peer.New()
+
 	call := &stream{peer: conn, id: cmd.ID, reply: reply}
 	if err != nil {
 		call.end()
+
 		return
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	call.cancel = cancel
 	v.active = call

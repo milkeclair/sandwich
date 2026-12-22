@@ -11,27 +11,34 @@ func (c *Client) Begin(local string) {
 
 func (c *Client) begin(local string, available bool) {
 	c.mu.Lock()
+
 	link := c.active
 	if c.Start == nil || c.paused || link == nil || !link.host || local == "" || link.nonce != local || link.notify == nil {
 		c.mu.Unlock()
+
 		return
 	}
+
 	notify := link.notify
 	link.notify = nil
 	c.mu.Unlock()
+
 	if !available {
 		select {
 		case link.out <- `{"type":"reject","reason":"screen_unavailable"}`:
 		default:
 			link.cancel()
 		}
+
 		return
 	}
+
 	notify("starting", local)
 	c.Start(local, func(data string) {
 		if link.startup != nil && c.complete(link, data) {
 			return
 		}
+
 		notify("host", data)
 	})
 }
@@ -40,6 +47,7 @@ func (c *Client) release(link *connection) {
 	c.mu.Lock()
 	link.notify = nil
 	c.mu.Unlock()
+
 	if c.CancelPending != nil {
 		c.CancelPending(link.nonce)
 	}
@@ -51,19 +59,25 @@ func (c *Client) complete(link *connection, data string) bool {
 	if json.Unmarshal([]byte(data), &msg) != nil || msg.ID != link.nonce {
 		return false
 	}
+
 	// 確認期限を過ぎた共有は破棄し、新しい受付で登録を再確認する。失効通知では再開しない。
 	if msg.Kind != "end" && msg.Kind != "lost" && msg.Kind != "expired" {
 		return false
 	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if c.startup != link.startup || !link.startup.sharing() {
 		return false
 	}
+
 	if c.active == link {
 		c.active = nil
 	}
+
 	c.cancelStartup()
 	c.startListening()
+
 	return true
 }

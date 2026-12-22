@@ -17,23 +17,29 @@ func (s Store) TakeScreen(ctx context.Context, device Device) ([]byte, error) {
 	if err != nil || !device.Bound() {
 		return nil, ErrKey
 	}
+
 	transaction, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = transaction.Rollback() }()
+
 	var sealed []byte
 	if err := transaction.QueryRowContext(ctx, screen, device.ID, key, device.Binding).Scan(&sealed); err != nil {
 		return nil, err
 	}
+
 	if len(sealed) > 0 {
 		if _, err := transaction.ExecContext(ctx, saveScreen, nil, device.ID, key, device.Binding); err != nil {
 			return nil, err
 		}
 	}
+
 	if err := transaction.Commit(); err != nil {
 		return nil, err
 	}
+
 	return sealed, nil
 }
 
@@ -43,16 +49,20 @@ func (s Store) SaveScreen(ctx context.Context, device Device, sealed []byte) err
 	if err != nil || !device.Bound() {
 		return ErrKey
 	}
+
 	result, err := s.DB.ExecContext(ctx, saveScreen, sealed, device.ID, key, device.Binding)
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
+
 	if count != 1 {
 		return ErrKey
 	}
+
 	return nil
 }

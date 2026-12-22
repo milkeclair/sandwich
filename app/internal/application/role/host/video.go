@@ -35,10 +35,12 @@ const (
 
 func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 	capture, codec := newSource()
+
 	senderVideo := &video{source: capture, codec: codec, interval: stillInterval}
 	if codec == "" {
 		return senderVideo, nil
 	}
+
 	senderVideo.setRate(normalFPS)
 	senderVideo.requests = make([]atomic.Bool, count)
 	capability := webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: videoClock, SDPFmtpLine: "profile-id=0"}
@@ -48,13 +50,16 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		sender, err := conn.AddTrack(track)
 		if err != nil {
 			return nil, err
 		}
+
 		senderVideo.tracks = append(senderVideo.tracks, newTrack(track))
 		go feedback(sender, &senderVideo.requests[index])
 	}
+
 	return senderVideo, nil
 }
 
@@ -64,6 +69,7 @@ func feedback(sender *webrtc.RTPSender, requested *atomic.Bool) {
 		if err != nil {
 			return
 		}
+
 		for _, report := range reports {
 			if _, ok := report.(*rtcp.PictureLossIndication); ok {
 				requested.Store(true)
@@ -78,6 +84,7 @@ func (v *video) refresh(index int) {
 	if len(v.requests) == 0 || time.Since(v.refreshed) < interval || !v.requests[index].Swap(false) {
 		return
 	}
+
 	v.refreshed = time.Now()
 	v.keyframe()
 }
@@ -86,7 +93,9 @@ func (v *video) setRate(fps int) bool {
 	if fps != normalFPS && fps != fastFPS || fps == v.fps || v.codec == "" {
 		return false
 	}
+
 	v.fps = fps
 	v.interval = time.Second / time.Duration(fps)
+
 	return true
 }

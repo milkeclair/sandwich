@@ -12,10 +12,12 @@ func TestOfferSignature(t *testing.T) {
 	if !host.StartHost(req.Exchange.Local) {
 		t.Fatal("共有を開始できない")
 	}
+
 	signature, err := host.SignOffer(req.Exchange.Local, "sdp")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	desc := authentication.Description{
 		Type: "offer", Local: host.comparison.remote, Remote: req.Exchange.Local,
 		SDP: "sdp", Signature: signature,
@@ -37,6 +39,7 @@ func TestCancelledOffer(t *testing.T) {
 	defer cancel()
 	host, _ := signedAnswer(ctx, t)
 	cancel()
+
 	if _, err := host.SignOffer(sampleNonce, "sdp"); err == nil {
 		t.Fatal("取り消した接続に署名した")
 	}

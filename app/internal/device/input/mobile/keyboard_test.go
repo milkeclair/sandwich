@@ -5,6 +5,7 @@ import "testing"
 func TestShift(t *testing.T) {
 	var keys Keyboard
 	keys.Press("ShiftLeft", true)
+
 	if key := keys.Press("KeyA", true); key == nil || !key.Shift {
 		t.Fatal(key)
 	}
@@ -14,6 +15,7 @@ func TestControlRelease(t *testing.T) {
 	var keys Keyboard
 	keys.Press("ControlLeft", true)
 	keys.Press("ControlLeft", false)
+
 	if keys.Press("ArrowRight", true).Ctrl {
 		t.Fatal("Ctrlが残留")
 	}

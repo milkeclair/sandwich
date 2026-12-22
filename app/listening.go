@@ -28,5 +28,6 @@ func (state *runtimeState) listeningMessage(msg string, win application.Window) 
 	default:
 		return false
 	}
+
 	return true
 }

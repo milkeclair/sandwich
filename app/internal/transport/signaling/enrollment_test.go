@@ -16,6 +16,7 @@ func enrollmentClient(t *testing.T, reason string) *Client {
 		if err != nil {
 			return
 		}
+
 		_ = socket.Close(websocket.StatusPolicyViolation, reason)
 	}))
 	t.Cleanup(server.Close)
@@ -29,14 +30,17 @@ func enrollmentClient(t *testing.T, reason string) *Client {
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			t.Error("イベントの解析に失敗")
 		}
+
 		events <- msg
 	})
+
 	for {
 		msg := next(t, events)
 		if msg.Kind == "close" {
 			if msg.Data != reason {
 				t.Fatal(msg.Data)
 			}
+
 			return client
 		}
 	}
@@ -60,6 +64,7 @@ func TestLogoutEnrollment(t *testing.T) {
 	if err := client.Logout(); err != nil {
 		t.Fatal(err)
 	}
+
 	if client.ClaimEnrollment("enroll-host") {
 		t.Fatal("ログアウト後も登録を許可した")
 	}
@@ -77,6 +82,7 @@ func TestViewerEnrollment(t *testing.T) {
 	if client.ClaimEnrollment("enroll-host") {
 		t.Fatal("操作側の通知で受信登録を受理した")
 	}
+
 	if !client.ClaimEnrollment("enroll") {
 		t.Fatal("元の登録要求が失われた")
 	}

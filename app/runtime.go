@@ -45,58 +45,78 @@ func (state *runtimeState) shutdown() {
 func (state *runtimeState) receive(win application.Window, msg string, origin *application.OriginInfo) {
 	state.lock.Lock()
 	defer state.lock.Unlock()
+
 	if state.origin == "" {
 		state.configure(win, msg)
+
 		return
 	}
+
 	if state.host.Session == nil || !allowed(origin, runtime.GOOS, state.token, msg) {
 		return
 	}
+
 	if state.token != "" {
 		msg = "sandwich:" + strings.TrimPrefix(msg, "sandwich:"+state.token+":")
 	}
+
 	if state.listeningMessage(msg, win) || state.endpointMessage(msg, win) || state.handleUpdate(msg, win) {
 		return
 	}
+
 	if state.viewerMessage(win, msg) {
 		return
 	}
+
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
 		state.host.Signals.Handle(raw, browser(state.app, win), func(data string) { win.ExecJS("window.signalReply?.(" + data + ")") })
+
 		return
 	}
+
 	if state.token != "" && state.handleOutput(win, msg) {
 		return
 	}
+
 	if msg == "sandwich:logout" {
 		state.closePanel()
 		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
 		saved := state.host.SetPaused(true) == nil
 		success := state.host.Signals.Logout() == nil
 		win.ExecJS("window.logoutReply?.(" + strconv.FormatBool(success) + "," + strconv.FormatBool(saved) + ")")
+
 		return
 	}
+
 	if msg == "sandwich:releases" {
 		if err := state.app.Browser.OpenURL(releases); err != nil {
 			win.ExecJS("document.getElementById('status').textContent='標準ブラウザを開けません。'")
 		}
+
 		return
 	}
+
 	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && runtime.GOOS != "android" {
 		state.trayMessage(win, mode)
+
 		return
 	}
+
 	if msg == "sandwich:minimise" {
 		win.Minimise()
+
 		return
 	}
+
 	if state.deviceMessage(win, msg) {
 		return
 	}
+
 	var start func(string) bool
 	if runtime.GOOS == "android" {
 		start = state.host.Devices.StartHost
 	}
+
 	state.host.Session.Receive(strings.TrimPrefix(msg, "sandwich:"), start, func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
 	})
@@ -109,21 +129,28 @@ func (state *runtimeState) deviceMessage(win application.Window, msg string) boo
 			data := state.host.Devices.Grants(raw, local)
 			win.ExecJS("window.deviceReply?.(" + data + ")")
 		}
+
 		return true
 	}
+
 	if raw, ok := strings.CutPrefix(msg, "sandwich:devices:"); ok {
 		data, local := state.host.Devices.Handle(raw, state.host.Session.Busy())
 		win.ExecJS("window.deviceReply?.(" + data + ")")
+
 		if local != "" {
 			state.host.Signals.Begin(local)
 		}
+
 		return true
 	}
+
 	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
 		devices, busy, claim := state.host.Devices, state.host.Session.Busy(), state.host.Signals.ClaimEnrollment
 		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy, claim) + ")") }()
+
 		return true
 	}
+
 	return false
 }
 
@@ -140,16 +167,21 @@ func (state *runtimeState) viewerMessage(win application.Window, msg string) boo
 		if state.panel == nil || state.window == nil || state.window != win {
 			return true
 		}
+
 		if reply, login := strings.CutPrefix(raw, "login:"); login {
 			state.panel.Login(reply)
 		} else {
 			state.panel.Handle(raw)
 		}
+
 		return true
 	}
+
 	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
 		state.viewer.Handle(raw, func(data string) { win.ExecJS("window.viewerReply?.(" + data + ")") })
+
 		return true
 	}
+
 	return false
 }

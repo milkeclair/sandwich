@@ -31,17 +31,22 @@ func TestStopAcrossEndpoints(t *testing.T) {
 	if err := os.WriteFile(dir, nil, privateFile); err != nil {
 		t.Fatal(err)
 	}
+
 	var host Host
 	file := filepath.Join(dir, "endpoint")
 	host.Configure(file, origin, nil, nil)
 	defer host.Close()
+
 	if err := host.SetPaused(true); err == nil {
 		t.Fatal("保存先に書き込めない状況を再現できない")
 	}
+
 	if err := os.Remove(dir); err != nil {
 		t.Fatal(err)
 	}
+
 	host.Configure(file, "https://next.example/", nil, nil)
+
 	if !host.Stopped() {
 		t.Fatal("接続先の変更で保存に失敗した停止指示が失われた")
 	}
@@ -57,12 +62,14 @@ func TestCloseDuringStartup(t *testing.T) {
 		host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			<-ctx.Done()
 			stopped = true
+
 			return nil, ctx.Err()
 		}
 		host.Listen()
 		synctest.Wait()
 		host.Close()
 		synctest.Wait()
+
 		if !stopped {
 			t.Fatal("終了時に起動中の受信処理が取り消されなかった")
 		}

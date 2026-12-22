@@ -6,9 +6,11 @@ import "github.com/milkeclair/sandwich/app/internal/security/keystore"
 func (d *Devices) Cached() (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	if d.closed || len(d.key) == 0 {
 		return "", keystore.ErrLocked
 	}
+
 	return d.tickets.Read()
 }
 
@@ -16,9 +18,11 @@ func (d *Devices) Cached() (string, error) {
 func (d *Devices) Read() (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	if err := d.open(); err != nil {
 		return "", err
 	}
+
 	return d.tickets.Read()
 }
 
@@ -26,8 +30,10 @@ func (d *Devices) Read() (string, error) {
 func (d *Devices) Write(value string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	if err := d.open(); err != nil {
 		return err
 	}
+
 	return d.tickets.Write(value)
 }

@@ -10,6 +10,7 @@ func TestPauseHost(t *testing.T) {
 	defer cancel()
 	client := Client{active: &connection{host: true, cancel: cancel}}
 	client.SetPaused(true)
+
 	if ctx.Err() == nil {
 		t.Fatal("受付が継続した")
 	}
@@ -20,6 +21,7 @@ func TestPauseViewer(t *testing.T) {
 	defer cancel()
 	client := Client{active: &connection{cancel: cancel}}
 	client.SetPaused(true)
+
 	if ctx.Err() != nil {
 		t.Fatal("発信が中断された")
 	}
@@ -31,6 +33,7 @@ func TestPausedRetry(t *testing.T) {
 	const request = `{"ID":"00000000-0000-0000-0000-000000000000","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`
 	var result string
 	client.Handle(request, nil, func(data string) { result = data })
+
 	if result != `{"ID":"00000000-0000-0000-0000-000000000000","Kind":"close","Data":"paused"}` {
 		t.Fatal(result)
 	}

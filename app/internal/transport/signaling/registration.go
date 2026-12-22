@@ -21,26 +21,33 @@ type challenge struct {
 func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, path string, link *connection, notify func(string, string)) (string, string) {
 	wait, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
+
 	kind, data, err := socket.Read(wait)
 	if err != nil {
 		return "", closeReason(err)
 	}
+
 	var msg challenge
 	if kind != websocket.MessageText || !flow.Receive(data) || json.Unmarshal(data, &msg) != nil || msg.Type != "challenge" {
 		return "", "invalid"
 	}
+
 	if !msg.Lease {
 		return "", "unsupported"
 	}
+
 	id, host := strings.CutPrefix(path, "/v2/host/")
 	if !host || c.SignHost == nil {
 		return "", "invalid"
 	}
+
 	key, signature, err := c.SignHost(wait, id, msg.Nonce)
 	if reason := signatureFailure(wait, err, "storage"); reason != "" {
 		return "", reason
 	}
+
 	local := uuid.NewString()
+
 	proof, err := json.Marshal(map[string]any{
 		"type": "proof", "nonce": local, "name": link.name, "lease": true,
 		"key": key, "signature": signature, "viewerRevocation": true,
@@ -48,23 +55,29 @@ func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *ses
 	if err != nil || !flow.Send(string(proof)) {
 		return "", "invalid"
 	}
+
 	if socket.Write(wait, websocket.MessageText, proof) != nil {
 		return "", "failed"
 	}
+
 	kind, data, err = socket.Read(wait)
 	if err != nil {
 		return "", closeReason(err)
 	}
+
 	if kind != websocket.MessageText || !flow.Receive(data) || wait.Err() != nil {
 		return "", "invalid"
 	}
+
 	ready, err := json.Marshal(map[string]string{"type": "ready", "nonce": local, "version": msg.Version})
 	if err != nil {
 		return "", "invalid"
 	}
+
 	c.mu.Lock()
 	link.nonce, link.notify = local, notify
 	c.status(link.startup, "listening")
 	c.mu.Unlock()
+
 	return string(ready), ""
 }

@@ -24,16 +24,21 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		if reason := gate.BlockReason(); reason != "" {
 			// 後片付けの間に操作側が仲介接続を閉じると、最後の通知が届く前に画面が戻る。
 			notify("blocked", reason)
+
 			return reason
 		}
+
 		return end
 	}
+
 	if reason := s.activate(ctx, sessionID, notify); reason != "" {
 		return reason
 	}
+
 	if s.Sharing != nil {
 		defer s.Sharing("")
 	}
+
 	deadline := time.NewTimer(connectTimeout)
 	defer deadline.Stop()
 	view := s.firstScreen(sessionID, screens, deadline, notify)
@@ -43,20 +48,25 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 	defer ticker.Stop()
 	frames := output{video: video}
 	defer frames.sender.stop()
+
 	handle := func(cmd command) string {
 		if ctx.Err() != nil {
 			return end
 		}
+
 		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
 			frames.configure(cmd, view, ticker)
+
 			return ""
 		}
+
 		return frames.control(cmd, &view, desk, apply)
 	}
 	for {
 		if reason := frames.awaitFrame(ctx, deadline.C, ticker.C, incoming, handle); reason != "" {
 			return reason
 		}
+
 		if reason := frames.draw(ctx, channel, view, desk); reason != "" {
 			return reason
 		}
@@ -65,6 +75,7 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 
 func inputHandler(gate *input.Gate, sessionID string, cancel context.CancelFunc) func(input.Event) {
 	seq := 0
+
 	return func(e input.Event) {
 		e.ID, e.Seq = sessionID, seq
 		seq++
@@ -93,46 +104,61 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	if ctx.Err() != nil {
 		return end
 	}
+
 	screens := view.Layout
 	if !slices.Equal(screens, desk.screens()) {
 		return "画面構成が変わりました。再接続してください。"
 	}
+
 	if channel.BufferedAmount() > maxBuffer {
 		if f.metrics != nil {
 			f.metrics.skipped++
 		}
+
 		return ""
 	}
+
 	f.video.refresh(view.Index)
+
 	var timing *timings
 	if f.metrics != nil {
 		timing = &f.metrics.frame
 	}
+
 	started := time.Now()
 	f.video.rate.update(started, f.video.rate.estimate.Target())
 	f.sender.bps = int64(f.video.rate.bps)
 	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, f.video.rate.bps, &f.size, timing)
+
 	if ctx.Err() != nil {
 		return end
 	}
+
 	if data == nil {
 		return "画面取得または映像の圧縮に失敗しました。"
 	}
+
 	if len(data) == 0 {
 		return ""
 	}
+
 	if len(f.video.tracks) > 0 {
 		reason := f.sendVideo(ctx, channel, view, data, elapsed, started)
 		f.load.record(time.Since(started))
+
 		return reason
 	}
+
 	if bytes.Equal(data, f.last) && time.Since(f.sent) < time.Second {
 		return ""
 	}
+
 	if !sendFrame(ctx, channel, view, data, elapsed) {
 		return end
 	}
+
 	f.last, f.sent = data, time.Now()
+
 	return ""
 }
 
@@ -141,13 +167,16 @@ func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, da
 	if channel.SendText(string(header)) != nil {
 		return false
 	}
+
 	for len(data) > 0 {
 		n := min(len(data), chunkSize)
 		if ctx.Err() != nil || channel.Send(data[:n]) != nil {
 			return false
 		}
+
 		data = data[n:]
 	}
+
 	return true
 }
 
@@ -156,20 +185,25 @@ func (f *output) sendVideo(ctx context.Context, channel *webrtc.DataChannel, vie
 		header := map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
 		header["limit"] = f.size.limit
+
 		header["suggested"] = f.load.suggest(time.Now(), f.video.fps, f.size)
 		if f.metrics != nil {
 			report := f.metrics.report(time.Now())
 			report["targetBps"] = int64(f.video.rate.bps)
 			header["metrics"] = report
 		}
+
 		meta, _ := json.Marshal(header)
 		if channel.SendText(string(meta)) != nil {
 			return end
 		}
+
 		f.last, f.sent = data, time.Now()
 	}
+
 	if err := f.sender.send(ctx, f.video.tracks[view.Index], data, captured, elapsed, f.metrics); err != nil {
 		return end
 	}
+
 	return ""
 }

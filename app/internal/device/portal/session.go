@@ -88,6 +88,7 @@ func Open(parent context.Context, local string, restore Restore, canRestore func
 	}
 	return s, ""
 }
+
 func (s *Session) start(ctx context.Context, local string, restore Restore, canRestore func() bool) string {
 	virtual := hyprland(os.Getenv("XDG_CURRENT_DESKTOP"))
 	serviceName := remote
@@ -144,6 +145,7 @@ func (s *Session) start(ctx context.Context, local string, restore Restore, canR
 	}
 	return ""
 }
+
 func (s *Session) Active() bool {
 	if !s.bus.Connected() {
 		return false

@@ -18,11 +18,14 @@ func loop(t *testing.T) *webrtc.PeerConnection {
 	settings.SetIncludeLoopbackCandidate(true)
 	settings.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
 	api := webrtc.NewAPI(webrtc.WithSettingEngine(settings))
+
 	conn, err := api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = conn.Close() })
+
 	return conn
 }
 
@@ -36,26 +39,33 @@ func exchange(t *testing.T, mime string, frame, want []byte) *webrtc.PeerConnect
 	left := loop(t)
 	right := loop(t)
 	input := make(chan string, 1)
+
 	dc, err := left.CreateDataChannel("desktop", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	dc.OnMessage(func(msg webrtc.DataChannelMessage) { input <- string(msg.Data) })
+
 	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: mime, ClockRate: 90000}, "screen-1", "desktop-1")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err = left.AddTrack(track); err != nil {
 		t.Fatal(err)
 	}
+
 	offer, err := left.CreateOffer(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	ready := webrtc.GatheringCompletePromise(left)
 	if err = left.SetLocalDescription(offer); err != nil {
 		t.Fatal(err)
 	}
+
 	<-ready
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -70,15 +80,19 @@ func exchange(t *testing.T, mime string, frame, want []byte) *webrtc.PeerConnect
 		}
 	}}
 	call.listen(ctx)
+
 	if err = call.answer(ctx, left.LocalDescription().SDP); err != nil {
 		t.Fatal(err)
 	}
+
 	verify(ctx, t, left, call, track, events, input, frame, want, mime)
+
 	return right
 }
 
 func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call *stream, track *webrtc.TrackLocalStaticSample, events <-chan event, input <-chan string, frame, want []byte, mime string) {
 	t.Helper()
+
 	for {
 		select {
 		case msg := <-events:
@@ -93,6 +107,7 @@ func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call
 				if msg.Screen != 1 || msg.Codec != mime || msg.Value != base64.StdEncoding.EncodeToString(want) {
 					t.Fatal("モニター別のRTP復元に失敗")
 				}
+
 				if !call.send("input") {
 					t.Fatal("入力を送信できない")
 				}
@@ -103,6 +118,7 @@ func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call
 			if value != "input" {
 				t.Fatal(value)
 			}
+
 			return
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())
@@ -112,6 +128,7 @@ func verify(ctx context.Context, t *testing.T, left *webrtc.PeerConnection, call
 
 func sendFrames(t *testing.T, track *webrtc.TrackLocalStaticSample, frame []byte) {
 	t.Helper()
+
 	for range 2 {
 		if err := track.WriteSample(media.Sample{Data: frame, Duration: 50 * time.Millisecond}); err != nil {
 			t.Fatal(err)
