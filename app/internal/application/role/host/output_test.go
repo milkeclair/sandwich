@@ -43,6 +43,7 @@ func TestNewMotion(t *testing.T) {
 
 func TestInvalidSwitch(t *testing.T) {
 	view := displays()
+	view.shown = true
 	frames := output{}
 	incoming := make(chan command, 2)
 	incoming <- command{Kind: "select", Screen: len(view.Layout)}
