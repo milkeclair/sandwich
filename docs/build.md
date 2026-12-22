@@ -23,6 +23,12 @@ bash build/package.sh ../dist
 
 Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCrash)$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。受信処理が異常終了した場合も検査します。
 
+### Windows の復旧受付
+
+`Sandwich.exe --standby` は登録済みユーザーの通常権限でバッチ実行する入口です。保存済みの仲介先を使い、追加の引数や対話実行は拒否します。自動起動の登録は別途必要です。
+
+対象端末に復旧を許可して受信を再開し、Windows 標準のリモートデスクトップとネットワークレベル認証を有効にしておく必要があります。現地でサインインすると復旧受付は正常終了します。
+
 ### MacからWindowsへの復旧接続
 
 Mac のパッケージ作成時は OpenSSL と FreeRDP のソースを取得し、Info.plist の最低対応 OS に合わせて静的リンクします。別途ライブラリをインストールする必要はありません。
