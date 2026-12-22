@@ -30,6 +30,11 @@ func negotiation(t *testing.T) (net.Conn, uint32) {
 	if err := peer.SetDeadline(time.Now().Add(limit)); err != nil {
 		t.Fatal(err)
 	}
+	return peer, readRequest(t, peer)
+}
+
+func readRequest(t *testing.T, peer net.Conn) uint32 {
+	t.Helper()
 	var header [4]byte
 	if _, err := io.ReadFull(peer, header[:]); err != nil {
 		t.Fatal(err)
@@ -44,7 +49,7 @@ func negotiation(t *testing.T) (net.Conn, uint32) {
 		t.Fatal(err)
 	}
 
-	return peer, binary.LittleEndian.Uint32(packet[length-4:])
+	return binary.LittleEndian.Uint32(packet[length-4:])
 }
 
 func TestRequestedProtocol(t *testing.T) {
