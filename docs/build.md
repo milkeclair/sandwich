@@ -44,6 +44,7 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 - Windows は `bash build/rdp-windows.sh` で復旧用ライブラリの外部 DLL が不要なことを確認します。
 - Mac は `bash build/rdp-macos.sh` で Info.plist の最低対応 OS と照合します。
 - Linux は `bash build/rdp-linux.sh` で実行ファイルの共有ライブラリを通知一覧と照合します。
+- Android は `bash android/build.sh --check-rdp` で APK を作らず、arm64 版の共有ライブラリの依存と 16 KB ページ境界を検査します。
 
 ### Linux
 
@@ -61,7 +62,7 @@ bash build/keyring.sh
 
 ### Android
 
-Mac または Linux x64 で JDK 21、Android SDK（API 36、Build-Tools 36.0.0、NDK）を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
+Mac または Linux x64 で CMake、Perl、pkg-config、shasum、JDK 21、Android SDK（API 36、Build-Tools 36.0.0、NDK）を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
 
 ```sh
 cd app
