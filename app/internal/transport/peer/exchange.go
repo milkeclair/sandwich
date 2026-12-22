@@ -99,7 +99,7 @@ func (link *Link) accept(ctx context.Context, desc authentication.Description, k
 	}
 
 	desc.Local, desc.Remote = recovery.Local, recovery.Remote
-	if err := desc.Verify(recovery.Purpose, recovery.Origin, recovery.Self, recovery.Target); err != nil {
+	if err := desc.Verify(authentication.Recipient{Purpose: recovery.Purpose, Origin: recovery.Origin, Self: recovery.Self, Peer: recovery.Target}); err != nil {
 		return err
 	}
 

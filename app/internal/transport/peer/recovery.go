@@ -157,7 +157,7 @@ func (r Recovery) sign(key ed25519.PrivateKey, desc *webrtc.SessionDescription) 
 	}
 
 	msg := authentication.Description{Type: desc.Type.String(), Local: r.Local, Remote: r.Remote, SDP: desc.SDP}
-	sig, err := msg.Seal(r.Purpose, r.Origin, key, r.Target)
+	sig, err := msg.Seal(authentication.Sender{Purpose: r.Purpose, Origin: r.Origin, Key: key, Peer: r.Target})
 	msg.Signature = sig
 
 	return msg, err

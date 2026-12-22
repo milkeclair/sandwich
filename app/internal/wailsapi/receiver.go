@@ -95,7 +95,7 @@ func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, s
 		return "", "", err
 	}
 
-	signature, err := authentication.Sign(d.profile.key, d.profile.origin, "host/"+target+"/"+nonce)
+	signature, err := authentication.Sign(authentication.Registration{Key: d.profile.key, Origin: d.profile.origin, Request: "host/" + target + "/" + nonce})
 
 	return self.Key, signature, err
 }

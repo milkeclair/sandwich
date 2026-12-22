@@ -42,7 +42,7 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 		desc := authentication.Description{
 			Type: msg.Type, Local: local, Remote: check.side.remote, SDP: msg.SDP, Signature: msg.Signature,
 		}
-		if err := desc.Verify(authentication.Desktop, d.profile.origin, authentication.Identity(d.profile.key), check.side.device); err != nil {
+		if err := desc.Verify(authentication.Recipient{Purpose: authentication.Desktop, Origin: d.profile.origin, Self: authentication.Identity(d.profile.key), Peer: check.side.device}); err != nil {
 			return reply.Proof, decision, err
 		}
 

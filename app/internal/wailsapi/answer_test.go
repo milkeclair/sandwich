@@ -20,7 +20,7 @@ func signedAnswer(ctx context.Context, t *testing.T) (*Devices, signaling.Incomi
 	}
 	desc := authentication.Description{Type: "answer", Local: viewerNonce, Remote: sampleNonce, SDP: "sample"}
 
-	signature, err := desc.Seal(authentication.Desktop, host.profile.origin, viewer, authentication.Identity(host.profile.key))
+	signature, err := desc.Seal(authentication.Sender{Purpose: authentication.Desktop, Origin: host.profile.origin, Key: viewer, Peer: authentication.Identity(host.profile.key)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestViewerPurpose(t *testing.T) {
 	desc.Signature = reply.Signature
 
 	desc.Local, desc.Remote = desc.Remote, desc.Local
-	if desc.Verify(authentication.RDP, viewer.profile.origin, req.Device, reply.Self) == nil {
+	if desc.Verify(authentication.Recipient{Purpose: authentication.RDP, Origin: viewer.profile.origin, Self: req.Device, Peer: reply.Self}) == nil {
 		t.Fatal("通常共有の応答をRDPとして受理")
 	}
 }

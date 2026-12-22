@@ -23,5 +23,5 @@ func (d *Devices) SignOffer(local, sdp string) (string, error) {
 
 	desc := authentication.Description{Type: offerType, Local: local, Remote: check.side.remote, SDP: sdp}
 
-	return desc.Seal(authentication.Desktop, d.profile.origin, d.profile.key, check.side.device)
+	return desc.Seal(authentication.Sender{Purpose: authentication.Desktop, Origin: d.profile.origin, Key: d.profile.key, Peer: check.side.device})
 }

@@ -44,7 +44,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 
 	offer := authentication.Description{Type: "offer", Local: remote, Remote: local, SDP: "v=0"}
 
-	offer.Signature, err = offer.Seal(authentication.Desktop, origin, key, self)
+	offer.Signature, err = offer.Seal(authentication.Sender{Purpose: authentication.Desktop, Origin: origin, Key: key, Peer: self})
 	if err != nil {
 		t.Fatal(err)
 	}

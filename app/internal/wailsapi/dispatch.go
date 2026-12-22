@@ -86,20 +86,20 @@ func (d *Devices) authenticate(call operation) error {
 			return pairing.ErrKey
 		}
 
-		reply.Signature, err = req.Description.Seal(authentication.Desktop, d.profile.origin, d.profile.key, req.Device)
+		reply.Signature, err = req.Description.Seal(authentication.Sender{Purpose: authentication.Desktop, Origin: d.profile.origin, Key: d.profile.key, Peer: req.Device})
 	case "verify":
 		if !d.connection.comparison.side.viewer || req.Description.Type != offerType || !d.connection.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 
-		err = req.Description.Verify(authentication.Desktop, d.profile.origin, reply.Self, req.Device)
+		err = req.Description.Verify(authentication.Recipient{Purpose: authentication.Desktop, Origin: d.profile.origin, Self: reply.Self, Peer: req.Device})
 		d.connection.comparison.proof.verified = err == nil
 	case "sign":
 		if !strings.HasPrefix(req.Challenge, "viewer/") {
 			return pairing.ErrKey
 		}
 
-		reply.Signature, err = authentication.Sign(d.profile.key, d.profile.origin, req.Challenge)
+		reply.Signature, err = authentication.Sign(authentication.Registration{Key: d.profile.key, Origin: d.profile.origin, Request: req.Challenge})
 	default:
 		return pairing.ErrKey
 	}

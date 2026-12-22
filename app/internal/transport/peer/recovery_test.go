@@ -131,7 +131,7 @@ func TestOtherSigner(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	offer.Signature, err = offer.Seal(host.setup.Purpose, host.setup.Origin, device(t, "c").key, viewer.setup.Self)
+	offer.Signature, err = offer.Seal(authentication.Sender{Purpose: host.setup.Purpose, Origin: host.setup.Origin, Key: device(t, "c").key, Peer: viewer.setup.Self})
 	if err != nil {
 		t.Fatal(err)
 	}

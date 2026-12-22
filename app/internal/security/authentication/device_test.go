@@ -9,7 +9,7 @@ import (
 func TestTarget(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(nil)
 
-	signature, err := Sign(key, "https://test.example/", "viewer/ABCD-EFGH-JKMN/12345678-1234-1234-1234-123456789012")
+	signature, err := Sign(Registration{Key: key, Origin: "https://test.example/", Request: "viewer/ABCD-EFGH-JKMN/12345678-1234-1234-1234-123456789012"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestTarget(t *testing.T) {
 
 func TestOtherRole(t *testing.T) {
 	_, key, _ := ed25519.GenerateKey(nil)
-	if _, err := Sign(key, "https://test.example/", "admin/ABCD-EFGH-JKMN/12345678-1234-1234-1234-123456789012"); err == nil {
+	if _, err := Sign(Registration{Key: key, Origin: "https://test.example/", Request: "admin/ABCD-EFGH-JKMN/12345678-1234-1234-1234-123456789012"}); err == nil {
 		t.Fatal("未知の役割")
 	}
 }

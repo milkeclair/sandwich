@@ -22,7 +22,7 @@ func TestOfferSignature(t *testing.T) {
 		Type: "offer", Local: host.connection.comparison.side.remote, Remote: req.Exchange.Local,
 		SDP: "sdp", Signature: signature,
 	}
-	if err := desc.Verify(authentication.Desktop, host.profile.origin, req.Device, authentication.Identity(host.profile.key)); err != nil {
+	if err := desc.Verify(authentication.Recipient{Purpose: authentication.Desktop, Origin: host.profile.origin, Self: req.Device, Peer: authentication.Identity(host.profile.key)}); err != nil {
 		t.Fatal(err)
 	}
 }

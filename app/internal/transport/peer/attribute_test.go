@@ -33,7 +33,7 @@ func TestChangedAttribute(t *testing.T) {
 	offer.SDP = strings.Replace(offer.SDP, rdpAttribute+"\r\n", "", 1)
 
 	offer.Local, offer.Remote = offer.Remote, offer.Local
-	if offer.Verify(authentication.RDP, host.setup.Origin, viewer.setup.Self, host.setup.Self) == nil {
+	if offer.Verify(authentication.Recipient{Purpose: authentication.RDP, Origin: host.setup.Origin, Self: viewer.setup.Self, Peer: host.setup.Self}) == nil {
 		t.Fatal("属性を削除しても署名が有効です")
 	}
 }
@@ -46,7 +46,7 @@ func TestDesktopSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	offer.Signature, err = offer.Seal(authentication.Desktop, host.setup.Origin, host.key, viewer.setup.Self)
+	offer.Signature, err = offer.Seal(authentication.Sender{Purpose: authentication.Desktop, Origin: host.setup.Origin, Key: host.key, Peer: viewer.setup.Self})
 	if err != nil {
 		t.Fatal(err)
 	}
