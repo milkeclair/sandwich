@@ -13,7 +13,7 @@
   overflow-wrap: anywhere;
   color: #49605a;
 }
-.login label {
+.login label:not([hidden]) {
   display: block;
   margin-top: 16px;
 }

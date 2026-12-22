@@ -5,11 +5,11 @@ import { App } from './App'
 import { bindDesktop } from './session/desktop'
 import { bindInput } from './session/input'
 
-function open() {
+function open(protocol = 'rdp') {
   vi.useFakeTimers()
   const { container } = render(<App />)
   const video = container.querySelector('canvas')
-  const dialog = container.querySelector<HTMLDialogElement>('#windowsLogin')
+  const dialog = container.querySelector<HTMLDialogElement>('#desktopLogin')
   if (!video || !dialog) throw Error('復旧画面がありません')
   dialog.showModal = () => {
     dialog.open = true
@@ -29,7 +29,7 @@ function open() {
   const postMessage = vi.fn()
   bindInput(state, { video, finish })
   const receive = bindDesktop(state, { video, bridge: { postMessage }, finish, tray: vi.fn() })
-  receive({ id: 'local', kind: 'start' })
+  receive({ id: 'local', kind: 'start', protocol })
   const prompt = { id: 'local', kind: 'login', host: 'pc.example', token: 'one' }
   return { dialog, postMessage, receive, prompt, finish }
 }
@@ -95,4 +95,26 @@ it('切断した時に入力途中の内容を消す', () => {
   receive({ id: 'local', kind: 'end' })
   expect(dialog.open).toBe(false)
   expect(password).toHaveProperty('value', '')
+})
+
+it('WayVNCの認証ではドメイン欄を隠す', () => {
+  const { receive, prompt } = open('vnc')
+  receive(prompt)
+  expect(screen.getByRole('dialog', { name: 'WayVNC にサインイン' })).toBeTruthy()
+  expect(screen.queryByRole('textbox', { name: 'ドメイン（任意）' })).toBeNull()
+})
+
+it('Windowsではドメインを指定できる', () => {
+  const { receive, prompt } = open()
+  receive(prompt)
+  expect(screen.getByRole('textbox', { name: 'ドメイン（任意）' })).toHaveProperty(
+    'disabled',
+    false,
+  )
+})
+
+it('WayVNCの証明書エラーを接続方式とともに表示する', () => {
+  const { receive, finish } = open('vnc')
+  receive({ id: 'local', kind: 'end', reason: 'certificate' })
+  expect(finish).toHaveBeenCalledWith('WayVNCの証明書を確認できません。')
 })

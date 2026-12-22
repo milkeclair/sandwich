@@ -2,14 +2,14 @@ import styles from './Login.module.css'
 
 export function Login() {
   return (
-    <dialog id="windowsLogin" className={styles.login} aria-labelledby="windowsTitle">
+    <dialog id="desktopLogin" className={styles.login} aria-labelledby="desktopTitle">
       <form method="dialog" autoComplete="off">
-        <h2 id="windowsTitle">Windows にサインイン</h2>
-        <p id="windowsTarget" />
+        <h2 id="desktopTitle">Windows にサインイン</h2>
+        <p id="desktopTarget" />
         <label>
           ユーザー名
           <input
-            id="windowsUser"
+            id="desktopUser"
             required
             maxLength={256}
             autoCapitalize="none"
@@ -19,7 +19,7 @@ export function Login() {
         <label>
           パスワード
           <input
-            id="windowsPassword"
+            id="desktopPassword"
             type="password"
             required
             maxLength={1024}
@@ -28,10 +28,10 @@ export function Login() {
         </label>
         <label>
           ドメイン（任意）
-          <input id="windowsDomain" maxLength={255} autoCapitalize="none" spellCheck={false} />
+          <input id="desktopDomain" maxLength={255} autoCapitalize="none" spellCheck={false} />
         </label>
         <section>
-          <button type="button" id="windowsCancel">
+          <button type="button" id="desktopCancel">
             キャンセル
           </button>
           <button type="submit">サインイン</button>
