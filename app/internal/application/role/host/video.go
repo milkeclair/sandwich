@@ -11,11 +11,12 @@ import (
 )
 
 type source interface {
-	snapshot(capture.Display, int, *resolution, *timings) ([]byte, time.Duration)
+	snapshot(capture.Display, int, int, *resolution, *timings) ([]byte, time.Duration)
 	reset()
 	keyframe()
 }
 type video struct {
+	rate bitrate
 	source
 	codec     string
 	tracks    []*videoTrack

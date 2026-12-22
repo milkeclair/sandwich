@@ -90,7 +90,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 		reason = "モニターを取得できません。"
 		return
 	}
-	conn, err := peer.New()
+	conn, estimate, err := peer.NewSender()
 	if err != nil {
 		return
 	}
@@ -99,6 +99,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	if err != nil {
 		return
 	}
+	video.rate.estimate = estimate
 	if desk.video != nil {
 		video.source = desk.video
 	}

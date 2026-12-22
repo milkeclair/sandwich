@@ -14,6 +14,6 @@ type stills struct{}
 func newSource() (source, string) { return stills{}, "" }
 func (stills) reset()             {}
 func (stills) keyframe()          {}
-func (stills) snapshot(d capture.Display, _ int, _ *resolution, _ *timings) ([]byte, time.Duration) {
+func (stills) snapshot(d capture.Display, _, _ int, _ *resolution, _ *timings) ([]byte, time.Duration) {
 	return platform.Snapshot(d)
 }

@@ -133,7 +133,9 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 		timing = &f.metrics.frame
 	}
 	started := time.Now()
-	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, &f.size, timing)
+	f.video.rate.update(started, f.video.rate.estimate.Target())
+	f.sender.bps = int64(f.video.rate.bps)
+	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, f.video.rate.bps, &f.size, timing)
 	if ctx.Err() != nil {
 		return end
 	}
@@ -180,7 +182,9 @@ func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []b
 		header["limit"] = f.size.limit
 		header["suggested"] = f.load.suggest(time.Now(), f.video.fps, f.size)
 		if f.metrics != nil {
-			header["metrics"] = f.metrics.report(time.Now())
+			report := f.metrics.report(time.Now())
+			report["targetBps"] = int64(f.video.rate.bps)
+			header["metrics"] = report
 		}
 		meta, _ := json.Marshal(header)
 		if channel.SendText(string(meta)) != nil {

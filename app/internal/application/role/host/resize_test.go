@@ -15,11 +15,11 @@ func TestResizeFrame(t *testing.T) {
 	source := vp9Source{frame: func(capture.Display) *image.RGBA { return frame }}
 	defer source.reset()
 	size := resolution{}
-	if data, _ := source.snapshot(capture.Display{}, 60, &size, nil); len(data) == 0 {
+	if data, _ := source.snapshot(capture.Display{}, 60, targetBPS, &size, nil); len(data) == 0 {
 		t.Fatal("初期映像が空")
 	}
 	size.limit = 720
-	data, _ := source.snapshot(capture.Display{}, 60, &size, nil)
+	data, _ := source.snapshot(capture.Display{}, 60, targetBPS, &size, nil)
 	var header vp9.Header
 	if header.Unmarshal(data) != nil || header.NonKeyFrame || header.FrameSize == nil {
 		t.Fatal("切り替え直後にキーフレームなし")
