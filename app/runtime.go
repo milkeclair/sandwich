@@ -16,7 +16,7 @@ import (
 type runtimeState struct {
 	paused                     bool
 	lock                       sync.Mutex
-	tray                       func(string)
+	tray                       trayStatus
 	removeHook                 func()
 	updates                    updater
 	pulse                      heartbeat
@@ -83,8 +83,8 @@ func (state *runtimeState) receive(win application.Window, msg string, origin *a
 		}
 		return
 	}
-	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && state.tray != nil {
-		state.tray(mode)
+	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && state.tray.display != nil {
+		state.trayMessage(win, mode)
 		return
 	}
 	if msg == "sandwich:minimise" {
