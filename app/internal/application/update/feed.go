@@ -50,6 +50,10 @@ func (f Feed) verify(index string) (string, error) {
 		return "", errInvalid
 	}
 
+	return f.newer(parts)
+}
+
+func (f Feed) newer(parts []string) (string, error) {
 	current, err := strconv.Atoi(f.Build)
 	if err != nil || current < 1 {
 		return "", errInvalid
@@ -105,7 +109,7 @@ func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
 		return nil, errFetch
 	}
 
-	cookie := &http.Cookie{Name: "CF_Authorization", Value: value}
+	cookie := &http.Cookie{Name: "CF_Authorization", Value: value, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode}
 	if cookie.Valid() != nil {
 		return nil, errInvalid
 	}
@@ -115,39 +119,12 @@ func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
 	return req, nil
 }
 
-func (f Feed) fetch(ctx context.Context, name string, dst io.Writer, limit int64) error {
-	req, err := f.request(ctx, name)
-	if err != nil {
-		return err
-	}
-
-	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
-	response, err := client.Do(req)
-	if err != nil {
-		return errFetch
-	}
-
-	defer func() { _ = response.Body.Close() }()
-
-	if response.StatusCode != http.StatusOK || response.ContentLength > limit {
-		return errFetch
-	}
-
-	n, err := io.Copy(dst, io.LimitReader(response.Body, limit+1))
-	if err != nil || n > limit || n == 0 {
-		return errFetch
-	}
-
-	return nil
-}
-
 func (f Feed) check(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkLimit)
 	defer cancel()
 
 	var index strings.Builder
-	if err := f.fetch(ctx, target()+".txt", &index, maxIndex); err != nil {
+	if err := f.fetch(ctx, download{name: target() + ".txt", dst: &index, limit: maxIndex}); err != nil {
 		return "", err
 	}
 
@@ -174,7 +151,7 @@ func (f Feed) Download(ctx context.Context, path string) (string, error) {
 	}
 
 	hash := sha256.New()
-	err = f.fetch(ctx, target()+".bin", io.MultiWriter(file, hash), maxSize)
+	err = f.fetch(ctx, download{name: target() + ".bin", dst: io.MultiWriter(file, hash), limit: maxSize})
 	closeErr := file.Close()
 
 	if err != nil {
