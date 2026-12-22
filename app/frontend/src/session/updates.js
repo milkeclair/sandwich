@@ -29,10 +29,9 @@ export function bindUpdates(state, { token, home, bridge, finish, connect }) {
       checking = true
       bridge.postMessage('sandwich:check')
     }
-    window.scheduleUpdate = (restore, restarted = false, access = false) => {
-      if (restore) window.startListening()
+    window.scheduleUpdate = (restarted, access = false) => {
       // 起動時に端末鍵を開くと、更新確認のためだけにOSの許可画面が出る。
-      else if (access && !restarted) state.deferredCheck = check
+      if (access && !restarted) state.deferredCheck = check
       else if (!restarted) check()
       setInterval(check, 6 * 60 * 60 * 1000)
     }

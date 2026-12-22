@@ -6,7 +6,7 @@ import { setup } from './startup'
 declare global {
   interface Window {
     startListening?: () => void
-    scheduleUpdate?: (restore: boolean, restarted?: boolean, access?: boolean) => void
+    scheduleUpdate?: (restarted: boolean, access?: boolean) => void
     prepareUpdate?: () => void
     finishUpdate?: () => void
   }
@@ -73,6 +73,7 @@ it('更新に失敗したら旧版で待受を再開する', async () => {
 it('新版が待受を引き継ぐときは直後に再更新しない', async () => {
   const { events } = setup()
   window.scheduleUpdate?.(true)
+  window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   expect(events).not.toContain('check')
 })
@@ -88,13 +89,13 @@ it('Androidは待受中のインストールを見送る', async () => {
 
 it('認証付きの更新確認だけで起動時に鍵を開かない', () => {
   const { events } = setup()
-  window.scheduleUpdate?.(false, false, true)
+  window.scheduleUpdate?.(false, true)
   expect(events).not.toContain('check')
 })
 
 it('登録済み端末の読み込み後に初回の更新を確認する', async () => {
   const { events } = setup()
-  window.scheduleUpdate?.(false, false, true)
+  window.scheduleUpdate?.(false, true)
   fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
   await screen.findByText('登録情報を読み込みました。')
   expect(events.at(-1)).toBe('check')
@@ -102,7 +103,7 @@ it('登録済み端末の読み込み後に初回の更新を確認する', asyn
 
 it('受信開始によって鍵を読み込んだら受付中に更新を確認する', async () => {
   const { events } = setup()
-  window.scheduleUpdate?.(false, false, true)
+  window.scheduleUpdate?.(false, true)
   window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   expect(events.at(-1)).toBe('check')
@@ -110,7 +111,7 @@ it('受信開始によって鍵を読み込んだら受付中に更新を確認�
 
 it('Androidの認証付き更新は待受停止まで待つ', async () => {
   const { events } = setup('android')
-  window.scheduleUpdate?.(false, false, true)
+  window.scheduleUpdate?.(false, true)
   window.startListening?.()
   await screen.findByText('受付中 · まだ画面は送信していません')
   fireEvent.click(screen.getByRole('button', { name: '受信を停止' }))
@@ -119,7 +120,7 @@ it('Androidの認証付き更新は待受停止まで待つ', async () => {
 
 it('Androidの待受中に延期した定期確認は停止時に一度だけ実行する', async () => {
   const { events } = setup('android')
-  window.scheduleUpdate?.(false, true)
+  window.scheduleUpdate?.(true)
   const timer = vi.mocked(window.setInterval).mock.calls.find(([, ms]) => ms === 21600000)?.[0]
   if (typeof timer !== 'function') throw Error('更新タイマーがありません')
   window.startListening?.()
@@ -162,6 +163,7 @@ it('更新後の待機中に復帰を繰り返しても受信は一度だけ開�
   const { events } = setup()
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   window.scheduleUpdate?.(true)
+  window.startListening?.()
   expect(screen.getByText('ネットワークの接続を待っています。')).toBeTruthy()
   window.dispatchEvent(new Event('online'))
   await screen.findByText(/受付中 · まだ画面/)
