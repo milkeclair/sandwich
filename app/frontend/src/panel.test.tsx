@@ -42,7 +42,8 @@ function open() {
   const state = { current }
   const finish = vi.fn(() => current.peer?.close())
   bindInput(state, { video, finish })
-  const receive = bindDesktop(state, { video, bridge, finish, tray: vi.fn() })
+  const retry = vi.fn()
+  const receive = bindDesktop(state, { video, bridge, finish, retry, tray: vi.fn() })
   async function show(generation: number) {
     vi.advanceTimersToNextFrame()
     receive({ id, kind: 'picture', picture: { generation, image: '/9j/2Q==' } })
@@ -51,7 +52,7 @@ function open() {
   const key = (type: string, repeat = false) => {
     video.dispatchEvent(new KeyboardEvent(type, { code: 'KeyA', bubbles: true, repeat }))
   }
-  return { receive, current, show, events, key, video, drawImage }
+  return { receive, retry, current, show, events, key, video, drawImage }
 }
 
 afterEach(() => {
@@ -137,4 +138,28 @@ it('画面の変更後に前の画面の移動予約を実行しない', async (
   await Promise.resolve()
   vi.advanceTimersToNextFrame()
   expect(events).not.toContainEqual(expect.objectContaining({ kind: 'move' }))
+})
+
+it('表示後のWayVNCから通常共有への移行を要求する', async () => {
+  const { receive, show, retry, current } = open()
+  receive({ id, kind: 'start', protocol: 'vnc' })
+  await show(1)
+  receive({ id, kind: 'end', reason: 'handoff' })
+  expect(retry).toHaveBeenCalledWith(current)
+})
+
+it('本人確認に失敗したときは再接続しない', () => {
+  const { receive, retry } = open()
+  receive({ id, kind: 'start', protocol: 'vnc' })
+  receive({ id, kind: 'end', reason: 'login' })
+  expect(retry).not.toHaveBeenCalled()
+})
+
+it('手動で閉じた後に届いた終了通知から再接続しない', async () => {
+  const { receive, show, retry, current } = open()
+  receive({ id, kind: 'start', protocol: 'vnc' })
+  await show(1)
+  current.peer?.close()
+  receive({ id, kind: 'end', reason: 'handoff' })
+  expect(retry).not.toHaveBeenCalled()
 })

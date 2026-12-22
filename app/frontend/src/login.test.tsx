@@ -28,7 +28,13 @@ function open(protocol = 'rdp') {
   const finish = vi.fn(() => current.peer?.close())
   const postMessage = vi.fn()
   bindInput(state, { video, finish })
-  const receive = bindDesktop(state, { video, bridge: { postMessage }, finish, tray: vi.fn() })
+  const receive = bindDesktop(state, {
+    video,
+    bridge: { postMessage },
+    finish,
+    retry: vi.fn(),
+    tray: vi.fn(),
+  })
   receive({ id: 'local', kind: 'start', protocol })
   const prompt = { id: 'local', kind: 'login', host: 'pc.example', token: 'one' }
   return { dialog, postMessage, receive, prompt, finish }
