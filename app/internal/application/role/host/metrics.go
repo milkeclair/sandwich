@@ -21,15 +21,22 @@ type measurements struct {
 	skipped int
 }
 
-func (m *measurements) record(frame timings, elapsed, write time.Duration, size int) {
-	m.captures = append(m.captures, frame.capture.Microseconds())
-	m.conversions = append(m.conversions, frame.convert.Microseconds())
-	m.encodes = append(m.encodes, (elapsed - frame.convert).Microseconds())
-	m.writes = append(m.writes, write.Microseconds())
-	m.sizes = append(m.sizes, int64(size))
+type sample struct {
+	elapsed, write time.Duration
+	size           int
 }
 
-func summarize(report map[string]int64, name string, values []int64) {
+func (m *measurements) record(frame timings, sample sample) {
+	m.captures = append(m.captures, frame.capture.Microseconds())
+	m.conversions = append(m.conversions, frame.convert.Microseconds())
+	m.encodes = append(m.encodes, (sample.elapsed - frame.convert).Microseconds())
+	m.writes = append(m.writes, sample.write.Microseconds())
+	m.sizes = append(m.sizes, int64(sample.size))
+}
+
+type summary map[string]int64
+
+func (report summary) summarize(name string, values []int64) {
 	const percentile, base = 95, 100
 
 	var sum int64
@@ -45,17 +52,17 @@ func summarize(report map[string]int64, name string, values []int64) {
 
 // 今回送る映像の書き込みはまだ終わっていないので、前回までの完了分を集計する。
 func (m *measurements) report(now time.Time) map[string]int64 {
-	out := map[string]int64{
+	out := summary{
 		"hostIntervalUs": now.Sub(m.start).Microseconds(),
 		"hostFrames":     int64(len(m.writes)),
 		"hostBuffered":   int64(m.skipped),
 	}
 	if len(m.writes) > 0 {
-		summarize(out, "captureUs", m.captures)
-		summarize(out, "convertUs", m.conversions)
-		summarize(out, "compressUs", m.encodes)
-		summarize(out, "writeUs", m.writes)
-		summarize(out, "frameBytes", m.sizes)
+		out.summarize("captureUs", m.captures)
+		out.summarize("convertUs", m.conversions)
+		out.summarize("compressUs", m.encodes)
+		out.summarize("writeUs", m.writes)
+		out.summarize("frameBytes", m.sizes)
 	}
 
 	m.start = now
@@ -69,7 +76,13 @@ func (m *measurements) report(now time.Time) map[string]int64 {
 	return out
 }
 
-func (f *output) configure(cmd command, view selection, ticker *time.Ticker) {
+type playback struct {
+	view   selection
+	ticker *time.Ticker
+}
+
+func (f *output) configure(cmd command, playback playback) {
+	view, ticker := playback.view, playback.ticker
 	if cmd.Generation != view.Generation {
 		return
 	}

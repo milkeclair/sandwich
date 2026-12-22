@@ -70,7 +70,7 @@ func TestCanceledFrame(t *testing.T) {
 	cancel()
 
 	frames := output{}
-	if frames.draw(ctx, nil, displays(), desktop{}) != end {
+	if frames.draw(ctx, frameTarget{view: displays()}) != end {
 		t.Fatal("入力処理中に切断した後も画面を取得しました")
 	}
 }

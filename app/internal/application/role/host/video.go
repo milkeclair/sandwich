@@ -10,8 +10,14 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
+type captureOptions struct {
+	fps, bps int
+	size     *resolution
+	measured *timings
+}
+
 type source interface {
-	snapshot(capture.Display, int, int, *resolution, *timings) ([]byte, time.Duration)
+	snapshot(capture.Display, captureOptions) ([]byte, time.Duration)
 	reset()
 	keyframe()
 }

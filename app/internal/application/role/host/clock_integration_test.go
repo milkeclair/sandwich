@@ -120,7 +120,7 @@ func readFrame(t *testing.T, received <-chan arrival) arrival {
 
 func writeFrame(t *testing.T, sender *pacer, stream *video, data []byte, at time.Time) {
 	t.Helper()
-	if err := sender.send(t.Context(), stream.tracks[0], data, at, 0, nil); err != nil {
+	if err := sender.send(t.Context(), videoFrame{stream: stream.tracks[0], encoded: data, captured: at, elapsed: 0, metrics: nil}); err != nil {
 		t.Fatal(err)
 	}
 	for sender.wait != nil {

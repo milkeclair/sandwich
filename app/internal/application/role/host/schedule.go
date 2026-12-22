@@ -42,15 +42,21 @@ func (f *output) resume() bool {
 	return true
 }
 
-func (f *output) awaitFrame(ctx context.Context, deadline, ticks <-chan time.Time, incoming <-chan command, handle func(command) string) string {
+type frameLoop struct {
+	deadline, ticks <-chan time.Time
+	incoming        <-chan command
+	handle          func(command) string
+}
+
+func (f *output) awaitFrame(ctx context.Context, loop frameLoop) string {
 	for {
 		select {
 		case <-ctx.Done():
 			return end
-		case <-deadline:
+		case <-loop.deadline:
 			return "操作側で最初の画面の表示を確認できませんでした。"
-		case cmd := <-incoming:
-			if reason := handle(cmd); reason != "" {
+		case cmd := <-loop.incoming:
+			if reason := loop.handle(cmd); reason != "" {
 				return reason
 			}
 
@@ -63,12 +69,12 @@ func (f *output) awaitFrame(ctx context.Context, deadline, ticks <-chan time.Tim
 			if !f.resume() {
 				continue
 			}
-		case <-ticks:
+		case <-loop.ticks:
 			if !f.tick() {
 				continue
 			}
 		}
 
-		return beforeFrame(incoming, handle)
+		return beforeFrame(loop.incoming, loop.handle)
 	}
 }

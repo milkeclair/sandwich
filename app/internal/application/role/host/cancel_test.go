@@ -35,7 +35,7 @@ func TestStopDuringBurst(t *testing.T) {
 	}}
 	defer frames.sender.stop()
 
-	if reason := frames.awaitFrame(ctx, time.After(time.Second), nil, nil, nil); reason != end {
+	if reason := frames.awaitFrame(ctx, frameLoop{deadline: time.After(time.Second), ticks: nil, incoming: nil, handle: nil}); reason != end {
 		t.Fatalf("共有停止を検出できませんでした %q", reason)
 	}
 

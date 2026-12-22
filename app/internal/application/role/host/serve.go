@@ -53,7 +53,7 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		}
 
 		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
-			frames.configure(cmd, view, ticker)
+			frames.configure(cmd, playback{view: view, ticker: ticker})
 
 			return ""
 		}
@@ -61,11 +61,11 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		return frames.control(cmd, &view, desk, apply)
 	}
 	for {
-		if reason := frames.awaitFrame(ctx, deadline.C, ticker.C, incoming, handle); reason != "" {
+		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: incoming, handle: handle}); reason != "" {
 			return reason
 		}
 
-		if reason := frames.draw(ctx, channel, view, desk); reason != "" {
+		if reason := frames.draw(ctx, frameTarget{channel: channel, view: view, screens: desk.screens}); reason != "" {
 			return reason
 		}
 	}

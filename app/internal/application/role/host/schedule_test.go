@@ -64,13 +64,13 @@ func TestInputDuringSend(t *testing.T) {
 	incoming <- command{Kind: "move"}
 	incoming <- command{Kind: "key"}
 
-	reason := frames.awaitFrame(t.Context(), nil, nil, incoming, func(cmd command) string {
+	reason := frames.awaitFrame(t.Context(), frameLoop{deadline: nil, ticks: nil, incoming: incoming, handle: func(cmd command) string {
 		if cmd.Kind == "key" {
 			return end
 		}
 
 		return ""
-	})
+	}})
 	if reason != end {
 		t.Fatal("入力で送出途中の画面取得を開始")
 	}
@@ -83,7 +83,7 @@ func TestResumeAfterFlush(t *testing.T) {
 		frames.sender.wait = time.After(2 * time.Millisecond)
 
 		deadline := time.After(3 * time.Millisecond)
-		if reason := frames.awaitFrame(t.Context(), deadline, tick, nil, nil); reason != "" {
+		if reason := frames.awaitFrame(t.Context(), frameLoop{deadline: deadline, ticks: tick, incoming: nil, handle: nil}); reason != "" {
 			t.Fatal("送出が終わっても取得を再開できなかった", reason)
 		}
 

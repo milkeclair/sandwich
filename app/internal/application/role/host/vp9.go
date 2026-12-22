@@ -23,7 +23,9 @@ func (s *vp9Source) reset() { s.encoder.Close() }
 
 func (s *vp9Source) keyframe() { s.encoder.RequestKeyframe() }
 
-func (s *vp9Source) snapshot(display capture.Display, fps, bps int, size *resolution, measured *timings) ([]byte, time.Duration) {
+func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([]byte, time.Duration) {
+	size, measured := options.size, options.measured
+
 	var before time.Time
 	if measured != nil {
 		before = time.Now()
@@ -49,7 +51,7 @@ func (s *vp9Source) snapshot(display capture.Display, fps, bps int, size *resolu
 
 	size.pixels = frame.Rect.Size()
 	const kilo = 1000
-	encoded := s.encoder.Compress(frame, fps, bps/kilo, conversion)
+	encoded := s.encoder.Compress(frame, options.fps, options.bps/kilo, conversion)
 
 	return encoded, time.Since(start)
 }
