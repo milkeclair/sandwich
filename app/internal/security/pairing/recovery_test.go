@@ -22,6 +22,9 @@ func TestRecoveryRotation(t *testing.T) {
 	if err := store.SetApproval(ctx, sample, true); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.SetRecovery(ctx, next, []Device{sample}); err != nil {
+		t.Fatal(err)
+	}
 	if ok, err := store.Recovery(ctx, next, sample); err != nil || !ok {
 		t.Fatal("現在の鍵で復旧できません", err)
 	}
@@ -36,6 +39,9 @@ func TestRecoveryBinding(t *testing.T) {
 	if err := store.SetReceiver(ctx, nil, true); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.SetRecovery(ctx, nil, []Device{sample}); err != nil {
+		t.Fatal(err)
+	}
 	next := sample
 	next.Binding = strings.Repeat("c", 64)
 	if err := store.Register(ctx, next); err != nil {
@@ -46,5 +52,16 @@ func TestRecoveryBinding(t *testing.T) {
 	}
 	if ok, err := store.Recovery(ctx, nil, sample); err != nil || ok {
 		t.Fatal("再登録前の相手が復旧できました", err)
+	}
+}
+
+func TestRecoveryDefault(t *testing.T) {
+	ctx := t.Context()
+	store := approved(t)
+	if err := store.SetReceiver(ctx, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.Recovery(ctx, nil, sample); err != nil || ok {
+		t.Fatal("通常の自動許可だけで復旧できます", err)
 	}
 }
