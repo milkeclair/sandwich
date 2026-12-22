@@ -137,7 +137,7 @@ func TestStartupUnregistered(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	app.startup = &startup{cancel: cancel}
-	app.listen(ctx, app.startup)
+	app.listen(ctx, app.startup, 0)
 	if app.Busy() || ctx.Err() == nil {
 		t.Fatal("受信登録がないのに接続を開始した")
 	}
