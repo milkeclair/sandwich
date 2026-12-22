@@ -6,7 +6,20 @@ function bitrate(bytes: number, previous: number, elapsed: number) {
   return ((bytes - previous) * 8) / elapsed
 }
 
+function delta(current: number, previous?: number) {
+  if (
+    !Number.isSafeInteger(current) ||
+    previous === undefined ||
+    !Number.isSafeInteger(previous) ||
+    current < previous
+  )
+    return
+  return current - previous
+}
+
 export class Metrics {
+  sample?: Record<string, number | undefined>
+
   track?: string
   codec: string
   constructor(codec: string) {
@@ -18,7 +31,15 @@ export class Metrics {
   decode = 0
   encode?: number
   previous?: { id: string; time: number; rx: number; tx: number }
-  private inbound?: { id: string; frames: number; seconds: number }
+  private inbound?: {
+    id: string
+    track: string
+    frames: number
+    seconds: number
+    received: number
+    lost: number
+    retransmitted: number
+  }
   private presented?: number
   start = performance.now()
   present(count: number) {
@@ -27,7 +48,12 @@ export class Metrics {
   }
   async read(peer: Pick<RTCPeerConnection, 'getStats'>) {
     const now = performance.now()
-    const fps = (this.frames * 1000) / (now - this.start)
+    const interval = now - this.start
+    const fps = interval > 0 ? (this.frames * 1000) / interval : undefined
+    const track = this.track
+    const encode = this.encode
+    this.sample = undefined
+    this.encode = undefined
     const drawn = this.frames
     let loss = this.received ? 100 * (1 - this.frames / this.received) : undefined
     let decode = this.decoded ? this.decode / this.decoded : undefined
@@ -40,30 +66,42 @@ export class Metrics {
     let lost: number | undefined
     const previous = this.inbound
     this.inbound = undefined
+    const last = this.previous
+    this.previous = undefined
+    let received: number | undefined
+    let missing: number | undefined
+    let retransmitted: number | undefined
+    let decoded: number | undefined
     const reports = await peer.getStats()
     let selected: string | undefined
     for (const item of reports.values()) {
       if (item.type === 'transport' && item.selectedCandidatePairId)
         selected = item.selectedCandidatePairId
-      if (!this.track || item.type !== 'inbound-rtp' || item.trackIdentifier !== this.track)
-        continue
-      // 直接描画には動画要素のフレーム単位の復号時間がない。
-      if (Number.isFinite(item.framesDecoded)) {
-        this.inbound = { id: item.id, frames: item.framesDecoded, seconds: item.totalDecodeTime }
-        if (previous && previous.id === item.id) {
-          const frames = item.framesDecoded - previous.frames
+      if (!track || item.type !== 'inbound-rtp' || item.trackIdentifier !== track) continue
+      this.inbound = {
+        id: item.id,
+        track,
+        frames: item.framesDecoded,
+        seconds: item.totalDecodeTime,
+        received: item.packetsReceived,
+        lost: item.packetsLost,
+        retransmitted: item.retransmittedPacketsReceived,
+      }
+      if (previous && previous.id === item.id && previous.track === track) {
+        received = delta(item.packetsReceived, previous.received)
+        missing = delta(item.packetsLost, previous.lost)
+        retransmitted = delta(item.retransmittedPacketsReceived, previous.retransmitted)
+        decoded = delta(item.framesDecoded, previous.frames)
+        // 直接描画には動画要素のフレーム単位の復号時間がない。
+        if (decoded) {
           const seconds = item.totalDecodeTime - previous.seconds
-          if (frames > 0) {
-            loss ??= Math.max(0, 100 * (1 - drawn / frames))
-            if (seconds >= 0) decode ??= (seconds * 1000) / frames
-          }
+          loss ??= Math.max(0, 100 * (1 - drawn / decoded))
+          if (seconds >= 0) decode ??= (seconds * 1000) / decoded
         }
       }
       if (Number.isFinite(item.jitter)) jitter = item.jitter * 1000
       if (Number.isFinite(item.packetsLost)) lost = item.packetsLost
     }
-    const last = this.previous
-    this.previous = undefined
     for (const report of reports.values()) {
       if (report.type !== 'candidate-pair' || report.state !== 'succeeded') continue
       // ブラウザでは経路変更後も以前の候補にnominatedが残り得る。Pionからは選択済みの候補だけが届く。
@@ -76,6 +114,27 @@ export class Metrics {
       this.previous = { id: report.id, rx: report.bytesReceived, tx: report.bytesSent, time: now }
       break
     }
+    const packetLoss =
+      received !== undefined && missing !== undefined && received + missing > 0
+        ? (100 * missing) / (received + missing)
+        : undefined
+    this.sample = {
+      intervalMs: interval,
+      fps,
+      drawn,
+      decoded,
+      drawLossPct: loss,
+      decodeMs: decode,
+      encodeMs: encode,
+      rttMs: rtt,
+      rxKbps: rx,
+      txKbps: tx,
+      jitterMs: jitter,
+      received,
+      missing,
+      retransmitted,
+      packetLossPct: packetLoss,
+    }
     return [
       '操作側 ' + this.codec,
       format(fps, ' FPS'),
@@ -84,8 +143,9 @@ export class Metrics {
       '受信 ' + format(rx, ' kbps'),
       '送信 ' + format(tx, ' kbps'),
       '復号 ' + format(decode, ' ms'),
-      'ホスト符号化 ' + format(this.encode, ' ms'),
+      'ホスト符号化 ' + format(encode, ' ms'),
       'ジッター ' + format(jitter, ' ms'),
+      '区間損失率 ' + format(packetLoss, '%'),
       '累積パケットロス ' + (lost === undefined ? '未取得' : lost + ' 個'),
     ].join(' ｜ ')
   }
