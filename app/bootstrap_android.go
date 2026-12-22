@@ -26,30 +26,45 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func init() { application.RegisterAndroidMain(main) }
 
-//export Java_com_wails_app_WailsBridge_configure
-func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, dir C.jstring, seed C.jbyteArray) C.jboolean {
+func androidOrigin(env *C.JNIEnv, url, dir C.jstring) string {
 	target := C.chars(env, url)
 	if target == nil {
-		return 0
+		return ""
 	}
 	defer C.release(env, url, target)
 	home := C.chars(env, dir)
 	if home == nil {
-		return 0
+		return ""
 	}
 	defer C.release(env, dir, home)
+	next := C.GoString(target)
+	if next == "" || address(next) != next || os.Setenv("HOME", C.GoString(home)) != nil {
+		return ""
+	}
+	return next
+}
+
+//export Java_com_wails_app_WailsBridge_canCreateKey
+func Java_com_wails_app_WailsBridge_canCreateKey(env *C.JNIEnv, cls C.jclass, url, dir C.jstring) C.jboolean {
+	next := androidOrigin(env, url, dir)
+	if next != "" && wailsapi.CanCreateKey(next) {
+		return 1
+	}
+	return 0
+}
+
+//export Java_com_wails_app_WailsBridge_configure
+func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, dir C.jstring, seed C.jbyteArray) C.jboolean {
+	next := androidOrigin(env, url, dir)
 	var data [32]byte
 	defer clear(data[:])
-	if C.copySeed(env, seed, unsafe.Pointer(&data[0])) == 0 || os.Setenv("HOME", C.GoString(home)) != nil {
-		return 0
-	}
-	next := C.GoString(target)
-	if address(next) != next || next == "" {
+	if next == "" || C.copySeed(env, seed, unsafe.Pointer(&data[0])) == 0 {
 		return 0
 	}
 	if state := mobile.Load(); state != nil {

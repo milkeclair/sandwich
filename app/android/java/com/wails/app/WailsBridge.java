@@ -9,6 +9,7 @@ final class WailsBridge {
     private static native String nativeHandleMessage(String message);
     private static native void nativeOnPageFinished(String url);
     private static native void nativeShutdown();
+    static native boolean canCreateKey(String url, String dir);
     static native boolean configure(String url, String dir, byte[] seed);
 
     private static native void nativeMainThreadCallback(int callbackID);
