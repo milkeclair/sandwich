@@ -95,7 +95,7 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 	signals.Recovery.Serve = func(run context.Context, link *peer.Link) {
 		active.Lock()
 		defer active.Unlock()
-		if ctx.Err() == nil && run.Err() == nil {
+		if ctx.Err() == nil && run.Err() == nil && available() == nil {
 			serve(run, link)
 		}
 	}
