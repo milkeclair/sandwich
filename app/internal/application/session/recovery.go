@@ -34,6 +34,10 @@ func (r *Recovery) Next(peer pairing.Device, local, reason string) *RetryPlan {
 	if local == "" || local != r.local || !peer.Bound() || peer != r.peer || r.attempt >= len(delays) {
 		return nil
 	}
+	// ログイン直後は通常の受付が画面共有より先に起動することがある。
+	if r.desktopOnly && reason == "screen_unavailable" {
+		reason = "unavailable"
+	}
 	switch reason {
 	case "lost", "disconnected", "failed", "busy", "unavailable":
 		seconds := delays[r.attempt]
