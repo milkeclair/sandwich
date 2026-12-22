@@ -1,0 +1,29 @@
+//go:build linux && !android
+
+package recovery
+
+import (
+	"context"
+	"time"
+
+	"github.com/milkeclair/sandwich/app/internal/device/wayvnc"
+	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+)
+
+// WayVNC は両端がVNC用の接続を照合した後だけローカルの画面共有に接続する。
+func WayVNC(ctx context.Context, link *peer.Link) {
+	defer link.Close()
+	const startTimeout = 15 * time.Second
+	start, cancel := context.WithTimeout(ctx, startTimeout)
+	defer cancel()
+	remote, err := link.OpenVNC(start)
+	if err != nil {
+		return
+	}
+	local, err := wayvnc.Dial(start)
+	if err != nil {
+		return
+	}
+	cancel()
+	relay(ctx, remote, local)
+}
