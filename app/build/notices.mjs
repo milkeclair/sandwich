@@ -49,7 +49,7 @@ const packages=[
 const visited=new Set()
 for(const target of ['darwin/arm64','windows/amd64','linux/amd64','android/arm64']){
   const [GOOS,GOARCH]=target.split('/')
-  const tags=GOOS==='darwin'?'production,freerdp':'production'
+  const tags=['darwin','linux'].includes(GOOS)?'production,freerdp':'production'
   const list=execFileSync('go',['list','-deps','-tags',tags,'-f',packages,'.'],
     {encoding:'utf8',env:{...process.env,GOOS,GOARCH,CGO_ENABLED:'1'}})
   for(const entry of new Set(list.trim().split('\n'))){
