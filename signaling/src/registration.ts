@@ -138,8 +138,11 @@ export class Registration {
         s.role === 'host' &&
         (s.stage === 'pending' || s.stage === 'comparing') &&
         msg.type === 'reject'
-      )
+      ) {
+        if (s.stage === 'pending' && msg.reason === 'screen_unavailable')
+          return this.end(ws, 'screen_unavailable')
         return this.end(ws, msg.reason === 'approval_required' ? 'approval_required' : 'rejected')
+      }
       const [next, signal] = advance(s.role, s.stage, msg)
       if (next === 'offered' || next === 'active') {
         if (!(await this.valid(s))) return this.end(ws, 'revoked')
