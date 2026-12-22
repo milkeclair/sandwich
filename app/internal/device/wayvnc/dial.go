@@ -5,6 +5,7 @@ package wayvnc
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -56,7 +57,25 @@ func (s *Socket) Check() error {
 	if current.Mode()&os.ModeSocket == 0 || !os.SameFile(current, pinned) {
 		return os.ErrPermission
 	}
-	return nil
+	// 終了後もファイルが残る。ストリーム接続で監視するとWayVNCに毎秒
+	// クライアントが現れるため、異なる型への接続をLinuxが拒むことを利用する。
+	fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(fd) }()
+	err = unix.Connect(fd, &unix.SockaddrUnix{Name: s.address()})
+	if errors.Is(err, unix.EPROTOTYPE) {
+		return nil
+	}
+	if err == nil {
+		return os.ErrInvalid
+	}
+	return err
+}
+
+func (s *Socket) address() string {
+	return "/proc/self/fd/" + strconv.FormatUint(uint64(s.file.Fd()), 10)
 }
 
 func socketPath() (string, error) {
@@ -87,7 +106,7 @@ func (s *Socket) Dial(ctx context.Context) (net.Conn, error) {
 	if err := s.Check(); err != nil {
 		return nil, err
 	}
-	path := "/proc/self/fd/" + strconv.FormatUint(uint64(s.file.Fd()), 10)
+	path := s.address()
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "unix", path)
 	if err != nil {
