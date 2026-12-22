@@ -15,7 +15,7 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 	var empty authentication.Proof
 	var result signaling.Decision
 
-	check := &d.comparison
+	check := &d.connection.comparison
 	if d.closed || ctx.Err() != nil || !check.viewer || check.invite == nil || check.local != local {
 		return empty, result, pairing.ErrKey
 	}
@@ -27,7 +27,7 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 		return empty, result, pairing.ErrKey
 	}
 
-	known, err := d.store.Known(ctx, owner.Device)
+	known, err := d.profile.store.Known(ctx, owner.Device)
 	if err != nil {
 		return empty, result, err
 	}
@@ -36,7 +36,7 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 		return empty, result, signaling.ErrRegistration
 	}
 
-	reply, code, err := invite.Reveal(d.key, owner.Device, owner.Nonce, proof, known)
+	reply, code, err := invite.Reveal(d.profile.key, owner.Device, owner.Nonce, proof, known)
 	if err != nil {
 		return empty, result, err
 	}

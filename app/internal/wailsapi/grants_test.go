@@ -28,14 +28,14 @@ func grantHost(t *testing.T) (*Devices, selection) {
 	t.Helper()
 
 	host, viewer := registeredHost(t.Context(), hostSetup{test: t, automatic: true})
-	if err := host.store.SetReceiver(t.Context(), host.sealed, true); err != nil {
+	if err := host.profile.store.SetReceiver(t.Context(), host.profile.sealed, true); err != nil {
 		t.Fatal(err)
 	}
 
 	peer := authentication.Identity(viewer)
 	peer.Binding = testBinding
 	req := selection{Seq: 1, Action: "recovery-save"}
-	req.Device.Self = authentication.Identity(host.key)
+	req.Device.Self = authentication.Identity(host.profile.key)
 	req.Device.Selected = []pairing.Device{peer}
 
 	return host, req
@@ -97,7 +97,7 @@ func TestGrantsStaleHost(t *testing.T) {
 
 func TestGrantsManual(t *testing.T) {
 	host, req := grantHost(t)
-	if err := host.store.SetApproval(t.Context(), req.Device.Selected[0], false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), req.Device.Selected[0], false); err != nil {
 		t.Fatal(err)
 	}
 

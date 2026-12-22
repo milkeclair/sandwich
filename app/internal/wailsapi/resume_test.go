@@ -10,7 +10,7 @@ import (
 func TestStandbyRevoked(t *testing.T) {
 	host, req := grantHost(t)
 
-	host.tickets.Dir = t.TempDir()
+	host.profile.tickets.Dir = t.TempDir()
 	if grantRequest(t, host, req, true).Failed {
 		t.Fatal("復旧許可を保存できません")
 	}
@@ -22,7 +22,7 @@ func TestStandbyRevoked(t *testing.T) {
 		t.Fatal("復旧受付を開始できません", err)
 	}
 
-	if err := host.store.SetRecovery(ctx, host.sealed, nil); err != nil {
+	if err := host.profile.store.SetRecovery(ctx, host.profile.sealed, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -33,16 +33,16 @@ func TestStandbyRevoked(t *testing.T) {
 
 func TestStandbyRemaining(t *testing.T) {
 	host, req := grantHost(t)
-	host.tickets.Dir = t.TempDir()
+	host.profile.tickets.Dir = t.TempDir()
 	ctx := t.Context()
 	other := pairing.FromKey(make([]byte, 32))
 
 	other.Binding = testBinding
-	if err := host.store.Register(ctx, other); err != nil {
+	if err := host.profile.store.Register(ctx, other); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetApproval(ctx, other, true); err != nil {
+	if err := host.profile.store.SetApproval(ctx, other, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,7 +56,7 @@ func TestStandbyRemaining(t *testing.T) {
 		t.Fatal("復旧受付を開始できません", err)
 	}
 
-	if err := host.store.Revoke(ctx, other); err != nil {
+	if err := host.profile.store.Revoke(ctx, other); err != nil {
 		t.Fatal(err)
 	}
 

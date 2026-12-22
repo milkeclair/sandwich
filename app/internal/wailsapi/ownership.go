@@ -20,8 +20,8 @@ const (
 // NewHostDevices は通常画面の起動時に復旧用の受付から引き継ぐ。
 func NewHostDevices(origin, marker string) *Devices {
 	devices := NewDevices(origin)
-	devices.marker = marker
-	devices.handoff = devices.handoff || runtime.GOOS == "windows" || runtime.GOOS == "linux"
+	devices.ownership.marker = marker
+	devices.ownership.handoff = devices.ownership.handoff || runtime.GOOS == "windows" || runtime.GOOS == "linux"
 
 	return devices
 }
@@ -29,22 +29,22 @@ func NewHostDevices(origin, marker string) *Devices {
 // 呼び出し元が d.mu を保持する。受信停止後も別プロセスが勝手に受付を
 // 再開しないよう、仲介接続の寿命ではなく端末登録を閉じるまで保持する。
 func (d *Devices) reserve(ctx context.Context) error {
-	if d.reservation != nil {
+	if d.ownership.reservation != nil {
 		return nil
 	}
 
-	file, err := os.OpenFile(filepath.Join(d.tickets.Dir, "receiver.lock"), os.O_RDWR|os.O_CREATE, privateFile)
+	file, err := os.OpenFile(filepath.Join(d.profile.tickets.Dir, "receiver.lock"), os.O_RDWR|os.O_CREATE, privateFile)
 	if err != nil {
 		return err
 	}
 
 	err = lockReceiver(file)
-	if d.handoff && errors.Is(err, signaling.ErrInUse) {
+	if d.ownership.handoff && errors.Is(err, signaling.ErrInUse) {
 		// 旧版の終了や現地サインインの検知が、通常画面の起動より遅れることがある。
 		err = waitReceiver(ctx, file)
 	}
 
-	d.handoff = false
+	d.ownership.handoff = false
 
 	if err != nil {
 		_ = file.Close()
@@ -52,7 +52,7 @@ func (d *Devices) reserve(ctx context.Context) error {
 		return err
 	}
 
-	d.reservation = file
+	d.ownership.reservation = file
 
 	return nil
 }

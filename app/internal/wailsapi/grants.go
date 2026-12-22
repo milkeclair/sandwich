@@ -36,22 +36,22 @@ func (d *Devices) grants(req selection, reply *result) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if err := d.load(context.Background(), existingOnly); err != nil || d.store.DB == nil {
+	if err := d.load(context.Background(), existingOnly); err != nil || d.profile.store.DB == nil {
 		return pairing.ErrKey
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	reply.Self = authentication.Identity(d.key)
+	reply.Self = authentication.Identity(d.profile.key)
 
 	switch req.Action {
 	case "recovery-list":
-		enabled, err := d.store.Receiver(ctx, d.sealed)
+		enabled, err := d.profile.store.Receiver(ctx, d.profile.sealed)
 		if err != nil || !enabled {
 			return pairing.ErrKey
 		}
 
-		entries, err := d.store.List(ctx)
+		entries, err := d.profile.store.List(ctx)
 		if err != nil {
 			return err
 		}
@@ -66,7 +66,7 @@ func (d *Devices) grants(req selection, reply *result) error {
 			return pairing.ErrKey
 		}
 
-		return d.store.SetRecovery(ctx, d.sealed, req.Device.Selected)
+		return d.profile.store.SetRecovery(ctx, d.profile.sealed, req.Device.Selected)
 	default:
 		return pairing.ErrKey
 	}

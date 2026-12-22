@@ -9,15 +9,15 @@ import (
 )
 
 func (d *Devices) hosting(local string) bool {
-	check := &d.comparison
+	check := &d.connection.comparison
 
 	return !d.closed && !check.viewer && check.allowed && check.started && local != "" && local == check.local
 }
 
 func (d *Devices) screen() keystore.Screen {
-	device := d.comparison.device
+	device := d.connection.comparison.device
 
-	return keystore.Screen{Key: d.key, Scope: d.origin + "\x00" + device.Key + "\x00" + device.Binding}
+	return keystore.Screen{Key: d.profile.key, Scope: d.profile.origin + "\x00" + device.Key + "\x00" + device.Binding}
 }
 
 // Restore は自動許可された共有の開始時だけOSの復元情報を渡す。
@@ -29,13 +29,13 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 		return portal.Selection{}, pairing.ErrKey
 	}
 
-	if !d.comparison.automatic {
+	if !d.connection.comparison.automatic {
 		return portal.Selection{}, nil
 	}
 
-	device := d.comparison.device
+	device := d.connection.comparison.device
 
-	ticket, err := d.store.TakeScreen(ctx, device)
+	ticket, err := d.profile.store.TakeScreen(ctx, device)
 	if err != nil {
 		return portal.Selection{}, err
 	}
@@ -52,7 +52,7 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 		d.mu.Lock()
 		defer d.mu.Unlock()
 
-		if !d.hosting(local) || !d.comparison.automatic || device != d.comparison.device {
+		if !d.hosting(local) || !d.connection.comparison.automatic || device != d.connection.comparison.device {
 			return pairing.ErrKey
 		}
 
@@ -61,7 +61,7 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 			return err
 		}
 
-		return d.store.SaveScreen(ctx, device, sealed)
+		return d.profile.store.SaveScreen(ctx, device, sealed)
 	}
 
 	return selection, nil

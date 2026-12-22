@@ -26,13 +26,13 @@ func registeredReceiver(t *testing.T) *Devices {
 		t.Fatal(err)
 	}
 
-	if err := devices.store.SetReceiver(t.Context(), devices.sealed, true); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, true); err != nil {
 		t.Fatal(err)
 	}
 
 	devices.Close()
 	reopened := openIdentity(t, dir, root)
-	reopened.origin = "https://sandwich.example/"
+	reopened.profile.origin = "https://sandwich.example/"
 
 	return reopened
 }
@@ -67,7 +67,7 @@ func TestReceiverDisabled(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := devices.store.SetReceiver(t.Context(), devices.sealed, false); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -90,12 +90,12 @@ func TestReceiverRotation(t *testing.T) {
 func TestReceiverStaleWrite(t *testing.T) {
 	devices := registeredReceiver(t)
 
-	before := devices.sealed
+	before := devices.profile.sealed
 	if err := devices.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := devices.store.SetReceiver(t.Context(), before, true); err == nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), before, true); err == nil {
 		t.Fatal("別の端末鍵の受信設定を書き換えた")
 	}
 }

@@ -57,7 +57,7 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 		return empty, nil, pairing.ErrKey
 	}
 
-	check := d.comparison
+	check := d.connection.comparison
 	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() {
 		return empty, nil, pairing.ErrKey
 	}
@@ -75,14 +75,14 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 	}
 
 	setup := peer.Recovery{
-		Purpose: purpose, Origin: d.origin,
+		Purpose: purpose, Origin: d.profile.origin,
 		Local: check.local, Remote: check.remote,
-		Self: authentication.Identity(d.key), Target: check.device, Allowed: d.store.Known,
+		Self: authentication.Identity(d.profile.key), Target: check.device, Allowed: d.profile.store.Known,
 	}
 	// ICE候補の収集中に同じ照合結果から通常共有の署名を発行させない。
-	d.comparison = comparison{}
+	d.connection.comparison = comparison{}
 
-	return setup, slices.Clone(d.key), nil
+	return setup, slices.Clone(d.profile.key), nil
 }
 
 // ResumeDesktop は通常の再試行と同じく、試行ごとにlookupで登録を照合する。
@@ -95,7 +95,7 @@ func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local stri
 		return false
 	}
 
-	d.recovery.Handoff(target, local)
+	d.connection.recovery.Handoff(target, local)
 
 	return true
 }

@@ -7,11 +7,11 @@ func (d *Devices) Cached() (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if d.closed || len(d.key) == 0 {
+	if d.closed || len(d.profile.key) == 0 {
 		return "", keystore.ErrLocked
 	}
 
-	return d.tickets.Read()
+	return d.profile.tickets.Read()
 }
 
 // Read は端末鍵を画面に渡さず認証結果を復元する。
@@ -23,7 +23,7 @@ func (d *Devices) Read() (string, error) {
 		return "", err
 	}
 
-	return d.tickets.Read()
+	return d.profile.tickets.Read()
 }
 
 // Write は端末鍵を保持している間だけ認証結果を更新する。
@@ -35,5 +35,5 @@ func (d *Devices) Write(value string) error {
 		return err
 	}
 
-	return d.tickets.Write(value)
+	return d.profile.tickets.Write(value)
 }

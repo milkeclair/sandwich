@@ -21,10 +21,10 @@ func TestCached(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	devices := Devices{tickets: keystore.Tickets{Dir: t.TempDir(), Key: key}, key: key}
+	devices := Devices{profile: profile{tickets: keystore.Tickets{Dir: t.TempDir(), Key: key}, key: key}}
 	defer devices.Close()
 
-	if err := devices.tickets.Write("sample"); err != nil {
+	if err := devices.profile.tickets.Write("sample"); err != nil {
 		t.Fatal(err)
 	}
 

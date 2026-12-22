@@ -11,7 +11,7 @@ func TestDesktopHandoff(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 
 	devices := NewHostDevices("https://example.org/", filepath.Join(t.TempDir(), "receiving-stopped"))
-	if devices.handoff != (runtime.GOOS == "windows" || runtime.GOOS == "linux") {
+	if devices.ownership.handoff != (runtime.GOOS == "windows" || runtime.GOOS == "linux") {
 		t.Fatal("通常起動時の受付引き継ぎ設定が異なります")
 	}
 }
@@ -19,8 +19,8 @@ func TestDesktopHandoff(t *testing.T) {
 func TestHandoffPaused(t *testing.T) {
 	first, next, _ := competingReceiver(t)
 
-	next.marker = filepath.Join(next.tickets.Dir, "receiving-stopped")
-	if err := os.WriteFile(next.marker, nil, privateFile); err != nil {
+	next.ownership.marker = filepath.Join(next.profile.tickets.Dir, "receiving-stopped")
+	if err := os.WriteFile(next.ownership.marker, nil, privateFile); err != nil {
 		t.Fatal(err)
 	}
 
@@ -33,7 +33,7 @@ func TestHandoffPaused(t *testing.T) {
 
 func TestHandoffResume(t *testing.T) {
 	first, next, previous := competingReceiver(t)
-	next.marker = filepath.Join(next.tickets.Dir, "receiving-stopped")
+	next.ownership.marker = filepath.Join(next.profile.tickets.Dir, "receiving-stopped")
 	first.Close()
 
 	receiver, err := next.Receiver(t.Context())

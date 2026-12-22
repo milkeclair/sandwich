@@ -10,7 +10,7 @@ func (d *Devices) SignOffer(local, sdp string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	check := &d.comparison
+	check := &d.connection.comparison
 	if d.closed || check.viewer || !check.started || !check.allowed || check.verified || check.local != local {
 		return "", pairing.ErrKey
 	}
@@ -23,5 +23,5 @@ func (d *Devices) SignOffer(local, sdp string) (string, error) {
 
 	desc := authentication.Description{Type: offerType, Local: local, Remote: check.remote, SDP: sdp}
 
-	return desc.Seal(authentication.Desktop, d.origin, d.key, check.device)
+	return desc.Seal(authentication.Desktop, d.profile.origin, d.profile.key, check.device)
 }

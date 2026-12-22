@@ -57,7 +57,7 @@ func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authe
 		return empty, nil, pairing.ErrKey
 	}
 
-	check := d.comparison
+	check := d.connection.comparison
 	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() || check.local != local {
 		return empty, nil, pairing.ErrKey
 	}
@@ -67,15 +67,15 @@ func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authe
 	}
 
 	// 通信候補の収集中に、同じ許可で通常共有を並行して開始させない。
-	d.comparison = comparison{}
-	store, sealed := d.store, slices.Clone(d.sealed)
+	d.connection.comparison = comparison{}
+	store, sealed := d.profile.store, slices.Clone(d.profile.sealed)
 	setup := peer.Recovery{
-		Purpose: purpose, Origin: d.origin, Local: check.local, Remote: check.remote,
-		Self: authentication.Identity(d.key), Target: check.device,
+		Purpose: purpose, Origin: d.profile.origin, Local: check.local, Remote: check.remote,
+		Self: authentication.Identity(d.profile.key), Target: check.device,
 		Allowed: func(ctx context.Context, target pairing.Device) (bool, error) {
 			return store.Recovery(ctx, sealed, target)
 		},
 	}
 
-	return setup, slices.Clone(d.key), nil
+	return setup, slices.Clone(d.profile.key), nil
 }

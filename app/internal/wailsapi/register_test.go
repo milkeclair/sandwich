@@ -8,8 +8,8 @@ import (
 func TestViewerRegistration(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
-	device := host.comparison.device
-	if err := host.store.Revoke(t.Context(), device); err != nil {
+	device := host.connection.comparison.device
+	if err := host.profile.store.Revoke(t.Context(), device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -21,7 +21,7 @@ func TestViewerRegistration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if known, err := host.store.Known(t.Context(), device); err != nil || !known {
+	if known, err := host.profile.store.Known(t.Context(), device); err != nil || !known {
 		t.Fatal("初回の接続相手を登録できない", err)
 	}
 }
@@ -58,7 +58,7 @@ func TestCancelledViewer(t *testing.T) {
 
 func TestRemovedViewer(t *testing.T) {
 	host, req := connectedHost(t)
-	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
+	if err := host.profile.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,14 +66,14 @@ func TestRemovedViewer(t *testing.T) {
 		t.Fatal("解除後に同じ接続で再登録した")
 	}
 
-	if known, err := host.store.Known(t.Context(), req.Device); err != nil || known {
+	if known, err := host.profile.store.Known(t.Context(), req.Device); err != nil || known {
 		t.Fatal("解除した登録が復活した", err)
 	}
 }
 
 func TestAutomaticViewer(t *testing.T) {
 	host, req := connectedHost(t)
-	if automatic, err := host.store.Automatic(t.Context(), req.Device); err != nil || !automatic {
+	if automatic, err := host.profile.store.Automatic(t.Context(), req.Device); err != nil || !automatic {
 		t.Fatal("自動許可が解除された", err)
 	}
 }

@@ -71,7 +71,7 @@ func openRegistration(ctx context.Context, origin, path string, unlock []byte) (
 		return nil, err
 	}
 	devices := NewDevices(origin)
-	devices.store, devices.sealed, devices.key = store, sealed, key
-	devices.tickets.Dir = dir
+	devices.profile.store, devices.profile.sealed, devices.profile.key = store, sealed, key
+	devices.profile.tickets.Dir = dir
 	return devices, nil
 }

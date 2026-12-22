@@ -56,7 +56,7 @@ func TestServiceReopen(t *testing.T) {
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	expected := authentication.Identity(first.key)
+	expected := authentication.Identity(first.profile.key)
 	first.Close()
 	unlock := signingKey(t, path, root)
 	clear(root)
@@ -66,7 +66,7 @@ func TestServiceReopen(t *testing.T) {
 	}
 	defer devices.Close()
 	clear(unlock)
-	if authentication.Identity(devices.key) != expected || devices.tickets.Key != nil {
+	if authentication.Identity(devices.profile.key) != expected || devices.profile.tickets.Key != nil {
 		t.Fatal("保管鍵を残さずに同じ署名鍵を復元できません")
 	}
 }

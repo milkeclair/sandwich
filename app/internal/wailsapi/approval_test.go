@@ -58,14 +58,14 @@ func TestBeforeVerification(t *testing.T) {
 	check.local = "current"
 	check.viewer = true
 	check.allowed = true
-	devices := Devices{comparison: check}
+	devices := Devices{connection: connection{comparison: check}}
 
 	_, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	devices.key = key
+	devices.profile.key = key
 
 	req := request{Action: "register", Device: check.device, Exchange: exchange{Local: check.local}}
 	if devices.dispatch(t.Context(), req, &result{}, true) == nil {
@@ -76,14 +76,14 @@ func TestBeforeVerification(t *testing.T) {
 func TestDiscard(t *testing.T) {
 	check, _ := viewerProof(t)
 	check.local = "current"
-	devices := Devices{comparison: check}
+	devices := Devices{connection: connection{comparison: check}}
 
 	req := request{Action: "discard", Exchange: exchange{Local: check.local}}
 	if err := devices.compare(t.Context(), req, &result{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if devices.comparison != (comparison{}) {
+	if devices.connection.comparison != (comparison{}) {
 		t.Fatal("取り消した照合の情報が残った")
 	}
 }

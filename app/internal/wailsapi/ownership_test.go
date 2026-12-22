@@ -20,8 +20,8 @@ func competingReceiver(t *testing.T) (*Devices, *Devices, *signaling.Receiver) {
 		t.Fatal("最初の受付を開始できない", err)
 	}
 
-	next := openIdentity(t, first.tickets.Dir, first.tickets.Key)
-	next.origin = first.origin
+	next := openIdentity(t, first.profile.tickets.Dir, first.profile.tickets.Key)
+	next.profile.origin = first.profile.origin
 
 	return first, next, receiver
 }
@@ -52,7 +52,7 @@ func TestReceiverRelease(t *testing.T) {
 
 func TestReceiverHandoff(t *testing.T) {
 	first, next, receiver := competingReceiver(t)
-	next.handoff = true
+	next.ownership.handoff = true
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -73,7 +73,7 @@ func TestCancelHandoff(t *testing.T) {
 	defer cancel()
 	cancel()
 
-	next.handoff = true
+	next.ownership.handoff = true
 	if err := next.reserve(ctx); !errors.Is(err, signaling.ErrInUse) {
 		t.Fatal("更新の取り消し後に受付を引き継いだ", err)
 	}
@@ -99,7 +99,7 @@ func TestReceiverProcess(t *testing.T) {
 
 	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestReceiverProcess$")
 
-	cmd.Dir = first.tickets.Dir
+	cmd.Dir = first.profile.tickets.Dir
 
 	cmd.Env = append(os.Environ(), variable+"=1")
 

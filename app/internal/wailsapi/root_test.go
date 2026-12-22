@@ -46,14 +46,14 @@ func TestRootRestart(t *testing.T) {
 	if err := devices.open(); err != nil {
 		t.Fatal(err)
 	}
-	id := authentication.Identity(devices.key).ID
+	id := authentication.Identity(devices.profile.key).ID
 	devices.Close()
 	next := NewDevices(origin)
 	defer next.Close()
 	if err := next.open(); err != nil {
 		t.Fatal(err)
 	}
-	if authentication.Identity(next.key).ID != id {
+	if authentication.Identity(next.profile.key).ID != id {
 		t.Fatal("再起動で端末IDが変わった")
 	}
 }
@@ -86,7 +86,7 @@ func TestEnrollmentAfterStartup(t *testing.T) {
 	if err := devices.open(); err != nil {
 		t.Fatal(err)
 	}
-	if err := devices.store.SetReceiver(t.Context(), devices.sealed, true); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, true); err != nil {
 		t.Fatal(err)
 	}
 	devices.Close()

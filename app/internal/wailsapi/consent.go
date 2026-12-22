@@ -7,7 +7,7 @@ func (d *Devices) StartHost(id string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	check := &d.comparison
+	check := &d.connection.comparison
 	if d.closed || check.viewer || !check.allowed || check.started || id == "" || id != check.local {
 		return false
 	}

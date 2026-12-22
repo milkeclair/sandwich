@@ -46,7 +46,7 @@ func (d *Devices) manage(req management, reply *result) error {
 		return err
 	}
 
-	ticket, err := d.tickets.Read()
+	ticket, err := d.profile.tickets.Read()
 	if err != nil {
 		return err
 	}
@@ -65,15 +65,15 @@ func (d *Devices) manage(req management, reply *result) error {
 		}
 	}
 
-	reply.Self = authentication.Identity(d.key)
+	reply.Self = authentication.Identity(d.profile.key)
 
-	directory := signaling.Directory{Origin: d.origin, Key: d.key, Ticket: ticket}
+	directory := signaling.Directory{Origin: d.profile.origin, Key: d.profile.key, Ticket: ticket}
 	if req.Action == actionEnrollHost {
 		if err := directory.EnrollHost(ctx); err != nil {
 			return err
 		}
 
-		return d.store.SetReceiver(ctx, d.sealed, true)
+		return d.profile.store.SetReceiver(ctx, d.profile.sealed, true)
 	}
 
 	if req.Action == actionEnroll {
@@ -86,7 +86,7 @@ func (d *Devices) manage(req management, reply *result) error {
 			return err
 		}
 
-		return d.store.SetReceiver(ctx, d.sealed, enabled)
+		return d.profile.store.SetReceiver(ctx, d.profile.sealed, enabled)
 	}
 
 	reply.Owned, err = directory.Manage(ctx, req.Device)
@@ -94,7 +94,7 @@ func (d *Devices) manage(req management, reply *result) error {
 		// 変更応答だけが失われた場合は、本人確認後の一覧で保存状態を直す。
 		for _, entry := range reply.Owned {
 			if entry.Device == reply.Self {
-				return d.store.SetReceiver(ctx, d.sealed, entry.Receiver)
+				return d.profile.store.SetReceiver(ctx, d.profile.sealed, entry.Receiver)
 			}
 		}
 	}

@@ -20,11 +20,11 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	var reply result
 
 	var decision signaling.Decision
-	if ctx.Err() != nil || d.closed || d.store.DB == nil || !receiverNonce.MatchString(local) {
+	if ctx.Err() != nil || d.closed || d.profile.store.DB == nil || !receiverNonce.MatchString(local) {
 		return reply.Proof, decision, pairing.ErrKey
 	}
 
-	req := request{Device: d.comparison.device, Exchange: exchange{Local: local, Proof: msg.Proof}}
+	req := request{Device: d.connection.comparison.device, Exchange: exchange{Local: local, Proof: msg.Proof}}
 	switch msg.Type {
 	case "request":
 		req.Action = actionAccept
@@ -34,7 +34,7 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	case "viewerKey":
 		req.Action = actionCompare
 	case "answer":
-		check := &d.comparison
+		check := &d.connection.comparison
 		if check.done != ctx.Done() || check.viewer || !check.started || check.verified || !check.matches(req) {
 			return reply.Proof, decision, pairing.ErrKey
 		}
@@ -42,7 +42,7 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 		desc := authentication.Description{
 			Type: msg.Type, Local: local, Remote: check.remote, SDP: msg.SDP, Signature: msg.Signature,
 		}
-		if err := desc.Verify(authentication.Desktop, d.origin, authentication.Identity(d.key), check.device); err != nil {
+		if err := desc.Verify(authentication.Desktop, d.profile.origin, authentication.Identity(d.profile.key), check.device); err != nil {
 			return reply.Proof, decision, err
 		}
 
@@ -55,7 +55,7 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 		return reply.Proof, decision, pairing.ErrKey
 	}
 
-	if req.Action != actionAccept && d.comparison.done != ctx.Done() {
+	if req.Action != actionAccept && d.connection.comparison.done != ctx.Done() {
 		return reply.Proof, decision, pairing.ErrKey
 	}
 
@@ -64,13 +64,13 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	}
 
 	if req.Action == actionAccept {
-		d.comparison.done = ctx.Done()
+		d.connection.comparison.done = ctx.Done()
 		context.AfterFunc(ctx, func() {
 			d.mu.Lock()
 			defer d.mu.Unlock()
 
-			if d.comparison.done == ctx.Done() && !d.comparison.started {
-				d.comparison = comparison{}
+			if d.connection.comparison.done == ctx.Done() && !d.connection.comparison.started {
+				d.connection.comparison = comparison{}
 			}
 		})
 	}

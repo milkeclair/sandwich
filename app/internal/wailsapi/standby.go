@@ -23,9 +23,9 @@ func (d *Devices) InspectRecovery(ctx context.Context, local string, msg signali
 		return proof, decision, err
 	}
 
-	enabled, err := d.store.Recovery(ctx, d.sealed, d.comparison.device)
+	enabled, err := d.profile.store.Recovery(ctx, d.profile.sealed, d.connection.comparison.device)
 	if err != nil || !enabled {
-		d.comparison = comparison{}
+		d.connection.comparison = comparison{}
 		decision.Automatic = false
 	}
 

@@ -21,20 +21,20 @@ func TestStandbySelected(t *testing.T) {
 	device := pairing.FromKey(make([]byte, 32))
 
 	device.Binding = testBinding
-	if err := host.store.Register(ctx, device); err != nil {
+	if err := host.profile.store.Register(ctx, device); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetApproval(ctx, device, true); err != nil {
+	if err := host.profile.store.SetApproval(ctx, device, true); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetRecovery(ctx, host.sealed, []pairing.Device{device}); err != nil {
+	if err := host.profile.store.SetRecovery(ctx, host.profile.sealed, []pairing.Device{device}); err != nil {
 		t.Fatal(err)
 	}
 
 	receiver, err := host.Standby(ctx)
-	if err != nil || receiver == nil || receiver.Device != authentication.Identity(host.key) {
+	if err != nil || receiver == nil || receiver.Device != authentication.Identity(host.profile.key) {
 		t.Fatal("現在の端末で復旧を待機できません", err)
 	}
 }
@@ -43,7 +43,7 @@ func TestRecoveryUnselected(t *testing.T) {
 	ctx := t.Context()
 
 	host, viewer := registeredHost(t.Context(), hostSetup{test: t, automatic: true})
-	if err := host.store.SetReceiver(ctx, host.sealed, true); err != nil {
+	if err := host.profile.store.SetReceiver(ctx, host.profile.sealed, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,11 +64,11 @@ func TestRecoverySelected(t *testing.T) {
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
 
-	if err := host.store.SetReceiver(ctx, host.sealed, true); err != nil {
+	if err := host.profile.store.SetReceiver(ctx, host.profile.sealed, true); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetRecovery(ctx, host.sealed, []pairing.Device{device}); err != nil {
+	if err := host.profile.store.SetRecovery(ctx, host.profile.sealed, []pairing.Device{device}); err != nil {
 		t.Fatal(err)
 	}
 

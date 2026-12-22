@@ -23,10 +23,10 @@ func invitation(t *testing.T) (*Devices, signaling.Owner, *authentication.Reply,
 		t.Fatal(err)
 	}
 
-	self := authentication.Identity(viewer.key)
+	self := authentication.Identity(viewer.profile.key)
 	self.Binding = testBinding
 
-	reply, proof, err := authentication.Accept(viewer.origin, key, self, owner.Nonce, sampleNonce, invite.Commitment, true)
+	reply, proof, err := authentication.Accept(viewer.profile.origin, key, self, owner.Nonce, sampleNonce, invite.Commitment, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func invitation(t *testing.T) (*Devices, signaling.Owner, *authentication.Reply,
 
 func TestRevokeDuringLogin(t *testing.T) {
 	viewer, owner, _, proof := invitation(t)
-	if err := viewer.store.Revoke(t.Context(), owner.Device); err != nil {
+	if err := viewer.profile.store.Revoke(t.Context(), owner.Device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -48,7 +48,7 @@ func TestRevokeDuringLogin(t *testing.T) {
 
 func TestNewComparison(t *testing.T) {
 	viewer, owner, reply, proof := invitation(t)
-	if err := viewer.store.Revoke(t.Context(), owner.Device); err != nil {
+	if err := viewer.profile.store.Revoke(t.Context(), owner.Device); err != nil {
 		t.Fatal(err)
 	}
 

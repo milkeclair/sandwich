@@ -42,19 +42,19 @@ func TestReopenIdentity(t *testing.T) {
 
 	devices := openIdentity(t, dir, root)
 
-	first := authentication.Identity(devices.key)
+	first := authentication.Identity(devices.profile.key)
 	if err := devices.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	next := authentication.Identity(devices.key)
+	next := authentication.Identity(devices.profile.key)
 	if first.ID == next.ID || first.Key == next.Key {
 		t.Fatal("再登録で端末鍵とIDが変わらない")
 	}
 
 	devices.Close()
 
-	if got := authentication.Identity(openIdentity(t, dir, root).key); got != next {
+	if got := authentication.Identity(openIdentity(t, dir, root).profile.key); got != next {
 		t.Fatal("再起動で端末が変わった")
 	}
 }
@@ -97,7 +97,7 @@ func TestStaleEnrollment(t *testing.T) {
 	raw := devices.Directory(`{"action":"enroll"}`, false, func(string) bool { return false })
 
 	var response result
-	if json.Unmarshal([]byte(raw), &response) != nil || !response.Failed || !devices.key.Equal(root) {
+	if json.Unmarshal([]byte(raw), &response) != nil || !response.Failed || !devices.profile.key.Equal(root) {
 		t.Fatal("未登録通知のない要求で鍵を変更できた")
 	}
 }
@@ -116,7 +116,7 @@ func TestIdentityConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := second.rotate(t.Context()); err == nil || !second.key.Equal(root) {
+	if err := second.rotate(t.Context()); err == nil || !second.profile.key.Equal(root) {
 		t.Fatal("保存できない鍵を使い始めた")
 	}
 }

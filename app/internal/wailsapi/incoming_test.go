@@ -31,10 +31,10 @@ type inspector func(context.Context, string, signaling.Incoming) (authentication
 
 func incomingWith(ctx context.Context, t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string, known bool, inspect inspector) (request, signaling.Decision) {
 	t.Helper()
-	self := authentication.Identity(host.key)
+	self := authentication.Identity(host.profile.key)
 	device := authentication.Identity(viewer)
 
-	invite, commit, err := authentication.Invite(host.origin, device, self.ID, viewerNonce)
+	invite, commit, err := authentication.Invite(host.profile.origin, device, self.ID, viewerNonce)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestIncomingWithdrawn(t *testing.T) {
 		t.Fatal("自動許可に進めない", err)
 	}
 
-	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
 		t.Fatal(err)
 	}
 

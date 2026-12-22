@@ -31,11 +31,11 @@ func (d *Devices) load(ctx context.Context, mode loadMode) error {
 		return keystore.ErrLocked
 	}
 
-	if d.store.DB != nil {
+	if d.profile.store.DB != nil {
 		return nil
 	}
 
-	path, err := devicePath(d.origin)
+	path, err := devicePath(d.profile.origin)
 	if err != nil {
 		return err
 	}

@@ -52,7 +52,7 @@ func TestScreenOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	host.origin = "https://other.example.org/"
+	host.profile.origin = "https://other.example.org/"
 	if _, err := host.Restore(t.Context(), req.Exchange.Local); err == nil {
 		t.Fatal("別の接続先に復元できた")
 	}
@@ -60,7 +60,7 @@ func TestScreenOrigin(t *testing.T) {
 
 func TestScreenRevoked(t *testing.T) {
 	host, req, selection := screenHost(t)
-	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -71,7 +71,7 @@ func TestScreenRevoked(t *testing.T) {
 
 func TestScreenCancelled(t *testing.T) {
 	host, _, selection := screenHost(t)
-	host.comparison = comparison{}
+	host.connection.comparison = comparison{}
 
 	if err := selection.Save(t.Context(), "grant"); err == nil {
 		t.Fatal("要求の終了後に保存した")

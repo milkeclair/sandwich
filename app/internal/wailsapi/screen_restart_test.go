@@ -22,11 +22,11 @@ func trustedViewer(t *testing.T, host *Devices) ed25519.PrivateKey {
 	device := authentication.Identity(key)
 
 	device.Binding = testBinding
-	if err := host.store.Register(t.Context(), device); err != nil {
+	if err := host.profile.store.Register(t.Context(), device); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetApproval(t.Context(), device, true); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), device, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -65,7 +65,7 @@ func TestScreenRestart(t *testing.T) {
 
 	first := openIdentity(t, dir, root)
 
-	first.origin = "https://example.org/"
+	first.profile.origin = "https://example.org/"
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestScreenRestart(t *testing.T) {
 
 	next := openIdentity(t, dir, root)
 
-	next.origin = first.origin
+	next.profile.origin = first.profile.origin
 	if selectScreen(t, next, viewer, nextNonce).Token != "grant" {
 		t.Fatal("再起動後に同じ登録の画面選択を失った")
 	}
@@ -96,7 +96,7 @@ func TestSeparateViewers(t *testing.T) {
 	}
 
 	first := openIdentity(t, dir, root)
-	first.origin = "https://example.org/"
+	first.profile.origin = "https://example.org/"
 	viewer := trustedViewer(t, first)
 	other := trustedViewer(t, first)
 
@@ -109,7 +109,7 @@ func TestSeparateViewers(t *testing.T) {
 
 	next := openIdentity(t, dir, root)
 
-	next.origin = first.origin
+	next.profile.origin = first.profile.origin
 	if selectScreen(t, next, other, nextNonce).Token != "" {
 		t.Fatal("別の自動許可端末が画面選択を引き継いだ")
 	}

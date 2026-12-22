@@ -23,23 +23,23 @@ func sharedRegistration(t *testing.T) (*Devices, *Devices) {
 	}
 	defer clear(root)
 	owner := openIdentity(t, filepath.Dir(path), root)
-	owner.origin = firstOrigin
+	owner.profile.origin = firstOrigin
 	if err := owner.rotate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.store.SetReceiver(ctx, owner.sealed, true); err != nil {
+	if err := owner.profile.store.SetReceiver(ctx, owner.profile.sealed, true); err != nil {
 		t.Fatal(err)
 	}
 	viewer := pairing.FromKey(make(ed25519.PublicKey, ed25519.PublicKeySize))
 	viewer.Binding = testBinding
-	if err := owner.store.Register(ctx, viewer); err != nil {
+	if err := owner.profile.store.Register(ctx, viewer); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.store.SetApproval(ctx, viewer, true); err != nil {
+	if err := owner.profile.store.SetApproval(ctx, viewer, true); err != nil {
 		t.Fatal(err)
 	}
 	req := selection{Action: "recovery-save"}
-	req.Device.Self = authentication.Identity(owner.key)
+	req.Device.Self = authentication.Identity(owner.profile.key)
 	req.Device.Selected = []pairing.Device{viewer}
 	if grantRequest(t, owner, req, true).Failed {
 		t.Fatal("通常画面で復旧を許可できません")
@@ -62,7 +62,7 @@ func TestSharedWithdrawal(t *testing.T) {
 		t.Fatal("復旧受付を開始できません", err)
 	}
 	req := selection{Action: "recovery-save"}
-	req.Device.Self = authentication.Identity(owner.key)
+	req.Device.Self = authentication.Identity(owner.profile.key)
 	req.Device.Selected = []pairing.Device{}
 	if grantRequest(t, owner, req, true).Failed {
 		t.Fatal("通常画面で復旧許可を取り消せません")

@@ -26,7 +26,7 @@ func beforeCheck(t *testing.T, automatic bool) (*Devices, request) {
 	host, viewer := registeredHost(ctx, hostSetup{test: t, automatic: automatic})
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
-	self := authentication.Identity(host.key)
+	self := authentication.Identity(host.profile.key)
 
 	invite, commit, err := authentication.Invite(origin, authentication.Identity(viewer), self.ID, remote)
 	if err != nil {
@@ -79,7 +79,7 @@ func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 
 func TestWithdrawApproval(t *testing.T) {
 	host, req := beforeCheck(t, true)
-	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -92,7 +92,7 @@ func TestForgetBeforeApproval(t *testing.T) {
 	host, req := pendingHost(t, false)
 
 	req.Action = "consent"
-	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
+	if err := host.profile.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -131,10 +131,10 @@ func registeredHost(ctx context.Context, setup hostSetup) (*Devices, ed25519.Pri
 		t.Fatal(err)
 	}
 
-	host := &Devices{origin: "https://example.org/", store: pairing.Store{DB: conn}}
+	host := &Devices{profile: profile{origin: "https://example.org/", store: pairing.Store{DB: conn}}}
 	t.Cleanup(host.Close)
 
-	_, host.key, err = ed25519.GenerateKey(nil)
+	_, host.profile.key, err = ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,11 +147,11 @@ func registeredHost(ctx context.Context, setup hostSetup) (*Devices, ed25519.Pri
 	device := authentication.Identity(viewer)
 
 	device.Binding = testBinding
-	if err := host.store.Register(ctx, device); err != nil {
+	if err := host.profile.store.Register(ctx, device); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetApproval(ctx, device, setup.automatic); err != nil {
+	if err := host.profile.store.SetApproval(ctx, device, setup.automatic); err != nil {
 		t.Fatal(err)
 	}
 

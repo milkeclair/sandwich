@@ -22,7 +22,7 @@ func waitingDisplay(t *testing.T) (*Devices, request) {
 		t.Fatal("共有開始が拒否された")
 	}
 
-	host.comparison.verified = true
+	host.connection.comparison.verified = true
 	if err := host.RegisterViewer(t.Context(), req.Exchange.Local); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestStaleCancellation(t *testing.T) {
 
 func TestRetryRevoked(t *testing.T) {
 	host, req := connectedHost(t)
-	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
+	if err := host.profile.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
 

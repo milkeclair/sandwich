@@ -17,7 +17,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 	viewer, key := registeredHost(t.Context(), hostSetup{test: t, automatic: false})
 	host := authentication.Identity(key)
 	host.Binding = testBinding
-	self := authentication.Identity(viewer.key)
+	self := authentication.Identity(viewer.profile.key)
 	self.Binding = testBinding
 	req := request{Action: "invite", Challenge: host.ID, Exchange: exchange{Local: local}}
 
@@ -58,7 +58,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 
 func TestWithdrawBeforeMatch(t *testing.T) {
 	viewer, req := pendingViewer(t)
-	if err := viewer.store.Revoke(t.Context(), req.Device); err != nil {
+	if err := viewer.profile.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -80,7 +80,7 @@ func TestWithdrawBeforeDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := viewer.store.Revoke(ctx, req.Device); err != nil {
+	if err := viewer.profile.store.Revoke(ctx, req.Device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,7 +91,7 @@ func TestWithdrawBeforeDisplay(t *testing.T) {
 		t.Errorf("登録解除後の接続結果 %v", err)
 	}
 
-	known, err := viewer.store.Known(ctx, req.Device)
+	known, err := viewer.profile.store.Known(ctx, req.Device)
 	if err != nil || known {
 		t.Fatalf("解除した端末の登録状態 %t %v", known, err)
 	}

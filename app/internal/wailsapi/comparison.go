@@ -42,7 +42,7 @@ func (check *comparison) permits(req request) bool {
 }
 
 func (d *Devices) compare(ctx context.Context, req request, outcome *result) error {
-	check := &d.comparison
+	check := &d.connection.comparison
 	exchange := req.Exchange
 	var err error
 
@@ -55,7 +55,7 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 		return nil
 	case "invite":
 		*check = comparison{local: exchange.Local, viewer: true}
-		check.invite, outcome.Commitment, err = authentication.Invite(d.origin, outcome.Self, req.Challenge, exchange.Local)
+		check.invite, outcome.Commitment, err = authentication.Invite(d.profile.origin, outcome.Self, req.Challenge, exchange.Local)
 
 		return err
 	case actionAccept:
@@ -63,13 +63,13 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 			return pairing.ErrKey
 		}
 
-		outcome.Known, err = d.store.Known(ctx, req.Device)
+		outcome.Known, err = d.profile.store.Known(ctx, req.Device)
 		if err != nil {
 			return err
 		}
 
 		*check = comparison{local: exchange.Local, remote: exchange.Remote, device: req.Device}
-		check.reply, outcome.Proof, err = authentication.Accept(d.origin, d.key, req.Device, exchange.Local, exchange.Remote, exchange.Commitment, outcome.Known)
+		check.reply, outcome.Proof, err = authentication.Accept(d.profile.origin, d.profile.key, req.Device, exchange.Local, exchange.Remote, exchange.Commitment, outcome.Known)
 
 		return err
 	}
@@ -78,7 +78,7 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 }
 
 func (d *Devices) approval(ctx context.Context, req request, reply *result) error {
-	check := &d.comparison
+	check := &d.connection.comparison
 
 	exchange := req.Exchange
 	if !check.matches(req) {
@@ -99,7 +99,7 @@ func (d *Devices) approval(ctx context.Context, req request, reply *result) erro
 			return err
 		}
 
-		reply.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
+		reply.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.profile.key, check.confirmation()))
 		check.allowed = true
 	case actionChecked:
 		if err := check.verify(exchange.Proof.Signature); err != nil {
@@ -163,14 +163,14 @@ func (check *comparison) verify(signature string) error {
 }
 
 func (d *Devices) recheck(ctx context.Context) error {
-	check := &d.comparison
+	check := &d.connection.comparison
 	if !check.known {
 		return nil
 	}
 
-	confirm := d.store.Known
+	confirm := d.profile.store.Known
 	if check.automatic {
-		confirm = d.store.Automatic
+		confirm = d.profile.store.Automatic
 	}
 
 	valid, err := confirm(ctx, check.device)
@@ -186,7 +186,7 @@ func (d *Devices) recheck(ctx context.Context) error {
 }
 
 func (d *Devices) confirm(ctx context.Context, req request, outcome *result) error {
-	check := &d.comparison
+	check := &d.connection.comparison
 	exchange := req.Exchange
 	var err error
 
@@ -201,14 +201,14 @@ func (d *Devices) confirm(ctx context.Context, req request, outcome *result) err
 		return err
 	}
 
-	outcome.Known, err = d.store.Known(ctx, req.Device)
+	outcome.Known, err = d.profile.store.Known(ctx, req.Device)
 	if err != nil {
 		return err
 	}
 
 	outcome.Compare = !outcome.Known || !exchange.Proof.Known
 	if !outcome.Compare {
-		outcome.Automatic, err = d.store.Automatic(ctx, req.Device)
+		outcome.Automatic, err = d.profile.store.Automatic(ctx, req.Device)
 		if err != nil {
 			return err
 		}

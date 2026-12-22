@@ -13,13 +13,13 @@ func signedAnswer(ctx context.Context, t *testing.T) (*Devices, signaling.Incomi
 	host, viewer := registeredHost(ctx, hostSetup{test: t, automatic: true})
 	device := authentication.Identity(viewer)
 	device.Binding = testBinding
-	host.comparison = comparison{
+	host.connection.comparison = comparison{
 		device: device, local: sampleNonce, remote: viewerNonce, done: ctx.Done(),
 		allowed: true, started: true,
 	}
 	desc := authentication.Description{Type: "answer", Local: viewerNonce, Remote: sampleNonce, SDP: "sample"}
 
-	signature, err := desc.Seal(authentication.Desktop, host.origin, viewer, authentication.Identity(host.key))
+	signature, err := desc.Seal(authentication.Desktop, host.profile.origin, viewer, authentication.Identity(host.profile.key))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestSignedAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
 	_, _, err := host.Inspect(t.Context(), sampleNonce, msg)
-	if err != nil || !host.comparison.verified {
+	if err != nil || !host.connection.comparison.verified {
 		t.Fatal("署名のある応答を確認できない", err)
 	}
 }
@@ -45,7 +45,7 @@ func TestChangedAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
 	msg.SDP = "changed"
-	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil || host.comparison.verified {
+	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil || host.connection.comparison.verified {
 		t.Fatal("署名と一致しない応答を受理した")
 	}
 }
@@ -63,7 +63,7 @@ func TestStaleAnswer(t *testing.T) {
 func TestEarlyAnswer(t *testing.T) {
 	host, msg := signedAnswer(t.Context(), t)
 
-	host.comparison.started = false
+	host.connection.comparison.started = false
 	if _, _, err := host.Inspect(t.Context(), sampleNonce, msg); err == nil {
 		t.Fatal("共有開始前の応答を受理した")
 	}
@@ -95,7 +95,7 @@ func TestViewerPurpose(t *testing.T) {
 	desc.Signature = reply.Signature
 
 	desc.Local, desc.Remote = desc.Remote, desc.Local
-	if desc.Verify(authentication.RDP, viewer.origin, req.Device, reply.Self) == nil {
+	if desc.Verify(authentication.RDP, viewer.profile.origin, req.Device, reply.Self) == nil {
 		t.Fatal("通常共有の応答をRDPとして受理")
 	}
 }

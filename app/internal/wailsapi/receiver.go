@@ -23,11 +23,11 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if err := d.load(ctx, existingOnly); err != nil || d.store.DB == nil {
+	if err := d.load(ctx, existingOnly); err != nil || d.profile.store.DB == nil {
 		return nil, err
 	}
 
-	enabled, err := allowed(d.store, ctx, d.sealed)
+	enabled, err := allowed(d.profile.store, ctx, d.profile.sealed)
 	if err != nil || !enabled {
 		return nil, err
 	}
@@ -37,26 +37,26 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 	}
 
 	// 占有を待つ間に前の受付が受信停止や登録解除を保存することがある。
-	if d.marker != "" {
-		if _, err := os.Lstat(d.marker); !os.IsNotExist(err) {
+	if d.ownership.marker != "" {
+		if _, err := os.Lstat(d.ownership.marker); !os.IsNotExist(err) {
 			return nil, nil
 		}
 	}
 
-	if enabled, err = allowed(d.store, ctx, d.sealed); err != nil || !enabled {
+	if enabled, err = allowed(d.profile.store, ctx, d.profile.sealed); err != nil || !enabled {
 		return nil, err
 	}
 
-	device := authentication.Identity(d.key)
+	device := authentication.Identity(d.profile.key)
 	sign := func(ctx context.Context, nonce string) (string, error) {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 
-		if d.closed || !receiverNonce.MatchString(nonce) || authentication.Identity(d.key) != device {
+		if d.closed || !receiverNonce.MatchString(nonce) || authentication.Identity(d.profile.key) != device {
 			return "", pairing.ErrKey
 		}
 
-		enabled, err := allowed(d.store, ctx, d.sealed)
+		enabled, err := allowed(d.profile.store, ctx, d.profile.sealed)
 		if err != nil {
 			return "", err
 		}
@@ -65,9 +65,9 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 			return "", pairing.ErrKey
 		}
 
-		message := "sandwich/resume/v1/" + d.origin + device.ID + "/" + nonce
+		message := "sandwich/resume/v1/" + d.profile.origin + device.ID + "/" + nonce
 
-		return base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, []byte(message))), nil
+		return base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.profile.key, []byte(message))), nil
 	}
 
 	return &signaling.Receiver{Device: device, Sign: sign}, nil
@@ -86,7 +86,7 @@ func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, s
 		return "", "", err
 	}
 
-	self := authentication.Identity(d.key)
+	self := authentication.Identity(d.profile.key)
 	if self.ID != target || !receiverNonce.MatchString(nonce) {
 		return "", "", pairing.ErrKey
 	}
@@ -95,7 +95,7 @@ func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, s
 		return "", "", err
 	}
 
-	signature, err := authentication.Sign(d.key, d.origin, "host/"+target+"/"+nonce)
+	signature, err := authentication.Sign(d.profile.key, d.profile.origin, "host/"+target+"/"+nonce)
 
 	return self.Key, signature, err
 }

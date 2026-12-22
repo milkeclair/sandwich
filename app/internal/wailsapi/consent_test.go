@@ -48,7 +48,7 @@ func TestCancelledStart(t *testing.T) {
 
 func TestRemovedStart(t *testing.T) {
 	host, req := approvedHost(t)
-	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
+	if err := host.profile.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +59,7 @@ func TestRemovedStart(t *testing.T) {
 
 func TestWithdrawnStart(t *testing.T) {
 	host, req := approvedHost(t)
-	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), req.Device, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -69,7 +69,7 @@ func TestWithdrawnStart(t *testing.T) {
 }
 
 func TestViewerStart(t *testing.T) {
-	devices := Devices{comparison: comparison{viewer: true, allowed: true, local: "viewer"}}
+	devices := Devices{connection: connection{comparison: comparison{viewer: true, allowed: true, local: "viewer"}}}
 	if devices.StartHost("viewer") {
 		t.Fatal("操作側の照合結果で共有を開始した")
 	}

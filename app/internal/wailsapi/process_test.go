@@ -81,10 +81,10 @@ func testRegistration(t *testing.T) (string, string) {
 	if err := devices.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := devices.store.SetReceiver(t.Context(), devices.sealed, true); err != nil {
+	if err := devices.profile.store.SetReceiver(t.Context(), devices.profile.sealed, true); err != nil {
 		t.Fatal(err)
 	}
-	key := authentication.Identity(devices.key).Key
+	key := authentication.Identity(devices.profile.key).Key
 	return origin, key
 }
 
