@@ -72,8 +72,8 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 		return "denied"
 	}
 	signature, err := receiver.Sign(ctx, challenge.Nonce)
-	if err != nil {
-		return "denied"
+	if reason := signatureFailure(ctx, err, "denied"); reason != "" {
+		return reason
 	}
 	headers.Set("X-Device-Nonce", challenge.Nonce)
 	headers.Set("X-Device-Signature", signature)

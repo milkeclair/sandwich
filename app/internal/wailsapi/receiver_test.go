@@ -1,9 +1,12 @@
 package wailsapi
 
 import (
+	"context"
 	"crypto/ed25519"
 	"encoding/base64"
+	"errors"
 	"testing"
+	"time"
 )
 
 const sampleNonce = "12345678-1234-4234-9234-123456789012"
@@ -120,5 +123,18 @@ func TestViewerSignature(t *testing.T) {
 	var reply result
 	if err := devices.dispatch(t.Context(), req, &reply, false); err != nil || reply.Signature == "" {
 		t.Fatal("発信の署名に失敗", err)
+	}
+}
+
+func TestReceiverDeadline(t *testing.T) {
+	devices := registeredReceiver(t)
+	receiver, err := devices.Receiver(t.Context())
+	if err != nil || receiver == nil {
+		t.Fatal("受信登録を取得できない", err)
+	}
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	if _, err = receiver.Sign(ctx, sampleNonce); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("登録の読み出し期限を識別できない", err)
 	}
 }

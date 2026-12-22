@@ -32,7 +32,10 @@ func (d *Devices) Receiver(ctx context.Context) (*signaling.Receiver, error) {
 			return "", pairing.ErrKey
 		}
 		enabled, err := d.store.Receiver(ctx, d.sealed)
-		if err != nil || !enabled {
+		if err != nil {
+			return "", err
+		}
+		if !enabled {
 			return "", pairing.ErrKey
 		}
 		message := "sandwich/resume/v1/" + d.origin + device.ID + "/" + nonce

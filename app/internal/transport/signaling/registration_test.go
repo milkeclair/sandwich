@@ -77,3 +77,28 @@ func TestCancelSignature(t *testing.T) {
 		t.Fatal("接続が残っている")
 	}
 }
+
+func TestLateSignature(t *testing.T) {
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	if got := signatureFailure(ctx, nil, "storage"); got != "failed" {
+		t.Fatal("期限後の署名で再試行できない", got)
+	}
+}
+
+func TestDeniedAtDeadline(t *testing.T) {
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	if got := signatureFailure(ctx, ErrRegistration, "denied"); got != "denied" {
+		t.Fatal("登録失効が期限切れ扱いになった", got)
+	}
+}
+
+func TestCancelledSignature(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	cancel()
+	if got := signatureFailure(ctx, nil, "storage"); got == "failed" || got == "" {
+		t.Fatal("取り消した署名を送信または再試行できる", got)
+	}
+}
