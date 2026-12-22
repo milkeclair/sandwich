@@ -12,6 +12,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/deviceid"
+	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
 // Client は仲介先単位で接続と本人確認を扱います。
@@ -39,6 +40,8 @@ type Client struct {
 	Receiver      func(context.Context) (*Receiver, error)
 	Registration  func(bool)
 	ViewerRevoked func()
+	AnswerRDP     func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
+	ViewRDP       func(string, *peer.Link)
 }
 
 var route = regexp.MustCompile(`^/v2/(host|viewer)/` + deviceid.Pattern + `$`)

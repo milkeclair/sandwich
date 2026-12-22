@@ -9,6 +9,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
 // Owner は仲介先から届いた接続先と今回の照合用の乱数。
@@ -23,7 +24,13 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 		return "", "invalid"
 	}
 	switch msg.Type {
-	case "challenge", "offer":
+	case "offer":
+		if peer.RDPOffer(msg.SDP) {
+			offer := authentication.Description{Type: msg.Type, Local: o.Nonce, Remote: link.nonce, SDP: msg.SDP, Signature: msg.Signature}
+			return "", client.respond(ctx, link, socket, flow, offer)
+		}
+		return string(raw), ""
+	case "challenge":
 		return string(raw), ""
 	case "owner":
 		msg.Device.Binding = msg.Binding
