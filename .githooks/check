@@ -14,6 +14,7 @@ npm --prefix app/frontend run build
   bash build/vp9.sh
   go mod verify
   node build/notices.mjs --check
+  node --test build/notices.test.mjs
   golangci-lint run -j 1 ./...
   go test -count=1 -p 1 ./...
   go test -count=1 -tags integration ./internal/media/vp9 ./internal/application/update
