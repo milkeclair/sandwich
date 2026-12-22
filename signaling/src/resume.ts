@@ -8,6 +8,11 @@ export async function resume(
 ) {
   const url = new URL(request.url)
   const headers = request.headers
+  if (request.method === 'GET' && !headers.has('Upgrade') && !url.search)
+    return new Response(null, {
+      status: 400,
+      headers: { 'Cache-Control': 'no-store', 'Sandwich-Resume': 'v1' },
+    })
   const key = encoded.safeParse(headers.get('X-Device-Key'))
   const ip = headers.get('CF-Connecting-IP')
   if (
