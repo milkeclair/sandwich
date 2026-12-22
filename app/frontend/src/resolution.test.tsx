@@ -17,7 +17,8 @@ function viewer() {
     header: { limit: 0, fps: 60 },
   }
   const transmit = vi.fn()
-  const { adapt } = bindControls(
+  const request = vi.fn().mockResolvedValue({})
+  const { adapt, restore } = bindControls(
     { current: session },
     {
       video,
@@ -25,10 +26,11 @@ function viewer() {
       fps: container.querySelector('#fps'),
       zoom: container.querySelector('#zoom'),
       transmit,
+      request,
       finish: vi.fn(),
     },
   )
-  return { session, resolution, transmit, adapt }
+  return { session, resolution, transmit, adapt, restore, request }
 }
 afterEach(() => {
   cleanup()
@@ -56,4 +58,23 @@ it('ドラッグ操作中は自動変更を見送る', () => {
   Object.assign(session, { drag: { id: 1 } })
   adapt(session, { limit: 0, suggested: 720 })
   expect(transmit).not.toHaveBeenCalled()
+})
+it('登録済みの設定を復元するときは目標FPSを先に送る', () => {
+  const { session, restore, transmit } = viewer()
+  restore(session, { resolution: '720', fps: 30 })
+  expect(transmit.mock.calls).toEqual([
+    ['rate', { fps: 30 }],
+    ['reset'],
+    ['select', { screen: 1, limit: 720 }],
+  ])
+})
+it('自動で一段下げた値は保存しない', () => {
+  const { session, adapt, request } = viewer()
+  adapt(session, { limit: 0, suggested: 900 })
+  expect(request).not.toHaveBeenCalled()
+})
+it('選んだ固定解像度を保存する', () => {
+  const { resolution, request } = viewer()
+  fireEvent.change(resolution, { target: { value: '1080' } })
+  expect(request.mock.lastCall?.at(-1)).toEqual({ resolution: '1080', fps: 30 })
 })

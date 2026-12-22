@@ -44,8 +44,13 @@ export function startApp(token, platform) {
   }
   const view = { video, monitor, fps, zoom }
   const transmit = bindInput(state, { video, finish })
-  const { scale, updateStats, adapt } = bindControls(state, { ...view, transmit, finish })
-  const output = display(state, { ...view, tray, request, finish, updateStats })
+  const { scale, updateStats, adapt, restore } = bindControls(state, {
+    ...view,
+    transmit,
+    finish,
+    request,
+  })
+  const output = display(state, { ...view, tray, request, finish, updateStats, restore })
   const retry = recovery(state, { request, connect, finish })
   const receive = channel(state, { token, platform, video, fps, adapt, ...output, retry, finish })
   const viewer = peer(state, { video, bridge, ...output, receive, retry, finish, describe })

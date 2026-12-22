@@ -1,17 +1,24 @@
 import { monitorIndex, playMonitor, readFrames } from '../monitor.mjs'
 import { $, showPartner, statusText } from './status'
 
-export function display(state, { video, monitor, fps, tray, request, finish, updateStats }) {
+export function display(
+  state,
+  { video, monitor, fps, tray, request, finish, updateStats, restore },
+) {
   async function register(session, screen, count) {
     session.registering = true
     const generation = session.generation
+    let result
     try {
-      await request('register', session.device, undefined, undefined, { local: session.nonce })
+      result = await request('register', session.device, undefined, undefined, {
+        local: session.nonce,
+      })
     } catch {
       if (session === state.current) finish('端末を登録できません。')
       return
     }
     if (session !== state.current) return
+    session.settings = result?.video
     session.registered = true
     session.registering = false
     if (session.generation === generation && session.screen === screen)
@@ -48,6 +55,11 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
     $('#size').textContent = video.width + ' × ' + video.height
     statusText('操作中')
     video.focus()
+    if (session.settings) {
+      const settings = session.settings
+      session.settings = undefined
+      restore(session, settings)
+    }
   }
   function watch(session, event) {
     const index = monitorIndex(event)

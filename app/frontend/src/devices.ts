@@ -1,5 +1,7 @@
 type Device = { id: string; key: string; binding?: string }
+type Video = { resolution: string; fps: number }
 type Response = {
+  video?: Video
   commitment?: string
   retry?: { attempt: number; limit: number; seconds: number }
   ready?: boolean
@@ -45,6 +47,7 @@ export function devices(bridge: Bridge) {
       | 'sign'
       | 'known'
       | 'register'
+      | 'video'
       | 'revoke'
       | 'auto'
       | 'confirm',
@@ -55,6 +58,7 @@ export function devices(bridge: Bridge) {
       local: string
       reason?: string
     },
+    video?: Video,
   ) => {
     const send = () =>
       new Promise<Response>((resolve, reject) => {
@@ -81,7 +85,7 @@ export function devices(bridge: Bridge) {
           action === 'enroll-host'
             ? 'sandwich:directory:'
             : 'sandwich:devices:') +
-            JSON.stringify({ action, seq, device, challenge, description, exchange }),
+            JSON.stringify({ action, seq, device, challenge, description, exchange, video }),
         )
       })
 
