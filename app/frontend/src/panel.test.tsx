@@ -44,10 +44,11 @@ function open() {
   bindInput(state, { video, finish })
   const retry = vi.fn()
   const receive = bindDesktop(state, { video, bridge, finish, retry, tray: vi.fn() })
-  async function show(generation: number) {
+  async function show(generation: number, elapsed = 1) {
     vi.advanceTimersToNextFrame()
     receive({ id, kind: 'picture', picture: { generation, image: '/9j/2Q==' } })
     await Promise.resolve()
+    vi.advanceTimersByTime(elapsed)
   }
   const key = (type: string, repeat = false) => {
     video.dispatchEvent(new KeyboardEvent(type, { code: 'KeyA', bubbles: true, repeat }))
@@ -162,4 +163,36 @@ it('手動で閉じた後に届いた終了通知から再接続しない', asyn
   current.peer?.close()
   receive({ id, kind: 'end', reason: 'handoff' })
   expect(retry).not.toHaveBeenCalled()
+})
+
+it('復旧画面の切り替え前に発生したスクロールが遅れて届いても送らない', async () => {
+  const { video, receive, show, events } = open()
+  receive({ id, kind: 'start', protocol: 'vnc' })
+  await show(1)
+  const pending = new WheelEvent('wheel', { clientX: 50, clientY: 50, deltaY: 1 })
+  await show(2)
+  events.length = 0
+  video.dispatchEvent(pending)
+  expect(events).toEqual([])
+})
+
+it('画面切り替え前のクリックで新しい画面のドラッグを開始しない', async () => {
+  const { video, receive, show, events } = open()
+  video.setPointerCapture = vi.fn()
+  receive({ id, kind: 'start', protocol: 'vnc' })
+  await show(1)
+  const pending = new PointerEvent('pointerdown', { pointerId: 1, button: 0, buttons: 1 })
+  await show(2)
+  events.length = 0
+  video.dispatchEvent(pending)
+  expect(events).toEqual([])
+})
+
+it('表示開始と同じ時刻に丸められた入力は新旧を区別できないので送らない', async () => {
+  const { receive, show, key, events } = open()
+  receive({ id, kind: 'start', protocol: 'vnc' })
+  await show(1, 0)
+  events.length = 0
+  key('keydown')
+  expect(events).toEqual([])
 })
