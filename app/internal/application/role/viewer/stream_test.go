@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"net"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ func loop(t *testing.T) *webrtc.PeerConnection {
 	t.Helper()
 	var settings webrtc.SettingEngine
 	settings.SetIncludeLoopbackCandidate(true)
+	settings.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
 	api := webrtc.NewAPI(webrtc.WithSettingEngine(settings))
 	conn, err := api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
