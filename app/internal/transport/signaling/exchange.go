@@ -94,6 +94,7 @@ func (c *Client) exchange(ctx context.Context, link *connection, path, key strin
 }
 
 func (c *Client) read(attempt context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, notify func(string, string)) string {
+	var owner Owner
 	waiting := link.host
 	for attempt.Err() == nil {
 		kind, data, err := readFrame(attempt, socket, waiting)
@@ -108,13 +109,14 @@ func (c *Client) read(attempt context.Context, link *connection, socket *websock
 			c.renew(link, notify)
 			continue
 		}
-		message := string(data)
+		var message, failure string
 		if link.host {
-			var failure string
 			message, failure = c.incoming(attempt, link, socket, flow, data)
-			if failure != "" {
-				return failure
-			}
+		} else {
+			message, failure = owner.receive(attempt, c, link, socket, flow, data)
+		}
+		if failure != "" {
+			return failure
 		}
 		if message != "" {
 			notify("message", message)

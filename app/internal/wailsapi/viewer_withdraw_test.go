@@ -6,6 +6,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
 func pendingViewer(t *testing.T) (*Devices, request) {
@@ -27,12 +28,9 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Action = "reveal"
 	req.Device = host
-	req.Exchange.Remote = remote
-	req.Exchange.Proof = proof
-	var revealed result
-	if err := viewer.dispatch(t.Context(), req, &revealed, true); err != nil {
+	_, revealed, err := viewer.Reveal(t.Context(), local, signaling.Owner{Device: host, Nonce: remote}, proof, true)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if revealed.Compare || !revealed.Known {

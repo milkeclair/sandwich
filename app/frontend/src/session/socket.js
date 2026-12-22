@@ -7,6 +7,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
     if (state.current) return
     $('#enroll').hidden = true
     $('#verifyHost').hidden = true
+    const nonce = role === 'viewer' ? identifier() : undefined
     const ws = signal(
       bridge,
       '/v2/' + role + '/' + id,
@@ -16,9 +17,10 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       },
       verify,
       role === 'host' ? $('#nickname').value.trim() : '',
-      role === 'host' ? resume?.device : undefined,
+      resume?.device,
+      nonce,
     )
-    const session = { ws, role, resume, nonce: role === 'viewer' ? identifier() : undefined }
+    const session = { ws, role, resume, nonce }
     session.halt = (reason) => {
       if (state.current !== session) return
       state.listening = false

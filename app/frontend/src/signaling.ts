@@ -21,6 +21,7 @@ export function connect(
   verify = false,
   name = '',
   expected?: { id: string; key: string; binding?: string },
+  local?: string,
 ) {
   const ID = identifier()
   const post = (Action: string, Data = '') =>
@@ -31,6 +32,7 @@ export function connect(
           Action,
           Path: path,
           Data,
+          Local: Action === 'connect' ? local : undefined,
           Expected: Action === 'connect' ? expected : undefined,
           Name: Action === 'connect' ? name : undefined,
         }),
