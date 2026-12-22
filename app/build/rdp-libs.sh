@@ -3,6 +3,11 @@
 set -euo pipefail
 
 cache="${RDP_CACHE:-$(go env GOCACHE)/sandwich/rdp}"
+digest_tool=(shasum -a 256)
+if [[ $ssl_target == mingw64 ]]; then
+    cache=$(cygpath -u "$cache")
+    digest_tool=(sha256sum)
+fi
 mkdir -p "$cache"
 cache=$(cd "$cache" && pwd -P)
 root=$(mktemp -d)
@@ -13,10 +18,10 @@ source_archive() {
     local file="$cache/${url##*/}"
     if [[ ! -f "$file" ]]; then
         curl --proto '=https' -fsSL --retry 2 "$url" -o "$root/archive"
-        echo "$digest  $root/archive" | shasum -a 256 -c -
+        echo "$digest  $root/archive" | "${digest_tool[@]}" -c -
         mv "$root/archive" "$file"
     fi
-    echo "$digest  $file" | shasum -a 256 -c -
+    echo "$digest  $file" | "${digest_tool[@]}" -c -
     mkdir "$root/$dest"
     tar -xzf "$file" --strip-components=1 -C "$root/$dest"
 }
@@ -29,11 +34,18 @@ source_archive https://github.com/FreeRDP/FreeRDP/releases/download/3.35.0/freer
 prefix="$root/prefix"
 (
     cd "$root/ssl"
-    ./Configure "$ssl_target" no-shared no-tests no-module no-autoload-config --prefix="$prefix" --libdir=lib
+    set -- "$ssl_target"
+    if [[ $ssl_target == mingw64 ]]; then set -- "$@" no-asm; fi
+    ./Configure "$@" no-shared no-tests no-module no-autoload-config --prefix="$prefix" --libdir=lib
     make -j4 build_libs
     make install_dev
 )
 
+# MSYSのPerlとmakeにはPOSIXパス、Windows版のCMakeとGoにはドライブ付きのパスを渡す。
+if [[ $ssl_target == mingw64 ]]; then
+    root=$(cygpath -m "$root")
+    prefix="$root/prefix"
+fi
 export PKG_CONFIG_PATH="$prefix/lib/pkgconfig"
 cmake -S "$root/src" -B "$root/static" -DCMAKE_BUILD_TYPE=Release \
     "${platform[@]}" -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF \
@@ -47,14 +59,22 @@ cmake -S "$root/src" -B "$root/static" -DCMAKE_BUILD_TYPE=Release \
     -DWITH_X11=OFF -DWITH_WAYLAND=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF
 cmake --build "$root/static" --target freerdp -j4
 
+archives="$root/static/libfreerdp/libfreerdp3.a $root/static/winpr/libwinpr/libwinpr3.a $prefix/lib/libssl.a $prefix/lib/libcrypto.a"
+if [[ $ssl_target == mingw64 ]]; then
+    archives="-L$root/static/libfreerdp -L$root/static/winpr/libwinpr -L$prefix/lib -lfreerdp3 -lwinpr3 -lssl -lcrypto"
+fi
 cat >"$root/freerdp3.pc" <<PC
 Name: FreeRDP
 Description: FreeRDP for $ssl_target
 Version: 3.35.0
-Cflags: -I$root/src/include -I$root/src/winpr/include -I$root/static/include -I$root/static/winpr/include -I$prefix/include
-Libs: $root/static/libfreerdp/libfreerdp3.a $root/static/winpr/libwinpr/libwinpr3.a $prefix/lib/libssl.a $prefix/lib/libcrypto.a -lz $libs
+Cflags: ${defines:-} -I$root/src/include -I$root/src/winpr/include -I$root/static/include -I$root/static/winpr/include -I$prefix/include
+Libs: $archives -lz $libs
 PC
-export PKG_CONFIG_PATH="$root:$PKG_CONFIG_PATH"
+if [[ $ssl_target == mingw64 ]]; then
+    export PKG_CONFIG_PATH="$root"
+else
+    export PKG_CONFIG_PATH="$root:$PKG_CONFIG_PATH"
+fi
 # pkg-configの探索先だけを変えると以前の静的ライブラリの絶対パスがGoのキャッシュに残る。
 export GOCACHE="$root/go-cache"
 node build/notices.mjs "$root/notices.txt"
