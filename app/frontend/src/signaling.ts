@@ -14,10 +14,25 @@ export function identifier() {
     (b, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + b.toString(16).padStart(2, '0'),
   ).join('')
 }
-export function connect(bridge: Bridge, path: string, login: () => void, verify = false) {
+export function connect(
+  bridge: Bridge,
+  path: string,
+  login: () => void,
+  verify = false,
+  name = '',
+) {
   const ID = identifier()
   const post = (Action: string, Data = '') =>
-    bridge.postMessage('sandwich:signal:' + JSON.stringify({ ID, Action, Path: path, Data }))
+    bridge.postMessage(
+      'sandwich:signal:' +
+        JSON.stringify({
+          ID,
+          Action,
+          Path: path,
+          Data,
+          Name: Action === 'connect' ? name : undefined,
+        }),
+    )
   function online() {
     if (window.signalReply === receive) post('online')
   }

@@ -26,7 +26,11 @@ export function setup(platform = 'windows') {
       if (Action === 'connect') {
         socket = ID
         queueMicrotask(() =>
-          window.signalReply?.({ ID, Kind: 'message', Data: '{"type":"ready"}' }),
+          window.signalReply?.({
+            ID,
+            Kind: 'message',
+            Data: JSON.stringify({ type: 'ready', nonce: crypto.randomUUID() }),
+          }),
         )
       }
     } else events.push(message)

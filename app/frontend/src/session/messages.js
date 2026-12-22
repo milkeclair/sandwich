@@ -36,6 +36,12 @@ export function messages(
             return finish('直前の端末と一致しないため再接続を中止しました。')
           clearTimeout(session.wait)
         }
+        if (msg.type === 'challenge' || msg.type === 'ready') {
+          updates.textContent =
+            typeof msg.version === 'string' && msg.version !== version
+              ? '仲介先とバージョンが異なります · 更新を確認'
+              : version + ' · 更新を確認'
+        }
         switch (msg.type) {
           case 'challenge': {
             if (msg.lease !== true) {
@@ -45,10 +51,7 @@ export function messages(
                 level: 'エラー',
               })
             }
-            updates.textContent =
-              typeof msg.version === 'string' && msg.version !== version
-                ? '仲介先とバージョンが異なります · 更新を確認'
-                : version + ' · 更新を確認'
+            if (role !== 'viewer') throw Error()
             if (window.sandwichAndroid && session.login && document.hidden) {
               session.challenge = e
               return
@@ -56,18 +59,16 @@ export function messages(
             session.login = false
             const signed = await request('sign', undefined, role + '/' + id + '/' + msg.nonce)
             if (state.current !== session || nonce !== session.nonce) return
-            let commitment
-            if (role === 'viewer') {
-              session.exchanging = true
-              const invitation = await request('invite', undefined, id, undefined, { local: nonce })
-              commitment = invitation.commitment
-            }
+            session.exchanging = true
+            const { commitment } = await request('invite', undefined, id, undefined, {
+              local: nonce,
+            })
             if (state.current === session && nonce === session.nonce)
               ws.send(
                 JSON.stringify({
                   type: 'proof',
                   lease: true,
-                  viewerRevocation: role === 'host',
+                  viewerRevocation: false,
                   commitment,
                   nonce,
                   name: $('#nickname').value.trim(),
@@ -87,6 +88,9 @@ export function messages(
             session.device = msg.device
             break
           case 'ready':
+            if (role !== 'host' || typeof msg.nonce !== 'string' || !msg.nonce) throw Error()
+            session.nonce = msg.nonce
+            session.login = false
             tray(resume ? 'resuming' : 'listening')
             $('#waiting').hidden = false
             $('#number').textContent = id

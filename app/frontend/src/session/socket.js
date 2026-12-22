@@ -15,8 +15,9 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         statusText('標準ブラウザで本人確認を完了してください。')
       },
       verify,
+      role === 'host' ? $('#nickname').value.trim() : '',
     )
-    const session = { ws, role, resume, nonce: identifier() }
+    const session = { ws, role, resume, nonce: role === 'viewer' ? identifier() : undefined }
     session.halt = (reason) => {
       if (state.current !== session) return
       state.listening = false
@@ -41,7 +42,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       if (state.current !== session) return
       // 次の受付で待機期限を設定し直すため、以前の期限で共有中の相手を切断しない。
       clearTimeout(session.wait)
-      session.nonce = identifier()
+      session.nonce = undefined
       delete session.challenge
       tray(resume ? 'resuming' : 'starting')
       session.waiting = false
@@ -88,6 +89,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
         return waitOnline()
       }
       const reasons = {
+        unsupported: '端末登録の確認に対応した仲介サーバーに更新してください。',
         storage: '端末の認証情報を読み書きできません。鍵保管と保存先を確認してください。',
         busy: '接続先は現在使用中です。',
         unavailable:
@@ -116,7 +118,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
       finish(
         reasons[e.reason] || '接続できません。IDと受信状態を確認し、再読み込みしてください。',
         {
-          pause: ['denied', 'login', 'storage', 'limited'].includes(e.reason),
+          pause: ['denied', 'login', 'storage', 'limited', 'unsupported'].includes(e.reason),
           level: e.reason === 'ended' ? undefined : 'エラー',
         },
       )

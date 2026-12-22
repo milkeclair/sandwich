@@ -84,18 +84,15 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   window.startListening?.()
   await screen.findByText('接続中…')
   const event = (Kind: string, Data = '') => window.signalReply?.({ ID, Kind, Data })
-  function challenge() {
+  function ready() {
     event('open')
-    event('message', JSON.stringify({ type: 'challenge', lease: true, nonce: crypto.randomUUID() }))
+    event('message', JSON.stringify({ type: 'ready', nonce: crypto.randomUUID() }))
   }
-  challenge()
-  reply(pending[0], false, 'first')
-  await Promise.resolve()
-  event('message', '{"type":"ready"}')
+  ready()
   function native(kind: string) {
     window.sandwichReply?.({ id: session, kind })
   }
-  return { connections, sent, pending, reply, event, challenge, modes, native }
+  return { connections, sent, pending, event, ready, modes, native }
 }
 
 declare global {
