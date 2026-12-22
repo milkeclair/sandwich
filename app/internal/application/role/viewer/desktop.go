@@ -31,10 +31,13 @@ func NewDesktop() *Desktop {
 // Frames は接続が終了すると閉じる。
 func (desk *Desktop) Frames() <-chan *rdp.Screen { return desk.frames }
 
-// Run は照合済みの通信を引き取り、認証から終了まで同じgoroutineでFreeRDPを扱う。
+// Run は照合済みの通信を引き取り、照合した方式で画面と入力を扱う。
 func (desk *Desktop) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, commands <-chan Command) error {
 	defer desk.finish()
 	defer link.Close()
+	if link.Purpose() == authentication.VNC {
+		return desk.runVNC(ctx, link, prompt, commands)
+	}
 	stream, host, err := openDesktop(ctx, link)
 	if err != nil {
 		return err
