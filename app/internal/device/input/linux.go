@@ -3,28 +3,8 @@
 package input
 
 /*
-#cgo pkg-config: xkbcommon gio-2.0
+#cgo pkg-config: xkbcommon
 #include <xkbcommon/xkbcommon.h>
-#include <gio/gio.h>
-
-static int unlocked(void) {
-    GDBusConnection *bus=g_bus_get_sync(G_BUS_TYPE_SYSTEM,NULL,NULL);
-    if(!bus) return 0;
-    GVariant *reply=g_dbus_connection_call_sync(bus,"org.freedesktop.login1",
-        "/org/freedesktop/login1/session/self","org.freedesktop.DBus.Properties",
-        "GetAll",g_variant_new("(s)","org.freedesktop.login1.Session"),
-        G_VARIANT_TYPE("(a{sv})"),G_DBUS_CALL_FLAGS_NONE,250,NULL,NULL);
-    g_object_unref(bus);
-    if(!reply) return 0;
-    GVariant *props=g_variant_get_child_value(reply,0);
-    gboolean active=FALSE,locked=TRUE;
-    g_variant_lookup(props,"Active","b",&active);
-    g_variant_lookup(props,"LockedHint","b",&locked);
-    g_variant_unref(props);
-    g_variant_unref(reply);
-    return active && !locked;
-}
-
 */
 import "C"
 
@@ -50,7 +30,12 @@ var symbols = map[string]C.xkb_keysym_t{
 // CanApprove は現在のセッションで承認画面を操作できるか確認する。
 func CanApprove() bool {
 	if os.Getenv("XDG_SESSION_ID") == "" {
-		return C.unlocked() != 0
+		bus, err := dbus.ConnectSystemBus()
+		if err != nil {
+			return false
+		}
+		defer func() { _ = bus.Close() }()
+		return localSession(bus)
 	}
 	return CanRestore()
 }
@@ -103,12 +88,12 @@ func Portal(session *portal.Session, layout capture.Layout) (*Gate, func(), stri
 			device.Close()
 		}
 	}
+	bus, err := dbus.ConnectSystemBus()
+	if err != nil {
+		return nil, nil, notActive
+	}
+	d.system = bus
 	if _, ok := session.Output(layout[0].ID); ok {
-		bus, err := dbus.ConnectSystemBus()
-		if err != nil {
-			return nil, nil, notActive
-		}
-		d.system = bus
 		d.native = make(map[uint32]*virtual.Client)
 		d.bounds = make(map[uint32]image.Point)
 		for _, m := range layout {
@@ -128,15 +113,16 @@ func Portal(session *portal.Session, layout capture.Layout) (*Gate, func(), stri
 	}
 	return &Gate{driver: d}, closeDevices, ""
 }
+
 func (d *wayland) safe() bool {
-	if !d.session.Active() {
+	if d.system == nil || !d.session.Active() {
 		return false
 	}
 	if d.native != nil {
-		if d.system == nil || !unlocked(d.system) {
+		if !unlocked(d.system) {
 			return false
 		}
-	} else if C.unlocked() == 0 {
+	} else if !localSession(d.system) {
 		return false
 	}
 	for _, device := range d.native {
