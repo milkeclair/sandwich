@@ -6,7 +6,9 @@
 		"lib": ["ES2023"],
 		"types": ["@cloudflare/workers-types"],
 		"strict": true,
-		"skipLibCheck": true
+		"skipLibCheck": true,
+		"allowJs": true,
+		"noEmit": true
 	},
-	"include": ["src"]
+	"include": ["src", "deploy", "tests", "vitest.config.ts"]
 }

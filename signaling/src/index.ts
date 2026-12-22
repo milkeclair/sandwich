@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { RateLimit } from "@cloudflare/workers-types";
 import { allowed } from "./access";
 import { Directory, type Entry } from "./directory";
 import { management } from "./management";
