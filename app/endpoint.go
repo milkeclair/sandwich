@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/milkeclair/sandwich/app/internal/application/receiver"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -51,7 +52,7 @@ func (desktop *runtimeState) configure(win application.Window, msg string) {
 func (desktop *runtimeState) useEndpoint(next string) {
 	desktop.closePanel()
 	desktop.origin = next
-	desktop.host.Configure(desktop.file, next, desktop.tray.startup, desktop.tray.share)
+	desktop.host.Configure(receiver.Config{File: desktop.file, Origin: next, Status: desktop.tray.startup, Sharing: desktop.tray.share})
 	desktop.bindDesktop()
 }
 

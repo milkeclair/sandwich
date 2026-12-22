@@ -20,12 +20,17 @@ type Host struct {
 	paused  bool
 }
 
+type Config struct {
+	File, Origin    string
+	Status, Sharing func(string)
+}
+
 // Configure は接続先を変えても保存に失敗した停止指示を維持する。
-func (h *Host) Configure(file, origin string, status, sharing func(string)) {
+func (h *Host) Configure(config Config) {
 	h.Close()
-	h.marker = filepath.Join(filepath.Dir(file), "receiving-stopped")
-	devices := wailsapi.NewHostDevices(origin, h.marker)
-	signals := signaling.WithVault(origin, devices)
+	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
+	devices := wailsapi.NewHostDevices(config.Origin, h.marker)
+	signals := signaling.WithVault(config.Origin, devices)
 	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
 	current := &host.Session{
 		Restore:   devices.Restore,
@@ -38,8 +43,8 @@ func (h *Host) Configure(file, origin string, status, sharing func(string)) {
 		},
 	}
 	if runtime.GOOS != "android" {
-		current.Sharing = sharing
-		signals.StartupStatus = status
+		current.Sharing = config.Sharing
+		signals.StartupStatus = config.Status
 		signals.CanApprove = input.CanApprove
 		signals.CanShare = input.CanApprove
 		signals.Start = func(local string, reply func(string)) {
@@ -49,16 +54,20 @@ func (h *Host) Configure(file, origin string, status, sharing func(string)) {
 
 	signals.CancelPending = current.CancelPending
 	signals.Answer = current.Answer
+	bindDevices(signals, devices)
+	signals.SetPaused(h.Stopped())
+	signals.Registration = current.Renew
+	signals.ViewerRevoked = current.ViewerRevoked
+	h.Devices, h.Signals, h.Session = devices, signals, current
+}
+
+func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
 	signals.Inspect = devices.Inspect
 	signals.Reveal = devices.Reveal
 	signals.AnswerRDP = devices.AnswerRDP
 	signals.AnswerVNC = devices.AnswerVNC
 	signals.SignHost = devices.SignHost
 	signals.Receiver = devices.Receiver
-	signals.SetPaused(h.Stopped())
-	signals.Registration = current.Renew
-	signals.ViewerRevoked = current.ViewerRevoked
-	h.Devices, h.Signals, h.Session = devices, signals, current
 }
 
 // Busy は端末登録を変更できない間に true を返す。

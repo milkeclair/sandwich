@@ -41,16 +41,7 @@ func (h *Host) SetPaused(paused bool) error {
 
 	file := h.marker
 	if !paused {
-		info, err := os.Lstat(file)
-		if err == nil {
-			if !info.Mode().IsRegular() {
-				return os.ErrInvalid
-			}
-
-			err = os.Remove(file)
-		}
-
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := clearStop(file); err != nil {
 			return err
 		}
 
@@ -79,4 +70,21 @@ func (h *Host) SetPaused(paused bool) error {
 	}
 
 	return marker.Close()
+}
+
+func clearStop(file string) error {
+	info, err := os.Lstat(file)
+	if err == nil {
+		if !info.Mode().IsRegular() {
+			return os.ErrInvalid
+		}
+
+		err = os.Remove(file)
+	}
+
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	return nil
 }

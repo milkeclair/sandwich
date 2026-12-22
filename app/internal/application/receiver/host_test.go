@@ -17,10 +17,10 @@ const origin = "https://sandwich.example/"
 func TestChangeEndpoint(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "endpoint")
 	var host Host
-	host.Configure(file, origin, nil, nil)
+	host.Configure(Config{File: file, Origin: origin, Status: nil, Sharing: nil})
 	defer host.Close()
 	start := host.Signals.Start
-	host.Configure(file, "https://next.example/", nil, nil)
+	host.Configure(Config{File: file, Origin: "https://next.example/", Status: nil, Sharing: nil})
 	start("12345678-1234-4234-9234-123456789012", func(string) {
 		t.Fatal("変更前の仲介先が終了後も共有処理を呼び出した")
 	})
@@ -34,7 +34,7 @@ func TestStopAcrossEndpoints(t *testing.T) {
 
 	var host Host
 	file := filepath.Join(dir, "endpoint")
-	host.Configure(file, origin, nil, nil)
+	host.Configure(Config{File: file, Origin: origin, Status: nil, Sharing: nil})
 	defer host.Close()
 
 	if err := host.SetPaused(true); err == nil {
@@ -45,7 +45,7 @@ func TestStopAcrossEndpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	host.Configure(file, "https://next.example/", nil, nil)
+	host.Configure(Config{File: file, Origin: "https://next.example/", Status: nil, Sharing: nil})
 
 	if !host.Stopped() {
 		t.Fatal("接続先の変更で保存に失敗した停止指示が失われた")
@@ -57,7 +57,7 @@ func TestCloseDuringStartup(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "endpoint")
 	synctest.Test(t, func(t *testing.T) {
 		var host Host
-		host.Configure(file, origin, nil, nil)
+		host.Configure(Config{File: file, Origin: origin, Status: nil, Sharing: nil})
 		var stopped bool
 		host.Signals.Receiver = func(ctx context.Context) (*signaling.Receiver, error) {
 			<-ctx.Done()
