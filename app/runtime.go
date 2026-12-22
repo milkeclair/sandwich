@@ -96,7 +96,7 @@ func (desktop *runtimeState) receive(win application.Window, msg string, origin 
 		return
 	}
 
-	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && runtime.GOOS != "android" {
+	if mode, ok := strings.CutPrefix(msg, "sandwich:tray:"); ok && runtime.GOOS != osAndroid {
 		desktop.trayMessage(win, mode)
 
 		return
@@ -113,7 +113,7 @@ func (desktop *runtimeState) receive(win application.Window, msg string, origin 
 	}
 
 	var start func(string) bool
-	if runtime.GOOS == "android" {
+	if runtime.GOOS == osAndroid {
 		start = desktop.host.Devices.StartHost
 	}
 
@@ -124,7 +124,7 @@ func (desktop *runtimeState) receive(win application.Window, msg string, origin 
 
 func (desktop *runtimeState) deviceMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:recovery:"); ok {
-		if (runtime.GOOS == "windows" || runtime.GOOS == "linux") && desktop.window != nil && desktop.window == win {
+		if (runtime.GOOS == "windows" || runtime.GOOS == osLinux) && desktop.window != nil && desktop.window == win {
 			local := desktop.host.Stopped() && !desktop.host.Busy() && input.CanGrant()
 			payload := desktop.host.Devices.Grants(raw, local)
 			win.ExecJS("window.deviceReply?.(" + payload + ")")
@@ -177,7 +177,7 @@ func (desktop *runtimeState) viewerMessage(win application.Window, msg string) b
 		return true
 	}
 
-	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == "linux" {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:viewer:"); ok && runtime.GOOS == osLinux {
 		desktop.viewer.Handle(raw, func(payload string) { win.ExecJS("window.viewerReply?.(" + payload + ")") })
 
 		return true

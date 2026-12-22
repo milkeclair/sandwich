@@ -38,10 +38,10 @@ func (t *trayStatus) share(local string) {
 	if local == "" {
 		t.mode = t.next
 		if t.mode == "" {
-			t.mode = "idle"
+			t.mode = trayIdle
 		}
 	} else {
-		t.mode = "sharing"
+		t.mode = traySharing
 	}
 
 	t.next = ""
@@ -67,7 +67,7 @@ func (t *trayStatus) show(mode string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	// 画面が起動した時点で、共有開始と終了の両方が通知待ちの場合がある。
-	if t.local == "" && mode != "sharing" {
+	if t.local == "" && mode != traySharing {
 		t.mode = mode
 		t.render()
 	}

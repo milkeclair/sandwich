@@ -45,7 +45,7 @@ func (desktop *runtimeState) saveLog(win application.Window, text, name string, 
 
 func exportLog(text string, limit int, choose func() (string, error)) string {
 	if text == "" || len(text) > limit || strings.ContainsRune(text, 0) {
-		return "failed"
+		return saveFailed
 	}
 
 	path, err := choose()
@@ -55,7 +55,7 @@ func exportLog(text string, limit int, choose func() (string, error)) string {
 			return "cancelled"
 		}
 
-		return "failed"
+		return saveFailed
 	}
 
 	if path == "" {
@@ -64,7 +64,7 @@ func exportLog(text string, limit int, choose func() (string, error)) string {
 
 	const ownerOnly = 0o600
 	if os.WriteFile(path, []byte(text), ownerOnly) != nil {
-		return "failed"
+		return saveFailed
 	}
 
 	return "saved"

@@ -21,7 +21,7 @@ func (desktop *runtimeState) openWindow() {
 	win := desktop.app.Window.NewWithOptions(windowOptions(desktop.token))
 
 	desktop.window = win
-	if runtime.GOOS != "android" {
+	if runtime.GOOS != osAndroid {
 		desktop.tray.attach(attachTray(desktop.app, win, func() {
 			desktop.stopTray(win)
 		}))
@@ -31,15 +31,15 @@ func (desktop *runtimeState) openWindow() {
 func attachTray(app *application.App, win *application.WebviewWindow, disconnect func()) func(string) {
 	tray := app.SystemTray.New()
 	menu := app.NewMenu()
-	title := menu.Add("sandwich").SetEnabled(false)
+	title := menu.Add(appName).SetEnabled(false)
 	menu.Add("ウィンドウを表示").OnClick(func(*application.Context) { showWindow(win) })
 	stop := menu.Add("切断").SetEnabled(false).OnClick(func(*application.Context) { disconnect() })
 	menu.AddSeparator()
 	menu.Add("終了").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetIcon(trayIcon).SetMenu(menu)
-	tray.SetTooltip("sandwich")
+	tray.SetTooltip(appName)
 
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS != osDarwin {
 		tray.OnClick(func() { showWindow(win) })
 	}
 
@@ -61,10 +61,10 @@ func attachTray(app *application.App, win *application.WebviewWindow, disconnect
 			title.SetLabel(label)
 			tray.SetTooltip(label)
 			stop.SetLabel(stopLabel(mode))
-			stop.SetEnabled(mode != "idle")
+			stop.SetEnabled(mode != trayIdle)
 
-			if runtime.GOOS == "darwin" {
-				if mode == "sharing" {
+			if runtime.GOOS == osDarwin {
+				if mode == traySharing {
 					tray.SetLabel("共有中")
 				} else {
 					tray.SetLabel("")
@@ -97,7 +97,7 @@ func trayTitle(mode string) string {
 		return "sandwich · 受付中"
 	case "request":
 		return "sandwich · 接続要求あり"
-	case "sharing":
+	case traySharing:
 		return "sandwich · 画面共有中"
 	case "viewing":
 		return "sandwich · 操作中"
@@ -108,7 +108,7 @@ func trayTitle(mode string) string {
 	case "starting", "connecting":
 		return "sandwich · 接続中"
 	default:
-		return "sandwich"
+		return appName
 	}
 }
 
@@ -119,7 +119,7 @@ func (desktop *runtimeState) trayMessage(win application.Window, mode string) {
 
 	desktop.tray.show(mode)
 
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == osDarwin {
 		// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
 		desktop.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
 	}
@@ -141,7 +141,7 @@ func (desktop *runtimeState) stopTray(win application.Window) {
 	}
 
 	if !receiving(mode) {
-		if mode != "idle" {
+		if mode != trayIdle {
 			win.ExecJS("window.stopSession?.()")
 		}
 
@@ -149,7 +149,7 @@ func (desktop *runtimeState) stopTray(win application.Window) {
 	}
 
 	err := desktop.host.SetPaused(true)
-	desktop.tray.show("idle")
+	desktop.tray.show(trayIdle)
 	win.ExecJS("window.listeningStopped?.()")
 
 	if err != nil {

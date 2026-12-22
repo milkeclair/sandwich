@@ -43,12 +43,12 @@ func windowOptions(token string) application.WebviewWindowOptions {
 	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
 	init := "<script>" + script + ";sandwichUI.local('" + token + "','" + runtime.GOOS + "')</script>"
 
-	return application.WebviewWindowOptions{Title: "sandwich", Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
+	return application.WebviewWindowOptions{Title: appName, Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
 }
 
 // 送信元URLを取得できないWebViewでも、同梱HTMLにだけ渡した値を照合する。
 func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
-	if platform == "android" {
+	if platform == osAndroid {
 		return strings.HasPrefix(msg, "sandwich:")
 	}
 
@@ -61,7 +61,7 @@ func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
 			return false
 		}
 
-		if platform == "darwin" && !origin.IsMainFrame {
+		if platform == osDarwin && !origin.IsMainFrame {
 			return false
 		}
 
@@ -70,12 +70,12 @@ func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
 		}
 	}
 
-	return platform == "windows" || platform == "darwin" || platform == "linux"
+	return platform == "windows" || platform == osDarwin || platform == osLinux
 }
 
 func main() {
 	token := ""
-	if runtime.GOOS != "android" {
+	if runtime.GOOS != osAndroid {
 		token = rand.Text()
 	}
 
@@ -84,7 +84,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	file := filepath.Join(root, "sandwich", "endpoint")
+	file := filepath.Join(root, appName, "endpoint")
 	if slices.Contains(os.Args, "--standby") {
 		if err := runStandby(os.Args, file, standby.Run); err != nil {
 			log.Fatal("復旧の受付を開始または継続できませんでした。")
@@ -99,7 +99,7 @@ func main() {
 	}
 
 	app := application.New(application.Options{
-		Name:              "sandwich",
+		Name:              appName,
 		Mac:               application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 		OnShutdown:        desktop.shutdown,
 		RawMessageHandler: desktop.receive,
@@ -107,12 +107,12 @@ func main() {
 
 	desktop.app = app
 	if desktop.origin == "" {
-		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", desktop.setup, 1)})
-		if runtime.GOOS == "darwin" {
+		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: appName, Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", desktop.setup, 1)})
+		if runtime.GOOS == osDarwin {
 			desktop.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 		}
 	} else {
-		if runtime.GOOS == "android" {
+		if runtime.GOOS == osAndroid {
 			mobile.Store(desktop)
 		}
 

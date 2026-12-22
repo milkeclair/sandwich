@@ -11,7 +11,7 @@ import (
 
 func browser(app *application.App, win application.Window) func(string) error {
 	open := app.Browser.OpenURL
-	if runtime.GOOS == "android" {
+	if runtime.GOOS == osAndroid {
 		open = func(url string) error {
 			encoded, _ := json.Marshal(url)
 			win.ExecJS("window.sandwichAndroid.postMessage('login:'+" + string(encoded) + ")")
@@ -83,7 +83,7 @@ func (desktop *runtimeState) endpointMessage(msg string, win application.Window)
 	result := "null"
 	if edit {
 		result = "false"
-		if runtime.GOOS != "android" && desktop.changeEndpoint(raw) {
+		if runtime.GOOS != osAndroid && desktop.changeEndpoint(raw) {
 			result = "true"
 		}
 	}
