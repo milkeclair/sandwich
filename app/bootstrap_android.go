@@ -26,6 +26,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -44,7 +45,7 @@ func androidOrigin(env *C.JNIEnv, url, dir C.jstring) string {
 	}
 	defer C.release(env, dir, home)
 	next := C.GoString(target)
-	if next == "" || address(next) != next || os.Setenv("HOME", C.GoString(home)) != nil {
+	if next == "" || signaling.Address(next) != next || os.Setenv("HOME", C.GoString(home)) != nil {
 		return ""
 	}
 	return next
