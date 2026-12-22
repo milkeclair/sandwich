@@ -113,6 +113,60 @@ describe('ドラッグの終了', () => {
   })
 })
 
+describe('映像のスクロール', () => {
+  function viewer() {
+    const video = document.createElement('canvas')
+    video.tabIndex = 0
+    video.width = video.height = 100
+    video.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100)
+    document.body.append(video)
+    video.focus()
+    const events: unknown[] = []
+    const send = (raw: string) => events.push(JSON.parse(raw))
+    const channel = { readyState: 'open', bufferedAmount: 0, send }
+    const current = { enabled: true, role: 'viewer', generation: 1, channel }
+    bindInput({ current }, { video, finish: vi.fn() })
+    return { video, events, current }
+  }
+  afterEach(() => document.body.replaceChildren())
+
+  it('横方向だけの操作を上スクロールに変換しない', () => {
+    const { video, events } = viewer()
+    video.dispatchEvent(new WheelEvent('wheel', { clientX: 100, deltaX: 4 }))
+    expect(events).toEqual([])
+  })
+  it('映像の左右の余白からは送らない', () => {
+    const { video, events } = viewer()
+    video.dispatchEvent(new WheelEvent('wheel', { clientX: 20, deltaY: 1 }))
+    expect(events).toEqual([])
+  })
+  it('移動の描画待ち中でもホイールの位置で操作し、古い位置に戻さない', async () => {
+    const { video, events } = viewer()
+    video.dispatchEvent(new PointerEvent('pointermove', { clientX: 60 }))
+    video.dispatchEvent(new WheelEvent('wheel', { clientX: 100, deltaY: 1 }))
+    await Promise.resolve()
+    vi.advanceTimersToNextFrame()
+    expect(events).toEqual([
+      { kind: 'move', generation: 1, x: 32768, y: 0 },
+      { kind: 'wheel', generation: 1, y: -120 },
+    ])
+  })
+  it('画面切替直後は同じ座標でも移動を先に送り、連続スクロール中は繰り返さない', () => {
+    const { video, events, current } = viewer()
+    const wheel = () => video.dispatchEvent(new WheelEvent('wheel', { clientX: 50, deltaY: -1 }))
+    wheel()
+    current.generation++
+    events.length = 0
+    wheel()
+    wheel()
+    expect(events).toEqual([
+      { kind: 'move', generation: 2, x: 0, y: 0 },
+      { kind: 'wheel', generation: 2, y: 120 },
+      { kind: 'wheel', generation: 2, y: 120 },
+    ])
+  })
+})
+
 it('ドラッグの解放位置を送り、保留した古い位置へ戻さない', async () => {
   const video = document.createElement('canvas')
   video.tabIndex = 0

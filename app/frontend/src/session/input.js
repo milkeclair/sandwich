@@ -6,6 +6,7 @@ export function bindInput(state, { video, finish }) {
     if (kind === 'reset' && state.current) {
       cancelMove(state.current)
       state.current.drag = undefined
+      state.current.wheel = undefined
     }
     if (
       !state.current?.enabled ||
@@ -40,7 +41,7 @@ export function bindInput(state, { video, finish }) {
     const code = keyCode(e)
     if (code) transmit('key', { code, down: e.type === 'keydown' })
   }
-  function move(e) {
+  function move(e, wheel = false) {
     const rect = video.getBoundingClientRect()
     const scale = Math.min(rect.width / video.width, rect.height / video.height)
     if (!Number.isFinite(scale) || !scale) return false
@@ -49,8 +50,19 @@ export function bindInput(state, { video, finish }) {
     const x = (e.clientX - rect.left - (rect.width - width) / 2) / width
     const y = (e.clientY - rect.top - (rect.height - height) / 2) / height
     if (x < 0 || x > 1 || y < 0 || y > 1) return false
-    state.current.position = { x: Math.round(x * 65535), y: Math.round(y * 65535) }
-    transmit('move', state.current.position)
+    const session = state.current
+    const position = { x: Math.round(x * 65535), y: Math.round(y * 65535) }
+    const last = session.wheel
+    if (
+      wheel &&
+      last?.generation === session.generation &&
+      last.x === position.x &&
+      last.y === position.y
+    )
+      return true
+    session.wheel = wheel ? { ...position, generation: session.generation } : undefined
+    session.position = position
+    transmit('move', position)
     return true
   }
   video.onpointermove = (e) => {
@@ -104,6 +116,10 @@ export function bindInput(state, { video, finish }) {
   video.onwheel = (e) => {
     if (!controlling()) return
     e.preventDefault()
+    if (!e.deltaY) return
+    // ホイールはホストの現在位置に届く。描画待ちの移動に追い越されないようにする。
+    cancelMove(state.current)
+    if (!move(e, true) || !controlling()) return
     transmit('wheel', { y: e.deltaY > 0 ? -120 : 120 })
   }
   return transmit
