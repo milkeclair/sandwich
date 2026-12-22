@@ -29,6 +29,10 @@ func storageBox(root ed25519.PrivateKey, info string) (cipher.AEAD, error) {
 		return nil, err
 	}
 	defer clear(key)
+	return openBox(key)
+}
+
+func openBox(key []byte) (cipher.AEAD, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
@@ -43,6 +47,9 @@ const (
 
 // Read は未保存なら空文字を返す。復号できない記録は再利用しない。
 func (s Tickets) Read() (string, error) {
+	if len(s.Key) != ed25519.PrivateKeySize {
+		return "", ErrLocked
+	}
 	file, err := os.Open(filepath.Join(s.Dir, ticketFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
@@ -69,6 +76,10 @@ func (s Tickets) Read() (string, error) {
 
 // Write は空文字を指定した場合に保存済みの認証を削除する。
 func (s Tickets) Write(value string) error {
+	// ログアウトは復号を伴わない。保管先だけを共有する復旧受付には削除も許可しない。
+	if len(s.Key) != ed25519.PrivateKeySize {
+		return ErrLocked
+	}
 	target := filepath.Join(s.Dir, ticketFile)
 	if value == "" {
 		err := os.Remove(target)
