@@ -41,7 +41,10 @@ func listen(ctx context.Context, file, origin string, check func() error, config
 	if err := prepare(ctx, available); err != nil {
 		return err
 	}
-	devices := wailsapi.NewDevices(origin)
+	devices, err := wailsapi.OpenStandby(ctx, origin)
+	if err != nil {
+		return err
+	}
 	defer devices.Close()
 	registration, err := devices.Standby(ctx)
 	if err != nil {
