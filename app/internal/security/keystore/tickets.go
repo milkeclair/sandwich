@@ -44,6 +44,20 @@ func openBox(key []byte) (cipher.AEAD, error) {
 	return cipher.NewGCMWithRandomNonce(block)
 }
 
+type record struct {
+	plaintext []byte
+	scope     []byte
+}
+
+func encrypt(box cipher.AEAD, input record) ([]byte, error) {
+	// nonceはSealが生成して先頭に付ける。呼び出し元の指定が必要な方式では保存できない。
+	if box.NonceSize() != 0 {
+		return nil, ErrLocked
+	}
+
+	return box.Seal(nil, nil, input.plaintext, input.scope), nil
+}
+
 const (
 	ticketLimit = 128 << 10
 	ticketFile  = "access.bin"
@@ -109,8 +123,16 @@ func (s Tickets) Write(value string) error {
 
 	plaintext := []byte(value)
 	defer clear(plaintext)
-	sealed := box.Seal(nil, nil, plaintext, nil)
 
+	sealed, err := encrypt(box, record{plaintext: plaintext})
+	if err != nil {
+		return err
+	}
+
+	return s.replace(target, sealed)
+}
+
+func (s Tickets) replace(target string, sealed []byte) error {
 	file, err := os.CreateTemp(s.Dir, ".access-*")
 	if err != nil {
 		return err

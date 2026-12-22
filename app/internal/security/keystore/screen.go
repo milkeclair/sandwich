@@ -18,7 +18,7 @@ func (s Screen) Seal(value string) ([]byte, error) {
 	ticket := []byte(value)
 	defer clear(ticket)
 
-	return box.Seal(nil, nil, ticket, []byte(s.Scope)), nil
+	return encrypt(box, record{plaintext: ticket, scope: []byte(s.Scope)})
 }
 
 // Open は同じ登録で保護した情報だけを復号します。

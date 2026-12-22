@@ -28,7 +28,14 @@ func (s Signing) Generate() (ed25519.PrivateKey, []byte, error) {
 	seed := key.Seed()
 	defer clear(seed)
 
-	return key, box.Seal(nil, nil, seed, nil), nil
+	sealed, err := encrypt(box, record{plaintext: seed})
+	if err != nil {
+		clear(key)
+
+		return nil, nil, err
+	}
+
+	return key, sealed, nil
 }
 
 // Open は移行時だけ既存の端末鍵を引き継ぐ。復号失敗時は以前の鍵で署名しない。
