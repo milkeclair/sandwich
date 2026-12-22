@@ -41,7 +41,7 @@ func NewPanel(id string) *Panel {
 }
 
 // Run は画面が次の画像を待っている間も入力と切断を処理する。
-func (p *Panel) Run(ctx context.Context, link *peer.Link, host string, prompt rdp.Prompt, draw func(Picture)) error {
+func (p *Panel) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, draw func(Picture)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	p.mu.Lock()
@@ -59,7 +59,7 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, host string, prompt rd
 		defer p.Close()
 		p.render(ctx, desk, draw)
 	}()
-	err := desk.Run(ctx, link, host, prompt, p.inputs)
+	err := desk.Run(ctx, link, prompt, p.inputs)
 	p.Close()
 	<-done
 	return err

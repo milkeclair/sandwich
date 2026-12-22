@@ -4,6 +4,7 @@ package viewer
 
 import (
 	"context"
+	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
@@ -31,23 +32,39 @@ func NewDesktop() *Desktop {
 func (desk *Desktop) Frames() <-chan *rdp.Screen { return desk.frames }
 
 // Run は照合済みの通信を引き取り、認証から終了まで同じgoroutineでFreeRDPを扱う。
-func (desk *Desktop) Run(ctx context.Context, link *peer.Link, host string, prompt rdp.Prompt, commands <-chan Command) error {
+func (desk *Desktop) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, commands <-chan Command) error {
 	defer desk.finish()
 	defer link.Close()
+	stream, host, err := openDesktop(ctx, link)
+	if err != nil {
+		return err
+	}
 	client, err := rdp.New(host)
 	if err != nil {
 		return err
 	}
 	defer client.Close()
 	client.Prompt = prompt
-	stream, err := link.Open(ctx, authentication.RDP)
-	if err != nil {
-		return err
-	}
 	if err = client.Connect(ctx, stream); err != nil {
 		return err
 	}
 	return desk.run(ctx, client, commands)
+}
+
+func openDesktop(ctx context.Context, link *peer.Link) (*peer.Stream, string, error) {
+	// 本人の入力時間に通信開始の制限をかけない。
+	const startTimeout = 15 * time.Second
+	start, cancel := context.WithTimeout(ctx, startTimeout)
+	defer cancel()
+	stream, err := link.Open(start, authentication.RDP)
+	if err != nil {
+		return nil, "", err
+	}
+	name, err := stream.ReadName(start)
+	if err != nil {
+		return nil, "", err
+	}
+	return stream, name, nil
 }
 
 type desktopClient interface {
