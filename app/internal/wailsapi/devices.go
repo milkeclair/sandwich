@@ -30,6 +30,7 @@ type Devices struct {
 	closed      bool
 	reservation *os.File
 	handoff     bool
+	marker      string
 }
 
 const (
