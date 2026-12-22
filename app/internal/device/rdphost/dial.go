@@ -18,6 +18,9 @@ func Dial(ctx context.Context) (net.Conn, string, error) {
 	if err := Check(); err != nil {
 		return nil, "", err
 	}
+	if err := Console(); err != nil {
+		return nil, "", err
+	}
 	host, err := computerName()
 	if err != nil {
 		return nil, "", err
