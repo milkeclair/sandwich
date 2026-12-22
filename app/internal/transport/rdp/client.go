@@ -78,6 +78,7 @@ type Client struct {
 	instance  *C.freerdp
 	stream    *stream
 	connected bool
+	controls  controls
 }
 
 // New は照合対象のホスト名で認証を準備する。通信は開始しない。

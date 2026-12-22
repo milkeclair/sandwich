@@ -10,8 +10,14 @@ import (
 	"unsafe"
 )
 
+// Screen は同じ大きさに戻る場合も、変更前の入力を区別する。
+type Screen struct {
+	*image.RGBA
+	Generation uint64
+}
+
 // Frame は描画が更新された場合だけ、次回の描画や切断後にも使える画像を返す。
-func (client *Client) Frame() *image.RGBA {
+func (client *Client) Frame() *Screen {
 	if client.instance == nil || !client.connected {
 		return nil
 	}
@@ -24,5 +30,8 @@ func (client *Client) Frame() *image.RGBA {
 	}
 	stride, height := int(frame.stride), int(frame.height)
 	pixels := C.GoBytes(unsafe.Pointer(frame.primary_buffer), C.int(stride*height))
-	return &image.RGBA{Pix: pixels, Stride: stride, Rect: image.Rect(0, 0, int(frame.width), height)}
+	rgba := &image.RGBA{Pix: pixels, Stride: stride, Rect: image.Rect(0, 0, int(frame.width), height)}
+	generation := uint64((*C.DisplayContext)(unsafe.Pointer(ctx)).generation)
+	client.controls.display = generation
+	return &Screen{RGBA: rgba, Generation: generation}
 }
