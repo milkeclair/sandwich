@@ -1,12 +1,8 @@
 type Device = { id: string; key: string; binding?: string }
-type Proof = { signature: string; key: string; known: boolean }
 type Response = {
-  proof?: Proof
-  code?: string
   commitment?: string
   retry?: { attempt: number; limit: number; seconds: number }
   ready?: boolean
-  compare?: boolean
   seq: number
   failed: boolean
   owned?: (Device & { name: string; seen: number; generation?: string; receiver?: boolean })[]
@@ -39,7 +35,6 @@ export function devices(bridge: Bridge) {
       | 'disable'
       | 'matched'
       | 'invite'
-      | 'reveal'
       | 'consent'
       | 'discard'
       | 'seal'
@@ -59,9 +54,6 @@ export function devices(bridge: Bridge) {
     exchange?: {
       local: string
       reason?: string
-      remote?: string
-      commitment?: string
-      proof?: Proof
     },
   ) => {
     const send = () =>

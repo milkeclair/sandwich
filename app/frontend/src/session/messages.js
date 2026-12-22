@@ -30,16 +30,8 @@ export function messages(
       const nonce = session.nonce
       try {
         const msg = JSON.parse(e.data)
-        if (msg.type === 'request' || msg.type === 'owner') {
+        if (msg.type === 'request') {
           msg.device = { ...msg.device, binding: msg.binding }
-        }
-        if (resume && (msg.type === 'request' || msg.type === 'owner')) {
-          if (
-            msg.device.id !== resume.device.id ||
-            msg.device.key !== resume.device.key ||
-            msg.binding !== resume.device.binding
-          )
-            return finish('直前の端末と一致しないため再接続を中止しました。')
           clearTimeout(session.wait)
         }
         if (msg.type === 'challenge' || msg.type === 'ready') {
@@ -84,15 +76,6 @@ export function messages(
               )
             break
           }
-          case 'owner':
-            if (role !== 'viewer' || msg.device.id !== id) throw Error()
-            session.owner = request('known', msg.device)
-            session.owner.catch(() => {
-              if (state.current === session) finish('登録済みの端末鍵が一致しません。')
-            })
-            session.remote = msg.nonce
-            session.device = msg.device
-            break
           case 'ready':
             if (role !== 'host' || typeof msg.nonce !== 'string' || !msg.nonce) throw Error()
             session.nonce = msg.nonce
@@ -133,13 +116,13 @@ export function messages(
             await exchange(session, msg)
             break
           case 'hostKey':
-            if (!session.owner) throw Error()
-            await session.owner
-            if (state.current === session) await exchange(session, msg)
+            if (role !== 'viewer' || msg.device.id !== id) throw Error()
+            session.remote = msg.nonce
+            session.device = msg.device
+            await exchange(session, msg)
             break
           case 'offer':
-            if (!session.owner || !session.matched) throw Error()
-            await session.owner
+            if (!session.device || !session.matched) throw Error()
             $('#comparison').hidden = true
             $('#digits').textContent = ''
             await verify(session, msg)

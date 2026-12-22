@@ -27,14 +27,10 @@ export function comparisons(state, { request, finish, tray, approve }) {
     })
   }
   async function exchange(session, msg) {
-    const { device, role, ws } = session
-    const data = { local: session.nonce, remote: session.remote, proof: msg }
+    const { device, role } = session
     if (msg.type === 'hostKey' && role === 'viewer') {
-      const result = await request('reveal', device, undefined, undefined, data)
-      if (state.current !== session) return
-      ws.send(JSON.stringify({ type: 'viewerKey', ...result.proof }))
-      if (result.compare) {
-        show(result.code, true)
+      if (msg.compare) {
+        show(msg.code, true)
         statusText('相手の画面と確認コードを見比べてください。')
       } else await matched(session)
     } else if (msg.type === 'viewerKey' && role === 'host') {
