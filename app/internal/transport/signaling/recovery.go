@@ -29,22 +29,22 @@ func (c *Client) canRecover(link *connection) bool {
 func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.Conn, flow *session.Exchange) string {
 	desktop, offer, err := r.Offer(ctx, local)
 	if err != nil || desktop == nil {
-		return "invalid"
+		return reasonInvalid
 	}
 
 	defer desktop.Close()
 
-	if offer.Type != "offer" || offer.Local != local || peer.OfferPurpose(offer.SDP) != desktop.Purpose() || offer.Signature == "" {
-		return "invalid"
+	if offer.Type != offerType || offer.Local != local || peer.OfferPurpose(offer.SDP) != desktop.Purpose() || offer.Signature == "" {
+		return reasonInvalid
 	}
 
-	payload, err := json.Marshal(map[string]string{"type": "offer", "sdp": offer.SDP, "signature": offer.Signature})
+	payload, err := json.Marshal(map[string]string{typeField: offerType, sdpField: offer.SDP, signatureField: offer.Signature})
 	if err != nil || len(payload) > messageLimit || !flow.Send(string(payload)) {
-		return "invalid"
+		return reasonInvalid
 	}
 
 	if socket.Write(ctx, websocket.MessageText, payload) != nil {
-		return "failed"
+		return reasonFailed
 	}
 
 	raw, reason := readRecovery(ctx, socket, flow, dialTimeout)
@@ -53,13 +53,13 @@ func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.
 	}
 
 	var msg Incoming
-	if json.Unmarshal(raw, &msg) != nil || msg.Type != "answer" {
-		return "invalid"
+	if json.Unmarshal(raw, &msg) != nil || msg.Type != answerType {
+		return reasonInvalid
 	}
 
-	answer := authentication.Description{Type: "answer", Local: offer.Remote, Remote: local, SDP: msg.SDP, Signature: msg.Signature}
+	answer := authentication.Description{Type: answerType, Local: offer.Remote, Remote: local, SDP: msg.SDP, Signature: msg.Signature}
 	if desktop.Accept(ctx, answer) != nil || ctx.Err() != nil {
-		return "invalid"
+		return reasonInvalid
 	}
 
 	return r.serve(ctx, desktop, socket, flow)
@@ -75,7 +75,7 @@ func readRecovery(ctx context.Context, socket *websocket.Conn, flow *session.Exc
 	}
 
 	if kind != websocket.MessageText || wait.Err() != nil || !flow.Receive(payload) {
-		return nil, "invalid"
+		return nil, reasonInvalid
 	}
 
 	return payload, ""
@@ -100,7 +100,7 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 	for {
 		select {
 		case <-ctx.Done():
-			return "failed"
+			return reasonFailed
 		case reason := <-notices:
 			if reason != "" {
 				return reason
@@ -109,7 +109,7 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 		}
 
 		if desktop.Recheck(ctx) != nil {
-			return "approval_required"
+			return reasonApproval
 		}
 	}
 }
@@ -118,7 +118,7 @@ func readLeases(ctx context.Context, socket *websocket.Conn, flow *session.Excha
 	for {
 		payload, reason := readRecovery(ctx, socket, flow, session.LeaseDuration)
 		if reason == "" && !session.IsLease(payload) {
-			reason = "invalid"
+			reason = reasonInvalid
 		}
 
 		select {

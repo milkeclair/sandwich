@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+const (
+	answerType = "answer"
+)
+
 type phase uint8
 
 const (
@@ -64,7 +68,7 @@ func (x *Exchange) Receive(payload []byte) bool {
 		return x.host && x.advance(comparing, pending)
 	case "offer":
 		return !x.host && x.advance(pending, offered)
-	case "answer":
+	case answerType:
 		return x.host && x.advance(offered, answered)
 	}
 
@@ -89,7 +93,7 @@ func (x *Exchange) Send(payload string) bool {
 		return x.host && (x.advance(comparing, rejected) || x.advance(pending, rejected))
 	case "offer":
 		return x.host && x.advance(pending, offered)
-	case "answer":
+	case answerType:
 		return !x.host && x.advance(offered, answered)
 	}
 
@@ -147,7 +151,7 @@ func HostCommand(payload string) bool {
 }
 
 // IsAnswer は操作側の登録確認期限を開始する応答を識別します。
-func IsAnswer(payload string) bool { return kind([]byte(payload)) == "answer" }
+func IsAnswer(payload string) bool { return kind([]byte(payload)) == answerType }
 
 // LeaseDuration は両端で登録の確認を待てる時間です。
 const LeaseDuration = 2 * time.Minute

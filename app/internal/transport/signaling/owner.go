@@ -21,22 +21,22 @@ type Owner struct {
 func (o *Owner) receive(ctx context.Context, client *Client, link *connection, socket *websocket.Conn, flow *session.Exchange, raw []byte) (string, string) {
 	var msg Incoming
 	if json.Unmarshal(raw, &msg) != nil {
-		return "", "invalid"
+		return "", reasonInvalid
 	}
 
 	switch msg.Type {
-	case "offer":
+	case offerType:
 		return o.offer(ctx, client, link, socket, flow, msg, string(raw))
 	case "challenge":
 		return string(raw), ""
 	case "owner":
 		msg.Device.Binding = msg.Binding
 		if link.expected != nil && *link.expected != msg.Device {
-			return "", "mismatch"
+			return "", reasonMismatch
 		}
 
 		if !msg.Device.Bound() || msg.Nonce == "" {
-			return "", "invalid"
+			return "", reasonInvalid
 		}
 
 		o.Device, o.Nonce = msg.Device, msg.Nonce
@@ -44,16 +44,16 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 		return "", ""
 	case "hostKey":
 		if client.Reveal == nil || o.Nonce == "" {
-			return "", "invalid"
+			return "", reasonInvalid
 		}
 
 		proof, decision, err := client.Reveal(ctx, link.nonce, *o, msg.Proof, link.expected != nil)
 		if errors.Is(err, ErrRegistration) {
-			return "", "mismatch"
+			return "", reasonMismatch
 		}
 
 		if err != nil || ctx.Err() != nil {
-			return "", "invalid"
+			return "", reasonInvalid
 		}
 
 		reply, err := json.Marshal(struct {
@@ -61,11 +61,11 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 			authentication.Proof
 		}{"viewerKey", proof})
 		if err != nil || !flow.Send(string(reply)) {
-			return "", "invalid"
+			return "", reasonInvalid
 		}
 
 		if socket.Write(ctx, websocket.MessageText, reply) != nil {
-			return "", "failed"
+			return "", reasonFailed
 		}
 
 		decision.Type = msg.Type
@@ -75,12 +75,12 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 			Decision
 		}{*o, decision})
 		if err != nil {
-			return "", "invalid"
+			return "", reasonInvalid
 		}
 
 		return string(result), ""
 	default:
-		return "", "invalid"
+		return "", reasonInvalid
 	}
 }
 
@@ -97,7 +97,7 @@ func (link *connection) permits(payload string) bool {
 	switch msg.Type {
 	case "proof":
 		return link.nonce != "" && msg.Nonce == link.nonce
-	case "checked", "answer":
+	case checkedType, answerType:
 		return true
 	default:
 		return false
@@ -110,11 +110,11 @@ func (o *Owner) checkOffer(link *connection, purpose authentication.Purpose) str
 	}
 
 	if link.expected == nil || !link.expected.Bound() || *link.expected != o.Device {
-		return "invalid"
+		return reasonInvalid
 	}
 
 	if purpose == authentication.VNC || purpose == authentication.RDP {
-		return "busy"
+		return reasonBusy
 	}
 
 	return ""

@@ -35,7 +35,7 @@ type Directory struct {
 
 func (d Directory) post(ctx context.Context, path string, payload []byte, result any) error {
 	origin, err := url.Parse(d.Origin)
-	if err != nil || origin.Scheme != "https" || origin.Hostname() == "" || origin.User != nil || d.Origin != "https://"+origin.Host+"/" || d.Ticket == "" || len(d.Key) != ed25519.PrivateKeySize {
+	if err != nil || origin.Scheme != httpsScheme || origin.Hostname() == "" || origin.User != nil || d.Origin != "https://"+origin.Host+"/" || d.Ticket == "" || len(d.Key) != ed25519.PrivateKeySize {
 		return ErrAccess
 	}
 
@@ -116,10 +116,10 @@ func (d Directory) signed(ctx context.Context, path, target string) ([]Owned, er
 	signature := ed25519.Sign(d.Key, []byte(message))
 
 	body, err := json.Marshal(map[string]string{
-		"key":       pairing.FromKey(d.Key.Public().(ed25519.PublicKey)).Key,
-		"nonce":     challenge.Nonce,
-		"target":    target,
-		"signature": base64.RawURLEncoding.EncodeToString(signature),
+		"key":          pairing.FromKey(d.Key.Public().(ed25519.PublicKey)).Key,
+		nonceField:     challenge.Nonce,
+		"target":       target,
+		signatureField: base64.RawURLEncoding.EncodeToString(signature),
 	})
 	if err != nil {
 		return nil, err

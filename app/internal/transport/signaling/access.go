@@ -23,7 +23,7 @@ const (
 
 func authorize(ctx context.Context, origin string, open func(string) error) (string, error) {
 	target, err := url.Parse(origin)
-	if err != nil || target.Scheme != "https" || target.Hostname() == "" || target.Path != "/" || target.User != nil || target.RawQuery != "" || target.Fragment != "" {
+	if err != nil || target.Scheme != httpsScheme || target.Hostname() == "" || target.Path != "/" || target.User != nil || target.RawQuery != "" || target.Fragment != "" {
 		return "", ErrAccess
 	}
 
@@ -129,7 +129,7 @@ func loginRequired(response *http.Response) bool {
 	}
 
 	dest, err := url.Parse(response.Header.Get("Location"))
-	if err != nil || dest.Scheme != "https" || dest.User != nil || dest.Port() != "" {
+	if err != nil || dest.Scheme != httpsScheme || dest.User != nil || dest.Port() != "" {
 		return false
 	}
 

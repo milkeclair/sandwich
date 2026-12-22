@@ -14,7 +14,7 @@ func Address(value string) string {
 		return ""
 	}
 
-	if target.Scheme != "https" && target.Scheme != "wss" {
+	if target.Scheme != httpsScheme && target.Scheme != "wss" {
 		return ""
 	}
 

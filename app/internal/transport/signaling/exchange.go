@@ -11,18 +11,18 @@ import (
 )
 
 func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key string, open func(string) error, notify func(string, string)) string {
-	reason := "failed"
+	reason := reasonFailed
 	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
 
 	canRenew := key != ""
 	for ctx.Err() == nil {
 		if link.receiver == nil && key == "" {
-			notify("login", "")
+			notify(reasonLogin, "")
 			var err error
 
 			key, err = c.login(ctx, c.origin, open)
 			if err != nil || ctx.Err() != nil {
-				return "login"
+				return reasonLogin
 			}
 
 			c.mu.Lock()
@@ -33,22 +33,22 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 			c.mu.Unlock()
 
 			if err != nil {
-				return "storage"
+				return reasonStorage
 			}
 		}
 
 		reason = c.exchange(ctx, link, path, key, flow, notify)
-		if reason == "login" && canRenew {
+		if reason == reasonLogin && canRenew {
 			key = ""
 			canRenew = false
 			continue
 		}
 
 		// 画面に渡す前の失敗は、古い要求を再送せず、新しい受付で次の相手を待つ。
-		if link.request == checkingRequest && link.expected == nil && (reason == "invalid" || reason == "failed") {
+		if link.request == checkingRequest && link.expected == nil && (reason == reasonInvalid || reason == reasonFailed) {
 			link.request = noRequest
 			flow = session.New(true)
-			reason = "failed"
+			reason = reasonFailed
 		}
 
 		if !c.waitRetry(ctx, link, flow, reason, notify) {
@@ -111,7 +111,7 @@ func (c *Client) read(attempt context.Context, link *connection, socket *websock
 		}
 
 		if kind != websocket.MessageText || !flow.Receive(payload) {
-			return "invalid"
+			return reasonInvalid
 		}
 
 		if session.IsLease(payload) {
@@ -135,7 +135,7 @@ func (c *Client) read(attempt context.Context, link *connection, socket *websock
 		}
 	}
 
-	return "failed"
+	return reasonFailed
 }
 
 func (c *Client) write(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, cancel context.CancelFunc, notify func(string, string)) {
@@ -164,7 +164,7 @@ func (c *Client) write(ctx context.Context, link *connection, socket *websocket.
 }
 
 func (c *Client) dial(ctx context.Context, link *connection, path, key string) (*websocket.Conn, string) {
-	reason := "failed"
+	reason := reasonFailed
 	origin := strings.TrimSuffix(c.origin, "/")
 	headers := http.Header{"Origin": {origin}}
 	dial, cancel := context.WithTimeout(ctx, dialTimeout)
@@ -187,18 +187,18 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 		if response != nil {
 			switch response.StatusCode {
 			case http.StatusConflict:
-				reason = "busy"
+				reason = reasonBusy
 			case http.StatusNotFound:
-				reason = "unavailable"
+				reason = reasonUnavailable
 			case http.StatusTooManyRequests:
 				reason = link.limited(response)
 			}
 		}
 
 		if response != nil && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden || response.StatusCode/100 == 3) {
-			reason = "denied"
+			reason = reasonDenied
 			if link.receiver == nil && loginRequired(response) {
-				reason = "login"
+				reason = reasonLogin
 			}
 		}
 	}
@@ -214,9 +214,9 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 
 func closeReason(err error) string {
 	var end websocket.CloseError
-	if errors.As(err, &end) && end.Reason != "" && end.Reason != "login" {
+	if errors.As(err, &end) && end.Reason != "" && end.Reason != reasonLogin {
 		return end.Reason
 	}
 
-	return "failed"
+	return reasonFailed
 }

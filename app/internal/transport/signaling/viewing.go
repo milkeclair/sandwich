@@ -42,7 +42,7 @@ func (c *Client) renew(link *connection, notify func(string, string)) {
 
 		c.stopViewing()
 		c.mu.Unlock()
-		notify("close", "expired")
+		notify(closeType, "expired")
 	})
 	link.lease = timer
 }

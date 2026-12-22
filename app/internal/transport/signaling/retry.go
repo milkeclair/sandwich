@@ -12,7 +12,7 @@ import (
 
 func (link *connection) limited(response *http.Response) string {
 	if link.receiver == nil {
-		return "limited"
+		return reasonLimited
 	}
 
 	// 仲介先は同じ回線の要求を60秒単位で制限する。
@@ -27,12 +27,12 @@ func (link *connection) limited(response *http.Response) string {
 
 	link.retryAfter = delay
 
-	return "limited"
+	return reasonLimited
 }
 
 func (c *Client) waitRetry(ctx context.Context, link *connection, flow *session.Exchange, reason string, notify func(string, string)) bool {
-	limited := reason == "limited" && link.retryAfter > 0
-	if ctx.Err() != nil || (!limited && reason != "failed" && reason != "busy") {
+	limited := reason == reasonLimited && link.retryAfter > 0
+	if ctx.Err() != nil || (!limited && reason != reasonFailed && reason != reasonBusy) {
 		return false
 	}
 
@@ -83,7 +83,7 @@ func signatureFailure(ctx context.Context, err error, failure string) string {
 	}
 
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "failed"
+		return reasonFailed
 	}
 
 	return failure

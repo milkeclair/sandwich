@@ -90,7 +90,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if cmd.Action == "close" && c.viewing != nil && c.viewing.id == cmd.ID {
+	if cmd.Action == closeType && c.viewing != nil && c.viewing.id == cmd.ID {
 		c.stopViewing()
 	}
 
@@ -106,7 +106,7 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		return
 	}
 
-	if cmd.Action == "close" {
+	if cmd.Action == closeType {
 		link.cancel()
 		c.active = nil
 
@@ -132,7 +132,7 @@ func (c *Client) connect(cmd command, open func(string) error, reply func(string
 	host := strings.HasPrefix(cmd.Path, "/v2/host/")
 	if c.paused && host {
 		c.mu.Unlock()
-		raw, _ := json.Marshal(event{cmd.ID, "close", "paused"})
+		raw, _ := json.Marshal(event{cmd.ID, closeType, "paused"})
 		reply(string(raw))
 
 		return
@@ -176,13 +176,13 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		encoded, _ := json.Marshal(event{link.id, kind, payload})
 		reply(string(encoded))
 	}
-	reason := "failed"
+	reason := reasonFailed
 	defer func() {
 		c.finish(link, reason, notify)
 	}()
 
 	if err := c.prepare(ctx, link, path); err != nil {
-		reason = "storage"
+		reason = reasonStorage
 		if errors.Is(err, ErrInUse) {
 			reason = "in_use"
 		}
@@ -197,7 +197,7 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		c.mu.Unlock()
 
 		if err != nil {
-			reason = "storage"
+			reason = reasonStorage
 
 			return
 		}

@@ -171,7 +171,7 @@ func (s *startup) notify(kind, payload string) {
 
 	// 次の試行や切断後に、以前の受付や期限切れの着信を画面に復元しない。
 	switch kind {
-	case "open", "retry", "close":
+	case "open", "retry", closeType:
 		s.pending = nil
 	}
 
@@ -199,7 +199,7 @@ func (s *startup) send(msg event) {
 
 // 仲介通信だけが先に終わった場合、画面は共有開始と切断の両方を順に受け取る。
 func (s *startup) keepSharing(reason string) bool {
-	if reason != "ended" && reason != "failed" && reason != "unavailable" {
+	if reason != reasonEnded && reason != reasonFailed && reason != reasonUnavailable {
 		return false
 	}
 
@@ -210,7 +210,7 @@ func (s *startup) keepSharing(reason string) bool {
 		return false
 	}
 
-	s.pending = append(s.pending, event{Kind: "close", Data: reason})
+	s.pending = append(s.pending, event{Kind: closeType, Data: reason})
 
 	return true
 }

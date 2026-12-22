@@ -4,7 +4,7 @@ import "encoding/json"
 
 // SendOffer は署名を待つ間に受付が切り替わっていたら送信しない。
 func (c *Client) SendOffer(local, sdp, signature string) bool {
-	payload, err := json.Marshal(map[string]string{"type": "offer", "sdp": sdp, "signature": signature})
+	payload, err := json.Marshal(map[string]string{typeField: offerType, sdpField: sdp, signatureField: signature})
 	if err != nil || len(payload) > messageLimit {
 		return false
 	}

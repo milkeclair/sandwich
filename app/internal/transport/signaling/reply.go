@@ -14,7 +14,7 @@ func (c *Client) respond(ctx context.Context, link *connection, socket *websocke
 	if purpose == authentication.VNC {
 		respond, view = c.AnswerVNC, c.ViewVNC
 	} else if purpose != authentication.RDP {
-		return "invalid"
+		return reasonInvalid
 	}
 
 	if respond == nil || view == nil {
@@ -23,26 +23,26 @@ func (c *Client) respond(ctx context.Context, link *connection, socket *websocke
 
 	desktop, answer, err := respond(ctx, offer)
 	if err != nil || desktop == nil {
-		return "invalid"
+		return reasonInvalid
 	}
 
 	if desktop.Purpose() != purpose {
 		desktop.Close()
 
-		return "invalid"
+		return reasonInvalid
 	}
 
-	payload, err := json.Marshal(map[string]string{"type": answer.Type, "sdp": answer.SDP, "signature": answer.Signature})
-	if err != nil || len(payload) > messageLimit || answer.Type != "answer" || !flow.Send(string(payload)) {
+	payload, err := json.Marshal(map[string]string{typeField: answer.Type, sdpField: answer.SDP, signatureField: answer.Signature})
+	if err != nil || len(payload) > messageLimit || answer.Type != answerType || !flow.Send(string(payload)) {
 		desktop.Close()
 
-		return "invalid"
+		return reasonInvalid
 	}
 
 	if socket.Write(ctx, websocket.MessageText, payload) != nil || ctx.Err() != nil {
 		desktop.Close()
 
-		return "failed"
+		return reasonFailed
 	}
 
 	c.renew(link, link.notify)

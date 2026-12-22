@@ -42,13 +42,13 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 	receiver := link.receiver
 
 	target, err := url.Parse(c.origin)
-	if err != nil || target.Scheme != "https" || target.Hostname() == "" || target.User != nil || c.origin != "https://"+target.Host+"/" {
-		return "denied"
+	if err != nil || target.Scheme != httpsScheme || target.Hostname() == "" || target.User != nil || c.origin != "https://"+target.Host+"/" {
+		return reasonDenied
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(c.origin, "/")+resumePath, nil)
 	if err != nil {
-		return "denied"
+		return reasonDenied
 	}
 
 	headers.Set("X-Device-Key", receiver.Device.Key)
@@ -57,7 +57,7 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 
 	response, err := httpClient.Do(req)
 	if err != nil {
-		return "failed"
+		return reasonFailed
 	}
 
 	defer func() { _ = response.Body.Close() }()
@@ -65,15 +65,15 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusRequestTimeout:
-		return "failed"
+		return reasonFailed
 	case http.StatusTooManyRequests:
 		return link.limited(response)
 	default:
 		if response.StatusCode >= http.StatusInternalServerError {
-			return "failed"
+			return reasonFailed
 		}
 
-		return "denied"
+		return reasonDenied
 	}
 
 	const limit = 256
@@ -81,15 +81,15 @@ func (c *Client) resume(ctx context.Context, link *connection, headers http.Head
 
 	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
-		return "failed"
+		return reasonFailed
 	}
 
 	if len(payload) > limit || json.Unmarshal(payload, &challenge) != nil {
-		return "denied"
+		return reasonDenied
 	}
 
 	signature, err := receiver.Sign(ctx, challenge.Nonce)
-	if reason := signatureFailure(ctx, err, "denied"); reason != "" {
+	if reason := signatureFailure(ctx, err, reasonDenied); reason != "" {
 		return reason
 	}
 

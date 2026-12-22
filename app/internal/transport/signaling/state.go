@@ -52,13 +52,13 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 	c.mu.Lock()
 	if c.active != link {
 		c.mu.Unlock()
-		notify("close", reason)
+		notify(closeType, reason)
 
 		return
 	}
 
 	c.active = nil
-	if c.viewing == link && reason != "failed" && reason != "ended" && reason != "unavailable" {
+	if c.viewing == link && reason != reasonFailed && reason != reasonEnded && reason != reasonUnavailable {
 		c.stopViewing()
 	}
 
@@ -79,7 +79,7 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 
 	if c.startup == nil || c.startup != link.startup {
 		c.mu.Unlock()
-		notify("close", reason)
+		notify(closeType, reason)
 
 		return
 	}
@@ -91,9 +91,9 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 	}
 
 	// 画面が古い着信を読み出す前に、次の受付か終了通知に切り替える。
-	ended := reason == "timeout" || reason == "ended"
+	ended := reason == "timeout" || reason == reasonEnded
 	// 着信前の仕様不一致で再試行を繰り返したり、進行中の共有と受付を重ねたりしない。
-	invalidRequest := reason == "invalid" && !link.startup.sharing()
+	invalidRequest := reason == reasonInvalid && !link.startup.sharing()
 	if link.request == deliveredRequest && (ended || requestEnded(reason) || invalidRequest) {
 		c.cancelStartup()
 		c.startListening()
@@ -106,10 +106,10 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 	if ended {
 		c.cancelStartup()
 	} else {
-		c.startup.notify("close", reason)
+		c.startup.notify(closeType, reason)
 	}
 }
 
 func requestEnded(reason string) bool {
-	return reason == "failed" || reason == "approval_required" || reason == "screen_unavailable" || reason == "viewer_revoked"
+	return reason == reasonFailed || reason == reasonApproval || reason == "screen_unavailable" || reason == "viewer_revoked"
 }
