@@ -34,6 +34,7 @@ func (b *budget) reserve(now time.Time, size int, bps int64) time.Duration {
 }
 
 type pacer struct {
+	bps     int64
 	budget  budget
 	wait    <-chan time.Time
 	timer   *time.Timer
@@ -63,7 +64,7 @@ func (p *pacer) flush() error {
 	p.wait = nil
 	for len(p.packets) > 0 {
 		packet := p.packets[0]
-		if pause := p.budget.reserve(time.Now(), packet.MarshalSize(), targetBPS); pause > 0 {
+		if pause := p.budget.reserve(time.Now(), packet.MarshalSize(), p.bps); pause > 0 {
 			if p.timer == nil {
 				p.timer = time.NewTimer(pause)
 			} else {

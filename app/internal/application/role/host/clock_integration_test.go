@@ -140,7 +140,7 @@ func TestVideoClock(t *testing.T) {
 	stream.setRate(60)
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	start := time.Now()
-	var sender pacer
+	sender := pacer{bps: targetBPS}
 	defer sender.stop()
 	writeFrame(t, &sender, stream, frame, start)
 	first := readFrame(t, received)

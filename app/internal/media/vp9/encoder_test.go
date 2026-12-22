@@ -113,11 +113,34 @@ func TestMeasuredFrame(t *testing.T) {
 	defer measured.Close()
 	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	var conversion time.Duration
-	data := measured.Compress(frame, 60, &conversion)
+	data := measured.Compress(frame, 60, 4000, &conversion)
 	if conversion <= 0 || len(data) == 0 {
 		t.Fatal("色変換を計測できない")
 	}
 	if !bytes.Equal(data, plain.Encode(frame, 60)) {
 		t.Fatal("色変換の計測で映像が変わった")
+	}
+}
+
+func TestChangeBitrate(t *testing.T) {
+	var encoder Encoder
+	defer encoder.Close()
+	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	if len(encoder.Encode(frame, 60)) == 0 {
+		t.Fatal("開始できない")
+	}
+	packet := encoder.Compress(frame, 60, 500, nil)
+	var header vp9.Header
+	if header.Unmarshal(packet) != nil || !header.NonKeyFrame {
+		t.Fatal("帯域変更で差分の参照が失われた")
+	}
+}
+
+func TestInvalidBitrate(t *testing.T) {
+	var encoder Encoder
+	defer encoder.Close()
+	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	if encoder.Compress(frame, 30, -1, nil) != nil {
+		t.Fatal("不正な目標値で圧縮した")
 	}
 }

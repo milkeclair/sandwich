@@ -151,6 +151,7 @@ export class Metrics {
       '復号 ' + format(decode, ' ms'),
       ...(host.hostFrames
         ? [
+            '映像目標 ' + format(host.targetBps / 1000000, ' Mbps'),
             '取得 ' + format(host.captureUsMean / 1000, ' ms'),
             '色変換 ' + format(host.convertUsMean / 1000, ' ms'),
             '圧縮 ' + format(host.compressUsMean / 1000, ' ms'),
