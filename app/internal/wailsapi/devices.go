@@ -129,7 +129,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 			d.recovery.Reset(req.Device)
 		}
 		res.Devices, err = d.store.List(ctx)
-	case "invite", "accept", "reveal", "compare", "matched", "checked", "consent", "discard":
+	case "invite", "accept", "compare", "matched", "checked", "consent", "discard":
 		err = d.compare(ctx, req, res)
 	case "seal":
 		if !d.comparison.viewer || req.Description.Type != "answer" || !d.comparison.verified || !d.comparison.permits(req) {

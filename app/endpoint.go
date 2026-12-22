@@ -65,6 +65,7 @@ func (state *runtimeState) useEndpoint(next string) {
 	signals.CancelPending = state.session.CancelPending
 	state.signals.Answer = state.session.Answer
 	state.signals.Inspect = state.devices.Inspect
+	signals.Reveal = devices.Reveal
 	state.signals.SignHost = state.devices.SignHost
 	state.signals.Receiver = state.devices.Receiver
 	state.signals.SetPaused(state.stopped())

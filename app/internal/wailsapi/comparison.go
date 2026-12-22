@@ -53,7 +53,7 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 		*check = comparison{local: data.Local, viewer: true}
 		check.invite, res.Commitment, err = authentication.Invite(d.origin, res.Self, req.Challenge, data.Local)
 		return err
-	case "accept", "reveal":
+	case "accept":
 		if !req.Device.Bound() {
 			return pairing.ErrKey
 		}
@@ -61,24 +61,9 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 		if err != nil {
 			return err
 		}
-		if req.Action == "accept" {
-			*check = comparison{local: data.Local, remote: data.Remote, device: req.Device}
-			check.reply, res.Proof, err = authentication.Accept(d.origin, d.key, req.Device, data.Local, data.Remote, data.Commitment, res.Known)
-			return err
-		}
-		if check.invite == nil || check.local != data.Local {
-			return pairing.ErrKey
-		}
-		check.remote, check.device = data.Remote, req.Device
-		res.Proof, res.Code, err = check.invite.Reveal(d.key, req.Device, data.Remote, data.Proof, res.Known)
-		check.invite = nil
-		if err != nil {
-			return err
-		}
-		check.known = res.Known
-		check.receipt = res.Proof.Signature
-		res.Compare = !res.Known || !data.Proof.Known
-		return nil
+		*check = comparison{local: data.Local, remote: data.Remote, device: req.Device}
+		check.reply, res.Proof, err = authentication.Accept(d.origin, d.key, req.Device, data.Local, data.Remote, data.Commitment, res.Known)
+		return err
 	}
 	return d.approval(ctx, req, res)
 }

@@ -25,8 +25,8 @@ type connection struct {
 }
 type (
 	command struct {
-		ID, Action, Path, Data, Name string
-		Expected                     *pairing.Device
+		ID, Action, Path, Data, Name, Local string
+		Expected                            *pairing.Device
 	}
 	event struct{ ID, Kind, Data string }
 )

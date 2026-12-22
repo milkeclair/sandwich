@@ -90,7 +90,7 @@ func TestAnswerDeadline(t *testing.T) {
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
 		}
-		send(`{"type":"owner"}`)
+		send(`{"type":"owner","binding":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","nonce":"remote"}`)
 		send(`{"type":"hostKey"}`)
 		if _, _, err = socket.Read(ctx); err != nil {
 			return
@@ -106,19 +106,23 @@ func TestAnswerDeadline(t *testing.T) {
 	t.Cleanup(srv.Close)
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
+	client.Reveal = func(context.Context, string, Owner, authentication.Proof, bool) (authentication.Proof, Decision, error) {
+		return authentication.Proof{}, Decision{}, nil
+	}
 	client.transport = srv.Client().Transport
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	link := &connection{out: make(chan string, queueSize), cancel: cancel}
 	client.active = link
 	client.exchangeLoop(ctx, link, "/v2/viewer/ABCD-EFGH-JKMN", "local", nil, func(_ string, data string) {
-		switch data {
-		case `{"type":"challenge"}`:
+		var msg challenge
+		_ = json.Unmarshal([]byte(data), &msg)
+		switch msg.Type {
+		case "challenge":
 			link.out <- `{"type":"proof"}`
-		case `{"type":"hostKey"}`:
-			link.out <- `{"type":"viewerKey"}`
+		case "hostKey":
 			link.out <- `{"type":"checked"}`
-		case `{"type":"offer"}`:
+		case "offer":
 			link.out <- `{"type":"answer"}`
 		}
 	})
