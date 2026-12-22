@@ -10,10 +10,19 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
-// AnswerRDP は仲介通信から受け取った復旧用の要求だけに応答する。
+// AnswerRDP はRDP用の要求だけに応答する。
 func (d *Devices) AnswerRDP(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
+	return d.answerRecovery(ctx, offer, authentication.RDP)
+}
+
+// AnswerVNC はVNC用の要求だけに応答する。
+func (d *Devices) AnswerVNC(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
+	return d.answerRecovery(ctx, offer, authentication.VNC)
+}
+
+func (d *Devices) answerRecovery(ctx context.Context, offer authentication.Description, purpose authentication.Purpose) (*peer.Link, authentication.Description, error) {
 	var empty authentication.Description
-	setup, key, err := d.claimRDP(ctx, offer)
+	setup, key, err := d.claimOffer(ctx, offer, purpose)
 	if err != nil {
 		return nil, empty, err
 	}
@@ -33,25 +42,28 @@ func (d *Devices) AnswerRDP(ctx context.Context, offer authentication.Descriptio
 	return link, answer, nil
 }
 
-func (d *Devices) claimRDP(ctx context.Context, offer authentication.Description) (peer.Recovery, ed25519.PrivateKey, error) {
+func (d *Devices) claimOffer(ctx context.Context, offer authentication.Description, purpose authentication.Purpose) (peer.Recovery, ed25519.PrivateKey, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var empty peer.Recovery
+	if purpose != authentication.RDP && purpose != authentication.VNC {
+		return empty, nil, pairing.ErrKey
+	}
 	check := d.comparison
-	if d.closed || ctx.Err() != nil || check.done != ctx.Done() {
+	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() {
 		return empty, nil, pairing.ErrKey
 	}
 	if !check.viewer || !check.mutual || !check.allowed || check.verified || !check.known {
 		return empty, nil, pairing.ErrKey
 	}
-	if offer.Type != "offer" || offer.Local != check.remote || offer.Remote != check.local || !peer.RDPOffer(offer.SDP) {
+	if offer.Type != "offer" || offer.Local != check.remote || offer.Remote != check.local || peer.OfferPurpose(offer.SDP) != purpose {
 		return empty, nil, pairing.ErrKey
 	}
 	if err := d.recheck(ctx); err != nil {
 		return empty, nil, err
 	}
 	setup := peer.Recovery{
-		Purpose: authentication.RDP, Origin: d.origin,
+		Purpose: purpose, Origin: d.origin,
 		Local: check.local, Remote: check.remote,
 		Self: authentication.Identity(d.key), Target: check.device, Allowed: d.store.Known,
 	}

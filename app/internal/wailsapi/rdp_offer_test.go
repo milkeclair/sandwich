@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
@@ -78,7 +79,7 @@ func TestOfferAfterSharing(t *testing.T) {
 
 func TestOfferConsumed(t *testing.T) {
 	host, _ := checkedHost(t)
-	_, key, err := host.claimIncoming(t.Context(), sampleNonce)
+	_, key, err := host.claimIncoming(t.Context(), sampleNonce, authentication.RDP)
 	defer clear(key)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +91,7 @@ func TestOfferConsumed(t *testing.T) {
 
 func TestSharingAfterOffer(t *testing.T) {
 	host, _ := checkedHost(t)
-	_, key, err := host.claimIncoming(t.Context(), sampleNonce)
+	_, key, err := host.claimIncoming(t.Context(), sampleNonce, authentication.RDP)
 	defer clear(key)
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +110,7 @@ func TestOfferOtherNonce(t *testing.T) {
 
 func TestOfferApproval(t *testing.T) {
 	host, req := checkedHost(t)
-	setup, key, err := host.claimIncoming(t.Context(), sampleNonce)
+	setup, key, err := host.claimIncoming(t.Context(), sampleNonce, authentication.RDP)
 	defer clear(key)
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +127,7 @@ func TestOfferApproval(t *testing.T) {
 func TestOfferRegistration(t *testing.T) {
 	host, _ := checkedHost(t)
 	ctx := t.Context()
-	setup, key, err := host.claimIncoming(ctx, sampleNonce)
+	setup, key, err := host.claimIncoming(ctx, sampleNonce, authentication.RDP)
 	defer clear(key)
 	if err != nil {
 		t.Fatal(err)
