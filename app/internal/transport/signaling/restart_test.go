@@ -11,7 +11,7 @@ func pendingHost(t *testing.T, check func()) (*Client, *connection) {
 	_, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	start := &startup{cancel: cancel}
-	link := &connection{startup: start, cancel: cancel, host: true, incoming: true}
+	link := &connection{startup: start, cancel: cancel, host: true, request: deliveredRequest}
 	client := New("https://example.org/")
 	client.active = link
 	client.startup = start
@@ -60,7 +60,7 @@ func TestStartupRevoked(t *testing.T) {
 
 func TestStartupHandshake(t *testing.T) {
 	client, link := pendingHost(t, func() { t.Error("着信前の認証期限切れで受付を繰り返した") })
-	link.incoming = false
+	link.request = noRequest
 	client.finish(link, "timeout", link.startup.notify)
 }
 
@@ -89,7 +89,7 @@ func TestPausedViewerRevoked(t *testing.T) {
 func TestInvalidHandshake(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, link := pendingHost(t, func() { t.Error("着信前の通信エラーで受付を繰り返した") })
-		link.incoming = false
+		link.request = noRequest
 		client.finish(link, "invalid", link.startup.notify)
 		synctest.Wait()
 	})

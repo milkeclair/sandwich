@@ -37,6 +37,12 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 			canRenew = false
 			continue
 		}
+		// 画面に渡す前の失敗は、古い要求を再送せず、新しい受付で次の相手を待つ。
+		if link.request == checkingRequest && link.expected == nil && (reason == "invalid" || reason == "failed") {
+			link.request = noRequest
+			flow = session.New(true)
+			reason = "failed"
+		}
 		if !c.waitRetry(ctx, link, flow, reason, notify) {
 			return reason
 		}
