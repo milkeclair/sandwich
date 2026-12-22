@@ -43,6 +43,8 @@ type Client struct {
 	Recovery      *Recovery
 	AnswerRDP     func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
 	ViewRDP       func(string, *peer.Link)
+	AnswerVNC     func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
+	ViewVNC       func(string, *peer.Link)
 }
 
 var route = regexp.MustCompile(`^/v2/(host|viewer)/` + deviceid.Pattern + `$`)

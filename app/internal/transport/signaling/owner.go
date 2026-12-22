@@ -25,9 +25,10 @@ func (o *Owner) receive(ctx context.Context, client *Client, link *connection, s
 	}
 	switch msg.Type {
 	case "offer":
-		if peer.RDPOffer(msg.SDP) {
+		purpose := peer.OfferPurpose(msg.SDP)
+		if purpose != authentication.Desktop {
 			offer := authentication.Description{Type: msg.Type, Local: o.Nonce, Remote: link.nonce, SDP: msg.SDP, Signature: msg.Signature}
-			return "", client.respond(ctx, link, socket, flow, offer)
+			return "", client.respond(ctx, link, socket, flow, offer, purpose)
 		}
 		return string(raw), ""
 	case "challenge":
