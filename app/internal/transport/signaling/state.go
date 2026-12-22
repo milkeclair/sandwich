@@ -96,7 +96,7 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 	invalidRequest := reason == reasonInvalid && !link.startup.sharing()
 	if link.request == deliveredRequest && (ended || requestEnded(reason) || invalidRequest) {
 		c.cancelStartup()
-		c.startListening()
+		link.startup.restart()
 
 		return
 	}

@@ -2,10 +2,7 @@ package signaling
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"slices"
-	"sync"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
@@ -17,10 +14,8 @@ type startup struct {
 	cancel  context.CancelFunc
 	path    string
 	ready   func()
-	mu      sync.Mutex
-	pending []event
-	id      string
-	reply   func(string)
+	restart func()
+	pendingEvents
 }
 
 // AfterLookup は画面の端末読込を受信登録の確認後に一度だけ通知する。
@@ -43,15 +38,15 @@ func (c *Client) AfterLookup(ready func()) {
 }
 
 // Listen は通常起動時に受信登録済みの端末だけで受付を先に始める。
-func (c *Client) Listen() {
+func (c *Client) Listen(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.startListening()
+	c.startListening(ctx)
 }
 
 // 画面の参加や受信停止との順序を保つため、呼び出し元が c.mu を保持する。
-func (c *Client) startListening() {
-	ctx, start := c.reserve()
+func (c *Client) startListening(parent context.Context) {
+	ctx, start := c.reserve(parent)
 	if start != nil {
 		go c.listen(ctx, start, 0)
 	}
@@ -60,7 +55,7 @@ func (c *Client) startListening() {
 // Resume はOSログイン時に登録を確認し、通常画面を開く前に受付を開始する。
 func (c *Client) Resume() bool {
 	c.mu.Lock()
-	ctx, start := c.reserve()
+	ctx, start := c.reserve(context.Background())
 	c.mu.Unlock()
 
 	if start == nil {
@@ -71,13 +66,14 @@ func (c *Client) Resume() bool {
 	return c.listen(ctx, start, time.Minute)
 }
 
-func (c *Client) reserve() (context.Context, *startup) {
-	if c.paused || c.active != nil || c.viewing != nil || c.startup != nil || c.Receiver == nil {
-		return context.Background(), nil
+func (c *Client) reserve(parent context.Context) (context.Context, *startup) {
+	if parent.Err() != nil || c.paused || c.active != nil || c.viewing != nil || c.startup != nil || c.Receiver == nil {
+		return parent, nil
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	start := &startup{cancel: cancel}
+	ctx, cancel := context.WithCancel(parent)
+	// 受付をやり直すときは、終了した着信のキャンセルを引き継がず、サービスの停止には従う。
+	start := &startup{cancel: cancel, restart: func() { c.startListening(parent) }}
 	c.startup = start
 	c.status(start, "starting")
 
@@ -93,43 +89,19 @@ func (c *Client) listen(ctx context.Context, start *startup, timeout time.Durati
 		defer cancel()
 	}
 
-	receiver, err := c.Receiver(lookup)
-	// サービスの起動順だけを待つ。鍵の欠落や利用拒否で確認画面を繰り返さない。
-	flow := session.New(true)
-
-	for errors.Is(err, keystore.ErrUnavailable) {
-		select {
-		case <-lookup.Done():
-			err = lookup.Err()
-		case <-time.After(flow.Retry()):
-			receiver, err = c.Receiver(lookup)
-		}
-	}
-
+	receiver, err := c.lookup(lookup)
 	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	if c.startup != start {
-		c.mu.Unlock()
-
 		return false
 	}
 
-	if start.ready != nil {
-		start.ready()
-		start.ready = nil
-	}
+	start.signalReady()
 
-	if lookup.Err() != nil || err != nil || receiver == nil || receiver.Sign == nil {
+	if lookup.Err() != nil || err != nil || !receiver.valid() {
 		c.status(start, "idle")
 		c.cancelStartup()
-		c.mu.Unlock()
-
-		return false
-	}
-
-	if _, err = receiver.Device.PublicKey(); err != nil {
-		c.status(start, "idle")
-		c.cancelStartup()
-		c.mu.Unlock()
 
 		return false
 	}
@@ -137,7 +109,6 @@ func (c *Client) listen(ctx context.Context, start *startup, timeout time.Durati
 	start.path = "/v2/host/" + receiver.Device.ID
 	link := &connection{host: true, receiver: receiver, startup: start, cancel: start.cancel, out: make(chan string, queueSize)}
 	c.active = link
-	c.mu.Unlock()
 	go c.run(ctx, link, start.path, "", nil, nil)
 
 	return true
@@ -158,70 +129,36 @@ func (c *Client) cancelStartup() {
 	}
 }
 
-func (s *startup) notify(kind, payload string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (c *Client) lookup(lookup context.Context) (*Receiver, error) {
+	receiver, err := c.Receiver(lookup)
+	// サービスの起動順だけを待つ。鍵の欠落や利用拒否で確認画面を繰り返さない。
+	flow := session.New(true)
 
-	msg := event{Kind: kind, Data: payload}
-	if s.reply != nil {
-		s.send(msg)
-
-		return
+	for errors.Is(err, keystore.ErrUnavailable) {
+		select {
+		case <-lookup.Done():
+			err = lookup.Err()
+		case <-time.After(flow.Retry()):
+			receiver, err = c.Receiver(lookup)
+		}
 	}
 
-	// 次の試行や切断後に、以前の受付や期限切れの着信を画面に復元しない。
-	switch kind {
-	case "open", "retry", closeType:
-		s.pending = nil
-	}
-
-	s.pending = append(s.pending, msg)
+	return receiver, err
 }
 
-func (s *startup) attach(id string, reply func(string)) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.id = id
-
-	s.reply = reply
-	for _, msg := range s.pending {
-		s.send(msg)
-	}
-
-	s.pending = nil
-}
-
-func (s *startup) send(msg event) {
-	msg.ID = s.id
-	payload, _ := json.Marshal(msg)
-	s.reply(string(payload))
-}
-
-// 仲介通信だけが先に終わった場合、画面は共有開始と切断の両方を順に受け取る。
-func (s *startup) keepSharing(reason string) bool {
-	if reason != reasonEnded && reason != reasonFailed && reason != reasonUnavailable {
+func (r *Receiver) valid() bool {
+	if r == nil || r.Sign == nil {
 		return false
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	_, err := r.Device.PublicKey()
 
-	if !s.started() {
-		return false
+	return err == nil
+}
+
+func (s *startup) signalReady() {
+	if s.ready != nil {
+		s.ready()
+		s.ready = nil
 	}
-
-	s.pending = append(s.pending, event{Kind: closeType, Data: reason})
-
-	return true
-}
-
-func (s *startup) sharing() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.started()
-}
-
-func (s *startup) started() bool {
-	return slices.ContainsFunc(s.pending, func(msg event) bool { return msg.Kind == "starting" })
 }

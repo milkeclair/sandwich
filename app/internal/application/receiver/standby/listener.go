@@ -117,7 +117,7 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 			serve(run, link)
 		}
 	}
-	signals.Listen()
+	signals.Listen(ctx)
 	err := monitor(ctx, available)
 	cancel()
 	signals.Close()

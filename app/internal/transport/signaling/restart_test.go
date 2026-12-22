@@ -10,9 +10,9 @@ func pendingHost(t *testing.T, check func()) (*Client, *connection) {
 	t.Helper()
 	_, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	start := &startup{cancel: cancel}
-	link := &connection{startup: start, cancel: cancel, host: true, request: deliveredRequest}
 	client := New("https://example.org/")
+	start := &startup{cancel: cancel, restart: func() { client.startListening(t.Context()) }}
+	link := &connection{startup: start, cancel: cancel, host: true, request: deliveredRequest}
 	client.active = link
 	client.startup = start
 	client.Receiver = func(context.Context) (*Receiver, error) {

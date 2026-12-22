@@ -22,7 +22,7 @@ func TestKeyringStartup(t *testing.T) {
 
 			return nil, nil
 		}
-		client.Listen()
+		client.Listen(t.Context())
 		time.Sleep(3 * time.Second)
 		synctest.Wait()
 
@@ -42,7 +42,7 @@ func TestKeyringPause(t *testing.T) {
 
 			return nil, keystore.ErrUnavailable
 		}
-		client.Listen()
+		client.Listen(t.Context())
 		synctest.Wait()
 		client.SetPaused(true)
 		time.Sleep(time.Minute)
@@ -64,7 +64,7 @@ func TestKeyringLocked(t *testing.T) {
 
 			return nil, keystore.ErrLocked
 		}
-		client.Listen()
+		client.Listen(t.Context())
 		time.Sleep(time.Minute)
 		synctest.Wait()
 

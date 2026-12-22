@@ -85,7 +85,7 @@ func TestApprovalRequiredRearms(t *testing.T) {
 	defer client.Close()
 	_, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	start := &startup{cancel: cancel}
+	start := &startup{cancel: cancel, restart: func() { client.startListening(t.Context()) }}
 	start.notify("message", `{"type":"request"}`)
 	client.startup = start
 	client.active = &connection{startup: start, cancel: cancel, host: true, request: deliveredRequest}

@@ -77,7 +77,7 @@ func (c *Client) complete(link *connection, payload string) bool {
 	}
 
 	c.cancelStartup()
-	c.startListening()
+	link.startup.restart()
 
 	return true
 }

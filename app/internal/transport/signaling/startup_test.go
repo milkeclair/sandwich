@@ -68,7 +68,7 @@ func TestStartupAttach(t *testing.T) {
 	}
 	app.SignHost = testSignature
 	app.Inspect = inspectTest
-	app.Listen()
+	app.Listen(t.Context())
 
 	select {
 	case <-request:
@@ -119,7 +119,7 @@ func TestStartupStop(t *testing.T) {
 
 		return nil, ctx.Err()
 	}
-	app.Listen()
+	app.Listen(t.Context())
 	<-started
 	app.SetPaused(true)
 
@@ -175,7 +175,7 @@ func TestStartupClose(t *testing.T) {
 
 		return nil, ctx.Err()
 	}
-	app.Listen()
+	app.Listen(t.Context())
 
 	select {
 	case <-requested:

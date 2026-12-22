@@ -1,6 +1,7 @@
 package receiver
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ func (h *Host) Listen() {
 		return
 	}
 
-	h.Signals.Listen()
+	h.Signals.Listen(context.Background())
 }
 
 // Stopped は停止設定を確認できないときも受付を抑止する。
