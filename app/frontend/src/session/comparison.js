@@ -1,4 +1,5 @@
-import { $, statusText } from "./status";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function comparisons(state, { request, finish, tray, approve }) {
 	function show(code, viewer) {
@@ -6,9 +7,9 @@ export function comparisons(state, { request, finish, tray, approve }) {
 			throw Error();
 		}
 
-		$("#digits").textContent = code;
-		$("#comparison").hidden = false;
-		$("#match").hidden = !viewer;
+		query("#digits").textContent = code;
+		query("#comparison").hidden = false;
+		query("#match").hidden = !viewer;
 	}
 
 	async function matched(session) {
@@ -33,13 +34,17 @@ export function comparisons(state, { request, finish, tray, approve }) {
 
 		session.ws.send(JSON.stringify({ type: "checked", signature }));
 		session.matched = true;
-		$("#match").hidden = true;
+		query("#match").hidden = true;
 		statusText("相手の許可を待っています…");
 	}
-	$("#match").onclick = (event) => {
+	query("#match").onclick = (event) => {
 		const session = state.current;
 
-		if (!event.isTrusted || session?.role !== "viewer" || $("#match").hidden) {
+		if (
+			!event.isTrusted ||
+			session?.role !== "viewer" ||
+			query("#match").hidden
+		) {
 			return;
 		}
 
@@ -61,13 +66,13 @@ export function comparisons(state, { request, finish, tray, approve }) {
 			}
 		} else if (msg.type === "viewerKey" && role === "host") {
 			const { known, automatic, compare, code } = msg;
-			$("#waiting").hidden = true;
+			query("#waiting").hidden = true;
 
 			if (automatic) {
 				return;
 			}
 
-			$("#identity").textContent = [
+			query("#identity").textContent = [
 				session.email,
 				session.name ? "申告名 " + session.name : "",
 				device.id,
@@ -75,15 +80,15 @@ export function comparisons(state, { request, finish, tray, approve }) {
 			]
 				.filter(Boolean)
 				.join(" · ");
-			$("#forget").hidden = !known;
-			$("#share").textContent = compare ? "一致して許可" : "接続を許可";
+			query("#forget").hidden = !known;
+			query("#share").textContent = compare ? "一致して許可" : "接続を許可";
 
 			if (compare) {
 				show(code, false);
 			}
 
 			tray("request");
-			$("#prompt").hidden = false;
+			query("#prompt").hidden = false;
 			statusText("60秒以内に応答してください。");
 		} else if (msg.type === "checked" && role === "host") {
 			if (window.sandwichAndroid && state.current === session && msg.ready) {

@@ -4,18 +4,19 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { record } from "./Diagnostics";
-import { closeMessage, parseID } from "./session/status";
+import { closeMessage } from "./session/closeMessage";
+import { parseId } from "./session/parseId";
 import { startApp } from "./session.js";
 
 afterEach(cleanup);
 
 describe("端末への接続", () => {
 	it("小文字の手入力を端末IDに整える", () => {
-		expect(parseID("abcdefghjkmn")).toBe("ABCD-EFGH-JKMN");
+		expect(parseId("abcdefghjkmn")).toBe("ABCD-EFGH-JKMN");
 	});
 
 	it("コピーした端末IDを受け付ける", () => {
-		expect(parseID(" CBTR-DBQT-MBFE ")).toBe("CBTR-DBQT-MBFE");
+		expect(parseId(" CBTR-DBQT-MBFE ")).toBe("CBTR-DBQT-MBFE");
 	});
 
 	it("Macの端末IDを同梱画面の識別子付きでコピーする", async () => {
@@ -80,11 +81,11 @@ describe("端末への接続", () => {
 	});
 
 	it("確認コードを接続先に使えない", () => {
-		expect(parseID("042 817 305")).toBeNull();
+		expect(parseId("042 817 305")).toBeNull();
 	});
 
 	it("末尾の余分な文字を切り捨てない", () => {
-		expect(parseID("ABCD-EFGH-JKMNA")).toBeNull();
+		expect(parseId("ABCD-EFGH-JKMNA")).toBeNull();
 	});
 
 	it("端末IDの桁数が足りないときは入力方法を示す", async () => {

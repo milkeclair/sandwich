@@ -1,4 +1,5 @@
-import { $, closeMessage } from "./status";
+import { closeMessage } from "./closeMessage";
+import { query } from "./query";
 
 export function channel(
 	state,
@@ -84,8 +85,8 @@ export function channel(
 							}
 
 							fps.value = String(header.fps);
-							$("#rate").hidden = false;
-							$("#quality").hidden = !Number.isInteger(header.limit);
+							query("#rate").hidden = false;
+							query("#quality").hidden = !Number.isInteger(header.limit);
 						}
 						// 最小化中はタイマーが遅れるため、ホストが約1秒ごとに送る映像情報にも応答する。
 

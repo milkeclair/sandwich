@@ -1,7 +1,8 @@
-import { $, statusText } from "./status";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function bindDirectory(state, home, request, invalidate) {
-	const peers = $("#peers");
+	const peers = query("#peers");
 	let revision = 0;
 	function clear() {
 		revision++;
@@ -11,7 +12,7 @@ export function bindDirectory(state, home, request, invalidate) {
 	function available() {
 		return !state.opening && (!state.current || state.current.waiting);
 	}
-	$("#owned").onclick = load;
+	query("#owned").onclick = load;
 	async function load() {
 		if (!available() || home.inert) {
 			return;
@@ -28,7 +29,7 @@ export function bindDirectory(state, home, request, invalidate) {
 				return;
 			}
 
-			$("#verifyHost").hidden = true;
+			query("#verifyHost").hidden = true;
 			const heading = document.createElement("h3");
 			heading.textContent = "自分の端末";
 			peers.append(heading);
@@ -64,7 +65,7 @@ export function bindDirectory(state, home, request, invalidate) {
 			if (revision === current && available()) {
 				peers.textContent =
 					"一覧を取得できません。本人確認後にもう一度お試しください。";
-				$("#verifyHost").hidden = false;
+				query("#verifyHost").hidden = false;
 			}
 		} finally {
 			home.inert = false;

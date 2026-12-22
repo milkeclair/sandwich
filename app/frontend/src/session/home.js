@@ -1,11 +1,13 @@
 import { version } from "../../../../signaling/src/release";
 import { clipboard, copyText } from "../clipboard";
 import { logExport } from "../Diagnostics";
-import { $, parseID, statusText } from "./status";
+import { parseId } from "./parseId";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function bindTray(bridge) {
 	return (mode) => {
-		const end = $("#end");
+		const end = query("#end");
 
 		if (mode === "starting" || mode === "listening" || mode === "offline") {
 			end.textContent = "受信を停止";
@@ -26,8 +28,8 @@ export function bindHome(
 	clipboard(token ? bridge : undefined);
 	updates.textContent = version + " · 更新を確認";
 	updates.onclick = () => bridge.postMessage("sandwich:releases");
-	$("#minimise").hidden = !bridge;
-	$("#minimise").onclick = (e) => {
+	query("#minimise").hidden = !bridge;
+	query("#minimise").onclick = (e) => {
 		if (!e.isTrusted) {
 			return;
 		}
@@ -37,12 +39,12 @@ export function bindHome(
 	};
 	// 同梱HTMLではランタイムの準備完了を通知しないとGoからの応答が保留される。
 	bridge?.postMessage("wails:runtime:ready");
-	$("#receive").hidden = !bridge;
+	query("#receive").hidden = !bridge;
 	// Android は保存先を選ぶために別画面へ移ると、操作側の接続が切れる。
 	logExport(token || window.sandwichAndroid ? bridge : undefined, () =>
 		Boolean(window.sandwichAndroid && state.current?.role === "viewer"),
 	);
-	const home = $("#home");
+	const home = query("#home");
 	function startListening(verify = false) {
 		if (state.current || state.opening || state.pendingRetry || home.inert) {
 			return;
@@ -60,7 +62,7 @@ export function bindHome(
 		state.opening = waiting;
 		tray("offline");
 		home.hidden = true;
-		$("#end").hidden = false;
+		query("#end").hidden = false;
 		statusText("ネットワークの接続を待っています。");
 		// WebView の判定と Go の通信可否が異なる場合もあるため、通知だけに頼らない。
 		const timer = delay && setTimeout(resume, delay);
@@ -81,7 +83,7 @@ export function bindHome(
 			connect("host", undefined, undefined, verify);
 		}
 	}
-	const verifyHost = $("#verifyHost");
+	const verifyHost = query("#verifyHost");
 	verifyHost.onclick = (event) => {
 		if (
 			!event.isTrusted ||
@@ -104,7 +106,7 @@ export function bindHome(
 		verifyHost.hidden = true;
 		bridge?.postMessage("sandwich:verifyListening");
 	};
-	$("#host").onclick = (event) => {
+	query("#host").onclick = (event) => {
 		if (event.isTrusted && !home.inert) {
 			bridge?.postMessage("sandwich:enableListening");
 		}
@@ -117,8 +119,8 @@ export function bindHome(
 			"エラー",
 		);
 	};
-	$("#join").onclick = () => {
-		const id = parseID($("#code").value);
+	query("#join").onclick = () => {
+		const id = parseId(query("#code").value);
 
 		if (!id) {
 			return statusText("端末 ID を ABCD-EFGH-JKMN の形式で入力してください。");
@@ -126,10 +128,10 @@ export function bindHome(
 
 		connect("viewer", id);
 	};
-	$("#copy").onclick = async () => {
+	query("#copy").onclick = async () => {
 		try {
-			await copyText($("#number").textContent);
-			$("#copy").textContent = "コピー済み";
+			await copyText(query("#number").textContent);
+			query("#copy").textContent = "コピー済み";
 		} catch {
 			statusText("表示された端末IDを手動でコピーしてください。");
 		}
@@ -165,8 +167,8 @@ export function bindHome(
 
 		finish("切断しました。");
 	}
-	$("#end").onclick = stopSession;
-	$("#leave").onclick = stopSession;
+	query("#end").onclick = stopSession;
+	query("#leave").onclick = stopSession;
 
 	if (token) {
 		window.stopSession = stopSession;
@@ -186,13 +188,13 @@ export function bindHome(
 	return { resetHome, startListening, waitOnline };
 	function resetHome() {
 		home.hidden = false;
-		$("#receive").hidden = !bridge;
-		$("#saveEndpoint").disabled = false;
-		$("#copy").textContent = "コピー";
-		$("#number").textContent = "";
-		$("#identity").textContent = "";
-		$("#peers").replaceChildren();
-		$("#tools").open = false;
-		$("#size").textContent = "";
+		query("#receive").hidden = !bridge;
+		query("#saveEndpoint").disabled = false;
+		query("#copy").textContent = "コピー";
+		query("#number").textContent = "";
+		query("#identity").textContent = "";
+		query("#peers").replaceChildren();
+		query("#tools").open = false;
+		query("#size").textContent = "";
 	}
 }

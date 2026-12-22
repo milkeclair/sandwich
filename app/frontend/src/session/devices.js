@@ -1,5 +1,6 @@
 import { bindDirectory } from "./directory";
-import { $, statusText } from "./status";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function bindDevices(state, { bridge, home, request, connect, finish }) {
 	async function change(action, device) {
@@ -21,8 +22,8 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 			return;
 		}
 
-		$("#self").textContent = "この端末 " + self.id;
-		const peers = $("#peers");
+		query("#self").textContent = "この端末 " + self.id;
+		const peers = query("#peers");
 		peers.replaceChildren();
 
 		if (!devices.length) {
@@ -85,7 +86,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 			peers.append(row);
 		}
 	}
-	$("#devices").onclick = async () => {
+	query("#devices").onclick = async () => {
 		try {
 			await list();
 			state.deferredCheck?.();
@@ -99,7 +100,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 			}
 		}
 	};
-	const enroll = $("#enroll");
+	const enroll = query("#enroll");
 	enroll.onclick = async (event) => {
 		if (
 			!event.isTrusted ||
@@ -122,10 +123,10 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 		clearDirectory();
 		revision++;
 		state.cancelled = undefined;
-		$("#self").textContent = "";
+		query("#self").textContent = "";
 		try {
 			const { self } = await change(role === "host" ? "enroll-host" : "enroll");
-			$("#self").textContent = "この端末 " + self.id;
+			query("#self").textContent = "この端末 " + self.id;
 			statusText("この端末を登録しました。");
 
 			if (role === "host") {
@@ -137,7 +138,7 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 			);
 		}
 	};
-	$("#logout").onclick = (event) => {
+	query("#logout").onclick = (event) => {
 		if (
 			!event.isTrusted ||
 			state.opening ||
@@ -175,15 +176,15 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 			);
 		}
 	};
-	const settings = $("#settings");
-	const endpoint = $("#endpoint");
+	const settings = query("#settings");
+	const endpoint = query("#endpoint");
 	let saving = false;
 	settings.ontoggle = () => {
 		if (settings.open && !saving) {
 			bridge?.postMessage("sandwich:endpoint");
 		}
 	};
-	$("#saveEndpoint").onclick = (event) => {
+	query("#saveEndpoint").onclick = (event) => {
 		if (
 			!event.isTrusted ||
 			state.current ||
@@ -225,15 +226,15 @@ export function bindDevices(state, { bridge, home, request, connect, finish }) {
 		revision++;
 		state.cancelled = undefined;
 		enroll.hidden = true;
-		$("#verifyHost").hidden = true;
+		query("#verifyHost").hidden = true;
 		endpoint.value = url;
-		$("#code").value = "";
-		$("#self").textContent = "";
-		$("#peers").replaceChildren();
+		query("#code").value = "";
+		query("#self").textContent = "";
+		query("#peers").replaceChildren();
 		statusText("仲介先を保存しました。");
 	};
-	$("#revoke").onclick = revoke;
-	$("#forget").onclick = revoke;
+	query("#revoke").onclick = revoke;
+	query("#forget").onclick = revoke;
 	async function revoke() {
 		const device = state.current?.device;
 

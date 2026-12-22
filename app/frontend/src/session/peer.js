@@ -1,5 +1,6 @@
 import { linuxViewer } from "../viewer";
-import { closeMessage, statusText } from "./status";
+import { closeMessage } from "./closeMessage";
+import { statusText } from "./status";
 
 export function peer(
 	state,

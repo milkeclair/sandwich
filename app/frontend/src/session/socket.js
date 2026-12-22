@@ -1,6 +1,9 @@
 import { record } from "../Diagnostics";
 import { identifier, connect as signal } from "../signaling";
-import { $, closeMessage, screenUnavailable, statusText } from "./status";
+import { closeMessage } from "./closeMessage";
+import { query } from "./query";
+import { screenUnavailable } from "./screenUnavailable";
+import { statusText } from "./status";
 
 export function socket(
 	state,
@@ -11,8 +14,8 @@ export function socket(
 			return;
 		}
 
-		$("#enroll").hidden = true;
-		$("#verifyHost").hidden = true;
+		query("#enroll").hidden = true;
+		query("#verifyHost").hidden = true;
 		const nonce = role === "viewer" ? identifier() : undefined;
 		const ws = signal(
 			bridge,
@@ -22,7 +25,7 @@ export function socket(
 				statusText("標準ブラウザで本人確認を完了してください。");
 			},
 			verify,
-			role === "host" ? $("#nickname").value.trim() : "",
+			role === "host" ? query("#nickname").value.trim() : "",
 			resume?.device,
 			nonce,
 			resume?.desktopOnly,
@@ -56,8 +59,8 @@ export function socket(
 		};
 		state.current = session;
 		tray(resume ? "resuming" : role === "host" ? "starting" : "connecting");
-		$("#home").hidden = true;
-		$("#end").hidden = false;
+		query("#home").hidden = true;
+		query("#end").hidden = false;
 		statusText("接続中…");
 		ws.onretry = (seconds) => {
 			if (state.current !== session) {
@@ -70,8 +73,8 @@ export function socket(
 			delete session.challenge;
 			tray(resume ? "resuming" : "starting");
 			session.waiting = false;
-			$("#home").hidden = true;
-			$("#waiting").hidden = true;
+			query("#home").hidden = true;
+			query("#waiting").hidden = true;
 			statusText("受信を一時停止しました。" + seconds + "秒後に再試行します。");
 		};
 		ws.onopen = () => {
@@ -104,9 +107,9 @@ export function socket(
 					pause: true,
 				});
 				state.enrollment = role;
-				$("#enroll").textContent =
+				query("#enroll").textContent =
 					role === "host" ? "受信用にこの端末を登録" : "この端末を登録";
-				$("#enroll").hidden = false;
+				query("#enroll").hidden = false;
 
 				return;
 			}
@@ -115,7 +118,7 @@ export function socket(
 				role === "host" &&
 				(e.reason === "denied" || e.reason === "revoked")
 			) {
-				$("#verifyHost").hidden = false;
+				query("#verifyHost").hidden = false;
 			}
 
 			if (e.reason === "revoked" || e.reason === "expired") {

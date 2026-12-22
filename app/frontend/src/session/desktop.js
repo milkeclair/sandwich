@@ -2,7 +2,9 @@ import { desktop } from "../desktop";
 import { cancelMove } from "../pointer.mjs";
 import { enableInput } from "./input";
 import { login } from "./login";
-import { $, showPartner, statusText } from "./status";
+import { query } from "./query";
+import { showPartner } from "./showPartner";
+import { statusText } from "./status";
 
 export function bindDesktop(state, { video, bridge, tray, finish, retry }) {
 	return (msg) => {
@@ -97,9 +99,9 @@ export function bindDesktop(state, { video, bridge, tray, finish, retry }) {
 				session.active = true;
 				enableInput(session);
 				clearTimeout(session.timer);
-				$("#monitor").parentElement.hidden = $("#stats").hidden = true;
-				$("#size").textContent = `${video.width} × ${video.height}`;
-				video.hidden = $("#tools").hidden = false;
+				query("#monitor").parentElement.hidden = query("#stats").hidden = true;
+				query("#size").textContent = `${video.width} × ${video.height}`;
+				video.hidden = query("#tools").hidden = false;
 				showPartner(session);
 				tray("viewing");
 				statusText(session.system + "を操作中");
@@ -122,7 +124,7 @@ export function bindDesktop(state, { video, bridge, tray, finish, retry }) {
 				session.closeLogin?.();
 				session.desktop.close();
 				cancelMove(session);
-				$("#monitor").parentElement.hidden = $("#stats").hidden = false;
+				query("#monitor").parentElement.hidden = query("#stats").hidden = false;
 				post({ kind: "stop" });
 			},
 		};

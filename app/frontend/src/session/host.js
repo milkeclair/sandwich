@@ -1,7 +1,9 @@
-import { $, showPartner, statusText } from "./status";
+import { query } from "./query";
+import { showPartner } from "./showPartner";
+import { statusText } from "./status";
 
 export function bindHost(state, { bridge, tray, request, finish, retry }) {
-	$("#share").onclick = (e) => {
+	query("#share").onclick = (e) => {
 		if (
 			!e.isTrusted ||
 			!bridge ||
@@ -14,11 +16,11 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
 
 		const session = state.current;
 
-		if ($("#prompt").hidden) {
+		if (query("#prompt").hidden) {
 			return;
 		}
 
-		$("#prompt").hidden = true;
+		query("#prompt").hidden = true;
 		statusText("相手の確認を待っています…");
 		consent(session).catch(() => {
 			if (state.current === session) {
@@ -52,9 +54,9 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
 			return;
 		}
 
-		$("#prompt").hidden = true;
-		$("#comparison").hidden = true;
-		$("#digits").textContent = "";
+		query("#prompt").hidden = true;
+		query("#comparison").hidden = true;
+		query("#digits").textContent = "";
 		session.token = session.nonce;
 		tray("connecting");
 
@@ -64,7 +66,7 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
 
 		statusText("端末間の通信を確立しています…");
 	}
-	$("#reject").onclick = () => {
+	query("#reject").onclick = () => {
 		state.current.pending = false;
 		state.current.ws.send('{"type":"reject"}');
 	};
@@ -97,7 +99,7 @@ export function bindHost(state, { bridge, tray, request, finish, retry }) {
 					? "「切断」で共有停止"
 					: "F12 で切断";
 				statusText(phase + " · " + stop);
-				$("#identity").textContent = "";
+				query("#identity").textContent = "";
 				break;
 			}
 			case "viewer_revoked":

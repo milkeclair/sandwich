@@ -1,6 +1,8 @@
 import { monitorIndex, playMonitor, readFrames } from "../monitor.mjs";
 import { enableInput } from "./input";
-import { $, showPartner, statusText } from "./status";
+import { query } from "./query";
+import { showPartner } from "./showPartner";
+import { statusText } from "./status";
 
 export function display(
 	state,
@@ -79,7 +81,7 @@ export function display(
 		}
 
 		monitor.value = String(screen);
-		$("#resolution").disabled = false;
+		query("#resolution").disabled = false;
 		monitor.disabled = false;
 		fps.disabled = false;
 		session.active = true;
@@ -87,8 +89,8 @@ export function display(
 		tray("viewing");
 		updateStats(session);
 		clearTimeout(session.timer);
-		video.hidden = $("#tools").hidden = false;
-		$("#size").textContent = video.width + " × " + video.height;
+		video.hidden = query("#tools").hidden = false;
+		query("#size").textContent = video.width + " × " + video.height;
 		statusText("操作中");
 		video.focus();
 

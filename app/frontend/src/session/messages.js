@@ -1,6 +1,7 @@
 import { version } from "../../../../signaling/src/release";
 import { comparisons } from "./comparison";
-import { $, statusText } from "./status";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function messages(
 	state,
@@ -115,7 +116,7 @@ export function messages(
 									viewerRevocation: false,
 									commitment,
 									nonce,
-									name: $("#nickname").value.trim(),
+									name: query("#nickname").value.trim(),
 									key: signed.self.key,
 									signature: signed.signature,
 								}),
@@ -135,8 +136,8 @@ export function messages(
 						session.nonce = msg.nonce;
 						session.login = false;
 						tray(resume ? "resuming" : "listening");
-						$("#waiting").hidden = false;
-						$("#number").textContent = id;
+						query("#waiting").hidden = false;
+						query("#number").textContent = id;
 						if (resume) {
 							statusText("直前の端末からの再接続を待っています。");
 							session.wait = setTimeout(() => {
@@ -146,9 +147,9 @@ export function messages(
 							}, 15000);
 						} else {
 							session.waiting = true;
-							$("#home").hidden = false;
-							$("#receive").hidden = true;
-							$("#saveEndpoint").disabled = true;
+							query("#home").hidden = false;
+							query("#receive").hidden = true;
+							query("#saveEndpoint").disabled = true;
 							statusText("受付中 · まだ画面は送信していません");
 							state.deferredCheck?.();
 						}
@@ -157,9 +158,9 @@ export function messages(
 						if (role !== "host") {
 							throw Error();
 						}
-						$("#outcome").textContent = "";
+						query("#outcome").textContent = "";
 						session.waiting = false;
-						$("#home").hidden = true;
+						query("#home").hidden = true;
 						tray("request");
 						session.pending = true;
 						session.exchanging = true;
@@ -187,8 +188,8 @@ export function messages(
 						if (!session.device || !session.matched) {
 							throw Error();
 						}
-						$("#comparison").hidden = true;
-						$("#digits").textContent = "";
+						query("#comparison").hidden = true;
+						query("#digits").textContent = "";
 						await verify(session, msg);
 						if (state.current !== session) {
 							return;

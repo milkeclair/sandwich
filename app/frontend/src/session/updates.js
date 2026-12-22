@@ -1,4 +1,5 @@
-import { $, statusText } from "./status";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function bindUpdates(state, { token, home, bridge, finish, connect }) {
 	if (token || window.sandwichAndroid) {
@@ -25,7 +26,7 @@ export function bindUpdates(state, { token, home, bridge, finish, connect }) {
 				!state.current.pending &&
 				!state.current.device &&
 				!state.current.token &&
-				!$("#waiting").hidden
+				!query("#waiting").hidden
 			);
 		}
 

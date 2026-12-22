@@ -12,17 +12,18 @@ import { bindHost } from "./session/host";
 import { bindInput } from "./session/input";
 import { messages } from "./session/messages";
 import { peer } from "./session/peer";
+import { query } from "./session/query";
 import { recovery } from "./session/retry";
 import { socket } from "./session/socket";
-import { $, statusText } from "./session/status";
+import { statusText } from "./session/status";
 import { bindUpdates } from "./session/updates";
 import { identifier } from "./signaling";
 
 export function startApp(token, platform) {
-	const video = $("canvas");
-	const monitor = $("#monitor");
-	const fps = $("#fps");
-	const zoom = $("#zoom");
+	const video = query("canvas");
+	const monitor = query("#monitor");
+	const fps = query("#fps");
+	const zoom = query("#zoom");
 	const handler =
 		window.sandwichAndroid ??
 		window.chrome?.webview ??
@@ -38,14 +39,14 @@ export function startApp(token, platform) {
 		},
 	};
 	const tray = bindTray(token ? bridge : undefined);
-	const updates = $("#updates");
+	const updates = query("#updates");
 	const request = devices(bridge);
 
 	if (token && bridge && (platform === "linux" || platform === "windows")) {
 		bindRecovery(request, platform);
 	}
 
-	const home = $("#home");
+	const home = query("#home");
 	const state = {
 		current: null,
 		opening: undefined,
@@ -148,7 +149,7 @@ export function startApp(token, platform) {
 		}
 
 		if (role === "viewer") {
-			$("#outcome").textContent = "";
+			query("#outcome").textContent = "";
 		}
 
 		const previous = state.cancelled;
@@ -162,11 +163,11 @@ export function startApp(token, platform) {
 		tray(resume ? "resuming" : role === "host" ? "starting" : "connecting");
 
 		if (role === "viewer" && !resume) {
-			state.sound = playback($("#sound"));
+			state.sound = playback(query("#sound"));
 		}
 
-		$("#home").hidden = true;
-		$("#end").hidden = false;
+		query("#home").hidden = true;
+		query("#end").hidden = false;
 		statusText("端末鍵を確認中です。");
 		try {
 			const restarting =
@@ -246,13 +247,13 @@ export function startApp(token, platform) {
 		const opening = state.opening;
 		opening?.cancel?.();
 		state.opening = undefined;
-		$("#remote").textContent = "";
-		$("#partner").hidden = true;
+		query("#remote").textContent = "";
+		query("#partner").hidden = true;
 		const session = state.current;
 		state.current = null;
-		$("#comparison").hidden = true;
-		$("#digits").textContent = "";
-		$("#match").hidden = true;
+		query("#comparison").hidden = true;
+		query("#digits").textContent = "";
+		query("#match").hidden = true;
 
 		if (session?.nonce && session.exchanging) {
 			request("discard", undefined, undefined, undefined, {
@@ -265,8 +266,8 @@ export function startApp(token, platform) {
 			clearInterval(session.pulse);
 			delete window.sandwichPulse;
 			clearInterval(session.stats);
-			$("#metrics").hidden = true;
-			$("#metrics").textContent = "";
+			query("#metrics").hidden = true;
+			query("#metrics").textContent = "";
 
 			if (document.fullscreenElement) {
 				document.exitFullscreen().catch(() => {});
@@ -298,19 +299,19 @@ export function startApp(token, platform) {
 			session.ws.close();
 		}
 
-		$("#rate").hidden = true;
+		query("#rate").hidden = true;
 		fps.value = "30";
-		$("#quality").hidden = true;
-		$("#resolution").value = "auto";
+		query("#quality").hidden = true;
+		query("#resolution").value = "auto";
 		zoom.value = "100";
 		scale();
 		video.width = 0;
 		monitor.replaceChildren();
 		video.hidden =
-			$("#end").hidden =
-			$("#waiting").hidden =
-			$("#prompt").hidden =
-			$("#tools").hidden =
+			query("#end").hidden =
+			query("#waiting").hidden =
+			query("#prompt").hidden =
+			query("#tools").hidden =
 				true;
 		actions.resetHome();
 		statusText(text, level);
@@ -330,7 +331,7 @@ export function startApp(token, platform) {
 				(session ?? opening)?.resume ||
 				(session ?? opening)?.role === "viewer")
 		) {
-			$("#outcome").textContent = text;
+			query("#outcome").textContent = text;
 			connect("host");
 		}
 	}

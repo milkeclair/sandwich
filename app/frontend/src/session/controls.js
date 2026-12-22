@@ -1,13 +1,14 @@
 import { recording } from "../Diagnostics";
 import { Metrics } from "../performance";
 import { append as addSample } from "../samples/append";
-import { $, statusText } from "./status";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function bindControls(
 	state,
 	{ video, zoom, fps, monitor, transmit, finish, request },
 ) {
-	const tools = $("#tools");
+	const tools = query("#tools");
 	tools.ontoggle = () => {
 		if (!tools.open && !video.hidden) {
 			video.focus({ preventScroll: true });
@@ -24,20 +25,20 @@ export function bindControls(
 		scale();
 		video.focus({ preventScroll: true });
 	};
-	$("#stats").onclick = () => {
+	query("#stats").onclick = () => {
 		const session = state.current;
 
 		if (!session?.enabled) {
 			return;
 		}
 
-		const output = $("#metrics");
+		const output = query("#metrics");
 		output.hidden = !output.hidden;
 		updateStats(session);
 		video.focus();
 	};
 	function updateStats(session) {
-		const output = $("#metrics");
+		const output = query("#metrics");
 
 		if (session.enabled && recording() && session.metrics) {
 			output.textContent = output.hidden ? "" : "計測中…";
@@ -92,12 +93,12 @@ export function bindControls(
 			}, 1000);
 		}
 	}
-	$("#full").onclick = async () => {
+	query("#full").onclick = async () => {
 		try {
 			if (document.fullscreenElement) {
 				await document.exitFullscreen();
 			} else {
-				await $("#stage").requestFullscreen();
+				await query("#stage").requestFullscreen();
 			}
 		} catch {
 			statusText("全画面表示に対応していません。");
@@ -171,7 +172,7 @@ export function bindControls(
 		transmit("rate", { fps: Number(fps.value) });
 		video.focus({ preventScroll: true });
 	};
-	const resolution = $("#resolution");
+	const resolution = query("#resolution");
 	monitor.onchange = () =>
 		select(
 			Number(monitor.value),
@@ -241,7 +242,7 @@ export function bindControls(
 
 		session.enabled = false;
 		updateStats(session);
-		$("#size").textContent = "";
+		query("#size").textContent = "";
 		resolution.disabled = true;
 		monitor.disabled = true;
 		fps.disabled = true;
