@@ -101,25 +101,27 @@ func (d *Devices) approval(ctx context.Context, req request, res *result) error 
 		if err := check.verify(data.Proof.Signature); err != nil {
 			return err
 		}
-		res.Ready = check.ready()
 	case "consent":
 		if check.viewer || check.receipt == "" || check.manual || check.automatic || check.allowed {
 			return pairing.ErrKey
 		}
 		check.manual = true
-		res.Ready = check.ready()
-	case "authorize":
-		if !check.ready() {
-			return pairing.ErrKey
-		}
-		if err := d.recheck(ctx); err != nil {
-			*check = comparison{}
-			return err
-		}
-		check.allowed = true
 	default:
 		return pairing.ErrKey
 	}
+	if !check.ready() {
+		return nil
+	}
+	if err := d.recheck(ctx); err != nil {
+		*check = comparison{}
+		return err
+	}
+	if ctx.Err() != nil || !check.live() {
+		*check = comparison{}
+		return pairing.ErrKey
+	}
+	check.allowed = true
+	res.Ready = true
 	return nil
 }
 

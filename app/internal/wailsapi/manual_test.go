@@ -9,8 +9,8 @@ import (
 
 func TestMissingConsent(t *testing.T) {
 	host, req := pendingHost(t, false)
-	if err := host.dispatch(t.Context(), req, &result{}, true); !errors.Is(err, pairing.ErrKey) {
-		t.Fatalf("手動許可を待たずに開始できた err=%v", err)
+	if host.StartHost(req.Exchange.Local) {
+		t.Fatal("手動許可を待たずに開始できた")
 	}
 }
 
@@ -63,9 +63,8 @@ func TestRepeatedConsent(t *testing.T) {
 func TestConsentAlone(t *testing.T) {
 	host, req := beforeCheck(t, false)
 	consent(t, host, req)
-	req.Action = "authorize"
-	if err := host.dispatch(t.Context(), req, &result{}, true); !errors.Is(err, pairing.ErrKey) {
-		t.Fatalf("本人の許可だけで開始できた err=%v", err)
+	if host.StartHost(req.Exchange.Local) {
+		t.Fatal("本人の許可だけで開始できた")
 	}
 }
 

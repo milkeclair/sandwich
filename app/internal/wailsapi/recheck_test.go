@@ -61,11 +61,11 @@ func pendingHost(t *testing.T, automatic bool) (*Devices, request) {
 	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
-	return host, request{Action: "authorize", Device: req.Device, Exchange: exchange{Local: req.Exchange.Local}}
+	return host, request{Device: req.Device, Exchange: exchange{Local: req.Exchange.Local}}
 }
 
 func TestWithdrawApproval(t *testing.T) {
-	host, req := pendingHost(t, true)
+	host, req := beforeCheck(t, true)
 	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestWithdrawApproval(t *testing.T) {
 
 func TestForgetBeforeApproval(t *testing.T) {
 	host, req := pendingHost(t, false)
-	consent(t, host, req)
+	req.Action = "consent"
 	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestForgetBeforeApproval(t *testing.T) {
 }
 
 func TestKeepApproval(t *testing.T) {
-	host, req := pendingHost(t, true)
+	host, req := beforeCheck(t, true)
 	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
 		t.Fatal(err)
 	}
@@ -95,8 +95,8 @@ func TestKeepApproval(t *testing.T) {
 func TestManualApproval(t *testing.T) {
 	host, req := pendingHost(t, false)
 	consent(t, host, req)
-	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
-		t.Fatal(err)
+	if !host.StartHost(req.Exchange.Local) {
+		t.Fatal("手動許可を確定できない")
 	}
 }
 
