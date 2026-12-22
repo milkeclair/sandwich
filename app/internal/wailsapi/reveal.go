@@ -42,6 +42,7 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 	check.done = ctx.Done()
 	result.Known = known
 	result.Compare = !known || !proof.Known
+	check.mutual = !result.Compare
 	if result.Compare {
 		result.Code = code
 	}

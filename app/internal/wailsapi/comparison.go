@@ -16,7 +16,7 @@ type comparison struct {
 	invite                     *authentication.Invitation
 	reply                      *authentication.Reply
 	viewer                     bool
-	known, automatic           bool
+	known, automatic, mutual   bool
 	manual, started            bool
 	pendingDisplay             bool
 	receipt                    string
