@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -75,5 +76,17 @@ func TestAutomaticMigration(t *testing.T) {
 	err = conn.QueryRowContext(ctx, "SELECT automatic FROM devices WHERE id='GGGJ-HMMQ-TJGC' AND public_key=zeroblob(32)").Scan(&automatic)
 	if err != nil || automatic {
 		t.Fatal("登録識別子のない旧端末に自動許可が残った", err)
+	}
+}
+
+func TestMissingDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "devices.db")
+	conn, err := OpenExisting(t.Context(), path)
+	if err == nil {
+		_ = conn.Close()
+		t.Fatal("復旧時に存在しないDBを新規作成した")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("空のDBが残った", err)
 	}
 }
