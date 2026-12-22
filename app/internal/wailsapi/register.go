@@ -73,7 +73,7 @@ func (d *Devices) record(ctx context.Context) error {
 	return nil
 }
 
-func (d *Devices) viewerSettings(ctx context.Context, req request, res *result) error {
+func (d *Devices) viewerSettings(ctx context.Context, req request, reply *result) error {
 	if !d.comparison.viewer || !d.comparison.matches(req) || !d.comparison.verified {
 		return pairing.ErrKey
 	}
@@ -87,7 +87,7 @@ func (d *Devices) viewerSettings(ctx context.Context, req request, res *result) 
 	}
 
 	settings, err := d.store.Video(ctx, req.Device)
-	res.Video = &settings
+	reply.Video = &settings
 
 	return err
 }

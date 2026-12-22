@@ -17,11 +17,11 @@ func (d *Devices) Inspect(ctx context.Context, local string, msg signaling.Incom
 }
 
 func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incoming) (authentication.Proof, signaling.Decision, error) {
-	var res result
+	var reply result
 
 	var decision signaling.Decision
 	if ctx.Err() != nil || d.closed || d.store.DB == nil || !receiverNonce.MatchString(local) {
-		return res.Proof, decision, pairing.ErrKey
+		return reply.Proof, decision, pairing.ErrKey
 	}
 
 	req := request{Device: d.comparison.device, Exchange: exchange{Local: local, Proof: msg.Proof}}
@@ -36,31 +36,31 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	case "answer":
 		check := &d.comparison
 		if check.done != ctx.Done() || check.viewer || !check.started || check.verified || !check.matches(req) {
-			return res.Proof, decision, pairing.ErrKey
+			return reply.Proof, decision, pairing.ErrKey
 		}
 
 		desc := authentication.Description{
 			Type: msg.Type, Local: local, Remote: check.remote, SDP: msg.SDP, Signature: msg.Signature,
 		}
 		if err := desc.Verify(authentication.Desktop, d.origin, authentication.Identity(d.key), check.device); err != nil {
-			return res.Proof, decision, err
+			return reply.Proof, decision, err
 		}
 
 		check.verified = true
 
-		return res.Proof, decision, nil
+		return reply.Proof, decision, nil
 	case "checked":
 		req.Action = "checked"
 	default:
-		return res.Proof, decision, pairing.ErrKey
+		return reply.Proof, decision, pairing.ErrKey
 	}
 
 	if req.Action != "accept" && d.comparison.done != ctx.Done() {
-		return res.Proof, decision, pairing.ErrKey
+		return reply.Proof, decision, pairing.ErrKey
 	}
 
-	if err := d.compare(ctx, req, &res); err != nil {
-		return res.Proof, decision, err
+	if err := d.compare(ctx, req, &reply); err != nil {
+		return reply.Proof, decision, err
 	}
 
 	if req.Action == "accept" {
@@ -75,9 +75,9 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 		})
 	}
 
-	decision = signaling.Decision{Known: res.Known, Automatic: res.Automatic, Compare: res.Compare, Code: res.Code, Ready: res.Ready}
+	decision = signaling.Decision{Known: reply.Known, Automatic: reply.Automatic, Compare: reply.Compare, Code: reply.Code, Ready: reply.Ready}
 
-	return res.Proof, decision, nil
+	return reply.Proof, decision, nil
 }
 
 func (check *comparison) live() bool {

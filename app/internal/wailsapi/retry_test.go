@@ -36,12 +36,12 @@ func waitingDisplay(t *testing.T) (*Devices, request) {
 func nextRetry(t *testing.T, host *Devices, req request) *session.RetryPlan {
 	t.Helper()
 
-	var res result
-	if err := host.dispatch(t.Context(), req, &res, true); err != nil {
+	var reply result
+	if err := host.dispatch(t.Context(), req, &reply, true); err != nil {
 		t.Fatal(err)
 	}
 
-	return res.Retry
+	return reply.Retry
 }
 
 func TestRetryLimit(t *testing.T) {

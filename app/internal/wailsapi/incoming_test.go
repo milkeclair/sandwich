@@ -111,10 +111,10 @@ func TestIncomingFromUI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var res result
+	var outcome result
 
 	reply, local := host.Handle(string(raw), true)
-	if json.Unmarshal([]byte(reply), &res) != nil || !res.Failed || local != "" {
+	if json.Unmarshal([]byte(reply), &outcome) != nil || !outcome.Failed || local != "" {
 		t.Fatal("画面が相手の確認を代行できた")
 	}
 }
@@ -158,10 +158,10 @@ func TestIncomingConsent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var res result
+	var outcome result
 
 	reply, local := host.Handle(string(raw), true)
-	if json.Unmarshal([]byte(reply), &res) != nil || res.Failed || !res.Ready || local != sampleNonce || !host.StartHost(local) {
+	if json.Unmarshal([]byte(reply), &outcome) != nil || outcome.Failed || !outcome.Ready || local != sampleNonce || !host.StartHost(local) {
 		t.Fatal("画面からの許可で共有を開始できない")
 	}
 }
@@ -177,17 +177,17 @@ func TestConcurrentConsent(t *testing.T) {
 
 	reply := make(chan string, 1)
 	go func() {
-		data, _ := host.Handle(string(raw), true)
-		reply <- data
+		payload, _ := host.Handle(string(raw), true)
+		reply <- payload
 	}()
 	_, decision, err := host.Inspect(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 
-	var res result
-	if json.Unmarshal([]byte(<-reply), &res) != nil || res.Failed || err != nil {
+	var outcome result
+	if json.Unmarshal([]byte(<-reply), &outcome) != nil || outcome.Failed || err != nil {
 		t.Fatal("双方の確認を受理できない", err)
 	}
 
-	if decision.Ready == res.Ready {
+	if decision.Ready == outcome.Ready {
 		t.Fatal("双方の確認のうち最後の一方だけが開始を通知する必要がある")
 	}
 }

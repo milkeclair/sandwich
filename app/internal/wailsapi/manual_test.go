@@ -18,12 +18,12 @@ func consent(t *testing.T, host *Devices, req request) bool {
 	t.Helper()
 	req.Action = "consent"
 
-	var res result
-	if err := host.dispatch(t.Context(), req, &res, true); err != nil {
+	var reply result
+	if err := host.dispatch(t.Context(), req, &reply, true); err != nil {
 		t.Fatal(err)
 	}
 
-	return res.Ready
+	return reply.Ready
 }
 
 func TestHostFirst(t *testing.T) {
@@ -32,8 +32,8 @@ func TestHostFirst(t *testing.T) {
 		t.Fatal("相手の確認前に開始できた")
 	}
 
-	var res result
-	if err := host.dispatch(t.Context(), req, &res, true); err != nil || !res.Ready {
+	var reply result
+	if err := host.dispatch(t.Context(), req, &reply, true); err != nil || !reply.Ready {
 		t.Fatalf("相手の確認後に開始できない err=%v", err)
 	}
 }
@@ -91,8 +91,8 @@ func TestCancelledConsent(t *testing.T) {
 func TestAutomaticReady(t *testing.T) {
 	host, req := beforeCheck(t, true)
 
-	var res result
-	if err := host.dispatch(t.Context(), req, &res, true); err != nil || !res.Ready {
+	var reply result
+	if err := host.dispatch(t.Context(), req, &reply, true); err != nil || !reply.Ready {
 		t.Fatalf("相手の確認後に自動許可されなかった err=%v", err)
 	}
 }

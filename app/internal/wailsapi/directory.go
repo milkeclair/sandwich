@@ -22,19 +22,19 @@ func (d *Devices) Directory(raw string, busy bool, claim func(string) bool) stri
 		return "null"
 	}
 
-	res := result{Seq: req.Seq}
+	reply := result{Seq: req.Seq}
 	if busy || (req.enrolling() && (claim == nil || !claim(req.Action))) {
-		res.Failed = true
+		reply.Failed = true
 	} else {
-		res.Failed = d.manage(req, &res) != nil
+		reply.Failed = d.manage(req, &reply) != nil
 	}
 
-	data, _ := json.Marshal(res)
+	payload, _ := json.Marshal(reply)
 
-	return string(data)
+	return string(payload)
 }
 
-func (d *Devices) manage(req management, res *result) error {
+func (d *Devices) manage(req management, reply *result) error {
 	if !req.valid() {
 		return signaling.ErrAccess
 	}
@@ -65,7 +65,7 @@ func (d *Devices) manage(req management, res *result) error {
 		}
 	}
 
-	res.Self = authentication.Identity(d.key)
+	reply.Self = authentication.Identity(d.key)
 
 	directory := signaling.Directory{Origin: d.origin, Key: d.key, Ticket: ticket}
 	if req.Action == "enroll-host" {
@@ -89,11 +89,11 @@ func (d *Devices) manage(req management, res *result) error {
 		return d.store.SetReceiver(ctx, d.sealed, enabled)
 	}
 
-	res.Owned, err = directory.Manage(ctx, req.Device)
+	reply.Owned, err = directory.Manage(ctx, req.Device)
 	if err == nil && req.Action == "owned" {
 		// 変更応答だけが失われた場合は、本人確認後の一覧で保存状態を直す。
-		for _, entry := range res.Owned {
-			if entry.Device == res.Self {
+		for _, entry := range reply.Owned {
+			if entry.Device == reply.Self {
 				return d.store.SetReceiver(ctx, d.sealed, entry.Receiver)
 			}
 		}

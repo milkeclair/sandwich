@@ -41,21 +41,21 @@ func (check *comparison) permits(req request) bool {
 	return check.live() && check.allowed && check.device == req.Device && desc.Local == check.local && desc.Remote == check.remote
 }
 
-func (d *Devices) compare(ctx context.Context, req request, res *result) error {
+func (d *Devices) compare(ctx context.Context, req request, outcome *result) error {
 	check := &d.comparison
-	data := req.Exchange
+	exchange := req.Exchange
 	var err error
 
 	switch req.Action {
 	case "discard":
-		if check.local == data.Local {
+		if check.local == exchange.Local {
 			*check = comparison{}
 		}
 
 		return nil
 	case "invite":
-		*check = comparison{local: data.Local, viewer: true}
-		check.invite, res.Commitment, err = authentication.Invite(d.origin, res.Self, req.Challenge, data.Local)
+		*check = comparison{local: exchange.Local, viewer: true}
+		check.invite, outcome.Commitment, err = authentication.Invite(d.origin, outcome.Self, req.Challenge, exchange.Local)
 
 		return err
 	case "accept":
@@ -63,31 +63,31 @@ func (d *Devices) compare(ctx context.Context, req request, res *result) error {
 			return pairing.ErrKey
 		}
 
-		res.Known, err = d.store.Known(ctx, req.Device)
+		outcome.Known, err = d.store.Known(ctx, req.Device)
 		if err != nil {
 			return err
 		}
 
-		*check = comparison{local: data.Local, remote: data.Remote, device: req.Device}
-		check.reply, res.Proof, err = authentication.Accept(d.origin, d.key, req.Device, data.Local, data.Remote, data.Commitment, res.Known)
+		*check = comparison{local: exchange.Local, remote: exchange.Remote, device: req.Device}
+		check.reply, outcome.Proof, err = authentication.Accept(d.origin, d.key, req.Device, exchange.Local, exchange.Remote, exchange.Commitment, outcome.Known)
 
 		return err
 	}
 
-	return d.approval(ctx, req, res)
+	return d.approval(ctx, req, outcome)
 }
 
-func (d *Devices) approval(ctx context.Context, req request, res *result) error {
+func (d *Devices) approval(ctx context.Context, req request, reply *result) error {
 	check := &d.comparison
 
-	data := req.Exchange
+	exchange := req.Exchange
 	if !check.matches(req) {
 		return pairing.ErrKey
 	}
 
 	switch req.Action {
 	case "compare":
-		return d.confirm(ctx, req, res)
+		return d.confirm(ctx, req, reply)
 	case "matched":
 		if !check.viewer || check.receipt == "" || check.allowed {
 			return pairing.ErrKey
@@ -99,10 +99,10 @@ func (d *Devices) approval(ctx context.Context, req request, res *result) error 
 			return err
 		}
 
-		res.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
+		reply.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
 		check.allowed = true
 	case "checked":
-		if err := check.verify(data.Proof.Signature); err != nil {
+		if err := check.verify(exchange.Proof.Signature); err != nil {
 			return err
 		}
 	case "consent":
@@ -132,7 +132,7 @@ func (d *Devices) approval(ctx context.Context, req request, res *result) error 
 	}
 
 	check.allowed = true
-	res.Ready = true
+	reply.Ready = true
 
 	return nil
 }
@@ -185,37 +185,37 @@ func (d *Devices) recheck(ctx context.Context) error {
 	return nil
 }
 
-func (d *Devices) confirm(ctx context.Context, req request, res *result) error {
+func (d *Devices) confirm(ctx context.Context, req request, outcome *result) error {
 	check := &d.comparison
-	data := req.Exchange
+	exchange := req.Exchange
 	var err error
 
 	if check.reply == nil {
 		return pairing.ErrKey
 	}
 
-	res.Code, err = check.reply.Confirm(data.Proof)
+	outcome.Code, err = check.reply.Confirm(exchange.Proof)
 	check.reply = nil
 
 	if err != nil {
 		return err
 	}
 
-	res.Known, err = d.store.Known(ctx, req.Device)
+	outcome.Known, err = d.store.Known(ctx, req.Device)
 	if err != nil {
 		return err
 	}
 
-	res.Compare = !res.Known || !data.Proof.Known
-	if !res.Compare {
-		res.Automatic, err = d.store.Automatic(ctx, req.Device)
+	outcome.Compare = !outcome.Known || !exchange.Proof.Known
+	if !outcome.Compare {
+		outcome.Automatic, err = d.store.Automatic(ctx, req.Device)
 		if err != nil {
 			return err
 		}
 	}
 
-	check.receipt = data.Proof.Signature
-	check.known, check.automatic = res.Known, res.Automatic
+	check.receipt = exchange.Proof.Signature
+	check.known, check.automatic = outcome.Known, outcome.Automatic
 
 	return nil
 }

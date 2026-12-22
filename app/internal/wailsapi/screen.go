@@ -35,14 +35,14 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 
 	device := d.comparison.device
 
-	data, err := d.store.TakeScreen(ctx, device)
+	ticket, err := d.store.TakeScreen(ctx, device)
 	if err != nil {
 		return portal.Selection{}, err
 	}
 
 	var selection portal.Selection
-	if len(data) > 0 {
-		selection.Token, err = d.screen().Open(data)
+	if len(ticket) > 0 {
+		selection.Token, err = d.screen().Open(ticket)
 		if err != nil {
 			return portal.Selection{}, err
 		}

@@ -134,7 +134,7 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 		return "null", ""
 	}
 
-	res := result{Seq: req.Seq}
+	reply := result{Seq: req.Seq}
 	err := d.open()
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
@@ -144,23 +144,23 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 		case "accept", "compare", "checked":
 			err = pairing.ErrKey
 		default:
-			err = d.dispatch(ctx, req, &res, busy)
+			err = d.dispatch(ctx, req, &reply, busy)
 		}
 	}
 
-	res.Failed = err != nil
+	reply.Failed = err != nil
 
-	data, _ := json.Marshal(res)
-	if err == nil && req.Action == "consent" && res.Ready {
-		return string(data), req.Exchange.Local
+	payload, _ := json.Marshal(reply)
+	if err == nil && req.Action == "consent" && reply.Ready {
+		return string(payload), req.Exchange.Local
 	}
 
-	return string(data), ""
+	return string(payload), ""
 }
 
-func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy bool) error {
+func (d *Devices) dispatch(ctx context.Context, req request, reply *result, busy bool) error {
 	var err error
-	res.Self = authentication.Identity(d.key)
+	reply.Self = authentication.Identity(d.key)
 
 	switch req.Action {
 	case "begin", "list":
@@ -169,30 +169,30 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 			d.recovery.Reset(req.Device, req.Exchange.Local)
 		}
 
-		res.Devices, err = d.store.List(ctx)
+		reply.Devices, err = d.store.List(ctx)
 	case "invite", "accept", "compare", "matched", "checked", "consent", "discard":
-		err = d.compare(ctx, req, res)
+		err = d.compare(ctx, req, reply)
 	case "seal":
 		if !d.comparison.viewer || req.Description.Type != "answer" || !d.comparison.verified || !d.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 
-		res.Signature, err = req.Description.Seal(authentication.Desktop, d.origin, d.key, req.Device)
+		reply.Signature, err = req.Description.Seal(authentication.Desktop, d.origin, d.key, req.Device)
 	case "verify":
 		if !d.comparison.viewer || req.Description.Type != "offer" || !d.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 
-		err = req.Description.Verify(authentication.Desktop, d.origin, res.Self, req.Device)
+		err = req.Description.Verify(authentication.Desktop, d.origin, reply.Self, req.Device)
 		d.comparison.verified = err == nil
 	case "sign":
 		if !strings.HasPrefix(req.Challenge, "viewer/") {
 			return pairing.ErrKey
 		}
 
-		res.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
+		reply.Signature, err = authentication.Sign(d.key, d.origin, req.Challenge)
 	case "known", "retry":
-		return d.lookup(ctx, req, res)
+		return d.lookup(ctx, req, reply)
 	case "auto", "confirm":
 		if busy {
 			return pairing.ErrKey
@@ -200,7 +200,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 
 		err = d.store.SetApproval(ctx, req.Device, req.Action == "auto")
 	case "register", "video":
-		return d.viewerSettings(ctx, req, res)
+		return d.viewerSettings(ctx, req, reply)
 	case "revoke":
 		err = d.store.Revoke(ctx, req.Device)
 	default:
@@ -210,17 +210,17 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	return err
 }
 
-func (d *Devices) lookup(ctx context.Context, req request, res *result) error {
+func (d *Devices) lookup(ctx context.Context, req request, reply *result) error {
 	known, err := d.store.Known(ctx, req.Device)
 	if err != nil || !known {
 		return err
 	}
 
-	res.Known = true
+	reply.Known = true
 	if req.Action == "retry" {
-		res.Retry = d.recovery.Next(req.Device, req.Exchange.Local, req.Exchange.Reason)
+		reply.Retry = d.recovery.Next(req.Device, req.Exchange.Local, req.Exchange.Reason)
 	} else {
-		res.Automatic, err = d.store.Automatic(ctx, req.Device)
+		reply.Automatic, err = d.store.Automatic(ctx, req.Device)
 	}
 
 	return err

@@ -25,14 +25,14 @@ func (d *Devices) Grants(raw string, allowed bool) string {
 		return "null"
 	}
 
-	res := result{Seq: req.Seq}
-	res.Failed = !allowed || d.grants(req, &res) != nil
-	data, _ := json.Marshal(res)
+	reply := result{Seq: req.Seq}
+	reply.Failed = !allowed || d.grants(req, &reply) != nil
+	payload, _ := json.Marshal(reply)
 
-	return string(data)
+	return string(payload)
 }
 
-func (d *Devices) grants(req selection, res *result) error {
+func (d *Devices) grants(req selection, reply *result) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -42,7 +42,7 @@ func (d *Devices) grants(req selection, res *result) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	res.Self = authentication.Identity(d.key)
+	reply.Self = authentication.Identity(d.key)
 
 	switch req.Action {
 	case "recovery-list":
@@ -56,13 +56,13 @@ func (d *Devices) grants(req selection, res *result) error {
 			return err
 		}
 
-		res.Devices = slices.DeleteFunc(entries, func(entry pairing.Entry) bool {
+		reply.Devices = slices.DeleteFunc(entries, func(entry pairing.Entry) bool {
 			return !entry.Automatic || !entry.Bound()
 		})
 
 		return nil
 	case "recovery-save":
-		if req.Device.Self != res.Self || req.Device.Selected == nil {
+		if req.Device.Self != reply.Self || req.Device.Selected == nil {
 			return pairing.ErrKey
 		}
 

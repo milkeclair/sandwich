@@ -45,8 +45,8 @@ func TestOfferManual(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var res result
-	if err = host.compare(t.Context(), req, &res); err != nil || !res.Ready {
+	var reply result
+	if err = host.compare(t.Context(), req, &reply); err != nil || !reply.Ready {
 		t.Fatal("手動許可できません", err)
 	}
 

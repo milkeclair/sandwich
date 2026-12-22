@@ -86,16 +86,16 @@ func TestViewerPurpose(t *testing.T) {
 	req.Description.Type = "answer"
 	req.Description.Signature = ""
 
-	var res result
-	if err := viewer.dispatch(ctx, req, &res, true); err != nil {
+	var reply result
+	if err := viewer.dispatch(ctx, req, &reply, true); err != nil {
 		t.Fatal(err)
 	}
 
 	desc := req.Description
-	desc.Signature = res.Signature
+	desc.Signature = reply.Signature
 
 	desc.Local, desc.Remote = desc.Remote, desc.Local
-	if desc.Verify(authentication.RDP, viewer.origin, req.Device, res.Self) == nil {
+	if desc.Verify(authentication.RDP, viewer.origin, req.Device, reply.Self) == nil {
 		t.Fatal("通常共有の応答をRDPとして受理")
 	}
 }
