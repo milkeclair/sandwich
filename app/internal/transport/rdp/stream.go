@@ -7,14 +7,15 @@ import "C"
 
 import (
 	"context"
-	"net"
+	"io"
 	"runtime/cgo"
 	"sync"
 )
 
 // Connect は照合済みの接続を引き取り、終了まで同じ経路を使う。
+// 通信側のCloseは待機中のReadとWriteも終了させる必要がある。
 // 呼び出し元は接続成功後も含め、処理終了時にCloseを呼ぶ。
-func (client *Client) Connect(ctx context.Context, conn net.Conn) error {
+func (client *Client) Connect(ctx context.Context, conn io.ReadWriteCloser) error {
 	if conn == nil {
 		return ErrStream
 	}
@@ -61,7 +62,7 @@ func (link *stream) release() {
 }
 
 type stream struct {
-	conn    net.Conn
+	conn    io.ReadWriteCloser
 	native  *C.Stream
 	mu      sync.Mutex
 	pending []byte
@@ -73,7 +74,7 @@ type stream struct {
 	once    sync.Once
 }
 
-func newStream(conn net.Conn) *stream {
+func newStream(conn io.ReadWriteCloser) *stream {
 	return &stream{conn: conn, drained: make(chan struct{}, 1), stopped: make(chan struct{}), done: make(chan struct{})}
 }
 
