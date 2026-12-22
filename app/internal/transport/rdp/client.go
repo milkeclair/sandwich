@@ -8,6 +8,7 @@ package rdp
 #include <freerdp/freerdp.h>
 #include <freerdp/version.h>
 #include "frame.h"
+#include "stream.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,19 +16,33 @@ package rdp
 #error FreeRDP 3.35 or newer 3.x is required
 #endif
 
-extern int verifyChain(char*, void*, size_t);
+extern int verifyChain(uintptr_t, char*, void*, size_t);
+extern int loginWindows(uintptr_t, rdpSettings*);
+
+static BOOL authenticate(freerdp *client, char **user, char **password, char **domain,
+                         rdp_auth_reason reason) {
+    Stream *stream = freerdp_get_io_callback_context(client->context);
+    // MS-RDPBCGR 2.2.1.2.1。今回要求したHYBRIDだけを認証対象にする。
+    const UINT32 hybrid = 2;
+    if (!stream || reason != AUTH_NLA ||
+        freerdp_settings_get_uint32(client->context->settings, FreeRDP_SelectedProtocol) != hybrid)
+        return FALSE;
+    return loginWindows(stream->handle, client->context->settings);
+}
 
 static int verify_server(freerdp* instance, const BYTE* data, size_t length,
                          const char* host, UINT16 port, DWORD flags) {
     const char* expected = freerdp_settings_get_string(instance->context->settings, FreeRDP_ServerHostname);
-    if (!expected || !host || strcmp(expected, host) != 0 || flags != VERIFY_CERT_FLAG_NONE)
+    Stream *stream = freerdp_get_io_callback_context(instance->context);
+    if (!stream || !expected || !host || strcmp(expected, host) != 0 || flags != VERIFY_CERT_FLAG_NONE)
         return 0;
-    return verifyChain((char*)expected, (void*)data, length);
+    return verifyChain(stream->handle, (char*)expected, (void*)data, length);
 }
 
 static BOOL configure(freerdp* client, const char* host) {
     rdpSettings* s = client->context->settings;
     client->VerifyX509Certificate = verify_server;
+    client->AuthenticateEx = authenticate;
     // TLS単独での認証を許すとNLAを必須にできない。NLAの内部ではTLSを使う。
     return freerdp_settings_set_string(s, FreeRDP_ServerHostname, host)
         && freerdp_settings_set_bool(s, FreeRDP_Authentication, TRUE)
@@ -43,6 +58,7 @@ static BOOL configure(freerdp* client, const char* host) {
         && freerdp_settings_set_bool(s, FreeRDP_AutoDenyCertificate, TRUE)
         && freerdp_settings_set_uint32(s, FreeRDP_AuthenticationLevel, 1)
         && freerdp_settings_set_bool(s, FreeRDP_AutoReconnectionEnabled, FALSE)
+        && freerdp_settings_set_bool(s, FreeRDP_GatewayUseSameCredentials, FALSE)
         && freerdp_settings_set_bool(s, FreeRDP_RedirectClipboard, FALSE)
         && freerdp_settings_set_bool(s, FreeRDP_RedirectDrives, FALSE);
 }
@@ -50,12 +66,15 @@ static BOOL configure(freerdp* client, const char* host) {
 import "C"
 
 import (
+	"crypto/x509"
 	"strings"
 	"unsafe"
 )
 
 // Client は1回の接続だけに使い、所有するgoroutineで解放する。
 type Client struct {
+	Prompt    Prompt
+	roots     *x509.CertPool
 	instance  *C.freerdp
 	stream    *stream
 	connected bool

@@ -5,6 +5,7 @@ package rdp
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"math/big"
@@ -13,6 +14,12 @@ import (
 )
 
 func certificate(t *testing.T) ([]byte, *x509.CertPool) {
+	t.Helper()
+	pair, roots := testPair(t)
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}), roots
+}
+
+func testPair(t *testing.T) (tls.Certificate, *x509.CertPool) {
 	t.Helper()
 	public, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -34,7 +41,7 @@ func certificate(t *testing.T) ([]byte, *x509.CertPool) {
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(cert)
-	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), roots
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, roots
 }
 
 func TestTrusted(t *testing.T) {
