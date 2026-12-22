@@ -1,0 +1,141 @@
+import type { DeviceReply } from "./deviceReply";
+import type { devices } from "./devices";
+
+type Request = ReturnType<typeof devices>;
+function controls() {
+	const open = document.querySelector<HTMLButtonElement>("#grants");
+	const dialog = document.querySelector<HTMLDialogElement>("#recovery");
+	const scope = document.querySelector("#recoveryScope");
+	const list = document.querySelector("#candidates");
+	const status = document.querySelector("#grantStatus");
+
+	const cancel = document.querySelector<HTMLButtonElement>("#dismiss");
+	const save = document.querySelector<HTMLButtonElement>("#saveGrants");
+
+	if (!open || !scope || !dialog || !list || !status || !cancel || !save) {
+		return;
+	}
+
+	return { scope, dialog, list, status, buttons: { open, cancel, save } };
+}
+type Controls = NonNullable<ReturnType<typeof controls>>;
+type Selection = {
+	request: Request;
+	reply: DeviceReply;
+	isCurrent: () => boolean;
+};
+function select(
+	{ list, status, buttons: { save, cancel }, dialog }: Controls,
+	{ request, reply, isCurrent }: Selection,
+) {
+	const choices = reply.devices.map(({ id, key, binding, recovery }) => {
+		const label = document.createElement("label");
+		const box = document.createElement("input");
+		box.type = "checkbox";
+		box.checked = Boolean(recovery);
+		label.append(box, id);
+		list.append(label);
+
+		return { box, device: { id, key, binding } };
+	});
+	status.textContent =
+		"すべて外して保存すると、復旧の許可をすべて取り消します。";
+	save.disabled = false;
+	save.onclick = async (click) => {
+		if (!click.isTrusted || save.disabled || !isCurrent()) {
+			return;
+		}
+
+		const selected = choices
+			.filter(({ box }) => box.checked)
+			.map(({ device }) => device);
+		save.disabled = true;
+		cancel.disabled = true;
+		try {
+			await request("recovery-save", {
+				device: { self: reply.self, selected },
+			});
+			dialog.close();
+		} catch {
+			status.textContent =
+				"保存結果を確認できません。閉じてからもう一度開いてください。";
+		} finally {
+			cancel.disabled = false;
+		}
+	};
+}
+
+function bindList(form: Controls, request: Request) {
+	const {
+		buttons: { open, save },
+		dialog,
+		list,
+		status,
+	} = form;
+	const revision = { current: 0 };
+	open.onclick = async (event) => {
+		if (!event.isTrusted || dialog.open) {
+			return;
+		}
+
+		const current = ++revision.current;
+		const isCurrent = () => dialog.open && revision.current === current;
+		list.replaceChildren();
+		save.disabled = true;
+		save.onclick = null;
+		status.textContent = "登録を確認しています…";
+		dialog.showModal();
+		try {
+			const reply = await request("recovery-list");
+
+			if (!isCurrent()) {
+				return;
+			}
+
+			if (!reply.devices?.length) {
+				status.textContent =
+					"登録済み端末で自動許可にした端末が候補になります。";
+
+				return;
+			}
+
+			select(form, { request, reply, isCurrent });
+		} catch {
+			if (isCurrent()) {
+				status.textContent =
+					"このPCで端末登録を済ませ、受信を停止してから開いてください。";
+			}
+		}
+	};
+}
+
+export function bindRecovery(
+	request: ReturnType<typeof devices>,
+	platform: "windows" | "linux",
+) {
+	const form = controls();
+
+	if (!form) {
+		return;
+	}
+
+	const {
+		scope,
+		buttons: { open, cancel },
+		dialog,
+	} = form;
+	scope.textContent =
+		platform === "linux"
+			? "復旧にはWayVNCとSandwichの復旧受付の設定が必要です。接続時にWayVNCで認証します。"
+			: "サインイン前の復旧にはリモートデスクトップと起動時の受付の設定が必要です。接続時にWindowsで認証します。";
+
+	open.hidden = false;
+	cancel.onclick = () => dialog.close();
+	dialog.oncancel = (event) => {
+		if (cancel.disabled) {
+			event.preventDefault();
+		}
+	};
+
+	bindList(form, request);
+}

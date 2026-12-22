@@ -2,8 +2,9 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
+import { bindRecovery } from "./bindRecovery";
 import { devices } from "./devices";
-import { bindRecovery, Recovery } from "./Recovery";
+import { Recovery } from "./Recovery";
 import { replies } from "./replies";
 import { trustedClick } from "./tests/trustedClick";
 
@@ -15,6 +16,7 @@ afterEach(() => {
 	delete replies.deviceReply;
 });
 
+type Reply = { isAllowed?: boolean; hasFailed?: boolean };
 function setup(platform: "windows" | "linux" = "windows") {
 	const sent: string[] = [];
 	const { container } = render(<Recovery />);
@@ -44,21 +46,24 @@ function setup(platform: "windows" | "linux" = "windows") {
 		return trustedClick(button);
 	}
 
-	function reply(seq: number, recovery = false, failed = false) {
+	function reply(
+		seq: number,
+		{ isAllowed = false, hasFailed = false }: Reply = {},
+	) {
 		replies.deviceReply?.({
 			seq,
-			failed,
+			failed: hasFailed,
 			self,
 			known: false,
 			automatic: false,
 			signature: "",
-			devices: [{ ...peer, automatic: true, recovery }],
+			devices: [{ ...peer, automatic: true, recovery: isAllowed }],
 		});
 	}
 
-	async function open(selected = false) {
+	async function open(options: Reply = {}) {
 		const opening = click("復旧の許可");
-		reply(1, selected);
+		reply(1, options);
 		await opening;
 	}
 
@@ -85,7 +90,7 @@ it("選択した登録と受信端末を復旧専用の窓口に送る", async (
 
 it("許可済みの端末を再表示し、最後の選択も解除できる", async () => {
 	const { open, click, sent, reply } = setup();
-	await open(true);
+	await open({ isAllowed: true });
 	fireEvent.click(screen.getByLabelText(peer.id));
 	const save = click("保存");
 	await Promise.resolve();
@@ -99,10 +104,10 @@ it("キャンセル後に届いた古い一覧は表示しない", async () => {
 	const first = click("復旧の許可");
 	fireEvent.click(screen.getByText("キャンセル"));
 	const second = click("復旧の許可");
-	reply(1, true);
+	reply(1, { isAllowed: true });
 	await first;
 	await Promise.resolve();
-	reply(2, false, true);
+	reply(2, { hasFailed: true });
 	await second;
 	expect(screen.queryByLabelText(peer.id)).toBeNull();
 });
@@ -117,7 +122,7 @@ it("スクリプトからのクリックでは保存しない", async () => {
 
 it("LinuxでWayVNCの復旧許可をすべて解除できる", async () => {
 	const { open, click, sent, reply } = setup("linux");
-	await open(true);
+	await open({ isAllowed: true });
 	fireEvent.click(screen.getByLabelText(peer.id));
 	const save = click("保存");
 	await Promise.resolve();

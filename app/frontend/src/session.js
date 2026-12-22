@@ -1,5 +1,5 @@
+import { bindRecovery } from "./bindRecovery";
 import { devices } from "./devices";
-import { bindRecovery } from "./Recovery";
 import { bindDevices } from "./session/devices";
 import { ending } from "./session/finish";
 import { bindHome } from "./session/home";

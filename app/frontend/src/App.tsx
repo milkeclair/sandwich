@@ -1,5 +1,6 @@
 import styles from "./App.module.css";
 import { Diagnostics } from "./Diagnostics";
+import { Header } from "./Header";
 import { Login } from "./Login";
 import { Recovery } from "./Recovery";
 import { Resolution } from "./Resolution";
@@ -8,15 +9,7 @@ export function App() {
 	return (
 		<>
 			<Login />
-			<header>
-				<h1>🥪 sandwich</h1>
-				<button type="button" id="updates">
-					更新を確認
-				</button>
-				<button type="button" id="minimise" hidden>
-					最小化
-				</button>
-			</header>
+			<Header />
 			<section>
 				<p role="status" id="status" />
 				<button type="button" hidden className={styles.stop} id="end">
