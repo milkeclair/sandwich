@@ -3,6 +3,7 @@ import { devices } from './devices'
 import { cancelMove } from './pointer.mjs'
 import { channel } from './session/channel'
 import { bindControls } from './session/controls'
+import { bindDesktop } from './session/desktop'
 import { bindDevices } from './session/devices'
 import { display } from './session/display'
 import { bindHome, bindTray } from './session/home'
@@ -45,6 +46,7 @@ export function startApp(token, platform) {
   }
   const view = { video, monitor, fps, zoom }
   const transmit = bindInput(state, { video, finish })
+  window.desktopReply = bindDesktop(state, { video, bridge, tray, finish })
   const { scale, updateStats, adapt, restore } = bindControls(state, {
     ...view,
     transmit,
