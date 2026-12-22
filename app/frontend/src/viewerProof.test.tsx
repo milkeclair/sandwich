@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { messages } from './session/messages'
 import { socket } from './session/socket'
+import { startApp } from './session.js'
 
 const device = { id: 'ABCD-EFGH-JKMN', key: 'key', binding: 'a'.repeat(64) }
 
 afterEach(() => {
   cleanup()
   delete window.signalReply
+  delete window.deviceReply
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 function viewer(resume = false) {
@@ -69,4 +73,87 @@ it('登録済み同士なら同じ発信の確認だけを送り、鍵は再送�
   await Promise.resolve()
   expect(request).toHaveBeenCalledWith('matched', device, undefined, undefined, { local })
   expect(sent).toEqual(['checked'])
+})
+
+function registered() {
+  vi.useFakeTimers()
+  const attempts: { at: number; ID: string; Path: string; Local: string }[] = []
+  const self = { id: 'PQRT-ABCD-EFGH', key: 'local' }
+  const retries = [
+    { attempt: 1, seconds: 1, limit: 3 },
+    { attempt: 2, seconds: 2, limit: 3 },
+    { attempt: 3, seconds: 4, limit: 3 },
+  ]
+  function postMessage(raw: string) {
+    if (raw.startsWith('sandwich:devices:')) {
+      const { action, seq } = JSON.parse(raw.slice('sandwich:devices:'.length))
+      window.deviceReply?.({
+        seq,
+        self,
+        retry: action === 'retry' ? retries.shift() : undefined,
+        devices: [{ ...device, automatic: false }],
+        known: true,
+        automatic: false,
+        failed: false,
+        signature: 'signed',
+      })
+    } else if (raw.startsWith('sandwich:signal:')) {
+      const command = JSON.parse(raw.slice('sandwich:signal:'.length))
+      if (command.Action === 'connect') attempts.push({ ...command, at: Date.now() })
+    }
+  }
+  vi.stubGlobal('chrome', { webview: { postMessage } })
+  const { container } = render(<App />)
+  const viewport = container.querySelector('canvas')?.parentElement
+  if (!viewport) throw Error('操作画面がありません')
+  viewport.scrollTo = vi.fn()
+  startApp('', 'windows')
+  async function choose() {
+    fireEvent.click(screen.getByRole('button', { name: '登録済み端末' }))
+    await vi.advanceTimersByTimeAsync(0)
+    fireEvent.click(screen.getByRole('button', { name: device.id }))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  function event(Kind: string, Data: string) {
+    const current = attempts.at(-1)
+    if (!current) throw Error('発信されていません')
+    window.signalReply?.({ ID: current.ID, Kind, Data })
+  }
+  return { attempts, choose, event }
+}
+
+async function reconnect() {
+  const { attempts, choose, event } = registered()
+  await choose()
+  event('message', JSON.stringify({ type: 'hostKey', device, nonce: 'remote', compare: false }))
+  await vi.advanceTimersByTimeAsync(0)
+  fireEvent.click(screen.getByRole('button', { name: '切断' }))
+  await choose()
+  return { attempts, choose, event }
+}
+
+it('再試行中に相手が拒否したらその後の要求を送らない', async () => {
+  const { attempts, event } = await reconnect()
+  event('close', 'unavailable')
+  await vi.advanceTimersByTimeAsync(1000)
+  event('close', 'rejected')
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(attempts).toHaveLength(3)
+})
+
+it('受信PCの再起動が3回の再試行より長くても一覧から同じ端末を選び直せる', async () => {
+  const { attempts, choose, event } = await reconnect()
+  event('close', 'unavailable')
+  await vi.advanceTimersByTimeAsync(1000)
+  event('close', 'unavailable')
+  await vi.advanceTimersByTimeAsync(2000)
+  event('close', 'unavailable')
+  await vi.advanceTimersByTimeAsync(4000)
+  event('close', 'unavailable')
+  await vi.advanceTimersByTimeAsync(60000)
+  const start = attempts[1].at
+  expect(attempts.slice(2).map(({ at }) => at - start)).toEqual([1000, 3000, 7000])
+  await choose()
+  expect(attempts[5]?.Path).toBe(`/v2/viewer/${device.id}`)
+  expect(new Set(attempts.map(({ Local }) => Local)).size).toBe(6)
 })
