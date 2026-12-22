@@ -60,7 +60,7 @@ func (c *Client) incoming(ctx context.Context, packet packet) (string, string) {
 		return "", reasonInvalid
 	}
 
-	if reason := c.unavailable(msg.Type, result); reason != "" {
+	if reason := c.unavailable(msg.Type, availability{automatic: result.Automatic, ready: result.Ready}); reason != "" {
 		return "", packet.reject(ctx, reason)
 	}
 
@@ -106,11 +106,11 @@ func (c *Client) decision(ctx context.Context, wire transport, result Decision) 
 			return "", reasonInvalid
 		}
 
-		return "", c.Recovery.receive(ctx, link.nonce, wire.socket, wire.flow)
+		return "", c.Recovery.receive(ctx, recoveryRequest{local: link.nonce, socket: wire.socket, flow: wire.flow})
 	}
 
 	if result.Type == checkedType && result.Ready && c.Start != nil {
-		c.begin(link.nonce, true)
+		c.begin(link.nonce, result.Ready)
 
 		return "", ""
 	}
@@ -123,13 +123,15 @@ func (c *Client) decision(ctx context.Context, wire transport, result Decision) 
 	return string(payload), ""
 }
 
-func (c *Client) unavailable(kind string, result Decision) string {
-	if kind == "viewerKey" && !result.Automatic && (c.Recovery != nil || (c.CanApprove != nil && !c.CanApprove())) {
+type availability struct{ automatic, ready bool }
+
+func (c *Client) unavailable(kind string, access availability) string {
+	if kind == "viewerKey" && !access.automatic && (c.Recovery != nil || (c.CanApprove != nil && !c.CanApprove())) {
 		return reasonApproval
 	}
 
 	// 照合中にロックや利用者切り替えが起きる場合がある。
-	if kind == checkedType && result.Ready && c.CanShare != nil && !c.CanShare() {
+	if kind == checkedType && access.ready && c.CanShare != nil && !c.CanShare() {
 		return "screen_unavailable"
 	}
 

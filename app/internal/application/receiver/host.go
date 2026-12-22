@@ -34,7 +34,7 @@ func (h *Host) Configure(file, origin string, status, sharing func(string)) {
 		Offer: func(local, sdp string) bool {
 			signature, err := devices.SignOffer(local, sdp)
 
-			return err == nil && signals.SendOffer(local, sdp, signature)
+			return err == nil && signals.SendOffer(local, signaling.Offer{SDP: sdp, Signature: signature})
 		},
 	}
 	if runtime.GOOS != "android" {

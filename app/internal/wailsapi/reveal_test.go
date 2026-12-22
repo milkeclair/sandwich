@@ -40,7 +40,7 @@ func TestRevokeDuringLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err := viewer.Reveal(t.Context(), sampleNonce, owner, proof, true)
+	_, _, err := viewer.Reveal(t.Context(), signaling.Verification{Local: sampleNonce, Owner: owner, Proof: proof, Resume: true})
 	if !errors.Is(err, signaling.ErrRegistration) {
 		t.Fatal("登録解除後に再接続を継続した", err)
 	}
@@ -52,7 +52,7 @@ func TestNewComparison(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	signed, result, err := viewer.Reveal(t.Context(), sampleNonce, owner, proof, false)
+	signed, result, err := viewer.Reveal(t.Context(), signaling.Verification{Local: sampleNonce, Owner: owner, Proof: proof, Resume: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestCancelledComparison(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	if _, _, err := viewer.Reveal(ctx, sampleNonce, owner, proof, true); err != nil {
+	if _, _, err := viewer.Reveal(ctx, signaling.Verification{Local: sampleNonce, Owner: owner, Proof: proof, Resume: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,7 +88,7 @@ func TestWrongViewerProof(t *testing.T) {
 	viewer, owner, _, proof := invitation(t)
 
 	proof.Signature = ""
-	if _, _, err := viewer.Reveal(t.Context(), sampleNonce, owner, proof, true); !errors.Is(err, pairing.ErrKey) {
+	if _, _, err := viewer.Reveal(t.Context(), signaling.Verification{Local: sampleNonce, Owner: owner, Proof: proof, Resume: true}); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("署名のない開示を許した", err)
 	}
 }

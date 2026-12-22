@@ -26,7 +26,18 @@ func (c *Client) canRecover(link *connection) bool {
 		c.active == link && !c.paused && c.Start == nil && c.Recovery.Offer != nil && c.Recovery.Serve != nil
 }
 
-func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.Conn, flow *session.Exchange) string {
+type leaseStream struct {
+	socket *websocket.Conn
+	flow   *session.Exchange
+}
+type recoveryRequest struct {
+	leaseStream
+	local string
+}
+
+func (r *Recovery) receive(ctx context.Context, request recoveryRequest) string {
+	local := request.local
+
 	desktop, offer, err := r.Offer(ctx, local)
 	if err != nil || desktop == nil {
 		return reasonInvalid
@@ -39,15 +50,23 @@ func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.
 	}
 
 	payload, err := json.Marshal(map[string]string{typeField: offerType, sdpField: offer.SDP, signatureField: offer.Signature})
-	if err != nil || len(payload) > messageLimit || !flow.Send(string(payload)) {
+	if err != nil || len(payload) > messageLimit || !request.flow.Send(string(payload)) {
 		return reasonInvalid
 	}
 
-	if socket.Write(ctx, websocket.MessageText, payload) != nil {
+	if request.socket.Write(ctx, websocket.MessageText, payload) != nil {
 		return reasonFailed
 	}
 
-	raw, reason := readRecovery(ctx, socket, flow, dialTimeout)
+	if reason := request.accept(ctx, desktop, offer.Remote); reason != "" {
+		return reason
+	}
+
+	return r.serve(ctx, desktop, request.leaseStream)
+}
+
+func (request recoveryRequest) accept(ctx context.Context, desktop *peer.Link, remote string) string {
+	raw, reason := request.read(ctx, dialTimeout)
 	if reason != "" {
 		return reason
 	}
@@ -57,24 +76,24 @@ func (r *Recovery) receive(ctx context.Context, local string, socket *websocket.
 		return reasonInvalid
 	}
 
-	answer := authentication.Description{Type: answerType, Local: offer.Remote, Remote: local, SDP: msg.SDP, Signature: msg.Signature}
+	answer := authentication.Description{Type: answerType, Local: remote, Remote: request.local, SDP: msg.SDP, Signature: msg.Signature}
 	if desktop.Accept(ctx, answer) != nil || ctx.Err() != nil {
 		return reasonInvalid
 	}
 
-	return r.serve(ctx, desktop, socket, flow)
+	return ""
 }
 
-func readRecovery(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, timeout time.Duration) ([]byte, string) {
+func (wire leaseStream) read(ctx context.Context, timeout time.Duration) ([]byte, string) {
 	wait, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	kind, payload, err := socket.Read(wait)
+	kind, payload, err := wire.socket.Read(wait)
 	if err != nil {
 		return nil, closeReason(err)
 	}
 
-	if kind != websocket.MessageText || wait.Err() != nil || !flow.Receive(payload) {
+	if kind != websocket.MessageText || wait.Err() != nil || !wire.flow.Receive(payload) {
 		return nil, reasonInvalid
 	}
 
@@ -82,7 +101,7 @@ func readRecovery(ctx context.Context, socket *websocket.Conn, flow *session.Exc
 }
 
 // OS側の終了でも仲介側の失効でも、次の受付より先に中継と読み取りを終了する。
-func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websocket.Conn, flow *session.Exchange) string {
+func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, wire leaseStream) string {
 	ctx, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	defer func() { cancel(); desktop.Close(); workers.Wait() }()
@@ -91,7 +110,7 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 		r.Serve(ctx, desktop)
 	})
 	notices := make(chan string)
-	workers.Go(func() { readLeases(ctx, socket, flow, notices) })
+	workers.Go(func() { defer close(notices); wire.readLeases(ctx, notices) })
 
 	// 仲介先に通知されないローカルの許可撤回は、通知が途切れても検出する。
 	ticker := time.NewTicker(time.Second)
@@ -101,7 +120,11 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 		select {
 		case <-ctx.Done():
 			return reasonFailed
-		case reason := <-notices:
+		case reason, ok := <-notices:
+			if !ok {
+				return reasonFailed
+			}
+
 			if reason != "" {
 				return reason
 			}
@@ -114,9 +137,9 @@ func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websoc
 	}
 }
 
-func readLeases(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, notices chan<- string) {
+func (wire leaseStream) readLeases(ctx context.Context, notices chan<- string) {
 	for {
-		payload, reason := readRecovery(ctx, socket, flow, session.LeaseDuration)
+		payload, reason := wire.read(ctx, session.LeaseDuration)
 		if reason == "" && !session.IsLease(payload) {
 			reason = reasonInvalid
 		}

@@ -2,7 +2,6 @@ package signaling
 
 import (
 	"context"
-	"crypto/ed25519"
 	"strings"
 	"testing"
 
@@ -69,28 +68,24 @@ func desktopLink(t *testing.T) *peer.Link {
 func checkedLink(t *testing.T, allowed func(context.Context, pairing.Device) (bool, error)) *peer.Link {
 	t.Helper()
 
-	return purposeLink(t, authentication.RDP, allowed)
+	return purposeLink(t, linkPolicy{purpose: authentication.RDP, allowed: allowed})
 }
 
-func purposeLink(t *testing.T, purpose authentication.Purpose, allowed func(context.Context, pairing.Device) (bool, error)) *peer.Link {
+type linkPolicy struct {
+	purpose authentication.Purpose
+	allowed func(context.Context, pairing.Device) (bool, error)
+}
+
+func purposeLink(t *testing.T, policy linkPolicy) *peer.Link {
 	t.Helper()
 
-	local, _, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	remote, _, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	target := pairing.FromKey(remote)
+	local := freshDevice(t)
+	target := freshDevice(t)
 	target.Binding = strings.Repeat("c", 64)
 
 	desktop, err := peer.NewLink(t.Context(), peer.Recovery{
-		Purpose: purpose, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
-		Self: pairing.FromKey(local), Target: target, Allowed: allowed,
+		Purpose: policy.purpose, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
+		Self: local, Target: target, Allowed: policy.allowed,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -1,6 +1,9 @@
 package signaling
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"sync"
+)
 
 // Begin は操作側の照合が先に終わり、現地での許可が最後に届いたときに呼ぶ。
 func (c *Client) Begin(local string) {
@@ -43,13 +46,13 @@ func (c *Client) begin(local string, available bool) {
 	})
 }
 
-func (c *Client) release(link *connection) {
-	c.mu.Lock()
+func (link *connection) release(mu *sync.Mutex, cancel func(string)) {
+	mu.Lock()
 	link.notify = nil
-	c.mu.Unlock()
+	mu.Unlock()
 
-	if c.CancelPending != nil {
-		c.CancelPending(link.nonce)
+	if cancel != nil {
+		cancel(link.nonce)
 	}
 }
 

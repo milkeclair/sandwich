@@ -56,7 +56,7 @@ func TestRecoverySharing(t *testing.T) {
 
 func TestRecoveryManual(t *testing.T) {
 	client, _ := recoveryHost(t)
-	if client.unavailable("viewerKey", Decision{Known: true}) != "approval_required" {
+	if client.unavailable("viewerKey", availability{}) != "approval_required" {
 		t.Fatal("手動許可の端末を拒否できません")
 	}
 }
@@ -128,7 +128,7 @@ func TestRecoveryInvalidAnswer(t *testing.T) {
 	client.Recovery.Offer = func(_ context.Context, local string) (*peer.Link, authentication.Description, error) {
 		return desktop, authentication.Description{Type: "offer", Local: local, SDP: "v=0\r\na=sandwich-rdp\r\nm=application 9\r\n", Signature: "test"}, nil
 	}
-	if reason := client.Recovery.receive(ctx, "local", socket, hostFlow(t)); reason != "invalid" {
+	if reason := client.Recovery.receive(ctx, recoveryRequest{local: "local", socket: socket, flow: hostFlow(t)}); reason != "invalid" {
 		t.Fatal(reason)
 	}
 }
@@ -160,7 +160,7 @@ func TestRecoveryRevoked(t *testing.T) {
 		<-run.Done()
 		stopped = true
 	}}
-	if reason := recovery.serve(ctx, desktopLink(t), socket, flow); reason != "viewer_revoked" || !stopped {
+	if reason := recovery.serve(ctx, desktopLink(t), leaseStream{socket: socket, flow: flow}); reason != "viewer_revoked" || !stopped {
 		t.Fatal("失効後に復旧が残りました", reason)
 	}
 }
@@ -170,7 +170,7 @@ func TestRecoveryDeadline(t *testing.T) {
 	defer cancel()
 
 	socket := recoverySocket(t, func(conn *websocket.Conn) { _, _, _ = conn.Read(ctx) })
-	if _, reason := readRecovery(ctx, socket, hostFlow(t), time.Millisecond); reason != "failed" || ctx.Err() != nil {
+	if _, reason := (leaseStream{socket: socket, flow: hostFlow(t)}).read(ctx, time.Millisecond); reason != "failed" || ctx.Err() != nil {
 		t.Fatal("応答期限で待機を終了できません", reason)
 	}
 }
@@ -187,7 +187,7 @@ func TestRecoveryCancel(t *testing.T) {
 		<-active.Done()
 		stopped = true
 	}}
-	recovery.serve(run, desktopLink(t), socket, hostFlow(t))
+	recovery.serve(run, desktopLink(t), leaseStream{socket: socket, flow: hostFlow(t)})
 
 	if !stopped || ctx.Err() != nil {
 		t.Fatal("受信停止後も通信が残りました")

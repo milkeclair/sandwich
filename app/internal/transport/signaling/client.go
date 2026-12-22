@@ -45,7 +45,7 @@ type sharingHooks struct {
 	CanApprove    func() bool
 	CanShare      func() bool
 
-	Reveal  func(context.Context, string, Owner, authentication.Proof, bool) (authentication.Proof, Decision, error)
+	Reveal  func(context.Context, Verification) (authentication.Proof, Decision, error)
 	Inspect func(context.Context, string, Incoming) (authentication.Proof, Decision, error)
 }
 

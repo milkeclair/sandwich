@@ -60,7 +60,7 @@ func (o *Owner) reveal(ctx context.Context, request proposal) (string, string) {
 		return "", reasonInvalid
 	}
 
-	proof, decision, err := client.Reveal(ctx, link.nonce, *o, msg.Proof, link.expected != nil)
+	proof, decision, err := client.Reveal(ctx, Verification{Local: link.nonce, Owner: *o, Proof: msg.Proof, Resume: link.expected != nil})
 	if errors.Is(err, ErrRegistration) {
 		return "", reasonMismatch
 	}
@@ -106,7 +106,7 @@ func (link *connection) permits(payload string) bool {
 	}
 }
 
-func (o *Owner) checkOffer(link *connection, purpose authentication.Purpose) string {
+func (link *connection) checkOffer(o *Owner, purpose authentication.Purpose) string {
 	if !link.desktopOnly {
 		return ""
 	}
@@ -126,7 +126,7 @@ func (o *Owner) offer(ctx context.Context, request proposal) (string, string) {
 	client, link, msg := request.client, request.packet.link, request.msg
 
 	purpose := peer.OfferPurpose(msg.SDP)
-	if reason := o.checkOffer(link, purpose); reason != "" {
+	if reason := link.checkOffer(o, purpose); reason != "" {
 		return "", reason
 	}
 
@@ -137,4 +137,11 @@ func (o *Owner) offer(ctx context.Context, request proposal) (string, string) {
 	}
 
 	return string(request.packet.payload), ""
+}
+
+type Verification struct {
+	Local  string
+	Owner  Owner
+	Proof  authentication.Proof
+	Resume bool
 }

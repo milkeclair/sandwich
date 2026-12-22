@@ -11,11 +11,11 @@ func TestSilentWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		go watch(ctx, func(wait context.Context) error {
+		go watch(ctx, heartbeat{ping: func(wait context.Context) error {
 			<-wait.Done()
 
 			return wait.Err()
-		}, make(chan struct{}), cancel)
+		}, arrived: make(chan struct{}), cancel: cancel})
 		time.Sleep(checkInterval + pongTimeout)
 		synctest.Wait()
 
@@ -30,11 +30,11 @@ func TestHealthyWait(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		checks := 0
-		go watch(ctx, func(context.Context) error {
+		go watch(ctx, heartbeat{ping: func(context.Context) error {
 			checks++
 
 			return nil
-		}, make(chan struct{}), cancel)
+		}, arrived: make(chan struct{}), cancel: cancel})
 		time.Sleep(3 * checkInterval)
 		synctest.Wait()
 
@@ -49,12 +49,12 @@ func TestRequestDuringPing(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		arrived := make(chan struct{})
-		go watch(ctx, func(wait context.Context) error {
+		go watch(ctx, heartbeat{ping: func(wait context.Context) error {
 			close(arrived)
 			<-wait.Done()
 
 			return wait.Err()
-		}, arrived, cancel)
+		}, arrived: arrived, cancel: cancel})
 		time.Sleep(checkInterval + pongTimeout)
 		synctest.Wait()
 
@@ -68,11 +68,11 @@ func TestStopWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		go watch(ctx, func(context.Context) error {
+		go watch(ctx, heartbeat{ping: func(context.Context) error {
 			t.Error("停止した受付の応答を確認した")
 
 			return nil
-		}, make(chan struct{}), cancel)
+		}, arrived: make(chan struct{}), cancel: cancel})
 		synctest.Wait()
 		cancel()
 		time.Sleep(2 * checkInterval)

@@ -31,7 +31,7 @@ func TestBeginReleased(t *testing.T) {
 	client := New("https://example.org/")
 	client.active = &connection{host: true, nonce: "current", notify: func(string, string) {}}
 	client.Start = func(string, func(string)) { t.Fatal("終了した通信で共有を始めた") }
-	client.release(client.active)
+	client.active.release(&client.mu, client.CancelPending)
 	client.Begin("current")
 }
 

@@ -102,7 +102,7 @@ func (c *Client) exchange(ctx context.Context, request negotiation, flow *sessio
 			return failure
 		}
 
-		defer c.release(request.link)
+		defer request.link.release(&c.mu, c.CancelPending)
 		request.notify("message", ready)
 	}
 

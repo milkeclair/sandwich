@@ -45,7 +45,7 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 
 		<-run.Done()
 	}}
-	if reason := recovery.serve(ctx, link, socket, flow); reason != "approval_required" || ctx.Err() != nil {
+	if reason := recovery.serve(ctx, link, leaseStream{socket: socket, flow: flow}); reason != "approval_required" || ctx.Err() != nil {
 		t.Fatal("仲介先の通知がない間に復旧許可を取り消しても中継が止まりません", reason, ctx.Err())
 	}
 }
@@ -53,26 +53,9 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 func registeredLink(t *testing.T, path string) *peer.Link {
 	t.Helper()
 	ctx := t.Context()
-
-	conn, err := db.Open(ctx, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { _ = conn.Close() })
-	store := pairing.Store{DB: conn}
-
-	local, _, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	remote, _, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	target := pairing.FromKey(remote)
+	store := registrationStore(t, path)
+	local := freshDevice(t)
+	target := freshDevice(t)
 
 	target.Binding = strings.Repeat("c", 64)
 	if err := store.Register(ctx, target); err != nil {
@@ -93,7 +76,7 @@ func registeredLink(t *testing.T, path string) *peer.Link {
 
 	link, err := peer.NewLink(ctx, peer.Recovery{
 		Purpose: authentication.VNC, Origin: "https://example.org/", Local: strings.Repeat("a", 36), Remote: strings.Repeat("b", 36),
-		Self: pairing.FromKey(local), Target: target,
+		Self: local, Target: target,
 		Allowed: func(run context.Context, device pairing.Device) (bool, error) {
 			return store.Recovery(run, nil, device)
 		},
@@ -142,7 +125,33 @@ func TestRecoveryStillAllowed(t *testing.T) {
 		close(started)
 		<-run.Done()
 	}}
-	if reason := recovery.serve(ctx, link, socket, flow); reason != "ended" {
+	if reason := recovery.serve(ctx, link, leaseStream{socket: socket, flow: flow}); reason != "ended" {
 		t.Fatal("許可が有効な間に仲介先の終了を待てません", reason)
 	}
+}
+
+func freshDevice(t *testing.T) pairing.Device {
+	t.Helper()
+
+	public, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return pairing.FromKey(public)
+}
+
+func registrationStore(t *testing.T, path string) pairing.Store {
+	t.Helper()
+	ctx := t.Context()
+
+	conn, err := db.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = conn.Close() })
+	store := pairing.Store{DB: conn}
+
+	return store
 }

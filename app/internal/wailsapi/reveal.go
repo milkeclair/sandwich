@@ -9,20 +9,21 @@ import (
 )
 
 // Reveal は現在の発信について、仲介通信から受け取った相手の署名を一度だけ照合する。
-func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owner, proof authentication.Proof, resume bool) (authentication.Proof, signaling.Decision, error) {
+func (d *Devices) Reveal(ctx context.Context, request signaling.Verification) (authentication.Proof, signaling.Decision, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var empty authentication.Proof
 	var result signaling.Decision
 
 	check := &d.connection.comparison
-	if d.closed || ctx.Err() != nil || !check.side.viewer || check.proof.invite == nil || check.side.local != local {
+	if d.closed || ctx.Err() != nil || !check.side.viewer || check.proof.invite == nil || check.side.local != request.Local {
 		return empty, result, pairing.ErrKey
 	}
 
 	invite := check.proof.invite
 	check.proof.invite = nil
 
+	owner, proof := request.Owner, request.Proof
 	if !owner.Device.Bound() || !receiverNonce.MatchString(owner.Nonce) {
 		return empty, result, pairing.ErrKey
 	}
@@ -32,7 +33,7 @@ func (d *Devices) Reveal(ctx context.Context, local string, owner signaling.Owne
 		return empty, result, err
 	}
 
-	if resume && !known {
+	if request.Resume && !known {
 		return empty, result, signaling.ErrRegistration
 	}
 

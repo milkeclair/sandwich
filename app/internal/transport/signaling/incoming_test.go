@@ -110,7 +110,7 @@ func TestLockedAfterCheck(t *testing.T) {
 	client := New("https://example.org/")
 
 	client.CanShare = func() bool { return false }
-	if reason := client.unavailable("checked", Decision{Ready: true}); reason != "screen_unavailable" {
+	if reason := client.unavailable("checked", availability{ready: true}); reason != "screen_unavailable" {
 		t.Fatal("画面を使えない状態で共有を開始する", reason)
 	}
 }
@@ -122,5 +122,5 @@ func TestScreenBeforeConsent(t *testing.T) {
 
 		return false
 	}
-	client.unavailable("checked", Decision{})
+	client.unavailable("checked", availability{})
 }

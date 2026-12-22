@@ -42,7 +42,7 @@ func TestVNCReply(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	socket, received := replySocket(ctx, t)
-	desktop := purposeLink(t, authentication.VNC, func(context.Context, pairing.Device) (bool, error) { return true, nil })
+	desktop := purposeLink(t, linkPolicy{purpose: authentication.VNC, allowed: func(context.Context, pairing.Device) (bool, error) { return true, nil }})
 	var owner Owner
 	link := &connection{cancel: cancel, notify: func(string, string) {}}
 	client := &Client{active: link}
@@ -58,19 +58,10 @@ func TestVNCReply(t *testing.T) {
 		t.Fatal("VNCの要求に応答できません", reason)
 	}
 
-	select {
-	case <-received:
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
-	}
+	awaitReply(ctx, t, received)
 
-	select {
-	case got := <-opened:
-		if got != desktop {
-			t.Fatal("別の通信を渡しました")
-		}
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
+	if awaitReply(ctx, t, opened) != desktop {
+		t.Fatal("別の通信を渡しました")
 	}
 }
 
@@ -96,7 +87,7 @@ func TestHostWrongPurpose(t *testing.T) {
 	client.Recovery.Offer = func(_ context.Context, local string) (*peer.Link, authentication.Description, error) {
 		return desktop, authentication.Description{Type: "offer", Local: local, SDP: "v=0\r\na=sandwich-vnc\r\nm=application 9\r\n", Signature: "proof"}, nil
 	}
-	if reason := client.Recovery.receive(t.Context(), "local", nil, hostFlow(t)); reason != "invalid" {
+	if reason := client.Recovery.receive(t.Context(), recoveryRequest{local: "local", socket: nil, flow: hostFlow(t)}); reason != "invalid" {
 		t.Fatal("ホスト側と異なる方式で送信しました", reason)
 	}
 }

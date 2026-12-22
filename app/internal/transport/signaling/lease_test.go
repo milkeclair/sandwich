@@ -17,39 +17,7 @@ func inspectTest(_ context.Context, _ string, _ Incoming) (authentication.Proof,
 }
 
 func TestLeaseNotice(t *testing.T) {
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		socket, err := websocket.Accept(w, req, nil)
-		if err != nil {
-			return
-		}
-
-		defer func() { _ = socket.CloseNow() }()
-		ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
-		defer cancel()
-		send := func(payload string) { _ = socket.Write(ctx, websocket.MessageText, []byte(payload)) }
-		send(hostChallenge)
-
-		if _, _, err = socket.Read(ctx); err != nil {
-			return
-		}
-
-		send(`{"type":"ready"}`)
-		send(`{"type":"request"}`)
-
-		if _, _, err = socket.Read(ctx); err != nil {
-			return
-		}
-
-		send(`{"type":"viewerKey"}`)
-		send(`{"type":"checked"}`)
-
-		if _, _, err = socket.Read(ctx); err != nil {
-			return
-		}
-
-		send(`{"type":"answer"}`)
-		send(`{ "type": "lease" }`)
-	}))
+	srv := httptest.NewTLSServer(http.HandlerFunc(leaseNotice))
 	t.Cleanup(srv.Close)
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
@@ -86,43 +54,11 @@ func TestLeaseNotice(t *testing.T) {
 }
 
 func TestAnswerDeadline(t *testing.T) {
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		socket, err := websocket.Accept(w, req, nil)
-		if err != nil {
-			return
-		}
-
-		defer func() { _ = socket.CloseNow() }()
-		ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
-		defer cancel()
-		send := func(payload string) { _ = socket.Write(ctx, websocket.MessageText, []byte(payload)) }
-		send(`{"type":"challenge"}`)
-
-		if _, _, err = socket.Read(ctx); err != nil {
-			return
-		}
-
-		send(`{"type":"owner","binding":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","nonce":"remote"}`)
-		send(`{"type":"hostKey"}`)
-
-		if _, _, err = socket.Read(ctx); err != nil {
-			return
-		}
-
-		if _, _, err = socket.Read(ctx); err != nil {
-			return
-		}
-
-		send(`{"type":"offer"}`)
-
-		if _, _, err = socket.Read(ctx); err != nil {
-			return
-		}
-	}))
+	srv := httptest.NewTLSServer(http.HandlerFunc(answerDeadline))
 	t.Cleanup(srv.Close)
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
-	client.Reveal = func(context.Context, string, Owner, authentication.Proof, bool) (authentication.Proof, Decision, error) {
+	client.Reveal = func(context.Context, Verification) (authentication.Proof, Decision, error) {
 		return authentication.Proof{}, Decision{}, nil
 	}
 	client.transport = srv.Client().Transport
@@ -148,5 +84,83 @@ func TestAnswerDeadline(t *testing.T) {
 
 	if client.viewing != link || link.lease == nil {
 		t.Fatal("操作側の応答後、最初の登録確認を待つ期限がない")
+	}
+}
+
+func leaseNotice(w http.ResponseWriter, req *http.Request) {
+	socket, err := websocket.Accept(w, req, nil)
+	if err != nil {
+		return
+	}
+
+	defer func() { _ = socket.CloseNow() }()
+	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
+	defer cancel()
+
+	leaseNoticeFlow(ctx, socket)
+}
+
+func leaseNoticeFlow(ctx context.Context, socket *websocket.Conn) {
+	send := func(payload string) { _ = socket.Write(ctx, websocket.MessageText, []byte(payload)) }
+	send(hostChallenge)
+
+	if _, _, err := socket.Read(ctx); err != nil {
+		return
+	}
+
+	send(`{"type":"ready"}`)
+	send(`{"type":"request"}`)
+
+	if _, _, err := socket.Read(ctx); err != nil {
+		return
+	}
+
+	send(`{"type":"viewerKey"}`)
+	send(`{"type":"checked"}`)
+
+	if _, _, err := socket.Read(ctx); err != nil {
+		return
+	}
+
+	send(`{"type":"answer"}`)
+	send(`{ "type": "lease" }`)
+}
+
+func answerDeadline(w http.ResponseWriter, req *http.Request) {
+	socket, err := websocket.Accept(w, req, nil)
+	if err != nil {
+		return
+	}
+
+	defer func() { _ = socket.CloseNow() }()
+	ctx, cancel := context.WithTimeout(req.Context(), 5*time.Second)
+	defer cancel()
+
+	answerDeadlineFlow(ctx, socket)
+}
+
+func answerDeadlineFlow(ctx context.Context, socket *websocket.Conn) {
+	send := func(payload string) { _ = socket.Write(ctx, websocket.MessageText, []byte(payload)) }
+	send(`{"type":"challenge"}`)
+
+	if _, _, err := socket.Read(ctx); err != nil {
+		return
+	}
+
+	send(`{"type":"owner","binding":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","nonce":"remote"}`)
+	send(`{"type":"hostKey"}`)
+
+	if _, _, err := socket.Read(ctx); err != nil {
+		return
+	}
+
+	if _, _, err := socket.Read(ctx); err != nil {
+		return
+	}
+
+	send(`{"type":"offer"}`)
+
+	if _, _, err := socket.Read(ctx); err != nil {
+		return
 	}
 }

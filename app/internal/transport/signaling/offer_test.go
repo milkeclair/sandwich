@@ -6,7 +6,7 @@ func TestOfferAfterSwitch(t *testing.T) {
 	client := New("https://example.org/")
 
 	client.active = &connection{host: true, nonce: "new", out: make(chan string, 1)}
-	if client.SendOffer("previous", "sdp", "signature") || len(client.active.out) != 0 {
+	if client.SendOffer("previous", Offer{SDP: "sdp", Signature: "signature"}) || len(client.active.out) != 0 {
 		t.Fatal("次の接続へ古い接続情報を送信した")
 	}
 }
@@ -26,7 +26,7 @@ func TestOfferQueue(t *testing.T) {
 	client := New("https://example.org/")
 
 	client.active = &connection{host: true, nonce: "local", out: make(chan string)}
-	if client.SendOffer("local", "sdp", "signature") {
+	if client.SendOffer("local", Offer{SDP: "sdp", Signature: "signature"}) {
 		t.Fatal("送信待ちに入らない情報を送信済みとした")
 	}
 }

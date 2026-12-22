@@ -45,7 +45,7 @@ func TestRecoveryWithdrawal(t *testing.T) {
 		<-run.Done()
 		stopped = true
 	}}
-	if reason := recovery.serve(ctx, desktop, socket, flow); reason != "approval_required" || !stopped {
+	if reason := recovery.serve(ctx, desktop, leaseStream{socket: socket, flow: flow}); reason != "approval_required" || !stopped {
 		t.Fatal("許可撤回後の通知で復旧を終了できません", reason)
 	}
 }

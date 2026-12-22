@@ -33,7 +33,7 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 
 	req.Device = host
 
-	_, revealed, err := viewer.Reveal(t.Context(), local, signaling.Owner{Device: host, Nonce: remote}, proof, true)
+	_, revealed, err := viewer.Reveal(t.Context(), signaling.Verification{Local: local, Owner: signaling.Owner{Device: host, Nonce: remote}, Proof: proof, Resume: true})
 	if err != nil {
 		t.Fatal(err)
 	}
