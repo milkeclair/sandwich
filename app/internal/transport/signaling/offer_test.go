@@ -15,7 +15,7 @@ func TestOfferFromWindow(t *testing.T) {
 	client := New("https://example.org/")
 	const id = "12345678-1234-4234-9234-123456789012"
 	client.active = &connection{host: true, id: id, out: make(chan string, 1)}
-	client.Handle(`{"ID":"`+id+`","Action":"send","Data":"{\"type\":\"offer\"}"}`, nil, nil)
+	client.Handle(`{"ID":"`+id+`","Action":"send","Data":"{\"type\":\"offer\"}"}`, Window{})
 
 	if len(client.active.out) != 0 {
 		t.Fatal("画面からの提案をそのまま送信した")

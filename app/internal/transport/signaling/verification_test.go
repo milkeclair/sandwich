@@ -35,14 +35,14 @@ func TestManualVerification(t *testing.T) {
 		return nil, ErrAccess
 	}
 	events := make(chan event, 8)
-	app.Handle(verification, nil, func(raw string) {
+	app.Handle(verification, Window{Reply: func(raw string) {
 		var msg event
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			t.Error("イベントを読み取れない")
 		}
 
 		events <- msg
-	})
+	}})
 
 	for {
 		msg := next(t, events)
@@ -60,11 +60,11 @@ func TestPausedVerification(t *testing.T) {
 	app := New("https://sandwich.example/")
 	app.SetPaused(true)
 	var reply event
-	app.Handle(verification, nil, func(raw string) {
+	app.Handle(verification, Window{Reply: func(raw string) {
 		if json.Unmarshal([]byte(raw), &reply) != nil {
 			t.Error("イベントを読み取れない")
 		}
-	})
+	}})
 
 	if reply.Data != "paused" {
 		t.Fatal("受信停止中に本人確認を開始した")

@@ -78,14 +78,14 @@ func TestStartupAttach(t *testing.T) {
 
 	events := make(chan event, 8)
 	const windowID = "12345678-1234-4234-9234-123456789012"
-	app.Handle(`{"Action":"connect","ID":"`+windowID+`","Path":"/v2/host/`+device.ID+`"}`, nil, func(raw string) {
+	app.Handle(`{"Action":"connect","ID":"`+windowID+`","Path":"/v2/host/`+device.ID+`"}`, Window{Reply: func(raw string) {
 		var msg event
 		if json.Unmarshal([]byte(raw), &msg) != nil || msg.ID != windowID {
 			t.Error("画面の接続IDに対応しない通知")
 		}
 
 		events <- msg
-	})
+	}})
 
 	if next(t, events).Kind != "open" {
 		t.Fatal("接続通知がない")
@@ -100,7 +100,7 @@ func TestStartupAttach(t *testing.T) {
 		t.Fatal("最初の受付で着信を引き継げない")
 	}
 
-	app.Handle(`{"Action":"close","ID":"`+windowID+`"}`, nil, nil)
+	app.Handle(`{"Action":"close","ID":"`+windowID+`"}`, Window{})
 
 	if app.Busy() {
 		t.Fatal("画面から受付を停止できない")

@@ -93,19 +93,28 @@ func (c *Client) Close() {
 	c.enrollment = ""
 }
 
+type Window struct {
+	Open  func(string) error
+	Reply func(string)
+}
+
 // Handle は接続IDが異なる送信や切断を無視します。
-func (c *Client) Handle(raw string, open func(string) error, reply func(string)) {
+func (c *Client) Handle(raw string, window Window) {
 	var cmd command
 	if len(raw) > 65000 || json.Unmarshal([]byte(raw), &cmd) != nil || len(cmd.ID) != 36 {
 		return
 	}
 
 	if cmd.Action == "connect" && route.MatchString(cmd.Path) {
-		c.connect(cmd, open, reply)
+		c.connect(cmd, window)
 
 		return
 	}
 
+	c.dispatch(cmd)
+}
+
+func (c *Client) dispatch(cmd command) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -132,15 +141,19 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 		return
 	}
 
-	if cmd.Action == "send" && len(cmd.Data) <= messageLimit {
-		if !link.permits(cmd.Data) {
-			return
-		}
+	if cmd.Action == "send" {
+		link.submit(cmd.Data)
+	}
+}
 
-		select {
-		case link.out <- cmd.Data:
-		default:
-			link.cancel()
-		}
+func (link *connection) submit(payload string) {
+	if len(payload) > messageLimit || !link.permits(payload) {
+		return
+	}
+
+	select {
+	case link.out <- payload:
+	default:
+		link.cancel()
 	}
 }

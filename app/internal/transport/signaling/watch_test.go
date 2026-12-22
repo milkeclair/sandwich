@@ -15,7 +15,7 @@ func TestRevokedLease(t *testing.T) {
 	defer client.Close()
 	notify := func(string, string) {}
 	client.renew(link, notify)
-	client.finish(link, "revoked", notify)
+	client.finish(link, ending{reason: "revoked", notify: notify})
 
 	if client.viewing != nil {
 		t.Fatal("登録失効後も操作側の期限が残っています")
@@ -55,7 +55,7 @@ func TestWatchRenew(t *testing.T) {
 func TestWatchExpiry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, link, ctx := watchedViewer(t)
-		client.finish(link, "failed", func(string, string) {})
+		client.finish(link, ending{reason: "failed", notify: func(string, string) {}})
 		time.Sleep(119 * time.Second)
 
 		if ctx.Err() != nil {
@@ -86,7 +86,7 @@ func TestWatchLate(t *testing.T) {
 
 func TestWatchRevoke(t *testing.T) {
 	client, link, ctx := watchedViewer(t)
-	client.finish(link, "revoked", func(string, string) {})
+	client.finish(link, ending{reason: "revoked", notify: func(string, string) {}})
 
 	if ctx.Err() == nil {
 		t.Fatal("失効時に操作が終了しません")
@@ -95,7 +95,7 @@ func TestWatchRevoke(t *testing.T) {
 
 func TestWatchClose(t *testing.T) {
 	client, _, ctx := watchedViewer(t)
-	client.Handle(`{"Action":"close","ID":"12345678-1234-4234-8234-123456789012"}`, nil, nil)
+	client.Handle(`{"Action":"close","ID":"12345678-1234-4234-8234-123456789012"}`, Window{})
 
 	if ctx.Err() == nil {
 		t.Fatal("切断時に操作が終了しません")

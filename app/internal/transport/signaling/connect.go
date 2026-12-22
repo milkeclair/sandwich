@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-func (c *Client) connect(cmd command, open func(string) error, reply func(string)) {
+func (c *Client) connect(cmd command, window Window) {
 	c.mu.Lock()
 
 	host := strings.HasPrefix(cmd.Path, "/v2/host/")
 	if c.paused && host {
 		c.mu.Unlock()
 		raw, _ := json.Marshal(event{cmd.ID, closeType, "paused"})
-		reply(string(raw))
+		window.Reply(string(raw))
 
 		return
 	}
@@ -26,12 +26,17 @@ func (c *Client) connect(cmd command, open func(string) error, reply func(string
 		}
 
 		c.mu.Unlock()
-		start.attach(cmd.ID, reply)
+		start.attach(cmd.ID, window.Reply)
 
 		return
 	}
 
 	defer c.mu.Unlock()
+	c.replace(cmd, window)
+}
+
+func (c *Client) replace(cmd command, window Window) {
+	host := strings.HasPrefix(cmd.Path, "/v2/host/")
 	c.cancelStartup()
 	c.stopViewing()
 
@@ -43,23 +48,20 @@ func (c *Client) connect(cmd command, open func(string) error, reply func(string
 	s := &connection{nonce: cmd.Local, expected: cmd.Expected, desktopOnly: cmd.DesktopOnly, name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 	c.enrollment = ""
 	c.active = s
-	go c.run(ctx, s, cmd.Path, "", open, reply)
+	go c.run(ctx, opening{link: s, path: cmd.Path, Window: window})
 }
 
-func (c *Client) run(ctx context.Context, link *connection, path, key string, open func(string) error, reply func(string)) {
-	notify := func(kind, payload string) {
-		if link.startup != nil {
-			link.startup.notify(kind, payload)
+type opening struct {
+	dialTarget
+	Window
+}
 
-			return
-		}
-
-		encoded, _ := json.Marshal(event{link.id, kind, payload})
-		reply(string(encoded))
-	}
+func (c *Client) run(ctx context.Context, start opening) {
+	link, path, key := start.link, start.path, start.key
+	notify := start.notify
 	reason := reasonFailed
 	defer func() {
-		c.finish(link, reason, notify)
+		c.finish(link, ending{reason: reason, notify: notify})
 	}()
 
 	if err := c.prepare(ctx, link, path); err != nil {
@@ -72,11 +74,9 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 	}
 
 	if link.receiver == nil && key == "" {
-		c.mu.Lock()
 		var err error
-		key, err = c.restore()
-		c.mu.Unlock()
 
+		key, err = c.restoreLogin()
 		if err != nil {
 			reason = reasonStorage
 
@@ -84,5 +84,25 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		}
 	}
 
-	reason = c.exchangeLoop(ctx, link, path, key, open, notify)
+	reason = c.exchangeLoop(ctx, negotiation{link: link, path: path, key: key, open: start.Open, notify: notify})
+}
+
+func (start opening) notify(kind, payload string) {
+	link := start.link
+
+	if link.startup != nil {
+		link.startup.notify(kind, payload)
+
+		return
+	}
+
+	encoded, _ := json.Marshal(event{link.id, kind, payload})
+	start.Reply(string(encoded))
+}
+
+func (c *Client) restoreLogin() (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.restore()
 }

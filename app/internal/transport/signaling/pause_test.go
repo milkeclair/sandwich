@@ -32,7 +32,7 @@ func TestPausedRetry(t *testing.T) {
 	client.SetPaused(true)
 	const request = `{"ID":"00000000-0000-0000-0000-000000000000","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`
 	var result string
-	client.Handle(request, nil, func(payload string) { result = payload })
+	client.Handle(request, Window{Reply: func(payload string) { result = payload }})
 
 	if result != `{"ID":"00000000-0000-0000-0000-000000000000","Kind":"close","Data":"paused"}` {
 		t.Fatal(result)

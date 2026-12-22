@@ -29,7 +29,7 @@ func TestStartupCancelled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		checks := 0
 		client, link := pendingHost(t, func() { checks++ })
-		client.finish(link, "ended", link.startup.notify)
+		client.finish(link, ending{reason: "ended", notify: link.startup.notify})
 		synctest.Wait()
 
 		if checks != 1 {
@@ -42,7 +42,7 @@ func TestApprovalTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		checked := false
 		client, link := pendingHost(t, func() { checked = true })
-		client.finish(link, "timeout", link.startup.notify)
+		client.finish(link, ending{reason: "timeout", notify: link.startup.notify})
 		synctest.Wait()
 
 		if !checked {
@@ -54,18 +54,18 @@ func TestApprovalTimeout(t *testing.T) {
 func TestStartupPaused(t *testing.T) {
 	client, link := pendingHost(t, func() { t.Error("受信停止後に受付が復活した") })
 	client.SetPaused(true)
-	client.finish(link, "ended", link.startup.notify)
+	client.finish(link, ending{reason: "ended", notify: link.startup.notify})
 }
 
 func TestStartupRevoked(t *testing.T) {
 	client, link := pendingHost(t, func() { t.Error("失効した端末で受信再開を試みた") })
-	client.finish(link, "revoked", link.startup.notify)
+	client.finish(link, ending{reason: "revoked", notify: link.startup.notify})
 }
 
 func TestStartupHandshake(t *testing.T) {
 	client, link := pendingHost(t, func() { t.Error("着信前の認証期限切れで受付を繰り返した") })
 	link.request = noRequest
-	client.finish(link, "timeout", link.startup.notify)
+	client.finish(link, ending{reason: "timeout", notify: link.startup.notify})
 }
 
 func TestStartupViewerRevoked(t *testing.T) {
@@ -73,7 +73,7 @@ func TestStartupViewerRevoked(t *testing.T) {
 		checks := 0
 		client, link := pendingHost(t, func() { checks++ })
 		link.startup.notify("starting", "previous")
-		client.finish(link, "viewer_revoked", link.startup.notify)
+		client.finish(link, ending{reason: "viewer_revoked", notify: link.startup.notify})
 		synctest.Wait()
 
 		if checks != 1 {
@@ -86,7 +86,7 @@ func TestPausedViewerRevoked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, link := pendingHost(t, func() { t.Error("受信停止後に受付が復活した") })
 		client.SetPaused(true)
-		client.finish(link, "viewer_revoked", link.startup.notify)
+		client.finish(link, ending{reason: "viewer_revoked", notify: link.startup.notify})
 		synctest.Wait()
 	})
 }
@@ -95,7 +95,7 @@ func TestInvalidHandshake(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, link := pendingHost(t, func() { t.Error("着信前の通信エラーで受付を繰り返した") })
 		link.request = noRequest
-		client.finish(link, "invalid", link.startup.notify)
+		client.finish(link, ending{reason: "invalid", notify: link.startup.notify})
 		synctest.Wait()
 	})
 }
@@ -104,7 +104,7 @@ func TestInvalidSharing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, link := pendingHost(t, func() { t.Error("共有の終了前に新しく受付を開始した") })
 		link.startup.notify("starting", "current")
-		client.finish(link, "invalid", link.startup.notify)
+		client.finish(link, ending{reason: "invalid", notify: link.startup.notify})
 		synctest.Wait()
 	})
 }
@@ -114,7 +114,7 @@ func TestInvalidAttached(t *testing.T) {
 		client, link := pendingHost(t, func() { t.Error("画面への引き継ぎ後に再び受付を開始した") })
 		client.startup = nil
 		link.startup.attach("current", func(string) {})
-		client.finish(link, "invalid", link.startup.notify)
+		client.finish(link, ending{reason: "invalid", notify: link.startup.notify})
 		synctest.Wait()
 	})
 }
@@ -123,7 +123,7 @@ func TestInvalidIncoming(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		checks := 0
 		client, link := pendingHost(t, func() { checks++ })
-		client.finish(link, "invalid", link.startup.notify)
+		client.finish(link, ending{reason: "invalid", notify: link.startup.notify})
 		synctest.Wait()
 
 		if checks != 1 {
@@ -136,7 +136,7 @@ func TestScreenUnavailable(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		checks := 0
 		client, link := pendingHost(t, func() { checks++ })
-		client.finish(link, "screen_unavailable", link.startup.notify)
+		client.finish(link, ending{reason: "screen_unavailable", notify: link.startup.notify})
 		synctest.Wait()
 
 		if checks != 1 {
@@ -151,7 +151,7 @@ func TestStartupLease(t *testing.T) {
 		client, link := pendingHost(t, func() { checks++ })
 		link.nonce = "previous"
 		link.startup.notify("starting", link.nonce)
-		client.finish(link, "failed", link.startup.notify)
+		client.finish(link, ending{reason: "failed", notify: link.startup.notify})
 		client.complete(link, `{"kind":"expired","id":"previous"}`)
 		synctest.Wait()
 
@@ -166,7 +166,7 @@ func TestStartupRevokedSharing(t *testing.T) {
 		client, link := pendingHost(t, func() { t.Error("受信端末の失効後に受付が復活した") })
 		link.nonce = "previous"
 		link.startup.notify("starting", link.nonce)
-		client.finish(link, "revoked", link.startup.notify)
+		client.finish(link, ending{reason: "revoked", notify: link.startup.notify})
 		client.complete(link, `{"kind":"revoked","id":"previous"}`)
 		synctest.Wait()
 	})

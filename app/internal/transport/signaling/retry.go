@@ -30,13 +30,19 @@ func (link *connection) limited(response *http.Response) string {
 	return reasonLimited
 }
 
-func (c *Client) waitRetry(ctx context.Context, link *connection, flow *session.Exchange, reason string, notify func(string, string)) bool {
-	limited := reason == reasonLimited && link.retryAfter > 0
-	if ctx.Err() != nil || (!limited && reason != reasonFailed && reason != reasonBusy) {
+type retryAttempt struct {
+	link *connection
+	flow *session.Exchange
+	ending
+}
+
+func (c *Client) waitRetry(ctx context.Context, retry retryAttempt) bool {
+	limited := retry.reason == reasonLimited && retry.link.retryAfter > 0
+	if ctx.Err() != nil || (!limited && retry.reason != reasonFailed && retry.reason != reasonBusy) {
 		return false
 	}
 
-	delay := flow.Retry()
+	delay := retry.flow.Retry()
 	if delay == 0 {
 		return false
 	}
@@ -45,17 +51,17 @@ func (c *Client) waitRetry(ctx context.Context, link *connection, flow *session.
 
 	if limited {
 		// 回線が戻っても仲介先の制限は解除されない。
-		delay = link.retryAfter
-		link.retryAfter = 0
+		delay = retry.link.retryAfter
+		retry.link.retryAfter = 0
 	} else {
 		online = make(chan struct{})
 	}
 
 	c.mu.Lock()
-	link.online = online
-	c.status(link.startup, "starting")
+	retry.link.online = online
+	c.status(retry.link.startup, "starting")
 	c.mu.Unlock()
-	notify("retry", strconv.Itoa(int(delay/time.Second)))
+	retry.notify("retry", strconv.Itoa(int(delay/time.Second)))
 
 	select {
 	case <-ctx.Done():

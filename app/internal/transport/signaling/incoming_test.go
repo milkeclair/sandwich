@@ -28,7 +28,7 @@ func TestUIHostKey(t *testing.T) {
 	app := New("https://example.org/")
 	link := &connection{id: "12345678-1234-4234-9234-123456789012", host: true, out: make(chan string, 1)}
 	app.active = link
-	app.Handle(`{"Action":"send","ID":"12345678-1234-4234-9234-123456789012","Data":"{\"type\":\"hostKey\"}"}`, nil, nil)
+	app.Handle(`{"Action":"send","ID":"12345678-1234-4234-9234-123456789012","Data":"{\"type\":\"hostKey\"}"}`, Window{})
 
 	if len(link.out) != 0 {
 		t.Fatal("画面から受信側の照合応答を送れた")
@@ -39,7 +39,7 @@ func TestRejectFromUI(t *testing.T) {
 	app := New("https://example.org/")
 	link := &connection{id: "12345678-1234-4234-9234-123456789012", host: true, out: make(chan string, 1)}
 	app.active = link
-	app.Handle(`{"Action":"send","ID":"12345678-1234-4234-9234-123456789012","Data":"{\"type\":\"reject\"}"}`, nil, nil)
+	app.Handle(`{"Action":"send","ID":"12345678-1234-4234-9234-123456789012","Data":"{\"type\":\"reject\"}"}`, Window{})
 
 	if len(link.out) != 1 {
 		t.Fatal("画面から着信を拒否できない")
@@ -95,9 +95,9 @@ func TestApprovalRequiredRearms(t *testing.T) {
 
 		return nil, nil
 	}
-	client.finish(client.active, "approval_required", func(string, string) {
+	client.finish(client.active, ending{reason: "approval_required", notify: func(string, string) {
 		t.Fatal("承認できない着信を起動中の画面に渡した")
-	})
+	}})
 
 	select {
 	case <-restarted:

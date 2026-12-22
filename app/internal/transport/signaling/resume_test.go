@@ -40,14 +40,14 @@ func receiverAttempt(t *testing.T, handler http.HandlerFunc) event {
 		return "", ErrAccess
 	}
 	events := make(chan event, 8)
-	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/`+device.ID+`"}`, nil, func(raw string) {
+	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/`+device.ID+`"}`, Window{Reply: func(raw string) {
 		var e event
 		if json.Unmarshal([]byte(raw), &e) != nil {
 			t.Error("不正なイベント")
 		}
 
 		events <- e
-	})
+	}})
 
 	return next(t, events)
 }

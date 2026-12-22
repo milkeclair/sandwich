@@ -46,7 +46,7 @@ func TestViewerClose(t *testing.T) {
 		client := Client{active: link}
 		client.renew(link, func(_, reason string) { t.Errorf("切断後に通知した %s", reason) })
 		client.active = nil
-		client.Handle(`{"Action":"close","ID":"12345678-1234-4234-8234-123456789012"}`, nil, nil)
+		client.Handle(`{"Action":"close","ID":"12345678-1234-4234-8234-123456789012"}`, Window{})
 		time.Sleep(121 * time.Second)
 	})
 }

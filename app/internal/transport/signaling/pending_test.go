@@ -96,7 +96,7 @@ func TestStartupTimeout(t *testing.T) {
 	app.startup = &startup{cancel: cancel}
 	app.active = &connection{startup: app.startup, cancel: cancel, host: true}
 	app.startup.notify("message", `{"type":"request"}`)
-	app.finish(app.active, "timeout", func(string, string) { t.Fatal("期限切れの着信を画面に渡した") })
+	app.finish(app.active, ending{reason: "timeout", notify: func(string, string) { t.Fatal("期限切れの着信を画面に渡した") }})
 
 	if app.startup != nil {
 		t.Fatal("次の受付に古い要求が残った")

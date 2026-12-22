@@ -47,7 +47,13 @@ func (link *connection) purpose() string {
 	return "enroll"
 }
 
-func (c *Client) finish(link *connection, reason string, notify func(string, string)) {
+type ending struct {
+	reason string
+	notify func(string, string)
+}
+
+func (c *Client) finish(link *connection, end ending) {
+	reason, notify := end.reason, end.notify
 	link.cancel()
 	c.mu.Lock()
 	if c.active != link {
@@ -57,6 +63,21 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 		return
 	}
 
+	c.detach(link, reason)
+
+	if c.startup == nil || c.startup != link.startup {
+		c.mu.Unlock()
+		notify(closeType, reason)
+
+		return
+	}
+
+	defer c.mu.Unlock()
+
+	c.afterRequest(link, reason)
+}
+
+func (c *Client) detach(link *connection, reason string) {
 	c.active = nil
 	if c.viewing == link && reason != reasonFailed && reason != reasonEnded && reason != reasonUnavailable {
 		c.stopViewing()
@@ -76,16 +97,9 @@ func (c *Client) finish(link *connection, reason string, notify func(string, str
 			c.ViewerRevoked()
 		}
 	}
+}
 
-	if c.startup == nil || c.startup != link.startup {
-		c.mu.Unlock()
-		notify(closeType, reason)
-
-		return
-	}
-
-	defer c.mu.Unlock()
-
+func (c *Client) afterRequest(link *connection, reason string) {
 	if c.startup.keepSharing(reason) {
 		return
 	}

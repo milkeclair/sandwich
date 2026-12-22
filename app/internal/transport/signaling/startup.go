@@ -109,7 +109,7 @@ func (c *Client) listen(ctx context.Context, start *startup, timeout time.Durati
 	start.path = "/v2/host/" + receiver.Device.ID
 	link := &connection{host: true, receiver: receiver, startup: start, cancel: start.cancel, out: make(chan string, queueSize)}
 	c.active = link
-	go c.run(ctx, link, start.path, "", nil, nil)
+	go c.run(ctx, opening{link: link, path: start.path})
 
 	return true
 }

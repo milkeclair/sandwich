@@ -25,14 +25,14 @@ func enrollmentClient(t *testing.T, reason string) *Client {
 	client.transport = server.Client().Transport
 	client.credential = ticket
 	events := make(chan event, 8)
-	client.Handle(`{"ID":"12345678-1234-4234-8234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, nil, func(raw string) {
+	client.Handle(`{"ID":"12345678-1234-4234-8234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, Window{Reply: func(raw string) {
 		var msg event
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			t.Error("イベントの解析に失敗")
 		}
 
 		events <- msg
-	})
+	}})
 
 	for {
 		msg := next(t, events)

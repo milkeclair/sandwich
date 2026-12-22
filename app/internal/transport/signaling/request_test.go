@@ -43,14 +43,14 @@ func TestDiscardBeforeApproval(t *testing.T) {
 		return inspectTest(ctx, local, msg)
 	}
 	events := make(chan event, 12)
-	client.connect(command{ID: "window", Path: "/v2/host/" + device.ID}, nil, func(raw string) {
+	client.connect(command{ID: "window", Path: "/v2/host/" + device.ID}, Window{Reply: func(raw string) {
 		var msg event
 		if json.Unmarshal([]byte(raw), &msg) != nil {
 			t.Error("通知を読み取れない")
 		}
 
 		events <- msg
-	})
+	}})
 
 	for {
 		msg := next(t, events)

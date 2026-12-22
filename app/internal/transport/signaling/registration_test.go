@@ -69,7 +69,7 @@ func TestCancelSignature(t *testing.T) {
 		return "public", "signature", nil
 	}
 	link := &connection{host: true, cancel: cancel}
-	client.exchangeLoop(ctx, link, "/v2/host/ABCD-EFGH-JKMN", "local", nil, func(string, string) {})
+	client.exchangeLoop(ctx, negotiation{link: link, path: "/v2/host/ABCD-EFGH-JKMN", key: "local", open: nil, notify: func(string, string) {}})
 
 	if !signed {
 		t.Fatal("署名要求を受け取れない")

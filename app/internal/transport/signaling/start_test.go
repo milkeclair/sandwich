@@ -66,7 +66,7 @@ func TestAttachDuringSharing(t *testing.T) {
 	client.active = &connection{startup: start, cancel: cancel, host: true}
 	start.notify("starting", "current")
 	start.notify("host", `{"kind":"active","id":"current"}`)
-	client.finish(client.active, "ended", func(string, string) {})
+	client.finish(client.active, ending{reason: "ended", notify: func(string, string) {}})
 
 	if client.startup != start || len(start.pending) != 3 {
 		t.Fatal("仲介通信だけが先に終了し、画面が共有状態を引き継げない")

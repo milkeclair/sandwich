@@ -27,7 +27,7 @@ func TestEndAfterSignaling(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		checks := 0
 		client, link, send := sharingHost(t, func() { checks++ })
-		client.finish(link, "ended", link.startup.notify)
+		client.finish(link, ending{reason: "ended", notify: link.startup.notify})
 		send(`{"kind":"end","id":"current"}`)
 		synctest.Wait()
 
@@ -42,7 +42,7 @@ func TestEndBeforeSignaling(t *testing.T) {
 		checks := 0
 		client, link, send := sharingHost(t, func() { checks++ })
 		send(`{"kind":"end","id":"current"}`)
-		client.finish(link, "ended", link.startup.notify)
+		client.finish(link, ending{reason: "ended", notify: link.startup.notify})
 		synctest.Wait()
 
 		if checks != 1 {
@@ -67,7 +67,7 @@ func TestLostBeforeWindow(t *testing.T) {
 func TestRevokedThenEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, link, send := sharingHost(t, func() { t.Error("受信端末失効後に再開した") })
-		client.finish(link, "revoked", link.startup.notify)
+		client.finish(link, ending{reason: "revoked", notify: link.startup.notify})
 		send(`{"kind":"end","id":"current"}`)
 		synctest.Wait()
 	})
@@ -87,7 +87,7 @@ func TestEndAfterAttach(t *testing.T) {
 		client, link, send := sharingHost(t, func() { t.Error("画面とGoが二重に再開した") })
 		link.startup.path = "/v2/host/ABCD-EFGH-JKMN"
 		delivered := 0
-		client.connect(command{Path: link.startup.path, ID: "window"}, nil, func(string) { delivered++ })
+		client.connect(command{Path: link.startup.path, ID: "window"}, Window{Reply: func(string) { delivered++ }})
 		delivered = 0
 		send(`{"kind":"end","id":"current"}`)
 		synctest.Wait()

@@ -29,7 +29,7 @@ func TestStartupStatusRevoked(t *testing.T) {
 	client, link := pendingHost(t, func() {})
 	var mode string
 	client.StartupStatus = func(value string) { mode = value }
-	client.finish(link, "revoked", link.startup.notify)
+	client.finish(link, ending{reason: "revoked", notify: link.startup.notify})
 
 	if mode != "idle" {
 		t.Fatal("受信端末の失効後に受付終了が通知されない", mode)
@@ -40,7 +40,7 @@ func TestStatusAfterAttach(t *testing.T) {
 	client, link := pendingHost(t, func() {})
 	client.StartupStatus = func(string) { t.Error("画面参加後に古い受付の通知が届いた") }
 	link.startup.path = "/v2/host/ABCD-EFGH-JKMN"
-	client.connect(command{Path: link.startup.path, ID: "window"}, nil, func(string) {})
+	client.connect(command{Path: link.startup.path, ID: "window"}, Window{Reply: func(string) {}})
 	client.mu.Lock()
 	defer client.mu.Unlock()
 	client.status(link.startup, "listening")

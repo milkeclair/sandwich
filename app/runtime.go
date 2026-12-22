@@ -7,6 +7,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/application/receiver"
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -84,7 +85,7 @@ func (desktop *runtimeState) dispatch(win application.Window, msg string) {
 	}
 
 	if raw, ok := strings.CutPrefix(msg, "sandwich:signal:"); ok {
-		desktop.host.Signals.Handle(raw, browser(desktop.app, win), func(payload string) { win.ExecJS("window.signalReply?.(" + payload + ")") })
+		desktop.host.Signals.Handle(raw, signaling.Window{Open: browser(desktop.app, win), Reply: func(payload string) { win.ExecJS("window.signalReply?.(" + payload + ")") }})
 
 		return
 	}

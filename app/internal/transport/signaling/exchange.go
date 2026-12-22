@@ -9,36 +9,26 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
-func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key string, open func(string) error, notify func(string, string)) string {
+type negotiation struct {
+	dialTarget
+	open   func(string) error
+	notify func(string, string)
+}
+
+func (c *Client) exchangeLoop(ctx context.Context, request negotiation) string {
+	link := request.link
 	reason := reasonFailed
-	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
+	flow := session.New(strings.HasPrefix(request.path, "/v2/host/"))
+	canRenew := request.key != ""
 
-	canRenew := key != ""
 	for ctx.Err() == nil {
-		if link.receiver == nil && key == "" {
-			notify(reasonLogin, "")
-			var err error
-
-			key, err = c.login(ctx, c.origin, open)
-			if err != nil || ctx.Err() != nil {
-				return reasonLogin
-			}
-
-			c.mu.Lock()
-			if c.active == link {
-				err = c.save(key)
-			}
-
-			c.mu.Unlock()
-
-			if err != nil {
-				return reasonStorage
-			}
+		if failure := c.authenticate(ctx, &request); failure != "" {
+			return failure
 		}
 
-		reason = c.exchange(ctx, link, path, key, flow, notify)
+		reason = c.exchange(ctx, request, flow)
 		if reason == reasonLogin && canRenew {
-			key = ""
+			request.key = ""
 			canRenew = false
 			continue
 		}
@@ -50,7 +40,7 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 			reason = reasonFailed
 		}
 
-		if !c.waitRetry(ctx, link, flow, reason, notify) {
+		if !c.waitRetry(ctx, retryAttempt{link: link, flow: flow, reason: reason, notify: request.notify}) {
 			return reason
 		}
 
@@ -60,106 +50,63 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 	return reason
 }
 
-func (c *Client) exchange(ctx context.Context, link *connection, path, key string, flow *session.Exchange, notify func(string, string)) string {
-	socket, reason := c.dial(ctx, dialTarget{link: link, path: path, key: key})
+func (c *Client) authenticate(ctx context.Context, request *negotiation) string {
+	if request.link.receiver != nil || request.key != "" {
+		return ""
+	}
+
+	request.notify(reasonLogin, "")
+
+	key, err := c.login(ctx, c.origin, request.open)
+	if err != nil || ctx.Err() != nil {
+		return reasonLogin
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.active == request.link {
+		if err = c.save(key); err != nil {
+			return reasonStorage
+		}
+	}
+
+	request.key = key
+
+	return ""
+}
+
+type transport struct {
+	link   *connection
+	socket *websocket.Conn
+	flow   *session.Exchange
+	notify func(string, string)
+}
+
+func (c *Client) exchange(ctx context.Context, request negotiation, flow *session.Exchange) string {
+	socket, reason := c.dial(ctx, request.dialTarget)
 	if socket == nil {
 		return reason
 	}
 
 	defer func() { _ = socket.CloseNow() }()
 	socket.SetReadLimit(messageLimit)
+	wire := transport{link: request.link, socket: socket, flow: flow, notify: request.notify}
 	attempt, cancel := context.WithCancel(ctx)
-	notify("open", "")
+	defer cancel()
+	request.notify("open", "")
 
-	if link.host {
-		ready, failure := c.register(attempt, socket, flow, path, link, notify)
-		if failure != "" {
-			cancel()
-
-			return failure
-		}
-
-		defer c.release(link)
-		notify("message", ready)
-	}
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		c.write(attempt, link, socket, flow, cancel, notify)
-	}()
-	defer func() { cancel(); <-done }()
-
-	return c.read(attempt, link, socket, flow, notify)
-}
-
-func (c *Client) read(attempt context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, notify func(string, string)) string {
-	var owner Owner
-
-	if !link.host {
-		link.notify = notify
-	}
-
-	waiting := link.host
-	for attempt.Err() == nil {
-		kind, payload, err := readFrame(attempt, socket, waiting)
-		waiting = false
-
-		if err != nil {
-			return closeReason(err)
-		}
-
-		if kind != websocket.MessageText || !flow.Receive(payload) {
-			return reasonInvalid
-		}
-
-		if session.IsLease(payload) {
-			c.renew(link, notify)
-			continue
-		}
-
-		var message, failure string
-		if link.host {
-			message, failure = c.incoming(attempt, link, socket, flow, payload)
-		} else {
-			message, failure = owner.receive(attempt, c, link, socket, flow, payload)
-		}
-
+	if request.link.host {
+		ready, failure := c.register(attempt, socket, flow, request.path, request.link, request.notify)
 		if failure != "" {
 			return failure
 		}
 
-		if message != "" {
-			notify("message", message)
-		}
+		defer c.release(request.link)
+		request.notify("message", ready)
 	}
 
-	return reasonFailed
-}
-
-func (c *Client) write(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, cancel context.CancelFunc, notify func(string, string)) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case payload := <-link.out:
-			if !flow.Send(payload) {
-				cancel()
-
-				return
-			}
-
-			if !link.host && session.IsAnswer(payload) {
-				c.renew(link, notify)
-			}
-
-			if socket.Write(ctx, websocket.MessageText, []byte(payload)) != nil {
-				cancel()
-
-				return
-			}
-		}
-	}
+	return c.pump(attempt, wire, cancel)
 }
 
 func closeReason(err error) string {

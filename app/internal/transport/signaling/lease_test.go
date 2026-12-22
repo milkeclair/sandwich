@@ -67,7 +67,7 @@ func TestLeaseNotice(t *testing.T) {
 			renewals++
 		}
 	}
-	client.exchangeLoop(ctx, link, "/v2/host/ABCD-EFGH-JKMN", "local", nil, func(_ string, payload string) {
+	client.exchangeLoop(ctx, negotiation{link: link, path: "/v2/host/ABCD-EFGH-JKMN", key: "local", open: nil, notify: func(_ string, payload string) {
 		var msg challenge
 
 		_ = json.Unmarshal([]byte(payload), &msg)
@@ -78,7 +78,7 @@ func TestLeaseNotice(t *testing.T) {
 		case "checked":
 			link.out <- `{"type":"offer"}`
 		}
-	})
+	}})
 
 	if renewals != 1 {
 		t.Fatalf("登録確認1回に対する期限延長は%d回", renewals)
@@ -130,7 +130,7 @@ func TestAnswerDeadline(t *testing.T) {
 	defer cancel()
 	link := &connection{out: make(chan string, queueSize), cancel: cancel}
 	client.active = link
-	client.exchangeLoop(ctx, link, "/v2/viewer/ABCD-EFGH-JKMN", "local", nil, func(_ string, payload string) {
+	client.exchangeLoop(ctx, negotiation{link: link, path: "/v2/viewer/ABCD-EFGH-JKMN", key: "local", open: nil, notify: func(_ string, payload string) {
 		var msg challenge
 
 		_ = json.Unmarshal([]byte(payload), &msg)
@@ -142,7 +142,7 @@ func TestAnswerDeadline(t *testing.T) {
 		case "offer":
 			link.out <- `{"type":"answer"}`
 		}
-	})
+	}})
 	client.mu.Lock()
 	defer client.mu.Unlock()
 
