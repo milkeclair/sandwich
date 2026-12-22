@@ -99,6 +99,7 @@ func beforeFrame(incoming <-chan command, handle func(command) string) string {
 }
 
 type output struct {
+	size    resolution
 	video   *video
 	metrics *measurements
 	last    []byte
@@ -124,7 +125,7 @@ func (f *output) draw(ctx context.Context, channel *webrtc.DataChannel, view sel
 	if f.metrics != nil {
 		timing = &f.metrics.frame
 	}
-	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, timing)
+	data, elapsed := f.video.snapshot(screens[view.Index], f.video.fps, &f.size, timing)
 	if ctx.Err() != nil {
 		return end
 	}
@@ -165,6 +166,8 @@ func sendFrame(ctx context.Context, channel *webrtc.DataChannel, s selection, da
 func (f *output) sendVideo(channel *webrtc.DataChannel, view selection, data []byte, elapsed time.Duration) string {
 	if f.last == nil || time.Since(f.sent) >= time.Second {
 		header := map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
+		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
+		header["limit"] = f.size.limit
 		if f.metrics != nil {
 			header["metrics"] = f.metrics.report(time.Now())
 		}

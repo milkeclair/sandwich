@@ -11,7 +11,7 @@ import (
 type command struct {
 	Kind                     string
 	Expired, Enabled         bool
-	FPS                      int
+	FPS, Limit               int
 	Screen, Generation, X, Y int
 	Code                     string
 	Down                     bool
@@ -19,7 +19,7 @@ type command struct {
 type selection struct {
 	Layout            capture.Layout
 	Index, Generation int
-	shown             bool
+	shown, focus      bool
 	first             func()
 }
 
@@ -37,6 +37,7 @@ func (s *selection) change(c command) bool {
 	if c.Generation != s.Generation || c.Screen < 0 || c.Screen >= len(s.Layout) {
 		return false
 	}
+	s.focus = s.Index != c.Screen
 	s.Index = c.Screen
 	s.Generation++
 	s.shown = false
@@ -80,16 +81,17 @@ func (f *output) control(cmd command, view *selection, desk desktop, apply func(
 			view.first()
 			view.first = nil
 		}
-		if view.Generation > 1 {
+		if view.focus {
 			apply(input.Event{Kind: "focus", Monitor: screens[view.Index].ID})
 		}
 		return ""
 	}
 	if cmd.Kind == "select" {
 		apply(input.Event{Kind: "reset"})
-		if !view.shown || !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
+		if !view.shown || !validLimit(cmd.Limit) || !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
 			return end
 		}
+		f.size = resolution{limit: cmd.Limit}
 		f.last = nil
 		f.metrics = nil
 		f.video.reset()
