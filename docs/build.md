@@ -21,13 +21,15 @@ bash build/package.sh ../dist
 
 配布物はルートの `dist/` に生成します。Windows では VP9 と Go で同じ UCRT64 のコンパイラを使います。Linux の AppImage 作成は x64 向けです。
 
+Windows では `app/` で `go test -count=1 -run '^TestProcessResume$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。
+
 ### Linux
 
 - libvpx・libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11、GdkPixbuf と開発用パッケージを用意します。
 - 操作側は WebCodecs と GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
 - 端末鍵は Secret Service に保存します。ホストにはロック状態を通知する systemd-logind、Wayland、XDG Desktop Portal の ScreenCast と PipeWire が必要です。Hyprland は仮想キーボードとポインター、ほかの環境は RemoteDesktop を使います。ポータルで選択したモニターを共有します。
 
-統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域で、登録DBを開き直しても端末IDが変わらないことを確認します。
+統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域を使い、別プロセスで受信登録を復元し、再開要求の署名を登録時の公開鍵で検証します。
 
 ```sh
 bash build/pipewire.sh
