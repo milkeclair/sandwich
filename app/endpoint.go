@@ -49,6 +49,11 @@ func (state *runtimeState) useEndpoint(next string) {
 	state.origin = next
 	state.devices = wailsapi.NewDevices(next)
 	state.signals = signaling.WithVault(next, state.devices)
+	signals, devices := state.signals, state.devices
+	state.session.Offer = func(local, sdp string) bool {
+		signature, err := devices.SignOffer(local, sdp)
+		return err == nil && signals.SendOffer(local, sdp, signature)
+	}
 	state.signals.Answer = state.session.Answer
 	state.signals.Inspect = state.devices.Inspect
 	state.signals.SignHost = state.devices.SignHost

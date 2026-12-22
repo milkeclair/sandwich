@@ -127,7 +127,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 	case "invite", "accept", "reveal", "compare", "matched", "checked", "consent", "discard":
 		err = d.compare(ctx, req, res)
 	case "seal":
-		if !d.comparison.permits(req) {
+		if !d.comparison.viewer || req.Description.Type != "answer" || !d.comparison.verified || !d.comparison.permits(req) {
 			return pairing.ErrKey
 		}
 		res.Signature, err = req.Description.Seal(d.origin, d.key, req.Device)

@@ -22,6 +22,7 @@ type desktop struct {
 
 // Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
+	Offer   func(string, string) bool
 	mu      sync.Mutex
 	id      string
 	cancel  context.CancelFunc
@@ -131,7 +132,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	ctx, interrupt := context.WithCancelCause(ctx)
 	defer interrupt(nil)
 	opened, incoming, stopped := listen(conn, channel, interrupt)
-	if reason = negotiate(ctx, conn, opened, answer, notify); reason != "" {
+	if reason = s.negotiate(ctx, sessionID, conn, opened, answer); reason != "" {
 		return
 	}
 	if failure := desk.activate(ctx, screens); failure != "" {

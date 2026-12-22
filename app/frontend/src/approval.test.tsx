@@ -179,7 +179,7 @@ it('共有開始には承認を受けた接続と同じIDを使う', async () =>
   const request = vi.fn().mockResolvedValue({})
   const { approve } = bindHost(
     { current: session },
-    { bridge, request, tray: vi.fn(), describe: vi.fn(), finish: vi.fn(), retry: vi.fn() },
+    { bridge, request, tray: vi.fn(), finish: vi.fn(), retry: vi.fn() },
   )
   approve(session)
   expect(request).not.toHaveBeenCalled()
