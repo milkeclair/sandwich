@@ -3,95 +3,111 @@ import { statusText } from "./status";
 
 const updateIntervalMs = 21_600_000;
 
-export function bindUpdates(state, { token, home, bridge, finish, connect }) {
-	if (token || window.sandwichAndroid) {
-		let checking = false;
-		let applying = false;
-		let resume = false;
-		function available() {
-			if (state.opening || state.pendingRetry || home.inert) {
-				return false;
-			}
-
-			if (!state.current) {
-				return true;
-			}
-			// Android のインストーラーは更新後に Activity の再起動を保証しない。
-
-			if (window.sandwichAndroid) {
-				return false;
-			}
-
-			return (
-				state.current.role === "host" &&
-				!state.current.resume &&
-				!state.current.pending &&
-				!state.current.device &&
-				!state.current.token &&
-				!query("#waiting").hidden
-			);
-		}
-
-		function check() {
-			if (checking) {
-				return;
-			}
-
-			if (!available()) {
-				state.deferredCheck = check;
-
-				return;
-			}
-
-			state.deferredCheck = undefined;
-			checking = true;
-			bridge.postMessage("sandwich:check");
-		}
-		window.scheduleUpdate = (restarted, access = false) => {
-			// 起動時に端末鍵を開くと、更新確認のためだけにOSの許可画面が出る。
-			if (access && !restarted) {
-				state.deferredCheck = check;
-			} else if (!restarted) {
-				check();
-			}
-
-			setInterval(check, updateIntervalMs);
-		};
-		window.prepareUpdate = () => {
-			if (!checking || applying) {
-				return;
-			}
-			// 取得中に承認待ちへ進んだ場合にも、接続要求を優先する。
-
-			if (!available()) {
-				return bridge.postMessage("sandwich:later");
-			}
-
-			applying = true;
-			resume = !!state.current;
-
-			if (resume) {
-				finish("更新しています…", { pause: true });
-			}
-
-			home.inert = true;
-			bridge.postMessage(resume ? "sandwich:resume" : "sandwich:apply");
-		};
-		window.finishUpdate = () => {
-			checking = false;
-
-			if (!applying) {
-				return;
-			}
-
-			applying = false;
-			home.inert = false;
-			statusText("更新を見送りました。");
-
-			if (resume) {
-				connect("host");
-			}
-		};
-		bridge?.postMessage("sandwich:ready");
+function available(connection, home) {
+	if (connection.opening || connection.pendingRetry || home.inert) {
+		return false;
 	}
+
+	const session = connection.current;
+
+	if (!session) {
+		return true;
+	}
+
+	// Android のインストーラーは更新後に Activity の再起動を保証しない。
+	if (window.sandwichAndroid) {
+		return false;
+	}
+
+	return (
+		session.role === "host" &&
+		!session.resume &&
+		!session.pending &&
+		!session.device &&
+		!session.token &&
+		!query("#waiting").hidden
+	);
+}
+
+function schedule(connection, { update, home, bridge }) {
+	function check() {
+		if (update.phase !== "idle") {
+			return;
+		}
+
+		if (!available(connection, home)) {
+			connection.deferredCheck = check;
+
+			return;
+		}
+
+		connection.deferredCheck = undefined;
+		update.phase = "checking";
+		bridge.postMessage("sandwich:check");
+	}
+
+	return (hasRestarted, hasAccess = false) => {
+		// 起動時に端末鍵を開くと、更新確認のためだけにOSの許可画面が出る。
+		if (hasAccess && !hasRestarted) {
+			connection.deferredCheck = check;
+		} else if (!hasRestarted) {
+			check();
+		}
+
+		setInterval(check, updateIntervalMs);
+	};
+}
+
+function prepare(connection, { update, home, bridge, finish }) {
+	return () => {
+		if (update.phase !== "checking") {
+			return;
+		}
+
+		// 取得中に承認待ちへ進んだ場合にも、接続要求を優先する。
+		if (!available(connection, home)) {
+			return bridge.postMessage("sandwich:later");
+		}
+
+		update.phase = "applying";
+		update.shouldResume = !!connection.current;
+
+		if (update.shouldResume) {
+			finish("更新しています…", { pause: true });
+		}
+
+		home.inert = true;
+		bridge.postMessage(
+			update.shouldResume ? "sandwich:resume" : "sandwich:apply",
+		);
+	};
+}
+
+export function bindUpdates(
+	connection,
+	{ token, home, bridge, finish, connect },
+) {
+	if (!token && !window.sandwichAndroid) {
+		return;
+	}
+
+	const update = { phase: "idle", shouldResume: false };
+	window.scheduleUpdate = schedule(connection, { update, home, bridge });
+	window.prepareUpdate = prepare(connection, { update, home, bridge, finish });
+	window.finishUpdate = () => {
+		const wasApplying = update.phase === "applying";
+		update.phase = "idle";
+
+		if (!wasApplying) {
+			return;
+		}
+
+		home.inert = false;
+		statusText("更新を見送りました。");
+
+		if (update.shouldResume) {
+			connect("host");
+		}
+	};
+	bridge?.postMessage("sandwich:ready");
 }

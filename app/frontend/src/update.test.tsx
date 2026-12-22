@@ -188,3 +188,11 @@ it("復帰通知がなくても30秒待ったら受信を試みる", async () =>
 	await vi.advanceTimersByTimeAsync(1);
 	expect(events).toContain("connect");
 });
+
+it("更新を適用中に準備完了が重複しても適用は一度だけ依頼する", () => {
+	const { events } = setup();
+	updates.scheduleUpdate?.(false);
+	updates.prepareUpdate?.();
+	updates.prepareUpdate?.();
+	expect(events.filter((event) => event === "apply")).toHaveLength(1);
+});
