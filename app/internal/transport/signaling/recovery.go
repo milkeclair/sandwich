@@ -3,6 +3,7 @@ package signaling
 import (
 	"context"
 	"encoding/json"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -68,27 +69,50 @@ func readRecovery(ctx context.Context, socket *websocket.Conn, flow *session.Exc
 	return data, ""
 }
 
-// OS側の終了でも仲介側の失効でも、次の受付より先に両方の待機を終了する。
+// OS側の終了でも仲介側の失効でも、次の受付より先に中継と読み取りを終了する。
 func (r *Recovery) serve(ctx context.Context, desktop *peer.Link, socket *websocket.Conn, flow *session.Exchange) string {
 	ctx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	defer func() { cancel(); desktop.Close(); <-done }()
-	go func() {
-		defer close(done)
+	var workers sync.WaitGroup
+	defer func() { cancel(); desktop.Close(); workers.Wait() }()
+	workers.Go(func() {
 		defer cancel()
 		r.Serve(ctx, desktop)
-	}()
+	})
+	notices := make(chan string)
+	workers.Go(func() { readLeases(ctx, socket, flow, notices) })
+
+	// 仲介先に通知されないローカルの許可撤回は、通知が途切れても検出する。
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
 	for {
-		data, reason := readRecovery(ctx, socket, flow, session.LeaseDuration)
-		if reason != "" {
-			return reason
+		select {
+		case <-ctx.Done():
+			return "failed"
+		case reason := <-notices:
+			if reason != "" {
+				return reason
+			}
+		case <-ticker.C:
 		}
-		if !session.IsLease(data) {
-			return "invalid"
-		}
-		// 仲介先は端末内で取り消された自動許可を把握できない。
 		if desktop.Recheck(ctx) != nil {
 			return "approval_required"
+		}
+	}
+}
+
+func readLeases(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, notices chan<- string) {
+	for {
+		data, reason := readRecovery(ctx, socket, flow, session.LeaseDuration)
+		if reason == "" && !session.IsLease(data) {
+			reason = "invalid"
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case notices <- reason:
+		}
+		if reason != "" {
+			return
 		}
 	}
 }
