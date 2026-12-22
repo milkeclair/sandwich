@@ -15,7 +15,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func listen(ctx context.Context, file, origin string, check func() error, serve func(context.Context, *peer.Link)) error {
+func listen(ctx context.Context, file, origin string, check func() error, configure func(*wailsapi.Devices) *signaling.Recovery) error {
 	marker := filepath.Join(filepath.Dir(file), "receiving-stopped")
 	available := func() error {
 		if !filepath.IsAbs(file) {
@@ -46,8 +46,8 @@ func listen(ctx context.Context, file, origin string, check func() error, serve 
 	signals.SignHost = devices.SignHost
 	signals.Inspect = devices.InspectRecovery
 	signals.CanShare = func() bool { return available() == nil }
-	signals.Recovery = &signaling.Recovery{Offer: devices.OfferRDP}
-	return wait(ctx, signals, available, serve)
+	signals.Recovery = configure(devices)
+	return wait(ctx, signals, available)
 }
 
 // OS起動時にはサービスと画面が順に用意される。待つ間は通常アプリの受付を占有しない。
@@ -70,7 +70,7 @@ func prepare(ctx context.Context, available func() error) error {
 	return err
 }
 
-func wait(ctx context.Context, signals *signaling.Client, available func() error, serve func(context.Context, *peer.Link)) error {
+func wait(ctx context.Context, signals *signaling.Client, available func() error) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	signals.StartupStatus = func(mode string) {
@@ -79,6 +79,7 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 		}
 	}
 	var active sync.Mutex
+	serve := signals.Recovery.Serve
 	signals.Recovery.Serve = func(run context.Context, link *peer.Link) {
 		active.Lock()
 		defer active.Unlock()
@@ -90,7 +91,7 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 	err := monitor(ctx, available)
 	cancel()
 	signals.Close()
-	// 次の受付に端末の占有を渡す前に、標準RDP側の終了も待つ。
+	// 次の受付に端末の占有を渡す前に、画面の中継の終了も待つ。
 	active.Lock()
 	defer active.Unlock()
 	return err

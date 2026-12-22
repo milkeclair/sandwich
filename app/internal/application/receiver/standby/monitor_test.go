@@ -24,7 +24,7 @@ func TestConsoleHandoff(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
 		defer cancel()
-		err := wait(ctx, signals, func() error { return rdphost.ErrSignedIn }, nil)
+		err := wait(ctx, signals, func() error { return rdphost.ErrSignedIn })
 		if !errors.Is(err, rdphost.ErrSignedIn) {
 			t.Fatal("現地でのログインを検出できません", err)
 		}
