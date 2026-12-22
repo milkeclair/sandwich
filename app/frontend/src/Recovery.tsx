@@ -8,13 +8,9 @@ export function Recovery() {
         復旧の許可
       </button>
       <dialog id="recovery" aria-labelledby="recoveryTitle" className={styles.dialog}>
-        <h2 id="recoveryTitle">サインイン前の復旧</h2>
-        <p>
-          Windowsのサインイン画面への接続を許可する端末を選びます。接続後もWindowsの認証が必要です。
-        </p>
-        <p>
-          ここでは許可だけを保存します。復旧には別途、起動時の受付とリモートデスクトップの設定が必要です。
-        </p>
+        <h2 id="recoveryTitle">復旧を許可する端末</h2>
+        <p id="recoveryScope" />
+        <p>保存すると、選んだ端末から復旧受付中に接続する際、このPCでの承認を省略します。</p>
         <div id="candidates" />
         <p role="status" id="grantStatus" />
         <section>
@@ -30,14 +26,19 @@ export function Recovery() {
   )
 }
 
-export function bindRecovery(request: ReturnType<typeof devices>) {
+export function bindRecovery(request: ReturnType<typeof devices>, platform: 'windows' | 'linux') {
   const open = document.querySelector<HTMLButtonElement>('#grants')
   const dialog = document.querySelector<HTMLDialogElement>('#recovery')
+  const scope = document.querySelector('#recoveryScope')
   const list = document.querySelector('#candidates')
   const status = document.querySelector('#grantStatus')
   const cancel = document.querySelector<HTMLButtonElement>('#dismiss')
   const save = document.querySelector<HTMLButtonElement>('#saveGrants')
-  if (!open || !dialog || !list || !status || !cancel || !save) return
+  if (!open || !scope || !dialog || !list || !status || !cancel || !save) return
+  scope.textContent =
+    platform === 'linux'
+      ? '復旧にはWayVNCとSandwichの復旧受付の設定が必要です。接続時にWayVNCで認証します。'
+      : 'サインイン前の復旧にはリモートデスクトップと起動時の受付の設定が必要です。接続時にWindowsで認証します。'
   let revision = 0
   open.hidden = false
   cancel.onclick = () => dialog.close()
