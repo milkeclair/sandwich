@@ -19,6 +19,7 @@ type Client struct {
 	transport     http.RoundTripper
 	login         func(context.Context, string, func(string) error) (string, error)
 	active        *connection
+	startup       *startup
 	viewing       *connection
 	enrollment    string
 	paused        bool
@@ -46,6 +47,7 @@ func (c *Client) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.stopViewing()
+	c.cancelStartup()
 	if c.active != nil {
 		c.active.cancel()
 		c.active = nil
@@ -60,27 +62,12 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 	if len(raw) > 65000 || json.Unmarshal([]byte(raw), &cmd) != nil || len(cmd.ID) != 36 {
 		return
 	}
-	c.mu.Lock()
-	host := strings.HasPrefix(cmd.Path, "/v2/host/")
-	if c.paused && cmd.Action == "connect" && host {
-		c.mu.Unlock()
-		raw, _ := json.Marshal(event{cmd.ID, "close", "paused"})
-		reply(string(raw))
-		return
-	}
-	defer c.mu.Unlock()
 	if cmd.Action == "connect" && route.MatchString(cmd.Path) {
-		c.stopViewing()
-		if c.active != nil {
-			c.active.cancel()
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		s := &connection{name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
-		c.enrollment = ""
-		c.active = s
-		go c.run(ctx, s, cmd.Path, "", open, reply)
+		c.connect(cmd, open, reply)
 		return
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if cmd.Action == "close" && c.viewing != nil && c.viewing.id == cmd.ID {
 		c.stopViewing()
 	}
@@ -107,29 +94,50 @@ func (c *Client) Handle(raw string, open func(string) error, reply func(string))
 	}
 }
 
+func (c *Client) connect(cmd command, open func(string) error, reply func(string)) {
+	c.mu.Lock()
+	host := strings.HasPrefix(cmd.Path, "/v2/host/")
+	if c.paused && host {
+		c.mu.Unlock()
+		raw, _ := json.Marshal(event{cmd.ID, "close", "paused"})
+		reply(string(raw))
+		return
+	}
+
+	if start := c.startup; start != nil && start.path == cmd.Path && cmd.Data == "" {
+		c.startup = nil
+		if c.active != nil {
+			c.active.id = cmd.ID
+		}
+		c.mu.Unlock()
+		start.attach(cmd.ID, reply)
+		return
+	}
+	defer c.mu.Unlock()
+	c.cancelStartup()
+	c.stopViewing()
+	if c.active != nil {
+		c.active.cancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &connection{name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
+	c.enrollment = ""
+	c.active = s
+	go c.run(ctx, s, cmd.Path, "", open, reply)
+}
+
 func (c *Client) run(ctx context.Context, link *connection, path, key string, open func(string) error, reply func(string)) {
 	notify := func(kind, data string) {
+		if link.startup != nil {
+			link.startup.notify(kind, data)
+			return
+		}
 		encoded, _ := json.Marshal(event{link.id, kind, data})
 		reply(string(encoded))
 	}
 	reason := "failed"
 	defer func() {
-		link.cancel()
-		c.mu.Lock()
-		if c.active == link {
-			if reason == "unregistered" {
-				c.enrollment = link.purpose()
-			}
-			if reason == "revoked" && c.Registration != nil {
-				c.Registration(false)
-			}
-			if reason == "viewer_revoked" && c.ViewerRevoked != nil {
-				c.ViewerRevoked()
-			}
-			c.active = nil
-		}
-		c.mu.Unlock()
-		notify("close", reason)
+		c.finish(link, reason, notify)
 	}()
 	if err := c.prepare(ctx, link, path); err != nil {
 		reason = "storage"
@@ -146,40 +154,4 @@ func (c *Client) run(ctx context.Context, link *connection, path, key string, op
 		}
 	}
 	reason = c.exchangeLoop(ctx, link, path, key, open, notify)
-}
-
-// Busy は本人確認を含む仲介先への接続中に true を返します。
-func (c *Client) Busy() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.active != nil
-}
-
-// ClaimEnrollment は未登録通知の後の一度だけ、登録操作を受け付ける。
-func (c *Client) ClaimEnrollment(action string) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.active != nil || c.enrollment == "" || c.enrollment != action {
-		return false
-	}
-	c.enrollment = ""
-	return true
-}
-
-// SetPaused は受信待機の再試行だけを終了し、操作側からの発信は維持する。
-func (c *Client) SetPaused(paused bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.paused = paused
-	if paused && c.active != nil && c.active.host {
-		c.active.cancel()
-		c.active = nil
-	}
-}
-
-func (link *connection) purpose() string {
-	if link.host {
-		return "enroll-host"
-	}
-	return "enroll"
 }
