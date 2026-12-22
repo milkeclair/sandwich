@@ -15,6 +15,8 @@ export function bindDesktop(state, { video, bridge, tray, finish }) {
     )
       return
     if (msg.kind === 'start' && !session.peer && !session.channel) {
+      session.protocol = msg.protocol
+      session.system = msg.protocol === 'vnc' ? 'WayVNC' : 'Windows'
       attach(session)
     } else if (
       msg.kind === 'login' &&
@@ -29,10 +31,10 @@ export function bindDesktop(state, { video, bridge, tray, finish }) {
     } else if (msg.kind === 'end' && session.desktop) {
       const message =
         msg.reason === 'certificate'
-          ? 'Windowsの証明書を確認できません。'
+          ? session.system + 'の証明書を確認できません。'
           : msg.reason === 'login'
-            ? 'Windowsの本人認証を完了できませんでした。'
-            : 'Windowsの復旧接続が終了しました。'
+            ? session.system + 'の本人認証を完了できませんでした。'
+            : session.system + 'の復旧接続が終了しました。'
       finish(message)
     }
   }
@@ -72,11 +74,11 @@ export function bindDesktop(state, { video, bridge, tray, finish }) {
         video.hidden = $('#tools').hidden = false
         showPartner(session)
         tray('viewing')
-        statusText('Windowsを操作中')
+        statusText(session.system + 'を操作中')
         video.focus()
       },
       failed() {
-        if (session === state.current) finish('Windowsの復旧画面を表示できません。')
+        if (session === state.current) finish(session.system + 'の復旧画面を表示できません。')
       },
     })
     session.peer = {

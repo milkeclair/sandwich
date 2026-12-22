@@ -1,10 +1,14 @@
 import { $ } from './status'
 
 export function login(session, msg, bridge) {
-  const dialog = $('#windowsLogin')
+  const dialog = $('#desktopLogin')
   const form = dialog.querySelector('form')
-  const target = $('#windowsTarget')
-  const cancel = $('#windowsCancel')
+  const target = $('#desktopTarget')
+  const cancel = $('#desktopCancel')
+  const domain = $('#desktopDomain')
+  const vnc = session.protocol === 'vnc'
+  $('#desktopTitle').textContent = session.system + ' にサインイン'
+  domain.parentElement.hidden = domain.disabled = vnc
   function close() {
     form.onsubmit = dialog.oncancel = cancel.onclick = null
     form.reset()
@@ -26,9 +30,9 @@ export function login(session, msg, bridge) {
   form.onsubmit = (event) => {
     event.preventDefault()
     reply({
-      user: $('#windowsUser').value,
-      domain: $('#windowsDomain').value,
-      password: $('#windowsPassword').value,
+      user: $('#desktopUser').value,
+      domain: vnc ? '' : domain.value,
+      password: $('#desktopPassword').value,
     })
   }
   dialog.oncancel = cancel.onclick = (event) => {
@@ -37,6 +41,6 @@ export function login(session, msg, bridge) {
   }
   target.textContent = msg.host + ' · ' + session.device.id
   dialog.showModal()
-  $('#windowsUser').focus()
+  $('#desktopUser').focus()
   return close
 }
