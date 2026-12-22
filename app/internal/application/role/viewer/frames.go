@@ -100,16 +100,23 @@ func newBuilder() *assembler {
 	}
 }
 
-type assembler struct {
-	*samplebuilder.SampleBuilder
-
+type delivery struct {
 	delivered bool
 	expected  uint16
 	lost      bool
-	next      uint16
-	started   bool
-	gap       uint32
-	waiting   bool
+}
+
+type arrival struct {
+	next    uint16
+	started bool
+	gap     uint32
+	waiting bool
+}
+
+type assembler struct {
+	delivery
+	arrival
+	*samplebuilder.SampleBuilder
 }
 
 func (a *assembler) Push(pkt *rtp.Packet) {

@@ -18,18 +18,30 @@ type desktopPanel interface {
 	Close()
 }
 
-type runtimeState struct {
-	window                     application.Window
-	panel                      desktopPanel
-	lock                       sync.Mutex
-	tray                       trayStatus
-	removeHook                 func()
-	updates                    updater
-	pulse                      heartbeat
-	host                       receiver.Host
-	viewer                     viewer.Session
-	app                        *application.App
+type windowSet struct {
+	window     application.Window
+	panel      desktopPanel
+	tray       trayStatus
+	app        *application.App
+	removeHook func()
+}
+
+type services struct {
+	updates updater
+	pulse   heartbeat
+	host    receiver.Host
+	viewer  viewer.Session
+}
+
+type configuration struct {
 	token, file, setup, origin string
+}
+
+type runtimeState struct {
+	windowSet
+	services
+	configuration
+	lock sync.Mutex
 }
 
 func (desktop *runtimeState) shutdown() {

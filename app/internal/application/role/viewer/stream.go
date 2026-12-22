@@ -14,25 +14,37 @@ import (
 // Session の操作はアプリのイベント処理で直列化する。
 type Session struct{ active *stream }
 
-type stream struct {
-	id       string
-	peer     *webrtc.PeerConnection
+type shutdown struct {
 	cancel   context.CancelFunc
-	reply    func(string)
-	sound    atomic.Bool
-	channel  atomic.Pointer[webrtc.DataChannel]
-	queued   chan struct{}
-	stopping bool
 	stopped  chan struct{}
+	stopping bool
+}
+
+type playback struct {
+	sound   atomic.Bool
+	channel atomic.Pointer[webrtc.DataChannel]
+	queued  chan struct{}
+}
+
+type stream struct {
+	shutdown
+	playback
+	id    string
+	peer  *webrtc.PeerConnection
+	reply func(string)
+}
+
+type videoInfo struct {
+	Screen int    `json:"screen"`
+	Codec  string `json:"codec,omitempty"`
 }
 
 type event struct {
+	videoInfo
 	Request uint64 `json:"request,omitempty"`
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
 	Value   string `json:"value"`
-	Screen  int    `json:"screen"`
-	Codec   string `json:"codec,omitempty"`
 }
 
 const (
