@@ -28,7 +28,13 @@ function open() {
 	const screen = desktop(canvas, { next, shown, failed });
 	vi.advanceTimersToNextFrame();
 
-	return { canvas, drawImage, decode, next, shown, failed, screen };
+	return {
+		canvas,
+		drawImage,
+		decode,
+		display: { next, shown, failed },
+		screen,
+	};
 }
 
 afterEach(() => {
@@ -40,7 +46,12 @@ afterEach(() => {
 const picture = { generation: 3, image: "/9j/2Q==" };
 
 it("描画後に初めて表示中の画面の世代を通知する", async () => {
-	const { canvas, screen, shown, drawImage } = open();
+	const {
+		canvas,
+		screen,
+		display: { shown },
+		drawImage,
+	} = open();
 	await screen.receive(picture);
 	expect([canvas.width, canvas.height]).toEqual([imageWidth, imageHeight]);
 	expect(drawImage).toHaveBeenCalledBefore(shown);
@@ -48,17 +59,18 @@ it("描画後に初めて表示中の画面の世代を通知する", async () =
 });
 
 it("描画待ちの間は次の画像を要求しない", async () => {
-	const { next, decode, screen } = open();
-	let finish: (() => void) | undefined;
+	const {
+		display: { next },
+		decode,
+		screen,
+	} = open();
 	decode.mockReturnValue(
-		new Promise<void>((resolve) => {
-			finish = resolve;
-		}),
+		new Promise<void>((resolve) => setTimeout(resolve, pauseMs)),
 	);
 	const drawing = screen.receive(picture);
 	vi.advanceTimersByTime(pauseMs);
 	expect(next).toHaveBeenCalledTimes(1);
-	finish?.();
+
 	await drawing;
 	vi.advanceTimersToNextFrame();
 	expect(next).toHaveBeenCalledTimes(2);
@@ -73,7 +85,11 @@ it("復号中に切断したら前の画面を描かない", async () => {
 });
 
 it("復号に失敗したら次の画像を要求せず終了する", async () => {
-	const { screen, decode, failed, next } = open();
+	const {
+		screen,
+		decode,
+		display: { failed, next },
+	} = open();
 	decode.mockRejectedValue(Error());
 	await screen.receive(picture);
 	vi.advanceTimersToNextFrame();

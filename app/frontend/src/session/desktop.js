@@ -6,127 +6,157 @@ import { query } from "./query";
 import { showPartner } from "./showPartner";
 import { statusText } from "./status";
 
-export function bindDesktop(state, { video, bridge, tray, finish, retry }) {
-	return (msg) => {
-		const session = state.current;
+function end(session, { msg, retry, finish }) {
+	if (session.channel?.readyState !== "open") {
+		return;
+	}
 
-		if (
-			session?.role !== "viewer" ||
-			!session.matched ||
-			!session.device ||
-			!session.nonce ||
-			msg.id !== session.nonce
-		) {
-			return;
-		}
+	if (
+		msg.reason === "handoff" &&
+		session.active &&
+		session.protocol === "vnc"
+	) {
+		return retry(session);
+	}
 
-		if (msg.kind === "start" && !session.peer && !session.channel) {
-			session.protocol = msg.protocol;
-			session.system = msg.protocol === "vnc" ? "WayVNC" : "Windows";
-			attach(session);
-		} else if (
-			msg.kind === "login" &&
-			session.desktop &&
-			!session.active &&
-			!session.closeLogin &&
-			session.channel?.readyState === "open"
-		) {
-			session.closeLogin = login(session, msg, bridge);
-		} else if (msg.kind === "picture") {
-			void session.desktop?.receive(msg.picture);
-		} else if (msg.kind === "end" && session.desktop) {
-			if (session.channel?.readyState !== "open") {
+	switch (msg.reason) {
+		case "certificate":
+			return finish(session.system + "の証明書を確認できません。");
+		case "login":
+			return finish(session.system + "の本人認証を完了できませんでした。");
+		default:
+			return finish(session.system + "の復旧接続が終了しました。");
+	}
+}
+
+function transport(session, bridge) {
+	const id = session.nonce;
+	const sequence = { value: 0 };
+	function post(event) {
+		bridge.postMessage(
+			`sandwich:desktop:${JSON.stringify({ ...event, id, seq: ++sequence.value })}`,
+		);
+	}
+
+	const channel = {
+		readyState: "open",
+		bufferedAmount: 0,
+		send(raw) {
+			const event = JSON.parse(raw);
+
+			if (channel.readyState !== "open" || event.kind === "stop") {
 				return;
 			}
 
-			if (
-				msg.reason === "handoff" &&
-				session.active &&
-				session.protocol === "vnc"
-			) {
-				return retry(session);
-			}
-
-			const message =
-				msg.reason === "certificate"
-					? session.system + "の証明書を確認できません。"
-					: msg.reason === "login"
-						? session.system + "の本人認証を完了できませんでした。"
-						: session.system + "の復旧接続が終了しました。";
-			finish(message);
-		}
+			post(event);
+		},
 	};
 
-	function attach(session) {
-		const id = session.nonce;
-		let seq = 0;
-		function post(event) {
-			bridge.postMessage(
-				`sandwich:desktop:${JSON.stringify({ ...event, id, seq: ++seq })}`,
-			);
+	return { channel, post };
+}
+
+function attach(session, { connection, options }) {
+	const { bridge, video, tray, finish } = options;
+	const { channel, post } = transport(session, bridge);
+	session.channel = channel;
+	session.desktop = desktop(video, {
+		next() {
+			if (session === connection.current) {
+				post({ kind: "next" });
+			}
+		},
+		shown(generation) {
+			if (session !== connection.current) {
+				return;
+			}
+
+			cancelMove(session);
+			session.keys?.clear();
+			session.drag = session.wheel = undefined;
+			session.generation = generation;
+			post({ kind: "shown", generation });
+			session.active = true;
+			enableInput(session);
+			clearTimeout(session.timer);
+			query("#monitor").parentElement.hidden = query("#stats").hidden = true;
+			query("#size").textContent = `${video.width} × ${video.height}`;
+			video.hidden = query("#tools").hidden = false;
+			showPartner(session);
+			tray("viewing");
+			statusText(session.system + "を操作中");
+			video.focus();
+		},
+		failed() {
+			if (session === connection.current) {
+				finish(session.system + "の復旧画面を表示できません。");
+			}
+		},
+	});
+
+	session.peer = {
+		close() {
+			close(session, { channel, post });
+		},
+	};
+}
+
+function close(session, { channel, post }) {
+	if (channel.readyState === "closed") {
+		return;
+	}
+
+	channel.readyState = "closed";
+	session.enabled = false;
+	session.closeLogin?.();
+	session.desktop.close();
+	cancelMove(session);
+	query("#monitor").parentElement.hidden = query("#stats").hidden = false;
+	post({ kind: "stop" });
+}
+
+function accepts(session, msg) {
+	return (
+		session?.role === "viewer" &&
+		session.matched &&
+		session.device &&
+		session.nonce &&
+		msg.id === session.nonce
+	);
+}
+
+export function bindDesktop(connection, options) {
+	const { bridge, finish, retry } = options;
+
+	return (msg) => {
+		const session = connection.current;
+
+		if (!accepts(session, msg)) {
+			return;
 		}
 
-		const channel = {
-			readyState: "open",
-			bufferedAmount: 0,
-			send(raw) {
-				const event = JSON.parse(raw);
+		if (canStart(session, msg)) {
+			session.protocol = msg.protocol;
+			session.system = msg.protocol === "vnc" ? "WayVNC" : "Windows";
+			attach(session, { connection, options });
+		} else if (msg.kind === "login" && canLogin(session)) {
+			session.closeLogin = login(session, { msg, bridge });
+		} else if (msg.kind === "picture") {
+			void session.desktop?.receive(msg.picture);
+		} else if (msg.kind === "end" && session.desktop) {
+			return end(session, { msg, retry, finish });
+		}
+	};
+}
 
-				if (channel.readyState !== "open" || event.kind === "stop") {
-					return;
-				}
+function canLogin(session) {
+	return (
+		session.desktop &&
+		!session.active &&
+		!session.closeLogin &&
+		session.channel?.readyState === "open"
+	);
+}
 
-				post(event);
-			},
-		};
-		session.channel = channel;
-		session.desktop = desktop(video, {
-			next() {
-				if (session === state.current) {
-					post({ kind: "next" });
-				}
-			},
-			shown(generation) {
-				if (session !== state.current) {
-					return;
-				}
-
-				cancelMove(session);
-				session.keys?.clear();
-				session.drag = session.wheel = undefined;
-				session.generation = generation;
-				post({ kind: "shown", generation });
-				session.active = true;
-				enableInput(session);
-				clearTimeout(session.timer);
-				query("#monitor").parentElement.hidden = query("#stats").hidden = true;
-				query("#size").textContent = `${video.width} × ${video.height}`;
-				video.hidden = query("#tools").hidden = false;
-				showPartner(session);
-				tray("viewing");
-				statusText(session.system + "を操作中");
-				video.focus();
-			},
-			failed() {
-				if (session === state.current) {
-					finish(session.system + "の復旧画面を表示できません。");
-				}
-			},
-		});
-		session.peer = {
-			close() {
-				if (channel.readyState === "closed") {
-					return;
-				}
-
-				channel.readyState = "closed";
-				session.enabled = false;
-				session.closeLogin?.();
-				session.desktop.close();
-				cancelMove(session);
-				query("#monitor").parentElement.hidden = query("#stats").hidden = false;
-				post({ kind: "stop" });
-			},
-		};
-	}
+function canStart(session, msg) {
+	return msg.kind === "start" && !session.peer && !session.channel;
 }

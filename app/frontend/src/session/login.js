@@ -1,6 +1,6 @@
 import { query } from "./query";
 
-export function login(session, msg, bridge) {
+export function login(session, { msg, bridge }) {
 	const dialog = query("#desktopLogin");
 	const form = dialog.querySelector("form");
 	const target = query("#desktopTarget");

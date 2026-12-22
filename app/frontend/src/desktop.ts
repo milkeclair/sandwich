@@ -6,23 +6,42 @@ type Display = {
 	failed: () => void;
 };
 
-export function desktop(canvas: HTMLCanvasElement, display: Display) {
-	let closed = false;
-	let waiting = false;
-	let generation = 0;
-	let animation = requestAnimationFrame(request);
+function draw(canvas: HTMLCanvasElement, image: HTMLImageElement) {
+	const context = canvas.getContext("2d");
 
+	if (!context || !image.naturalWidth || !image.naturalHeight) {
+		throw Error();
+	}
+
+	if (canvas.width !== image.naturalWidth) {
+		canvas.width = image.naturalWidth;
+	}
+
+	if (canvas.height !== image.naturalHeight) {
+		canvas.height = image.naturalHeight;
+	}
+
+	context.drawImage(image, 0, 0);
+}
+
+function frames(display: Display) {
+	const frame = {
+		isClosed: false,
+		isWaiting: false,
+		generation: 0,
+		animation: requestAnimationFrame(request),
+	};
 	function close() {
-		closed = true;
-		cancelAnimationFrame(animation);
+		frame.isClosed = true;
+		cancelAnimationFrame(frame.animation);
 	}
 
 	function request() {
-		if (closed) {
+		if (frame.isClosed) {
 			return;
 		}
 
-		waiting = true;
+		frame.isWaiting = true;
 		try {
 			display.next();
 		} catch {
@@ -31,55 +50,37 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 		}
 	}
 
+	return { frame, close, request };
+}
+
+export function desktop(canvas: HTMLCanvasElement, display: Display) {
+	const { frame, close, request } = frames(display);
 	async function receive(picture: Picture) {
-		if (!waiting || closed) {
+		if (!frame.isWaiting || frame.isClosed) {
 			return;
 		}
 
-		waiting = false;
+		frame.isWaiting = false;
 		try {
-			if (
-				!Number.isSafeInteger(picture.generation) ||
-				picture.generation < 1 ||
-				picture.generation < generation
-			) {
-				throw Error();
-			}
-
-			const image = new Image();
-			image.src = `data:image/jpeg;base64,${picture.image}`;
+			const image = createImage(picture, frame.generation);
 			await image.decode();
 
-			if (closed) {
+			if (frame.isClosed) {
 				return;
 			}
 
-			const context = canvas.getContext("2d");
+			draw(canvas, image);
 
-			if (!context || !image.naturalWidth || !image.naturalHeight) {
-				throw Error();
+			if (frame.generation !== picture.generation) {
+				frame.generation = picture.generation;
+				display.shown(frame.generation);
 			}
 
-			if (canvas.width !== image.naturalWidth) {
-				canvas.width = image.naturalWidth;
-			}
-
-			if (canvas.height !== image.naturalHeight) {
-				canvas.height = image.naturalHeight;
-			}
-
-			context.drawImage(image, 0, 0);
-
-			if (generation !== picture.generation) {
-				generation = picture.generation;
-				display.shown(generation);
-			}
-
-			if (!closed) {
-				animation = requestAnimationFrame(request);
+			if (!frame.isClosed) {
+				frame.animation = requestAnimationFrame(request);
 			}
 		} catch {
-			if (closed) {
+			if (frame.isClosed) {
 				return;
 			}
 
@@ -89,4 +90,19 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 	}
 
 	return { receive, close };
+}
+
+function createImage(picture: Picture, generation: number) {
+	if (
+		!Number.isSafeInteger(picture.generation) ||
+		picture.generation < 1 ||
+		picture.generation < generation
+	) {
+		throw Error();
+	}
+
+	const image = new Image();
+	image.src = `data:image/jpeg;base64,${picture.image}`;
+
+	return image;
 }
