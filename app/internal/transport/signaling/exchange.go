@@ -17,7 +17,7 @@ func (c *Client) exchangeLoop(ctx context.Context, link *connection, path, key s
 	flow := session.New(strings.HasPrefix(path, "/v2/host/"))
 	canRenew := key != ""
 	for ctx.Err() == nil {
-		if key == "" {
+		if link.receiver == nil && key == "" {
 			notify("login", "")
 			var err error
 			key, err = c.login(ctx, c.origin, open)
@@ -125,9 +125,17 @@ func (c *Client) write(ctx context.Context, link *connection, socket *websocket.
 func (c *Client) dial(ctx context.Context, link *connection, path, key string) (*websocket.Conn, string) {
 	reason := "failed"
 	origin := strings.TrimSuffix(c.origin, "/")
-	headers := http.Header{"Origin": {origin}, "Cookie": {"CF_Authorization=" + key}}
+	headers := http.Header{"Origin": {origin}}
 	dial, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
+	if link.receiver != nil {
+		if failure := c.resume(dial, link.receiver, headers); failure != "" {
+			return nil, failure
+		}
+		path = resumePath
+	} else {
+		headers.Set("Cookie", "CF_Authorization="+key)
+	}
 	// coder/websocket が応答を閉じ、101以外では診断用のコピーを返す。
 	socket, res, err := websocket.Dial(dial, "wss://"+strings.TrimPrefix(origin, "https://")+path, &websocket.DialOptions{HTTPHeader: headers, HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport}}) //nolint:bodyclose // 接続後のストリームはwsが所有する。
 	c.mu.Lock()
@@ -144,7 +152,7 @@ func (c *Client) dial(ctx context.Context, link *connection, path, key string) (
 		}
 		if res != nil && (res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden || res.StatusCode/100 == 3) {
 			reason = "denied"
-			if loginRequired(res) {
+			if link.receiver == nil && loginRequired(res) {
 				reason = "login"
 			}
 		}

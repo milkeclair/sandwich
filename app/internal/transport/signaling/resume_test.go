@@ -1,0 +1,108 @@
+package signaling
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+)
+
+func receiverAttempt(t *testing.T, handler http.HandlerFunc) event {
+	t.Helper()
+	public, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device := pairing.FromKey(public)
+	srv := httptest.NewTLSServer(handler)
+	defer srv.Close()
+	app := WithVault(srv.URL+"/", &memory{ticket})
+	defer app.Close()
+	app.transport = srv.Client().Transport
+	app.Receiver = func(context.Context) (*Receiver, error) {
+		return &Receiver{Device: device, Sign: func(_ context.Context, nonce string) (string, error) {
+			if nonce != "12345678-1234-4234-9234-123456789012" {
+				return "", ErrAccess
+			}
+			return "signed", nil
+		}}, nil
+	}
+	app.login = func(context.Context, string, func(string) error) (string, error) {
+		t.Error("受信再開に本人確認が要求された")
+		return "", ErrAccess
+	}
+	events := make(chan event, 8)
+	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/`+device.ID+`"}`, nil, func(raw string) {
+		var e event
+		if json.Unmarshal([]byte(raw), &e) != nil {
+			t.Error("不正なイベント")
+		}
+		events <- e
+	})
+	return next(t, events)
+}
+
+func TestResumeHeaders(t *testing.T) {
+	received := make(chan struct{}, 1)
+	result := receiverAttempt(t, func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/v2/resume" || request.Header.Get("Cookie") != "" || request.Header.Get("X-Device-Key") == "" {
+			t.Error("受信専用の送信先またはヘッダーが不正")
+		}
+		if request.Method == http.MethodPost {
+			_, _ = writer.Write([]byte(`{"nonce":"12345678-1234-4234-9234-123456789012"}`))
+			return
+		}
+		if request.Header.Get("X-Device-Signature") != "signed" || request.Header.Get("X-Device-Nonce") == "" {
+			t.Error("再開の証明がない")
+		}
+		received <- struct{}{}
+		writer.WriteHeader(http.StatusForbidden)
+	})
+	if len(received) != 1 {
+		t.Fatal("署名付きの要求が届かない")
+	}
+	if result.Kind != "close" || result.Data != "denied" {
+		t.Fatal(result)
+	}
+}
+
+func TestResumeRedirect(t *testing.T) {
+	result := receiverAttempt(t, func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/v2/resume" {
+			t.Error("転送先に端末情報を送信した")
+		}
+		http.Redirect(writer, request, "/cdn-cgi/access/login", http.StatusFound)
+	})
+	if result.Kind != "close" || result.Data != "denied" {
+		t.Fatal(result)
+	}
+}
+
+func TestResumeTarget(t *testing.T) {
+	public, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := New("https://sandwich.example/")
+	app.Receiver = func(context.Context) (*Receiver, error) {
+		return &Receiver{Device: pairing.FromKey(public), Sign: func(context.Context, string) (string, error) { return "", nil }}, nil
+	}
+	if err := app.prepare(t.Context(), &connection{host: true}, "/v2/host/ABCD-EFGH-JKMN"); err == nil {
+		t.Fatal("別の端末IDによる受付を開始した")
+	}
+}
+
+func TestResumeViewer(t *testing.T) {
+	app := New("https://sandwich.example/")
+	app.Receiver = func(context.Context) (*Receiver, error) {
+		t.Fatal("操作側から受信用の鍵を要求した")
+		return nil, ErrAccess
+	}
+	if err := app.prepare(t.Context(), &connection{}, "/v2/viewer/ABCD-EFGH-JKMN"); err != nil {
+		t.Fatal(err)
+	}
+}
