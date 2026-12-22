@@ -159,3 +159,16 @@ it('ホスト側の共有停止が先に届いても受付を一度だけ再開�
   await screen.findByText('接続中…')
   expect(host.connections).toHaveLength(2)
 })
+
+it('発信への切り替え後に受信停止が通知されても発信は維持する', async () => {
+  const host = await listening('windows', 'test')
+  host.ready()
+  const code = document.querySelector('#code')
+  const join = document.querySelector('#join')
+  if (!(code instanceof HTMLInputElement) || !join) throw Error('発信欄がありません')
+  fireEvent.change(code, { target: { value: device.id } })
+  fireEvent.click(join)
+  await screen.findByText('接続中…')
+  window.listeningStopped?.()
+  expect(host.sent).toEqual(['close'])
+})

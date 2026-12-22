@@ -109,7 +109,14 @@ export function bindHome(state, { token, bridge, updates, transmit, tray, connec
   }
   $('#end').onclick = stopSession
   $('#leave').onclick = stopSession
-  if (token) window.stopSession = stopSession
+  if (token) {
+    window.stopSession = stopSession
+    window.listeningStopped = () => {
+      state.listening = false
+      if (state.current?.role === 'host' || state.opening?.role === 'host')
+        finish('受信を停止しました。', { pause: true })
+    }
+  }
   return { resetHome, startListening, waitOnline }
   function resetHome() {
     home.hidden = false
