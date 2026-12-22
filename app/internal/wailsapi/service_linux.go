@@ -24,16 +24,16 @@ func OpenStandby(ctx context.Context, origin string) (*Devices, error) {
 	if !filepath.IsAbs(state) || state != os.Getenv("XDG_CONFIG_HOME") || !privateState(state) {
 		return nil, keystore.ErrLocked
 	}
-	root, err := keystore.ServiceKey(credentials)
-	if err != nil {
-		return nil, err
-	}
-	defer clear(root)
 	path, err := devicePath(origin)
 	if err != nil {
 		return nil, err
 	}
-	return openRegistration(ctx, origin, path, root)
+	key, err := keystore.ServiceKey(credentials, filepath.Base(filepath.Dir(path)))
+	if err != nil {
+		return nil, err
+	}
+	defer clear(key)
+	return openRegistration(ctx, origin, path, key)
 }
 
 func privateState(dir string) bool {
@@ -50,7 +50,7 @@ func privateDB(path string) bool {
 	return stat.Mode&unix.S_IFMT == unix.S_IFREG && stat.Mode&writable == 0
 }
 
-func openRegistration(ctx context.Context, origin, path string, root []byte) (*Devices, error) {
+func openRegistration(ctx context.Context, origin, path string, unlock []byte) (*Devices, error) {
 	dir := filepath.Dir(path)
 	if !privateDB(path) || !privateState(dir) || !privateState(filepath.Dir(dir)) {
 		return nil, keystore.ErrLocked
@@ -65,8 +65,7 @@ func openRegistration(ctx context.Context, origin, path string, root []byte) (*D
 		_ = conn.Close()
 		return nil, keystore.ErrLocked
 	}
-	signing := keystore.Signing{Dir: dir, Root: root}
-	key, err := signing.Open(sealed)
+	key, err := keystore.OpenService(unlock, sealed)
 	if err != nil {
 		_ = conn.Close()
 		return nil, err
