@@ -150,7 +150,7 @@ func (d *Devices) dispatch(ctx context.Context, req request, res *result, busy b
 		}
 		err = d.store.SetApproval(ctx, req.Device, req.Action == "auto")
 	case "register":
-		if !d.comparison.matches(req) || !d.comparison.verified {
+		if !d.comparison.viewer || !d.comparison.matches(req) || !d.comparison.verified {
 			return pairing.ErrKey
 		}
 		err = d.store.Register(ctx, req.Device)
