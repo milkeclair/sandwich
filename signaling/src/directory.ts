@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { decode, deviceID } from './identity'
 import { migrate } from './migration'
 import { encoded } from './negotiation'
+import { Recovery } from './recovery'
 
 export type Entry = { key: string; id: string; name: string; seen: number }
 const action = z
@@ -21,8 +22,10 @@ const action = z
 
 export class Directory {
   private sql: SqlStorage
+  readonly recovery: Recovery
   constructor(private storage: DurableObjectStorage) {
     this.sql = storage.sql
+    this.recovery = new Recovery(this.sql)
     storage.transactionSync(() => migrate(this.sql))
   }
 
@@ -51,12 +54,15 @@ export class Directory {
     this.sql.exec('DELETE FROM routes WHERE key=? AND room=? AND nonce=?', key, room, nonce)
   }
 
-  owner(key: string, generation: string) {
+  owner(key: string, generation: string, permission?: string) {
     const [record] = this.sql
       .exec<{ owner: string }>(
-        'SELECT owner FROM devices WHERE key=? AND generation=?',
+        `SELECT owner FROM devices WHERE key=? AND generation=?
+         AND (? IS NULL OR (receiver=1 AND permission=?))`,
         key,
         generation,
+        permission ?? null,
+        permission ?? null,
       )
       .toArray()
     return record?.owner
@@ -107,7 +113,7 @@ export class Directory {
       )
       if (!issued.toArray().length) return null
       const created = this.sql.exec(
-        "INSERT OR IGNORE INTO devices(key,owner,id,name,seen,generation,receiver) VALUES(?,?,?,'',?,lower(hex(randomblob(16))),?) RETURNING key",
+        "INSERT OR IGNORE INTO devices(key,owner,id,name,seen,generation,receiver,permission) VALUES(?,?,?,'',?,lower(hex(randomblob(16))),?,lower(hex(randomblob(16)))) RETURNING key",
         key,
         owner,
         id,
@@ -140,7 +146,7 @@ export class Directory {
     if (subject === 'host' || subject === 'viewer') {
       const receiver = subject === 'host' ? 1 : 0
       const changed = this.sql.exec(
-        'UPDATE devices SET receiver=? WHERE owner=? AND key=? AND generation=? AND receiver<>? RETURNING key',
+        'UPDATE devices SET receiver=?,permission=lower(hex(randomblob(16))) WHERE owner=? AND key=? AND generation=? AND receiver<>? RETURNING key',
         receiver,
         owner,
         key,

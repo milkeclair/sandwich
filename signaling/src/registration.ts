@@ -42,6 +42,11 @@ export class Registration {
       nonce: crypto.randomUUID(),
       expires: Date.now() + 30000,
     }
+    const permission = request.headers.get('X-Receiver-Permission')
+    if (permission) {
+      s.permission = permission
+      s.receiverKey = request.headers.get('X-Receiver-Key') ?? ''
+    }
     this.ctx.acceptWebSocket(ws, [role])
     ws.serializeAttachment(s)
     await this.ctx.storage.setAlarm(s.expires)
@@ -53,6 +58,7 @@ export class Registration {
     if (s.expires <= Date.now() || state(ws).stage !== 'challenge' || this.get(s.role) !== ws)
       throw Error()
     if (s.role === 'host' ? id !== s.target : id === s.target || !m.commitment) throw Error()
+    if (s.permission && (s.receiverKey !== m.key || s.role !== 'host')) throw Error()
     s.lease = m.lease
     s.viewerRevocation = m.viewerRevocation
     s.device = { id, key: m.key }
@@ -62,6 +68,7 @@ export class Registration {
       { ...s.device, name: m.name ?? '', seen: Date.now() },
       s.target,
       s.nonce,
+      s.permission,
     )
     if (typeof result === 'string') return this.end(ws, result)
     s.generation = result.generation
@@ -105,7 +112,9 @@ export class Registration {
     })
   }
   private valid(s: State) {
-    return s.device && s.generation && this.registry().active(s.device.key, s.generation)
+    return (
+      s.device && s.generation && this.registry().active(s.device.key, s.generation, s.permission)
+    )
   }
   async message(ws: WebSocket, raw: string | ArrayBuffer) {
     try {
@@ -172,7 +181,8 @@ export class Registration {
     for (const ws of sockets) {
       const s = state(ws)
       if (s.expires && s.expires <= Date.now()) this.end(ws, 'timeout')
-      if (s.stage === 'active' && sockets.length === 2 && s.device) {
+      const waiting = s.stage === 'waiting' && s.permission
+      if (waiting || (s.stage === 'active' && sockets.length === 2 && s.device)) {
         await this.ctx.storage.setAlarm(Date.now() + 30000)
         if (!(await this.valid(s))) return this.end(ws, 'revoked')
       }

@@ -12,6 +12,8 @@ export type State = {
   partner?: string
   session?: string
   generation?: string
+  permission?: string
+  receiverKey?: string
   device?: Device
   lease?: boolean
   viewerRevocation?: boolean
