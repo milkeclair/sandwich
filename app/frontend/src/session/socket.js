@@ -23,7 +23,7 @@ export function socket(state, { bridge, tray, retry, finish, listen, waitOnline 
     const session = { ws, role, resume, nonce }
     session.halt = (reason) => {
       if (state.current !== session) return
-      const pause = role !== 'host' || reason !== 'expired'
+      const pause = reason !== 'expired'
       if (pause) state.listening = false
       session.stop = '{"kind":"stop","expired":true}'
       const text =

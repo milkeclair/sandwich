@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { device, listening } from './listener'
+import { device, dial, listening } from './listener'
 
 it('失効時は再接続を行わず、遠隔操作を終了する', async () => {
   const host = await listening('windows', 'test', true)
@@ -79,4 +79,30 @@ it('仲介通信の切断後に共有期限が切れたら、新しい受付を�
   host.event('close', 'failed')
   host.native('expired')
   await vi.waitFor(() => expect(host.connections).toHaveLength(2))
+})
+
+it('発信した接続の確認期限が切れたら再発信せず元の受付に戻る', async () => {
+  const host = await listening('windows', 'test')
+  await dial()
+  host.event('close', 'expired')
+  await vi.waitFor(() =>
+    expect(host.paths).toEqual([host.paths[0], `/v2/viewer/${device.id}`, host.paths[0]]),
+  )
+})
+
+it('受信を停止してから発信した場合は確認期限が切れても受付を始めない', async () => {
+  const host = await listening('windows', 'test')
+  window.stopSession?.()
+  await dial()
+  host.event('close', 'expired')
+  await Promise.resolve()
+  expect(host.modes.at(-1)).toBe('idle')
+})
+
+it('操作側の登録が失効したときは受付を再開しない', async () => {
+  const host = await listening('windows', 'test')
+  await dial()
+  host.event('close', 'revoked')
+  await Promise.resolve()
+  expect(host.modes.at(-1)).toBe('idle')
 })

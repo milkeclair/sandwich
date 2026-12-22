@@ -30,6 +30,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
   const permissions: string[] = []
   const pending: number[] = []
   const connections: string[] = []
+  const paths: string[] = []
   const expected: unknown[] = []
   let ID = ''
   function reply(seq: number, retry: boolean) {
@@ -64,6 +65,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
       if (command.Action === 'connect') {
         ID = command.ID
         connections.push(ID)
+        paths.push(command.Path)
         expected.push(command.Expected)
       }
       if (command.Action === 'send') {
@@ -114,7 +116,7 @@ export async function listening(platform = 'windows', token = '', automatic = fa
     if (platform === 'android') window.sandwichReply?.({ id: session, kind })
     else event('host', JSON.stringify({ id: session, kind }))
   }
-  return { permissions, expected, connections, sent, pending, event, ready, modes, native }
+  return { permissions, expected, connections, paths, sent, pending, event, ready, modes, native }
 }
 
 declare global {
