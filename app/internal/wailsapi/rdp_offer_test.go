@@ -15,6 +15,9 @@ func checkedHost(t *testing.T) (*Devices, request) {
 	if err := host.store.SetReceiver(t.Context(), host.sealed, true); err != nil {
 		t.Fatal(err)
 	}
+	if err := host.store.SetRecovery(t.Context(), host.sealed, []pairing.Device{req.Device}); err != nil {
+		t.Fatal(err)
+	}
 	_, decision, err := host.Inspect(t.Context(), sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})
 	if err != nil || !decision.Ready {
 		t.Fatal("端末の照合が完了しません", err)

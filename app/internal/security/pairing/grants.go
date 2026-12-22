@@ -1,0 +1,50 @@
+package pairing
+
+import (
+	"context"
+	_ "embed"
+)
+
+//go:embed queries/grant.sql
+var grant string
+
+//go:embed queries/clear_grants.sql
+var clearGrants string
+
+// SetRecovery は導入時に確認した相手をまとめて入れ替える。
+// 選択中に片方でも再登録されたら以前の選択を維持する。
+func (s Store) SetRecovery(ctx context.Context, sealed []byte, devices []Device) error {
+	transaction, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = transaction.Rollback() }()
+	if _, err := transaction.ExecContext(ctx, clearGrants); err != nil {
+		return err
+	}
+	var enabled bool
+	if err := transaction.QueryRowContext(ctx, receiver, sealed).Scan(&enabled); err != nil {
+		return err
+	}
+	if !enabled && len(devices) != 0 {
+		return ErrKey
+	}
+	for _, device := range devices {
+		key, err := device.PublicKey()
+		if err != nil || !device.Bound() {
+			return ErrKey
+		}
+		result, err := transaction.ExecContext(ctx, grant, device.ID, key, device.Binding)
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			return ErrKey
+		}
+	}
+	return transaction.Commit()
+}
