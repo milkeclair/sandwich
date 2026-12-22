@@ -41,7 +41,7 @@ export function display(state, { video, monitor, fps, tray, request, finish, upd
     session.active = true
     session.enabled = true
     tray('viewing')
-    if (!$('#metrics').hidden) updateStats(session)
+    updateStats(session)
     clearTimeout(session.timer)
     video.hidden = $('#tools').hidden = false
     $('#size').textContent = video.width + ' × ' + video.height

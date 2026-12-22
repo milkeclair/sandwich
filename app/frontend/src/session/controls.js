@@ -1,4 +1,6 @@
+import { recording } from '../Diagnostics'
 import { Metrics } from '../performance'
+import { addSample } from '../samples'
 import { $, statusText } from './status'
 
 export function bindControls(state, { video, zoom, fps, monitor, transmit, finish }) {
@@ -26,21 +28,34 @@ export function bindControls(state, { video, zoom, fps, monitor, transmit, finis
     video.focus()
   }
   function updateStats(session) {
-    clearInterval(session.stats)
     const output = $('#metrics')
+    if (session.enabled && recording() && session.metrics) {
+      output.textContent = output.hidden ? '' : '計測中…'
+      return
+    }
+    clearInterval(session.stats)
     output.textContent = ''
     session.metrics = undefined
-    if (session.enabled && !output.hidden) {
+    if (session.enabled && (!output.hidden || recording())) {
       const metrics = new Metrics(session.header?.codec ?? 'JPEG')
       session.metrics = metrics
-      output.textContent = '計測中…'
+      if (!output.hidden) output.textContent = '計測中…'
       let reading = false
       session.stats = setInterval(async () => {
         if (reading) return
         reading = true
         const text = await metrics.read(session.peer).catch(() => '未取得')
         reading = false
-        if (session === state.current && session.metrics === metrics) output.textContent = text
+        if (session !== state.current || session.metrics !== metrics) return
+        if (!output.hidden) output.textContent = text
+        if (recording() && metrics.sample) {
+          addSample({
+            ...metrics.sample,
+            width: video.width,
+            height: video.height,
+            targetFps: session.header?.fps,
+          })
+        }
       }, 1000)
     }
   }

@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 
 import { copyText } from './clipboard'
+import { clearSamples, hasSamples, observeSamples, samples } from './samples'
 
 type Result = 'saved' | 'cancelled' | 'failed'
 declare global {
@@ -19,6 +20,9 @@ export function logExport(bridge?: Bridge, active = () => false) {
 
 type Entry = { level: '情報' | 'エラー'; text: string }
 let enabled = false
+export function recording() {
+  return enabled
+}
 let entries: Entry[] = []
 const observers = new Set<() => void>()
 function subscribe(fn: () => void) {
@@ -39,6 +43,7 @@ export function record(message: string, severity?: Entry['level']) {
   update([...entries.slice(-199), { level, text }])
 }
 export function Diagnostics({ className }: { className: string }) {
+  const available = useSyncExternalStore(observeSamples, hasSamples)
   const items = useSyncExternalStore(subscribe, () => entries)
   const [level, filter] = useState('')
   const [query, search] = useState('')
@@ -60,7 +65,8 @@ export function Diagnostics({ className }: { className: string }) {
       setBusy(false)
     }
   }
-  function save() {
+  function save(metrics: boolean) {
+    const content = metrics ? samples() : text
     if (viewing()) {
       report('接続を維持するため、切断後に保存してください')
       return
@@ -75,15 +81,15 @@ export function Diagnostics({ className }: { className: string }) {
         else if (result === 'failed') report('保存できません')
       }
       try {
-        output.postMessage('sandwich:save:' + text)
+        output.postMessage((metrics ? 'sandwich:metrics:' : 'sandwich:save:') + content)
       } catch {
         window.saveReply?.('failed')
       }
       return
     }
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-    link.download = 'sandwich.log'
+    link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }))
+    link.download = metrics ? 'sandwich.jsonl' : 'sandwich.log'
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
@@ -94,6 +100,7 @@ export function Diagnostics({ className }: { className: string }) {
         <label>
           <input
             type="checkbox"
+            defaultChecked={enabled}
             onChange={(e) => {
               enabled = e.target.checked
             }}
@@ -109,13 +116,19 @@ export function Diagnostics({ className }: { className: string }) {
         <button type="button" disabled={!text || busy} onClick={copy}>
           コピー
         </button>
-        <button type="button" disabled={!text || busy} onClick={save}>
+        <button type="button" disabled={!text || busy} onClick={() => save(false)}>
           保存
         </button>
+        {available && (
+          <button type="button" disabled={busy} onClick={() => save(true)}>
+            性能ログを保存
+          </button>
+        )}
         <button
           type="button"
           disabled={busy}
           onClick={() => {
+            clearSamples()
             update([])
             report('')
           }}
