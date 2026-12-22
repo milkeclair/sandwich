@@ -12,7 +12,7 @@ import (
 )
 
 type source interface {
-	snapshot(capture.Display, int) ([]byte, time.Duration)
+	snapshot(capture.Display, int, *timings) ([]byte, time.Duration)
 	reset()
 	keyframe()
 }
