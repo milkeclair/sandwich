@@ -30,7 +30,7 @@ function generate(t, target, tag) {
 }
 
 test('AndroidだけがFreeRDPを利用する場合も共通の通知に原文を一度だけ含める', (t) => {
-  const output = generate(t, 'android', 'production')
+  const output = generate(t, 'android', 'production && freerdp')
   const notice = readFileSync(join(app, 'build/licenses/rdp.txt'), 'utf8')
   const apache = readFileSync(join(app, 'build/licenses/Apache-2.0.txt'), 'utf8')
   assert.equal(output.split(`${notice}\n${apache}`).length - 1, 1)
