@@ -55,3 +55,9 @@ it('ログアウトしても次回起動時の受信停止を保存できなか�
   reply(true, false)
   expect(screen.getByText(/ログアウトしました。停止設定を保存できず/)).toBeTruthy()
 })
+
+it('別のSandwichが受信しているときはローカルの重複と案内する', async () => {
+  const host = await listening()
+  act(() => host.event('close', 'in_use'))
+  expect(screen.getByText('別のSandwichがこの端末の受信を管理しています。')).toBeTruthy()
+})
