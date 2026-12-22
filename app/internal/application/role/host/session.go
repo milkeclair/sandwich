@@ -10,10 +10,13 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/device/portal"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
 type desktop struct {
+	restore portal.Restore
+	local   string
 	screens func() capture.Layout
 	gate    *input.Gate
 	video   source
@@ -22,6 +25,7 @@ type desktop struct {
 
 // Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
+	Restore   portal.Restore
 	Sharing   func(string)
 	Displayed func(string)
 	Offer     func(string, string) bool
@@ -75,7 +79,7 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 	defer func() {
 		notify(s.finish(cancel, result), reason)
 	}()
-	desk := desktop{screens: platform.Screens, gate: input.New(), close: func() {}}
+	desk := desktop{restore: s.Restore, local: sessionID, screens: platform.Screens, gate: input.New(), close: func() {}}
 	if failure := desk.open(ctx); failure != "" {
 		reason = failure
 		return

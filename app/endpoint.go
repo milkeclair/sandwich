@@ -55,6 +55,7 @@ func (state *runtimeState) useEndpoint(next string) {
 		signature, err := devices.SignOffer(local, sdp)
 		return err == nil && signals.SendOffer(local, sdp, signature)
 	}
+	state.session.Restore = devices.Restore
 	state.session.Register = devices.RegisterViewer
 	state.session.Displayed = devices.Displayed
 	if runtime.GOOS != "android" {
