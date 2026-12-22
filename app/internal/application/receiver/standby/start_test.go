@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
-	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
 func TestServiceStarting(t *testing.T) {
@@ -103,8 +103,9 @@ func TestReadyAfterDelay(t *testing.T) {
 				return rdphost.ErrStopped
 			}
 			return nil
-		}, func(context.Context, *peer.Link) {
+		}, func(*wailsapi.Devices) *signaling.Recovery {
 			t.Error("未登録の端末で復旧を開始しました")
+			return nil
 		})
 		if !errors.Is(err, signaling.ErrRegistration) {
 			t.Fatal("サービス起動後に受信登録を確認できません", err)
