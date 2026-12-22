@@ -125,3 +125,21 @@ func TestResumeMalformed(t *testing.T) {
 		t.Fatalf("不正な応答を受信した後の通知 %v", result)
 	}
 }
+
+func TestResumeRequestTimeout(t *testing.T) {
+	result := receiverAttempt(t, func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusRequestTimeout)
+	})
+	if result.Kind != "retry" || result.Data != "1" {
+		t.Fatal("仲介先の受信タイムアウト後に受付を再試行できない", result)
+	}
+}
+
+func TestResumeForbidden(t *testing.T) {
+	result := receiverAttempt(t, func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusForbidden)
+	})
+	if result.Kind != "close" || result.Data != "denied" {
+		t.Fatal("受信登録が拒否された後も受付を再試行する", result)
+	}
+}
