@@ -35,7 +35,7 @@ func vncPipes(t *testing.T) (pipes, <-chan struct{}) {
 
 func TestFinalResponse(t *testing.T) {
 	pair, sent := vncPipes(t)
-	send(t, pair.local, pair.remote)
+	send(t, direction{src: pair.local, dst: pair.remote})
 	_ = pair.local.Close()
 
 	select {
@@ -56,7 +56,7 @@ func TestFinalResponse(t *testing.T) {
 
 func TestVNCCancel(t *testing.T) {
 	pair, _ := vncPipes(t)
-	send(t, pair.remote, pair.local)
+	send(t, direction{src: pair.remote, dst: pair.local})
 	pair.stop()
 	pair.wait(t)
 

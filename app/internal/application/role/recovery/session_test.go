@@ -94,14 +94,16 @@ func (p pipes) wait(t *testing.T) {
 	}
 }
 
-func send(t *testing.T, src, dst net.Conn) {
+type direction struct{ src, dst net.Conn }
+
+func send(t *testing.T, path direction) {
 	t.Helper()
 	payload := strings.Repeat("test", 18000)
 	result := make(chan error, 1)
-	go func() { _, err := io.WriteString(src, payload); result <- err }()
+	go func() { _, err := io.WriteString(path.src, payload); result <- err }()
 
 	received := make([]byte, len(payload))
-	if _, err := io.ReadFull(dst, received); err != nil {
+	if _, err := io.ReadFull(path.dst, received); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,12 +114,12 @@ func send(t *testing.T, src, dst net.Conn) {
 
 func TestToWindows(t *testing.T) {
 	p := connect(t)
-	send(t, p.remote, p.local)
+	send(t, direction{src: p.remote, dst: p.local})
 }
 
 func TestFromWindows(t *testing.T) {
 	p := connect(t)
-	send(t, p.local, p.remote)
+	send(t, direction{src: p.local, dst: p.remote})
 }
 
 func TestViewerClosed(t *testing.T) {
