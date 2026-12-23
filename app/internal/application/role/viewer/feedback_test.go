@@ -100,3 +100,30 @@ func connectTrack(t *testing.T, left *webrtc.PeerConnection) {
 		t.Fatal(ctx.Err())
 	}
 }
+
+func TestInitialLoss(t *testing.T) {
+	left := loop(t)
+
+	track, err := webrtc.NewTrackLocalStaticRTP(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: videoClock}, "screen-0", "desktop-0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sender, err := left.AddTrack(track)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	connectTrack(t, left)
+
+	// 最初のキーフレームが丸ごと失われると、受信したパケットの連番は途切れない。
+	if err := track.WriteRTP(packet(packetTime{seq: 2, stamp: 3000}, 0x4c, 0x86)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := track.WriteRTP(packet(packetTime{seq: 3, stamp: 6000}, 0x4c, 0x86)); err != nil {
+		t.Fatal(err)
+	}
+
+	expectLoss(t, sender)
+}

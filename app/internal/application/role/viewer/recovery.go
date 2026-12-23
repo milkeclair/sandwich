@@ -17,7 +17,8 @@ func (a *assembler) Pop() *media.Sample {
 		headers := sample.RTPHeaders
 
 		last := headers[len(headers)-1]
-		if a.delivered && headers[0].SequenceNumber != a.expected || sample.PrevDroppedPackets != 0 {
+		// 先頭が差分画像なら連番が正常でも復号の基準がない。
+		if !a.delivered || headers[0].SequenceNumber != a.expected || sample.PrevDroppedPackets != 0 {
 			a.lost = true
 		}
 
