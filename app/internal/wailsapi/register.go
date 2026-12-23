@@ -73,7 +73,9 @@ func (d *Devices) record(ctx context.Context) error {
 	return nil
 }
 
-func (d *Devices) viewerSettings(ctx context.Context, req request, reply *result) error {
+func (d *Devices) viewerSettings(ctx context.Context, call operation) error {
+	req, reply := call.req, call.reply
+
 	if !d.connection.comparison.side.viewer || !d.connection.comparison.matches(req) || !d.connection.comparison.proof.verified {
 		return pairing.ErrKey
 	}

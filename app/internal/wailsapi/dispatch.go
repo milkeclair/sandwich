@@ -51,7 +51,7 @@ func (d *Devices) settings(ctx context.Context, call operation) error {
 
 		return d.profile.store.SetApproval(ctx, pairing.Approval{Device: req.Device, Automatic: req.Action == "auto"})
 	case "register", "video":
-		return d.viewerSettings(ctx, req, call.reply)
+		return d.viewerSettings(ctx, call)
 	case "revoke":
 		return d.profile.store.Revoke(ctx, req.Device)
 	default:

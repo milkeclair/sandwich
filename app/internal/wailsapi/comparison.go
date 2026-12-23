@@ -75,19 +75,7 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 
 		return err
 	case actionAccept:
-		if !req.Device.Bound() {
-			return pairing.ErrKey
-		}
-
-		outcome.Known, err = d.profile.store.Known(ctx, req.Device)
-		if err != nil {
-			return err
-		}
-
-		*check = comparison{side: participant{local: exchange.Local, remote: exchange.Remote, device: req.Device}}
-		check.proof.reply, outcome.Proof, err = authentication.Accept(authentication.Acceptance{Origin: d.profile.origin, Host: d.profile.key, Viewer: req.Device, Local: exchange.Local, Remote: exchange.Remote, Commit: exchange.Commitment, Known: outcome.Known})
-
-		return err
+		return d.accept(ctx, operation{req: req, reply: outcome})
 	}
 
 	return d.approval(ctx, req, outcome)
@@ -96,29 +84,30 @@ func (d *Devices) compare(ctx context.Context, req request, outcome *result) err
 func (d *Devices) approval(ctx context.Context, req request, reply *result) error {
 	check := &d.connection.comparison
 
-	exchange := req.Exchange
 	if !check.matches(req) {
 		return pairing.ErrKey
 	}
 
 	switch req.Action {
 	case actionCompare:
-		return d.confirm(ctx, req, reply)
+		return d.confirm(ctx, operation{req: req, reply: reply})
 	case "matched":
-		if !check.side.viewer || check.proof.receipt == "" || check.consent.allowed {
-			return pairing.ErrKey
-		}
+		var err error
+		reply.Signature, err = d.matchViewer(ctx)
 
-		if err := d.recheck(ctx); err != nil {
-			*check = comparison{}
+		return err
+	default:
+		return d.hostApproval(ctx, operation{req: req, reply: reply})
+	}
+}
 
-			return err
-		}
+func (d *Devices) hostApproval(ctx context.Context, call operation) error {
+	check := &d.connection.comparison
 
-		reply.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.profile.key, check.confirmation()))
-		check.consent.allowed = true
+	req, reply := call.req, call.reply
+	switch req.Action {
 	case actionChecked:
-		if err := check.verify(exchange.Proof.Signature); err != nil {
+		if err := check.verify(req.Exchange.Proof.Signature); err != nil {
 			return err
 		}
 	case actionConsent:
@@ -131,24 +120,71 @@ func (d *Devices) approval(ctx context.Context, req request, reply *result) erro
 		return pairing.ErrKey
 	}
 
+	var err error
+	reply.Ready, err = d.allowHost(ctx)
+
+	return err
+}
+
+func (d *Devices) allowHost(ctx context.Context) (bool, error) {
+	check := &d.connection.comparison
 	if !check.ready() {
-		return nil
+		return false, nil
 	}
 
 	if err := d.recheck(ctx); err != nil {
 		*check = comparison{}
 
-		return err
+		return false, err
 	}
 
 	if ctx.Err() != nil || !check.live() {
 		*check = comparison{}
 
-		return pairing.ErrKey
+		return false, pairing.ErrKey
 	}
 
 	check.consent.allowed = true
-	reply.Ready = true
 
-	return nil
+	return true, nil
+}
+
+func (d *Devices) accept(ctx context.Context, call operation) error {
+	req, outcome := call.req, call.reply
+	check := &d.connection.comparison
+	exchange := req.Exchange
+	var err error
+
+	if !req.Device.Bound() {
+		return pairing.ErrKey
+	}
+
+	outcome.Known, err = d.profile.store.Known(ctx, req.Device)
+	if err != nil {
+		return err
+	}
+
+	*check = comparison{side: participant{local: exchange.Local, remote: exchange.Remote, device: req.Device}}
+	check.proof.reply, outcome.Proof, err = authentication.Accept(authentication.Acceptance{Origin: d.profile.origin, Host: d.profile.key, Viewer: req.Device, Local: exchange.Local, Remote: exchange.Remote, Commit: exchange.Commitment, Known: outcome.Known})
+
+	return err
+}
+
+func (d *Devices) matchViewer(ctx context.Context) (string, error) {
+	check := &d.connection.comparison
+
+	if !check.side.viewer || check.proof.receipt == "" || check.consent.allowed {
+		return "", pairing.ErrKey
+	}
+
+	if err := d.recheck(ctx); err != nil {
+		*check = comparison{}
+
+		return "", err
+	}
+
+	signature := base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.profile.key, check.confirmation()))
+	check.consent.allowed = true
+
+	return signature, nil
 }

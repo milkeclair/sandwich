@@ -29,16 +29,17 @@ func (d *Devices) recheck(ctx context.Context) error {
 	return nil
 }
 
-func (d *Devices) confirm(ctx context.Context, req request, outcome *result) error {
+func (d *Devices) confirm(ctx context.Context, call operation) error {
+	req, outcome := call.req, call.reply
+
 	check := &d.connection.comparison
-	exchange := req.Exchange
 	var err error
 
 	if check.proof.reply == nil {
 		return pairing.ErrKey
 	}
 
-	outcome.Code, err = check.proof.reply.Confirm(exchange.Proof)
+	outcome.Code, err = check.proof.reply.Confirm(req.Exchange.Proof)
 	check.proof.reply = nil
 
 	if err != nil {
@@ -50,7 +51,7 @@ func (d *Devices) confirm(ctx context.Context, req request, outcome *result) err
 		return err
 	}
 
-	outcome.Compare = !outcome.Known || !exchange.Proof.Known
+	outcome.Compare = !outcome.Known || !req.Exchange.Proof.Known
 	if !outcome.Compare {
 		outcome.Automatic, err = d.profile.store.Automatic(ctx, req.Device)
 		if err != nil {
@@ -58,7 +59,7 @@ func (d *Devices) confirm(ctx context.Context, req request, outcome *result) err
 		}
 	}
 
-	check.proof.receipt = exchange.Proof.Signature
+	check.proof.receipt = req.Exchange.Proof.Signature
 	check.consent.known, check.consent.automatic = outcome.Known, outcome.Automatic
 
 	return nil

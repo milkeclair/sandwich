@@ -11,7 +11,7 @@ import (
 
 func pendingViewer(t *testing.T) (*Devices, request) {
 	t.Helper()
-	const origin = "https://example.org/"
+
 	const local = "12345678-1234-4234-8234-123456789012"
 	const remote = "12345678-1234-4234-8234-123456789013"
 	viewer, key := registeredHost(t.Context(), hostSetup{test: t, automatic: false})
@@ -26,31 +26,16 @@ func pendingViewer(t *testing.T) (*Devices, request) {
 		t.Fatal(err)
 	}
 
-	_, proof, err := authentication.Accept(authentication.Acceptance{Origin: origin, Host: key, Viewer: self, Local: remote, Remote: local, Commit: invite.Commitment, Known: true})
+	_, proof, err := authentication.Accept(authentication.Acceptance{Origin: "https://example.org/", Host: key, Viewer: self, Local: remote, Remote: local, Commit: invite.Commitment, Known: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	req.Device = host
 
-	_, revealed, err := viewer.Reveal(t.Context(), signaling.Verification{Local: local, Owner: signaling.Owner{Device: host, Nonce: remote}, Proof: proof, Resume: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	viewer.verifyViewer(t, signaling.Verification{Local: local, Owner: signaling.Owner{Device: host, Nonce: remote}, Proof: proof, Resume: true})
 
-	if revealed.Compare || !revealed.Known {
-		t.Fatal("登録済み端末の照合が必要になりました")
-	}
-
-	offer := authentication.Description{Type: "offer", Local: remote, Remote: local, SDP: "v=0"}
-
-	offer.Signature, err = offer.Seal(authentication.Sender{Purpose: authentication.Desktop, Origin: origin, Key: key, Peer: self})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	offer.Local, offer.Remote = local, remote
-	req.Description = offer
+	req.Description = signedOffer(t, offerSetup{sender: authentication.Sender{Purpose: authentication.Desktop, Origin: "https://example.org/", Key: key, Peer: self}, offer: authentication.Description{Type: "offer", Local: remote, Remote: local, SDP: "v=0"}})
 	req.Action = "matched"
 
 	return viewer, req
@@ -95,4 +80,37 @@ func TestWithdrawBeforeDisplay(t *testing.T) {
 	if err != nil || known {
 		t.Fatalf("解除した端末の登録状態 %t %v", known, err)
 	}
+}
+
+func (viewer *Devices) verifyViewer(t *testing.T, verification signaling.Verification) {
+	t.Helper()
+
+	_, revealed, err := viewer.Reveal(t.Context(), verification)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if revealed.Compare || !revealed.Known {
+		t.Fatal("登録済み端末の照合が必要になりました")
+	}
+}
+
+type offerSetup struct {
+	sender authentication.Sender
+	offer  authentication.Description
+}
+
+func signedOffer(t *testing.T, setup offerSetup) authentication.Description {
+	t.Helper()
+	offer := setup.offer
+
+	signature, err := offer.Seal(setup.sender)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	offer.Signature = signature
+	offer.Local, offer.Remote = offer.Remote, offer.Local
+
+	return offer
 }

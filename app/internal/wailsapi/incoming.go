@@ -34,26 +34,19 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	case "viewerKey":
 		req.Action = actionCompare
 	case "answer":
-		check := &d.connection.comparison
-		if check.side.done != ctx.Done() || check.side.viewer || !check.progress.started || check.proof.verified || !check.matches(req) {
-			return reply.Proof, decision, pairing.ErrKey
-		}
-
-		desc := authentication.Description{
-			Type: msg.Type, Local: local, Remote: check.side.remote, SDP: msg.SDP, Signature: msg.Signature,
-		}
-		if err := desc.Verify(authentication.Recipient{Purpose: authentication.Desktop, Origin: d.profile.origin, Self: authentication.Identity(d.profile.key), Peer: check.side.device}); err != nil {
-			return reply.Proof, decision, err
-		}
-
-		check.proof.verified = true
-
-		return reply.Proof, decision, nil
+		return reply.Proof, decision, d.verifyAnswer(ctx, req, msg)
 	case actionChecked:
 		req.Action = actionChecked
 	default:
 		return reply.Proof, decision, pairing.ErrKey
 	}
+
+	return d.decide(ctx, req)
+}
+
+func (d *Devices) decide(ctx context.Context, req request) (authentication.Proof, signaling.Decision, error) {
+	var reply result
+	var decision signaling.Decision
 
 	if req.Action != actionAccept && d.connection.comparison.side.done != ctx.Done() {
 		return reply.Proof, decision, pairing.ErrKey
@@ -64,15 +57,7 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	}
 
 	if req.Action == actionAccept {
-		d.connection.comparison.side.done = ctx.Done()
-		context.AfterFunc(ctx, func() {
-			d.mu.Lock()
-			defer d.mu.Unlock()
-
-			if d.connection.comparison.side.done == ctx.Done() && !d.connection.comparison.progress.started {
-				d.connection.comparison = comparison{}
-			}
-		})
+		d.trackInvite(ctx)
 	}
 
 	decision = signaling.Decision{Known: reply.Known, Automatic: reply.Automatic, Compare: reply.Compare, Code: reply.Code, Ready: reply.Ready}
@@ -91,4 +76,34 @@ func (check *comparison) live() bool {
 	default:
 		return true
 	}
+}
+
+func (d *Devices) verifyAnswer(ctx context.Context, req request, msg signaling.Incoming) error {
+	check := &d.connection.comparison
+	if check.side.done != ctx.Done() || check.side.viewer || !check.progress.started || check.proof.verified || !check.matches(req) {
+		return pairing.ErrKey
+	}
+
+	desc := authentication.Description{
+		Type: msg.Type, Local: req.Exchange.Local, Remote: check.side.remote, SDP: msg.SDP, Signature: msg.Signature,
+	}
+	if err := desc.Verify(authentication.Recipient{Purpose: authentication.Desktop, Origin: d.profile.origin, Self: authentication.Identity(d.profile.key), Peer: check.side.device}); err != nil {
+		return err
+	}
+
+	check.proof.verified = true
+
+	return nil
+}
+
+func (d *Devices) trackInvite(ctx context.Context) {
+	d.connection.comparison.side.done = ctx.Done()
+	context.AfterFunc(ctx, func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+
+		if d.connection.comparison.side.done == ctx.Done() && !d.connection.comparison.progress.started {
+			d.connection.comparison = comparison{}
+		}
+	})
 }
