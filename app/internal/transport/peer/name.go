@@ -42,7 +42,8 @@ func (s *Stream) sendName(ctx context.Context, name string) error {
 		return ErrName
 	}
 
-	if err := ctx.Err(); err != nil {
+	// 通信路の確立後、OS側の待受に接続する間にも許可が撤回される。
+	if err := s.link.Recheck(ctx); err != nil {
 		return err
 	}
 
@@ -79,7 +80,16 @@ func (s *Stream) receiveName(ctx context.Context) (string, error) {
 		return "", ctx.Err()
 	}
 
-	return name, err
+	if err != nil {
+		return "", err
+	}
+
+	// 相手の準備を待つ間に登録を削除した場合は、ログイン画面に進まない。
+	if err := s.link.Recheck(ctx); err != nil {
+		return "", err
+	}
+
+	return name, nil
 }
 
 func readName(src io.Reader) (string, error) {
