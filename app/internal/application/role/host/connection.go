@@ -29,7 +29,15 @@ func (s *Session) termination(result string) string {
 	return result
 }
 
-func notifyViewer(send func(string) error, result string, stopped <-chan struct{}) {
+type stopNotice struct {
+	send    func(string) error
+	result  string
+	stopped <-chan struct{}
+}
+
+func notifyViewer(n stopNotice) {
+	send, result, stopped := n.send, n.result, n.stopped
+
 	if result == "lost" {
 		_ = send(`{"lost":true}`)
 
@@ -53,7 +61,14 @@ func notifyViewer(send func(string) error, result string, stopped <-chan struct{
 	}
 }
 
-func outcome(cause error, expired bool) string {
+type disconnect struct {
+	cause   error
+	expired bool
+}
+
+func outcome(loss disconnect) string {
+	cause, expired := loss.cause, loss.expired
+
 	if errors.Is(cause, errLease) {
 		return eventExpired
 	}
@@ -65,8 +80,14 @@ func outcome(cause error, expired bool) string {
 	return eventEnd
 }
 
-func (s *Session) negotiate(ctx context.Context, sessionID string, conn *webrtc.PeerConnection, opened <-chan struct{}, answer <-chan string) string {
-	offer, err := peer.Offer(ctx, conn)
+type handshake struct {
+	conn   *webrtc.PeerConnection
+	opened <-chan struct{}
+	answer <-chan string
+}
+
+func (s *Session) negotiate(ctx context.Context, sessionID string, attempt handshake) string {
+	offer, err := peer.Offer(ctx, attempt.conn)
 	if err != nil || offer == nil {
 		return end
 	}
@@ -75,10 +96,10 @@ func (s *Session) negotiate(ctx context.Context, sessionID string, conn *webrtc.
 		return "接続情報を送信できません。"
 	}
 
-	return await(ctx, conn, opened, answer)
+	return attempt.await(ctx)
 }
 
-func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struct{}, answer <-chan string) string {
+func (attempt handshake) await(ctx context.Context) string {
 	timeout := time.NewTimer(connectTimeout)
 	defer timeout.Stop()
 
@@ -88,17 +109,27 @@ func await(ctx context.Context, conn *webrtc.PeerConnection, opened <-chan struc
 			return end
 		case <-timeout.C:
 			return "直接接続できません。"
-		case sdp := <-answer:
-			if conn.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: sdp}) != nil {
+		case sdp := <-attempt.answer:
+			if attempt.conn.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: sdp}) != nil {
 				return end
 			}
-		case <-opened:
+		case <-attempt.opened:
 			return ""
 		}
 	}
 }
 
-func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel context.CancelCauseFunc) (<-chan struct{}, <-chan command, <-chan struct{}) {
+type channelsIn struct {
+	opened, stopped <-chan struct{}
+	incoming        <-chan command
+}
+type controlPath struct {
+	conn    *webrtc.PeerConnection
+	channel *webrtc.DataChannel
+}
+
+func listen(path controlPath, cancel context.CancelCauseFunc) channelsIn {
+	conn, channel := path.conn, path.channel
 	opened := make(chan struct{})
 	stopped := make(chan struct{})
 	stop := sync.OnceFunc(func() { close(stopped) })
@@ -141,7 +172,7 @@ func listen(conn *webrtc.PeerConnection, channel *webrtc.DataChannel, cancel con
 		}
 	})
 
-	return opened, incoming, stopped
+	return channelsIn{opened: opened, incoming: incoming, stopped: stopped}
 }
 
 // ViewerRevoked は画面側の通知を待たずに共有を止め、受信端末自身の失効と区別する。

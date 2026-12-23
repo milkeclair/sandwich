@@ -46,11 +46,11 @@ func TestInterruptResume(t *testing.T) {
 	s.Interrupt()
 	s.finish(cancel, "end")
 	var checked bool
-	s.Receive(`{"kind":"allow","id":"`+testID+`"}`, func(string) bool {
+	s.Receive(`{"kind":"allow","id":"`+testID+`"}`, Callbacks{Start: func(string) bool {
 		checked = true
 
 		return false
-	}, func(string) {})
+	}, Reply: func(string) {}})
 
 	if !checked {
 		t.Fatal("受信停止後に次の接続の許可を確認できない")
@@ -81,11 +81,11 @@ func TestLateDisconnect(t *testing.T) {
 
 func TestRefusalUnlocked(t *testing.T) {
 	var sharing Session
-	sharing.Begin(testID, func(string) bool { return false }, func(string) {
+	sharing.Begin(testID, Callbacks{Start: func(string) bool { return false }, Reply: func(string) {
 		if !sharing.mu.TryLock() {
 			t.Fatal("再受付の通知中に共有状態を読み出せない")
 		}
 
 		sharing.mu.Unlock()
-	})
+	}})
 }

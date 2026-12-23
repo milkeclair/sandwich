@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/application/receiver"
+	"github.com/milkeclair/sandwich/app/internal/application/role/host"
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -107,7 +108,7 @@ func (desktop *runtimeState) dispatch(win application.Window, msg string) {
 		start = desktop.host.Devices.StartHost
 	}
 
-	desktop.host.Session.Receive(strings.TrimPrefix(msg, "sandwich:"), start, func(reply string) {
+	desktop.host.Session.Receive(strings.TrimPrefix(msg, "sandwich:"), host.Callbacks{Start: start, Reply: func(reply string) {
 		win.ExecJS("window.sandwichReply?.(" + reply + ")")
-	})
+	}})
 }

@@ -65,7 +65,7 @@ func TestInputDuringSend(t *testing.T) {
 	incoming <- command{Kind: "key"}
 
 	reason := frames.awaitFrame(t.Context(), frameLoop{deadline: nil, ticks: nil, incoming: incoming, handle: func(cmd command) string {
-		if cmd.Kind == "key" {
+		if cmd == (command{Kind: "key"}) {
 			return end
 		}
 

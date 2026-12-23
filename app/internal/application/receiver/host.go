@@ -48,7 +48,7 @@ func (h *Host) Configure(config Config) {
 		signals.CanApprove = input.CanApprove
 		signals.CanShare = input.CanApprove
 		signals.Start = func(local string, reply func(string)) {
-			current.Begin(local, devices.StartHost, reply)
+			current.Begin(local, host.Callbacks{Start: devices.StartHost, Reply: reply})
 		}
 	}
 

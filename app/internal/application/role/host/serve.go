@@ -12,16 +12,60 @@ import (
 
 const end = "操作を終了しました。"
 
-func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionID string, sound *webrtc.TrackLocalStaticSample, channel *webrtc.DataChannel, incoming <-chan command, screens capture.Layout, notify func(string, string), video *video, desk desktop) string {
-	gate := desk.gate
+type display struct {
+	desk    desktop
+	screens capture.Layout
+}
+type mediaTracks struct {
+	sound   *webrtc.TrackLocalStaticSample
+	channel *webrtc.DataChannel
+	video   *video
+}
+type broadcast struct {
+	display
+	mediaTracks
+	conn *webrtc.PeerConnection
+}
+
+func (s *Session) stream(ctx context.Context, call sharing, stream broadcast) ending {
+	ctx, interrupt := context.WithCancelCause(ctx)
+	defer interrupt(nil)
+
+	events := listen(controlPath{conn: stream.conn, channel: stream.channel}, interrupt)
+
+	reason := s.negotiate(ctx, call.local, handshake{conn: stream.conn, opened: events.opened, answer: call.answer})
+	if reason != "" {
+		return ending{kind: eventEnd, reason: reason}
+	}
+
+	// 操作経路を開いた後は、画面の準備に失敗した場合も終了を伝えて再試行を止める。
+	if reason = stream.desk.activate(ctx, stream.screens); reason == "" {
+		reason = s.serve(ctx, call, streaming{mediaTracks: stream.mediaTracks, display: stream.display, incoming: events.incoming})
+	}
+
+	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
+	result := s.termination(outcome(disconnect{cause: context.Cause(ctx), expired: stream.desk.gate.TimedOut()}))
+	notifyViewer(stopNotice{send: stream.channel.SendText, result: result, stopped: events.stopped})
+
+	return ending{kind: result, reason: reason}
+}
+
+type streaming struct {
+	mediaTracks
+	display
+	incoming <-chan command
+}
+
+func (s *Session) serve(ctx context.Context, call sharing, stream streaming) string {
+	gate := stream.desk.gate
 	defer gate.Stop()
-	apply := inputHandler(gate, sessionID, cancel)
+	apply := call.inputHandler(gate)
 	apply(input.Event{Kind: "allow"})
 
 	if ctx.Err() != nil {
 		if reason := gate.BlockReason(); reason != "" {
 			// 後片付けの間に操作側が仲介接続を閉じると、最後の通知が届く前に画面が戻る。
-			notify("blocked", reason)
+			call.notify("blocked", reason)
 
 			return reason
 		}
@@ -29,7 +73,7 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		return end
 	}
 
-	if reason := s.activate(ctx, sessionID, notify); reason != "" {
+	if reason := s.activate(ctx, call.local, call.notify); reason != "" {
 		return reason
 	}
 
@@ -37,14 +81,23 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 		defer s.Sharing("")
 	}
 
+	return s.show(ctx, stream, showing{apply: apply, local: call.local, notify: call.notify})
+}
+
+type showing struct {
+	apply  func(input.Event)
+	local  string
+	notify func(string, string)
+}
+
+func (s *Session) show(ctx context.Context, stream streaming, screen showing) string {
 	deadline := time.NewTimer(connectTimeout)
 	defer deadline.Stop()
-	view := s.firstScreen(sessionID, screens, deadline, notify)
-	stopAudio := shareAudio(ctx, sound)
-	defer stopAudio()
-	ticker := time.NewTicker(video.interval)
+	view := s.firstScreen(screen.local, initialView{screens: stream.screens, deadline: deadline, notify: screen.notify})
+	defer shareAudio(ctx, stream.sound)()
+	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
-	frames := output{video: video}
+	frames := output{video: stream.video}
 	defer frames.sender.stop()
 
 	handle := func(cmd command) string {
@@ -58,30 +111,30 @@ func (s *Session) serve(ctx context.Context, cancel context.CancelFunc, sessionI
 			return ""
 		}
 
-		return frames.control(cmd, &view, desk, apply)
+		return frames.control(cmd, controls{view: &view, screens: stream.desk.screens, apply: screen.apply})
 	}
 	for {
-		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: incoming, handle: handle}); reason != "" {
+		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}); reason != "" {
 			return reason
 		}
 
-		if reason := frames.draw(ctx, frameTarget{channel: channel, view: view, screens: desk.screens}); reason != "" {
+		if reason := frames.draw(ctx, frameTarget{channel: stream.channel, view: view, screens: stream.desk.screens}); reason != "" {
 			return reason
 		}
 	}
 }
 
-func inputHandler(gate *input.Gate, sessionID string, cancel context.CancelFunc) func(input.Event) {
+func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
 	seq := 0
 
 	return func(e input.Event) {
-		e.ID, e.Seq = sessionID, seq
+		e.ID, e.Seq = call.local, seq
 		seq++
 		raw, _ := json.Marshal(e)
 		gate.Receive(string(raw), func(reply string) {
 			var result struct{ Enabled bool }
 			if json.Unmarshal([]byte(reply), &result) != nil || !result.Enabled {
-				cancel()
+				call.cancel()
 			}
 		})
 	}

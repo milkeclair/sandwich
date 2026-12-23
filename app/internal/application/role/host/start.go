@@ -5,15 +5,20 @@ import (
 	"encoding/json"
 )
 
+type Callbacks struct {
+	Start func(string) bool
+	Reply func(string)
+}
+
 // Receive は画面からの停止とAndroidのOS許可後の開始を受け付ける。
-func (s *Session) Receive(raw string, start func(string) bool, reply func(string)) {
+func (s *Session) Receive(raw string, callbacks Callbacks) {
 	var msg message
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
 		return
 	}
 
-	if msg.Kind == "allow" && start != nil {
-		s.Begin(msg.ID, start, reply)
+	if msg.Kind == "allow" && callbacks.Start != nil {
+		s.Begin(msg.ID, callbacks)
 
 		return
 	}
@@ -24,7 +29,7 @@ func (s *Session) Receive(raw string, start func(string) bool, reply func(string
 }
 
 // Begin は共有開始直前の確認を通過した接続だけを開始する。
-func (s *Session) Begin(local string, start func(string) bool, reply func(string)) {
+func (s *Session) Begin(local string, callbacks Callbacks) {
 	s.mu.Lock()
 	if s.stopped || len(local) != 36 || s.cancel != nil {
 		s.mu.Unlock()
@@ -32,9 +37,9 @@ func (s *Session) Begin(local string, start func(string) bool, reply func(string
 		return
 	}
 
-	if !start(local) {
+	if !callbacks.Start(local) {
 		s.mu.Unlock()
-		report(local, reply)(eventEnd, "接続の許可を確認できません。")
+		report(local, callbacks.Reply)(eventEnd, "接続の許可を確認できません。")
 
 		return
 	}
@@ -43,7 +48,7 @@ func (s *Session) Begin(local string, start func(string) bool, reply func(string
 	answer := make(chan string, 1)
 	s.id, s.cancel, s.answer = local, cancel, answer
 	s.mu.Unlock()
-	go s.run(ctx, cancel, local, answer, reply)
+	go s.run(ctx, sharing{cancel: cancel, local: local, answer: answer, notify: report(local, callbacks.Reply)})
 }
 
 // CancelPending は応答を受け取る前に仲介通信が切れたときだけ準備を中止する。

@@ -16,7 +16,7 @@ func waitingAnswer(t *testing.T) *Session {
 
 func TestAnswerFromWindow(t *testing.T) {
 	s := waitingAnswer(t)
-	s.Receive(`{"kind":"answer","id":"`+testID+`","sdp":"window"}`, nil, func(string) {})
+	s.Receive(`{"kind":"answer","id":"`+testID+`","sdp":"window"}`, Callbacks{Start: nil, Reply: func(string) {}})
 
 	if len(s.answer) != 0 || s.lease != nil {
 		t.Fatal("画面から渡された応答を採用した")
@@ -43,7 +43,7 @@ func TestDuplicateAnswer(t *testing.T) {
 
 func TestStoppedAnswer(t *testing.T) {
 	s := waitingAnswer(t)
-	s.Receive(`{"kind":"stop","id":"`+testID+`"}`, nil, func(string) {})
+	s.Receive(`{"kind":"stop","id":"`+testID+`"}`, Callbacks{Start: nil, Reply: func(string) {}})
 
 	if s.Answer(testID, "late") {
 		t.Fatal("停止済みの接続に応答が届いた")

@@ -10,7 +10,6 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
-	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
@@ -89,16 +88,13 @@ func (s *Session) finish(cancel context.CancelFunc, result string) string {
 	return result
 }
 
-func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, answer <-chan string, reply func(string)) {
-	notify := report(sessionID, reply)
-	result, reason := eventEnd, "接続を終了しました。"
-	defer func() {
-		notify(s.finish(cancel, result), reason)
-	}()
+func (s *Session) run(ctx context.Context, call sharing) {
+	result := ending{kind: eventEnd, reason: "接続を終了しました。"}
+	defer func() { call.notify(s.finish(call.cancel, result.kind), result.reason) }()
 
-	desk := desktop{restore: s.Restore, local: sessionID, screens: platform.Screens, gate: input.New(), close: func() {}}
+	desk := desktop{restore: s.Restore, local: call.local, screens: platform.Screens, gate: input.New(), close: func() {}}
 	if failure := desk.open(ctx); failure != "" {
-		reason = failure
+		result.reason = failure
 
 		return
 	}
@@ -107,51 +103,12 @@ func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID 
 
 	screens := desk.screens()
 	if len(screens) == 0 {
-		reason = "モニターを取得できません。"
+		result.reason = "モニターを取得できません。"
 
 		return
 	}
 
-	conn, estimate, err := peer.NewSender()
-	if err != nil {
-		return
-	}
-
-	defer func() { _ = conn.Close() }()
-
-	video, err := attach(conn, len(screens))
-	if err != nil {
-		return
-	}
-
-	video.rate.estimate = estimate
-	if desk.video != nil {
-		video.source = desk.video
-	}
-
-	defer video.reset()
-
-	sound, channel, err := channels(conn)
-	if err != nil {
-		return
-	}
-
-	ctx, interrupt := context.WithCancelCause(ctx)
-	defer interrupt(nil)
-
-	opened, incoming, stopped := listen(conn, channel, interrupt)
-	if reason = s.negotiate(ctx, sessionID, conn, opened, answer); reason != "" {
-		return
-	}
-
-	// 操作経路を開いた後は、画面の準備に失敗した場合も終了を伝えて再試行を止める。
-	if reason = desk.activate(ctx, screens); reason == "" {
-		reason = s.serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
-	}
-
-	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
-	result = s.termination(outcome(context.Cause(ctx), desk.gate.TimedOut()))
-	notifyViewer(channel.SendText, result, stopped)
+	result = s.connect(ctx, call, display{desk: desk, screens: screens})
 }
 
 func report(id string, reply func(string)) func(string, string) {

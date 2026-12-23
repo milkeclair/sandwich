@@ -107,7 +107,7 @@ func TestNoCaptureBeforeAnswer(t *testing.T) {
 		cancel()
 		return false
 	}}
-	session.run(ctx, cancel, testID, make(chan string), func(string) {})
+	session.run(ctx, sharing{cancel: cancel, local: testID, answer: make(chan string), notify: func(string, string) {}})
 	select {
 	case <-portal.opened:
 		t.Fatal("接続応答の検証前にPipeWireを開いた")

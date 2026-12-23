@@ -94,7 +94,7 @@ func TestRevokedNotice(t *testing.T) {
 	stopped := make(chan struct{})
 	close(stopped)
 	var notice string
-	notifyViewer(func(value string) error { notice = value; return nil }, s.termination("end"), stopped)
+	notifyViewer(stopNotice{send: func(value string) error { notice = value; return nil }, result: s.termination("end"), stopped: stopped})
 
 	if notice != `{"stop":true,"expired":true}` {
 		t.Fatalf("操作側への終了通知 %q", notice)
@@ -102,7 +102,7 @@ func TestRevokedNotice(t *testing.T) {
 }
 
 func TestPeerExpiry(t *testing.T) {
-	if got := outcome(errLease, false); got != "expired" {
+	if got := outcome(disconnect{cause: errLease, expired: false}); got != "expired" {
 		t.Fatalf("相手の登録確認が切れたときの終了理由 %q", got)
 	}
 }
@@ -125,7 +125,7 @@ func TestViewerRevocation(t *testing.T) {
 func TestRefuseStart(t *testing.T) {
 	var s Session
 	var response string
-	s.Receive(`{"kind":"allow","id":"`+testID+`"}`, func(string) bool { return false }, func(raw string) { response = raw })
+	s.Receive(`{"kind":"allow","id":"`+testID+`"}`, Callbacks{Start: func(string) bool { return false }, Reply: func(raw string) { response = raw }})
 
 	if s.Busy() || response == "" {
 		t.Fatal("許可されていない開始要求を終了できない")
