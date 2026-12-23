@@ -26,7 +26,7 @@ function bindReply(connection, { tray, retry, finish }) {
 				const stop = window.sandwichAndroid
 					? "「切断」で共有停止"
 					: "F12 で切断";
-				statusText(phase + " · " + stop);
+				statusText(`${phase} · ${stop}`);
 				query("#identity").textContent = "";
 				break;
 			}
@@ -118,7 +118,7 @@ export function bindHost(connection, { bridge, tray, request, finish, retry }) {
 	};
 	function native(session, kind) {
 		bridge.postMessage(
-			"sandwich:" + JSON.stringify({ kind, id: session.token }),
+			`sandwich:${JSON.stringify({ kind, id: session.token })}`,
 		);
 	}
 

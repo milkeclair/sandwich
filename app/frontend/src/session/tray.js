@@ -11,6 +11,6 @@ export function bindTray(bridge) {
 			end.textContent = "切断";
 		}
 
-		bridge?.postMessage("sandwich:tray:" + mode);
+		bridge?.postMessage(`sandwich:tray:${mode}`);
 	};
 }

@@ -8,7 +8,7 @@ export function login(session, { msg, bridge }) {
 	const domain = query("#desktopDomain");
 
 	const vnc = session.protocol === "vnc";
-	query("#desktopTitle").textContent = session.system + " にサインイン";
+	query("#desktopTitle").textContent = `${session.system} にサインイン`;
 	domain.parentElement.hidden = domain.disabled = vnc;
 	function close() {
 		form.onsubmit = dialog.oncancel = cancel.onclick = null;
@@ -47,7 +47,7 @@ export function login(session, { msg, bridge }) {
 		event.preventDefault();
 		reply({ cancel: true });
 	};
-	target.textContent = msg.host + " · " + session.device.id;
+	target.textContent = `${msg.host} · ${session.device.id}`;
 	dialog.showModal();
 	query("#desktopUser").focus();
 

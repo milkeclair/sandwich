@@ -27,7 +27,7 @@ export async function challenge(
 
 	session.login = false;
 	const signed = await request("sign", {
-		challenge: role + "/" + id + "/" + msg.nonce,
+		challenge: `${role}/${id}/${msg.nonce}`,
 	});
 
 	if (connection.current !== session || nonce !== session.nonce) {

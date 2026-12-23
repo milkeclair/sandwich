@@ -22,7 +22,7 @@ function promptViewer(session, { msg, tray }) {
 
 	query("#identity").textContent = [
 		session.email,
-		session.name ? "申告名 " + session.name : "",
+		session.name ? `申告名 ${session.name}` : "",
 		device.id,
 		device.key,
 	]

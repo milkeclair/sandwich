@@ -128,7 +128,7 @@ function handshake(msg, updates) {
 		updates.textContent =
 			typeof msg.version === "string" && msg.version !== version
 				? "仲介先とバージョンが異なります · 更新を確認"
-				: version + " · 更新を確認";
+				: `${version} · 更新を確認`;
 	}
 }
 

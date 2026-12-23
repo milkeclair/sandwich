@@ -11,7 +11,7 @@ const onlineTimeoutMs = 30000;
 
 function runtime(connection, { token, bridge, updates, transmit }) {
 	clipboard(token ? bridge : undefined);
-	updates.textContent = version + " · 更新を確認";
+	updates.textContent = `${version} · 更新を確認`;
 	updates.onclick = () => bridge.postMessage("sandwich:releases");
 	query("#minimise").hidden = !bridge;
 	query("#minimise").onclick = (event) => {

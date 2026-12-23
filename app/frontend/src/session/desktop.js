@@ -21,11 +21,11 @@ function end(session, { msg, retry, finish }) {
 
 	switch (msg.reason) {
 		case "certificate":
-			return finish(session.system + "の証明書を確認できません。");
+			return finish(`${session.system}の証明書を確認できません。`);
 		case "login":
-			return finish(session.system + "の本人認証を完了できませんでした。");
+			return finish(`${session.system}の本人認証を完了できませんでした。`);
 		default:
-			return finish(session.system + "の復旧接続が終了しました。");
+			return finish(`${session.system}の復旧接続が終了しました。`);
 	}
 }
 
@@ -83,12 +83,12 @@ function attach(session, { connection, options }) {
 			video.hidden = query("#tools").hidden = false;
 			showPartner(session);
 			tray("viewing");
-			statusText(session.system + "を操作中");
+			statusText(`${session.system}を操作中`);
 			video.focus();
 		},
 		failed() {
 			if (session === connection.current) {
-				finish(session.system + "の復旧画面を表示できません。");
+				finish(`${session.system}の復旧画面を表示できません。`);
 			}
 		},
 	});

@@ -117,7 +117,7 @@ export function activation(connection, options) {
 
 function showVideo(video) {
 	video.hidden = query("#tools").hidden = false;
-	query("#size").textContent = video.width + " × " + video.height;
+	query("#size").textContent = `${video.width} × ${video.height}`;
 	statusText("操作中");
 	video.focus();
 }

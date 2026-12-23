@@ -4,7 +4,7 @@ import { statusText } from "./status";
 function permission(device, { available, change }) {
 	const mode = document.createElement("select");
 	mode.size = 2;
-	mode.setAttribute("aria-label", device.id + " からの遠隔操作");
+	mode.setAttribute("aria-label", `${device.id} からの遠隔操作`);
 	mode.add(new Option("毎回確認", "confirm"));
 	mode.add(new Option("自動許可", "auto"));
 	mode.disabled = !device.binding;
@@ -76,7 +76,7 @@ export function bindRegistered(
 			return;
 		}
 
-		query("#self").textContent = "この端末 " + self.id;
+		query("#self").textContent = `この端末 ${self.id}`;
 		const peers = query("#peers");
 
 		if (!devices.length) {

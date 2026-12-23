@@ -79,7 +79,7 @@ function removal(row, options) {
 			button.hidden = false;
 		};
 		const confirm = document.createElement("button");
-		confirm.textContent = options.device.id + " を失効";
+		confirm.textContent = `${options.device.id} を失効`;
 		confirm.onclick = disable(row, options);
 		button.hidden = true;
 		row.append(warning, cancel, confirm);
@@ -91,8 +91,7 @@ function entry(device, { self, actions }) {
 	const info = document.createElement("div");
 	const time = document.createElement("small");
 	info.textContent = [device.name, device.id].filter(Boolean).join(" · ");
-	time.textContent =
-		"最終認証 " + new Date(device.seen).toLocaleString("ja-JP");
+	time.textContent = `最終認証 ${new Date(device.seen).toLocaleString("ja-JP")}`;
 	info.append(document.createElement("br"), time);
 
 	if (device.receiver) {

@@ -31,7 +31,7 @@ function enrollment(connection, { home, change, connect, clear }) {
 		query("#self").textContent = "";
 		try {
 			const { self } = await change(role === "host" ? "enroll-host" : "enroll");
-			query("#self").textContent = "この端末 " + self.id;
+			query("#self").textContent = `この端末 ${self.id}`;
 			statusText("この端末を登録しました。");
 
 			if (role === "host") {
@@ -76,7 +76,7 @@ function logout(connection, { clear, bridge, finish }) {
 			: "ログイン情報を削除できません。";
 
 		if (saved) {
-			statusText(result + "受信を停止しました。");
+			statusText(`${result}受信を停止しました。`);
 		} else {
 			statusText(
 				result +

@@ -60,7 +60,7 @@ export function bindEndpoint(connection, { home, bridge, clear }) {
 
 		form.isSaving = true;
 		home.inert = true;
-		bridge.postMessage("sandwich:endpoint:" + endpoint.value.trim());
+		bridge.postMessage(`sandwich:endpoint:${endpoint.value.trim()}`);
 	};
 
 	window.endpointReply = reply(connection, { home, endpoint, form, clear });

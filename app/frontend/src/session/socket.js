@@ -49,7 +49,7 @@ function progress(connection, { session, tray }) {
 		session.waiting = false;
 		query("#home").hidden = true;
 		query("#waiting").hidden = true;
-		statusText("受信を一時停止しました。" + seconds + "秒後に再試行します。");
+		statusText(`受信を一時停止しました。${seconds}秒後に再試行します。`);
 	};
 	ws.events.onopen = () => {
 		if (!document.hidden) {
@@ -75,7 +75,7 @@ export function socket(
 		query("#verifyHost").hidden = true;
 		const nonce = role === "viewer" ? identifier() : undefined;
 		const ws = signal(bridge, {
-			path: "/v2/" + role + "/" + id,
+			path: `/v2/${role}/${id}`,
 			login() {
 				session.login = true;
 				statusText("標準ブラウザで本人確認を完了してください。");

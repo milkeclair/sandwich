@@ -10,7 +10,7 @@ export function bindViewport(connection, { video, zoom, transmit, finish }) {
 	};
 	function scale() {
 		const fit = zoom.value === "100";
-		video.style.setProperty("--zoom", fit ? "" : zoom.value + "%");
+		video.style.setProperty("--zoom", fit ? "" : `${zoom.value}%`);
 		video.style.setProperty("--height", fit ? "" : "auto");
 		video.parentElement.scrollTo(0, 0);
 	}
