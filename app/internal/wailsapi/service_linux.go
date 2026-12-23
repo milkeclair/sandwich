@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/milkeclair/sandwich/app/internal/db"
+	"github.com/milkeclair/sandwich/app/internal/device/systemd"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
@@ -32,6 +33,10 @@ func standbyDevices(ctx context.Context, origin string) (*Devices, error) {
 		return nil, err
 	}
 
+	if err := verifyReceiver(ctx); err != nil {
+		return nil, keystore.ErrLocked
+	}
+
 	key, err := keystore.ServiceKey(credentials, filepath.Base(filepath.Dir(path)))
 	if err != nil {
 		return nil, err
@@ -39,6 +44,25 @@ func standbyDevices(ctx context.Context, origin string) (*Devices, error) {
 	defer clear(key)
 
 	return openRegistration(ctx, registration{origin: origin, path: path, unlock: key})
+}
+
+// 同じアカウントの別サービスや子プロセスにも保管場所が見える場合がある。
+func verifyReceiver(parent context.Context) error {
+	ctx, cancel := context.WithTimeout(parent, storeTimeout)
+	defer cancel()
+
+	pid := os.Getpid()
+
+	descriptor, err := unix.PidfdOpen(pid, 0)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = unix.Close(descriptor) }()
+
+	caller := systemd.Process{PID: pid, UID: os.Geteuid(), Descriptor: descriptor}
+
+	return caller.VerifyReceiver(ctx)
 }
 
 func privateState(dir string) bool {

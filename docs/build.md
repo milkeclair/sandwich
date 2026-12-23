@@ -60,6 +60,8 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 
 WayVNC の復旧接続には、接続相手のプロセスを識別できる Linux の `SO_PEERPIDFD` が必要です。監視できない場合は接続を拒否し、元のプロセスが終了したら中継を閉じます。
 
+systemd の資格情報を使う復旧受付では、`sandwich-receiver.service` の主プロセスであることを `GetUnitByPIDFD` で確認します。別のサービスや子プロセスは登録を開けません。
+
 復旧側は `LoadCredentialEncrypted` の `sandwich-recovery-<接続先の登録ディレクトリ名>` から署名用の保管鍵だけを読みます。旧形式の `sandwich-recovery` は使えません。初回の鍵の設定とサービス導入は未実装です。
 
 統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域を使い、別プロセスで受信登録を復元し、再開要求の署名を登録時の公開鍵で検証します。
