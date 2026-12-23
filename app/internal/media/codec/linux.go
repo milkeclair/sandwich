@@ -22,9 +22,9 @@ import (
 	"unsafe"
 )
 
-func encode(frame *image.RGBA) []byte {
+func encode(frame *image.RGBA, dims layout) []byte {
 	var size C.gsize
-	encoded := C.compressFrame((*C.guchar)(unsafe.Pointer(&frame.Pix[0])), C.int(frame.Rect.Dx()), C.int(frame.Rect.Dy()), C.int(frame.Stride), &size)
+	encoded := C.compressFrame((*C.guchar)(unsafe.Pointer(&frame.Pix[0])), C.int(dims.width), C.int(dims.height), C.int(dims.stride), &size)
 	if encoded == nil {
 		return nil
 	}

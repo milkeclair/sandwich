@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/jpeg"
+	"math"
 	"testing"
 )
 
@@ -47,5 +48,24 @@ func TestShortFrame(t *testing.T) {
 	frame.Pix = frame.Pix[:255]
 	if Encode(frame) != nil {
 		t.Fatal("データ不足の画像を受理した")
+	}
+}
+
+func TestReversedBounds(t *testing.T) {
+	frame := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	frame.Rect.Min.X = math.MaxInt
+	frame.Rect.Max.X = math.MinInt
+
+	if Encode(frame) != nil {
+		t.Fatal("左右が逆転した画像を受理した")
+	}
+}
+
+func TestShortStride(t *testing.T) {
+	frame := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	frame.Stride--
+
+	if Encode(frame) != nil {
+		t.Fatal("1行分の画素を格納できない行幅を受理した")
 	}
 }

@@ -45,14 +45,16 @@ import (
 	"unsafe"
 )
 
-func encode(frame *image.RGBA) []byte {
-	encoded := C.compressFrame(unsafe.Pointer(&frame.Pix[0]), C.int(frame.Rect.Dx()), C.int(frame.Rect.Dy()), C.int(frame.Stride))
+func encode(frame *image.RGBA, dims layout) []byte {
+	encoded := C.compressFrame(unsafe.Pointer(&frame.Pix[0]), C.int(dims.width), C.int(dims.height), C.int(dims.stride))
 	if encoded == 0 {
 		return nil
 	}
 	defer C.CFRelease(C.CFTypeRef(encoded))
-	if C.CFDataGetLength(C.CFDataRef(encoded)) > 1<<24 {
+	length := C.CFDataGetLength(C.CFDataRef(encoded))
+	if length <= 0 || length > 1<<24 {
 		return nil
 	}
-	return C.GoBytes(unsafe.Pointer(C.CFDataGetBytePtr(C.CFDataRef(encoded))), C.int(C.CFDataGetLength(C.CFDataRef(encoded))))
+	size := C.int(length)
+	return C.GoBytes(unsafe.Pointer(C.CFDataGetBytePtr(C.CFDataRef(encoded))), size)
 }

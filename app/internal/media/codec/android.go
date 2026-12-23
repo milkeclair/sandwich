@@ -8,7 +8,7 @@ import (
 	"image/jpeg"
 )
 
-func encode(frame *image.RGBA) []byte {
+func encode(frame *image.RGBA, _ layout) []byte {
 	const quality = 72
 
 	var encoded bytes.Buffer
