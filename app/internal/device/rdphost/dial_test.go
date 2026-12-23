@@ -25,11 +25,13 @@ func TestCancelledDial(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cancel()
+
 	conn, name, err := Dial(ctx)
 	if conn != nil {
 		_ = conn.Close()
 		t.Fatal("中止後に通信を開始しました")
 	}
+
 	if name != "" || !errors.Is(err, context.Canceled) {
 		t.Fatal("中止した要求に応答しました", err)
 	}

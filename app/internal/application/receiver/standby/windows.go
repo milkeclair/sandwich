@@ -30,9 +30,11 @@ func available() error {
 	if err := rdphost.Check(); err != nil {
 		return err
 	}
+
 	err := rdphost.Console()
 	if errors.Is(err, rdphost.ErrUnavailable) {
 		return errSwitching
 	}
+
 	return err
 }

@@ -15,21 +15,27 @@ func Dial(ctx context.Context) (net.Conn, string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, "", err
 	}
+
 	if err := Check(); err != nil {
 		return nil, "", err
 	}
+
 	if err := Console(); err != nil {
 		return nil, "", err
 	}
+
 	host, err := computerName()
 	if err != nil {
 		return nil, "", err
 	}
+
 	var dialer net.Dialer
+
 	conn, err := dialer.DialContext(ctx, "tcp4", endpoint())
 	if err != nil {
 		return nil, "", err
 	}
+
 	return conn, host, nil
 }
 
@@ -41,9 +47,11 @@ func computerName() (string, error) {
 	const capacity = 256
 	var name [capacity]uint16
 	size := uint32(len(name))
+
 	err := windows.GetComputerNameEx(windows.ComputerNameDnsFullyQualified, &name[0], &size)
 	if err != nil || size == 0 || size >= capacity {
 		return "", ErrUnavailable
 	}
+
 	return windows.UTF16ToString(name[:size]), nil
 }

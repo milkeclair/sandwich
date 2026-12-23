@@ -17,17 +17,22 @@ func setting(path, name string) (uint64, bool, error) {
 	if errors.Is(err, registry.ErrNotExist) {
 		return 0, false, nil
 	}
+
 	if err != nil {
 		return 0, false, err
 	}
+
 	defer func() { _ = key.Close() }()
+
 	value, kind, err := key.GetIntegerValue(name)
 	if errors.Is(err, registry.ErrNotExist) {
 		return 0, false, nil
 	}
+
 	if err != nil || kind != registry.DWORD {
 		return 0, false, ErrUnavailable
 	}
+
 	return value, true, nil
 }
 
@@ -36,19 +41,25 @@ func running() (bool, error) {
 	if err != nil {
 		return false, err
 	}
+
 	defer func() { _ = windows.CloseServiceHandle(manager) }()
+
 	name, err := windows.UTF16PtrFromString("TermService")
 	if err != nil {
 		return false, err
 	}
+
 	service, err := windows.OpenService(manager, name, windows.SERVICE_QUERY_STATUS)
 	if err != nil {
 		return false, err
 	}
+
 	defer func() { _ = windows.CloseServiceHandle(service) }()
-	var state windows.SERVICE_STATUS
-	if err = windows.QueryServiceStatus(service, &state); err != nil {
+
+	var status windows.SERVICE_STATUS
+	if err = windows.QueryServiceStatus(service, &status); err != nil {
 		return false, err
 	}
-	return state.CurrentState == windows.SERVICE_RUNNING, nil
+
+	return status.CurrentState == windows.SERVICE_RUNNING, nil
 }
