@@ -29,8 +29,9 @@ func encode(frame *image.RGBA, dims layout) []byte {
 		return nil
 	}
 	defer C.g_free(C.gpointer(encoded))
-	if size > 1<<24 {
+	if size == 0 || size > 1<<24 {
 		return nil
 	}
-	return C.GoBytes(unsafe.Pointer(encoded), C.int(size))
+	length := C.int(size)
+	return C.GoBytes(unsafe.Pointer(encoded), length)
 }
