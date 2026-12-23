@@ -45,7 +45,7 @@ func prepareListener() (listener, func(), error) {
 		return &signaling.Recovery{
 			Offer: devices.OfferVNC,
 			Serve: func(run context.Context, link *peer.Link) {
-				recovery.WayVNC(run, link, socket.Dial)
+				recovery.WayVNC(run, link, socket.DialGreeter)
 			},
 		}
 	}}, closeSocket, nil
