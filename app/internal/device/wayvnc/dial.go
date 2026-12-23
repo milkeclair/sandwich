@@ -154,14 +154,27 @@ func (s *Socket) Dial(ctx context.Context) (net.Conn, error) {
 }
 
 func checkPeer(peer net.Conn, uid int) error {
+	cred, err := credentials(peer)
+	if err != nil {
+		return err
+	}
+
+	if int64(cred.Uid) != int64(uid) {
+		return os.ErrPermission
+	}
+
+	return nil
+}
+
+func credentials(peer net.Conn) (*unix.Ucred, error) {
 	conn, valid := peer.(*net.UnixConn)
 	if !valid {
-		return os.ErrInvalid
+		return nil, os.ErrInvalid
 	}
 
 	raw, err := conn.SyscallConn()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	var cred *unix.Ucred
@@ -170,16 +183,12 @@ func checkPeer(peer net.Conn, uid int) error {
 	if err := raw.Control(func(fd uintptr) {
 		cred, lookup = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
 	}); err != nil {
-		return err
+		return nil, err
 	}
 
 	if lookup != nil {
-		return lookup
+		return nil, lookup
 	}
 
-	if int64(cred.Uid) != int64(uid) {
-		return os.ErrPermission
-	}
-
-	return nil
+	return cred, nil
 }
