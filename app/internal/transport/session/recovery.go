@@ -28,8 +28,15 @@ func (r *Recovery) Handoff(peer pairing.Device, local string) {
 	*r = Recovery{peer: peer, local: local, desktopOnly: true}
 }
 
+type Failure struct {
+	Peer          pairing.Device
+	Local, Reason string
+}
+
 // Next は通信断が続く間だけ再試行を予約し、手動切断や拒否で打ち切ります。
-func (r *Recovery) Next(peer pairing.Device, local, reason string) *RetryPlan {
+func (r *Recovery) Next(failure Failure) *RetryPlan {
+	peer, local, reason := failure.Peer, failure.Local, failure.Reason
+
 	delays := [...]int{1, 2, 4}
 	if local == "" || local != r.local || !peer.Bound() || peer != r.peer || r.attempt >= len(delays) {
 		return nil

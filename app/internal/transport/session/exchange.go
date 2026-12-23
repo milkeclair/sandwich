@@ -43,33 +43,46 @@ func (x *Exchange) Receive(payload []byte) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 
-	switch kind(payload) {
+	message := kind(payload)
+	switch message {
 	case "lease":
 		return x.phase == answered
 	case "challenge":
 		return x.advance(initial, challenged)
+	}
+
+	if x.host {
+		return x.receiveHost(message)
+	}
+
+	return x.receiveViewer(message)
+}
+
+func (x *Exchange) receiveHost(message string) bool {
+	switch message {
 	case "ready":
-		if !x.host || !x.advance(proved, waiting) {
-			return false
-		}
-
-		x.retries = 0
-
-		return true
+		return x.ready()
 	case "request":
-		return x.host && x.advance(waiting, introduced)
-	case "owner":
-		return !x.host && x.advance(proved, introduced)
-	case "hostKey":
-		return !x.host && x.advance(introduced, disclosed)
+		return x.advance(waiting, introduced)
 	case "viewerKey":
-		return x.host && x.advance(disclosed, comparing)
+		return x.advance(disclosed, comparing)
 	case "checked":
-		return x.host && x.advance(comparing, pending)
-	case "offer":
-		return !x.host && x.advance(pending, offered)
+		return x.advance(comparing, pending)
 	case answerType:
-		return x.host && x.advance(offered, answered)
+		return x.advance(offered, answered)
+	}
+
+	return false
+}
+
+func (x *Exchange) receiveViewer(message string) bool {
+	switch message {
+	case "owner":
+		return x.advance(proved, introduced)
+	case "hostKey":
+		return x.advance(introduced, disclosed)
+	case "offer":
+		return x.advance(pending, offered)
 	}
 
 	return false
@@ -155,3 +168,13 @@ func IsAnswer(payload string) bool { return kind([]byte(payload)) == answerType 
 
 // LeaseDuration は両端で登録の確認を待てる時間です。
 const LeaseDuration = 2 * time.Minute
+
+func (x *Exchange) ready() bool {
+	if !x.advance(proved, waiting) {
+		return false
+	}
+
+	x.retries = 0
+
+	return true
+}

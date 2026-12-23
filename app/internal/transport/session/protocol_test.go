@@ -13,7 +13,7 @@ func TestOffer(t *testing.T) {
 	}
 
 	viewer := introducedViewer(t)
-	exchangeKeys(t, requested(t), viewer)
+	exchangeKeys(t, peers{host: requested(t), viewer: viewer})
 
 	if !viewer.Receive(offer) {
 		t.Fatal("仲介されたオファーを受理できない")

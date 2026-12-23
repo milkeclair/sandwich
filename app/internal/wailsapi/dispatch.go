@@ -6,6 +6,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 type operation struct {
@@ -68,7 +69,7 @@ func (d *Devices) lookup(ctx context.Context, call operation) error {
 
 	reply.Known = true
 	if req.Action == "retry" {
-		reply.Retry = d.connection.recovery.Next(req.Device, req.Exchange.Local, req.Exchange.Reason)
+		reply.Retry = d.connection.recovery.Next(session.Failure{Peer: req.Device, Local: req.Exchange.Local, Reason: req.Exchange.Reason})
 	} else {
 		reply.Automatic, err = d.profile.store.Automatic(ctx, req.Device)
 	}

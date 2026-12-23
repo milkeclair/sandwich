@@ -44,7 +44,7 @@ func TestPending(t *testing.T) {
 
 func TestActive(t *testing.T) {
 	flow := requested(t)
-	exchangeKeys(t, flow, introducedViewer(t))
+	exchangeKeys(t, peers{host: flow, viewer: introducedViewer(t)})
 
 	if !flow.Send(`{"type":"offer"}`) || !flow.Receive([]byte(`{"type":"answer"}`)) {
 		t.Fatal("接続交渉に失敗")
