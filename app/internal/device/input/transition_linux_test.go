@@ -82,3 +82,41 @@ func TestOtherSessionChange(t *testing.T) {
 		t.Fatal("別の画面の状態変更で操作が止まりました")
 	}
 }
+
+func (w *sessionWatch) removeSession(id string, path dbus.ObjectPath) {
+	w.changes <- &dbus.Signal{
+		Path: "/org/freedesktop/login1",
+		Name: "org.freedesktop.login1.Manager.SessionRemoved",
+		Body: []any{id, path},
+	}
+}
+
+func TestSessionRemoval(t *testing.T) {
+	watch := watchedSession()
+	watch.removeSession(watch.id, watch.path)
+
+	if watch.current() {
+		t.Fatal("終了したセッションの入力が有効です")
+	}
+}
+
+func TestOtherRemoval(t *testing.T) {
+	watch := watchedSession()
+	watch.removeSession("2", "/org/freedesktop/login1/session/_32")
+
+	if !watch.current() {
+		t.Fatal("別セッションの終了で操作が止まりました")
+	}
+}
+
+func TestInvalidRemoval(t *testing.T) {
+	watch := watchedSession()
+	watch.changes <- &dbus.Signal{
+		Path: "/org/freedesktop/login1",
+		Name: "org.freedesktop.login1.Manager.SessionRemoved",
+	}
+
+	if watch.current() {
+		t.Fatal("終了したセッションを識別できないまま入力が有効です")
+	}
+}
