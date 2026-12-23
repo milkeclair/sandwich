@@ -62,6 +62,7 @@ func symbol(code string) C.xkb_keysym_t {
 }
 
 type wayland struct {
+	watch   sessionWatch
 	system  *dbus.Conn
 	native  map[uint32]*virtual.Client
 	bounds  map[uint32]image.Point
@@ -128,11 +129,7 @@ func (d *wayland) active(ctx context.Context) bool {
 	if d.system == nil || !d.session.Active() {
 		return false
 	}
-	if d.native != nil {
-		if !unlocked(ctx, d.system) {
-			return false
-		}
-	} else if !localSession(ctx, d.system) {
+	if !d.onDesktop(ctx) {
 		return false
 	}
 	for _, device := range d.native {
