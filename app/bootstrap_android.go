@@ -2,7 +2,6 @@ package main
 
 /*
 #include <jni.h>
-#include <stdlib.h>
 static jstring text(JNIEnv *e,const char *v){return (*e)->NewStringUTF(e,v);}
 static void *pixels(JNIEnv *env, jobject data){return (*env)->GetDirectBufferAddress(env,data);}
 static jlong capacity(JNIEnv *env, jobject data){return (*env)->GetDirectBufferCapacity(env,data);}
@@ -113,9 +112,10 @@ func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, data C.jobject,
 
 //export Java_com_wails_app_Share_poll
 func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass) C.jstring {
-	value := C.CString(input.Poll())
-	defer C.free(unsafe.Pointer(value))
-	return C.text(env, value)
+	// NewStringUTF は呼び出し中にコピーするので、入力待ちのたびにCで領域を確保する必要はない。
+	value := []byte(input.Poll() + "\x00")
+
+	return C.text(env, (*C.char)(unsafe.Pointer(&value[0])))
 }
 
 //export Java_com_wails_app_Share_halt
