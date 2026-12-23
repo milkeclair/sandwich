@@ -2,7 +2,10 @@
 
 package input
 
-import "math"
+import (
+	"image"
+	"math"
+)
 
 const (
 	wheelStep        = 120
@@ -41,7 +44,7 @@ func (d *wayland) apply(event Event) bool {
 			size := d.bounds[event.Monitor]
 			client := d.native[event.Monitor]
 
-			return client != nil && client.Move(event.X, event.Y, size.X, size.Y)
+			return client != nil && client.Move(image.Pt(event.X, event.Y), size)
 		}
 
 		return d.session.Notify("PointerMotionAbsolute", event.Monitor, float64(event.X), float64(event.Y))
@@ -81,7 +84,7 @@ func (d *wayland) wheel(event Event) bool {
 	if d.native != nil {
 		client := d.native[event.Monitor]
 
-		return client != nil && client.Wheel(int(direction))
+		return client != nil && client.Wheel(direction)
 	}
 
 	return d.session.Notify("PointerAxisDiscrete", uint32(0), direction)

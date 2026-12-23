@@ -2,7 +2,10 @@
 
 package virtual
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestUnavailable(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", t.TempDir()+"/missing")
@@ -14,8 +17,21 @@ func TestUnavailable(t *testing.T) {
 }
 
 func TestOutside(t *testing.T) {
-	var client Client
-	if client.Move(1280, 0, 1280, 800) {
+	if _, ok := coordinate(1280, 1280); ok {
 		t.Fatal("共有画面の範囲外")
+	}
+}
+
+func TestLastPixel(t *testing.T) {
+	got, ok := coordinate(1279, 1280)
+	if !ok || got.position != 1279 || got.extent != 1280 {
+		t.Fatal(got)
+	}
+}
+
+func TestOversizedAxis(t *testing.T) {
+	extent := int64(math.MaxInt32) + 1
+	if _, ok := coordinate(0, int(extent)); ok {
+		t.Fatal("Waylandで表せない画面寸法を受理した")
 	}
 }
