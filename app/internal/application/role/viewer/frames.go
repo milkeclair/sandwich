@@ -59,7 +59,7 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 			return
 		}
 
-		if builder.lost && time.Since(requested) >= refreshInterval {
+		if builder.needsRefresh(pkt, requested) {
 			requested = time.Now()
 
 			if !call.refresh(track.SSRC()) {
@@ -181,4 +181,12 @@ func (call *stream) drain(ctx context.Context, index int, builder *assembler) bo
 	}
 
 	return true
+}
+
+func (a *assembler) needsRefresh(pkt *rtp.Packet, requested time.Time) bool {
+	// Pionは差分画像の全パケットにVP9のPビットを立てる。復旧用の画像は
+	// 受信だけで再要求間隔を超えることがあるため、差分が届くまで待つ。
+	const predicted = 0x40
+
+	return a.lost && len(pkt.Payload) > 0 && pkt.Payload[0]&predicted != 0 && time.Since(requested) >= refreshInterval
 }
