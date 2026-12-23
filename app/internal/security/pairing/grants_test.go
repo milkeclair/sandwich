@@ -15,7 +15,7 @@ func granted(t *testing.T) Store {
 		t.Fatal(err)
 	}
 
-	if err := store.SetRecovery(t.Context(), nil, []Device{sample}); err != nil {
+	if err := store.SetRecovery(t.Context(), Grants{Sealed: nil, Previous: nil, Selected: []Device{sample}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -54,7 +54,7 @@ func TestRecoveryRollback(t *testing.T) {
 	stale := sample
 
 	stale.Binding = strings.Repeat("d", 64)
-	if err := store.SetRecovery(ctx, nil, []Device{other, stale}); !errors.Is(err, ErrKey) {
+	if err := store.SetRecovery(ctx, Grants{Sealed: nil, Previous: []Device{sample}, Selected: []Device{other, stale}}); !errors.Is(err, ErrKey) {
 		t.Fatal("以前の登録で許可を更新できました", err)
 	}
 
@@ -105,7 +105,7 @@ func TestClearRecovery(t *testing.T) {
 	store := granted(t)
 
 	ctx := t.Context()
-	if err := store.SetRecovery(ctx, nil, nil); err != nil {
+	if err := store.SetRecovery(ctx, Grants{Sealed: nil, Previous: []Device{sample}, Selected: nil}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,7 +123,7 @@ func TestRecoveryReplaced(t *testing.T) {
 	ctx := t.Context()
 
 	other := another(t, store)
-	if err := store.SetRecovery(ctx, nil, []Device{other}); err != nil {
+	if err := store.SetRecovery(ctx, Grants{Sealed: nil, Previous: []Device{sample}, Selected: []Device{other}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -138,7 +138,7 @@ func TestRecoveryReplaced(t *testing.T) {
 
 func TestRecoveryWithoutReceiver(t *testing.T) {
 	store := approved(t)
-	if err := store.SetRecovery(t.Context(), nil, []Device{sample}); !errors.Is(err, ErrKey) {
+	if err := store.SetRecovery(t.Context(), Grants{Sealed: nil, Previous: nil, Selected: []Device{sample}}); !errors.Is(err, ErrKey) {
 		t.Fatal("受信登録のない端末で復旧を許可できました", err)
 	}
 }
@@ -149,7 +149,7 @@ func TestRecoveryManual(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetRecovery(t.Context(), nil, []Device{sample}); !errors.Is(err, ErrKey) {
+	if err := store.SetRecovery(t.Context(), Grants{Sealed: nil, Previous: nil, Selected: []Device{sample}}); !errors.Is(err, ErrKey) {
 		t.Fatal("手動許可の端末で復旧を許可できました", err)
 	}
 }

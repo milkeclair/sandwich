@@ -29,7 +29,7 @@ func TestStandbySelected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetRecovery(ctx, host.profile.sealed, []pairing.Device{device}); err != nil {
+	if err := host.profile.store.SetRecovery(ctx, pairing.Grants{Sealed: host.profile.sealed, Previous: nil, Selected: []pairing.Device{device}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,7 +70,7 @@ func TestRecoverySelected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetRecovery(ctx, host.profile.sealed, []pairing.Device{device}); err != nil {
+	if err := host.profile.store.SetRecovery(ctx, pairing.Grants{Sealed: host.profile.sealed, Previous: nil, Selected: []pairing.Device{device}}); err != nil {
 		t.Fatal(err)
 	}
 

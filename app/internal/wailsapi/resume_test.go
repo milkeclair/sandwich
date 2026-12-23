@@ -22,7 +22,7 @@ func TestStandbyRevoked(t *testing.T) {
 		t.Fatal("復旧受付を開始できません", err)
 	}
 
-	if err := host.profile.store.SetRecovery(ctx, host.profile.sealed, nil); err != nil {
+	if err := host.profile.store.SetRecovery(ctx, pairing.Grants{Sealed: host.profile.sealed, Previous: req.Device.Selected, Selected: nil}); err != nil {
 		t.Fatal(err)
 	}
 
