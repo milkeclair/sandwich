@@ -1,178 +1,178 @@
 * {
-  box-sizing: border-box;
+	box-sizing: border-box;
 }
 body {
-  margin: 0;
-  background: #f5f6f1;
-  color: #18352d;
-  font:
-    16px / 1.6 system-ui,
-    sans-serif;
+	margin: 0;
+	background: #f5f6f1;
+	color: #18352d;
+	font:
+		16px / 1.6 system-ui,
+		sans-serif;
 }
 main {
-  width: min(94%, 800px);
-  margin: 6vh auto;
+	width: min(94%, 800px);
+	margin: 6vh auto;
 }
 header,
 section,
 article {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
 }
 header {
-  justify-content: flex-end;
+	justify-content: flex-end;
 }
 h1 {
-  margin-right: auto;
-  font:
-    bold 26px Arial,
-    sans-serif;
-  letter-spacing: -1px;
+	margin-right: auto;
+	font:
+		bold 26px Arial,
+		sans-serif;
+	letter-spacing: -1px;
 }
 small {
-  color: #49605a;
+	color: #49605a;
 }
 article {
-  background: white;
-  padding: 22px;
-  border: 1px solid #dbe1dd;
-  border-radius: 16px;
-  margin: 18px 0;
+	background: white;
+	padding: 22px;
+	border: 1px solid #dbe1dd;
+	border-radius: 16px;
+	margin: 18px 0;
 }
 h2,
 p {
-  margin: 0;
+	margin: 0;
 }
 h2 {
-  font-size: 19px;
+	font-size: 19px;
 }
 div {
-  flex: 1;
-  min-width: 190px;
+	flex: 1;
+	min-width: 190px;
 }
 button,
 input {
-  padding: 12px 16px;
-  font: inherit;
-  border-radius: 9px;
-  border: 1px solid #cdd6d0;
+	padding: 12px 16px;
+	font: inherit;
+	border-radius: 9px;
+	border: 1px solid #cdd6d0;
 }
 button {
-  background: #14644b;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
+	background: #14644b;
+	color: white;
+	font-weight: 600;
+	cursor: pointer;
 }
 input {
-  width: 100%;
-  margin-top: 8px;
-  letter-spacing: 2px;
+	width: 100%;
+	margin-top: 8px;
+	letter-spacing: 2px;
 }
 .stop {
-  color: #932f23;
-  background: #fff2ed;
+	color: #932f23;
+	background: #fff2ed;
 }
 strong {
-  font: 600 32px monospace;
-  letter-spacing: 2px;
+	font: 600 32px monospace;
+	letter-spacing: 2px;
 }
 [hidden] {
-  display: none;
+	display: none;
 }
 :global(#status) {
-  font-weight: 600;
-  margin: 14px 0;
+	font-weight: 600;
+	margin: 14px 0;
 }
 :global(#end) {
-  margin-left: auto;
+	margin-left: auto;
 }
 select {
-  font: inherit;
-  padding: 8px;
+	font: inherit;
+	padding: 8px;
 }
 .panel {
-  margin-top: 16px;
-  padding: 10px 0;
-  border-top: 1px solid #cdd6d0;
+	margin-top: 16px;
+	padding: 10px 0;
+	border-top: 1px solid #cdd6d0;
 }
 .panel summary {
-  cursor: pointer;
+	cursor: pointer;
 }
 .panel pre {
-  max-height: 180px;
-  overflow: auto;
-  white-space: pre-wrap;
+	max-height: 180px;
+	overflow: auto;
+	white-space: pre-wrap;
 }
 .panel input {
-  width: auto;
-  letter-spacing: normal;
+	width: auto;
+	letter-spacing: normal;
 }
 
 :global(#settings) {
-  margin-top: 16px;
+	margin-top: 16px;
 }
 :global(#settings) summary {
-  cursor: pointer;
+	cursor: pointer;
 }
 :global(#endpoint) {
-  letter-spacing: normal;
+	letter-spacing: normal;
 }
 
 :global(#comparison) > div {
-  min-width: auto;
+	min-width: auto;
 }
 :global(#digits) {
-  white-space: nowrap;
+	white-space: nowrap;
 }
 :global(#identity) {
-  overflow-wrap: anywhere;
+	overflow-wrap: anywhere;
 }
 
 header button,
 :global(#logout),
 :global(#peers) button:last-child {
-  background: white;
-  color: #245648;
+	background: white;
+	color: #245648;
 }
 :global(#home) > section {
-  margin-top: 18px;
+	margin-top: 18px;
 }
 :global(#self) {
-  margin-left: auto;
+	margin-left: auto;
 }
 :global(#peers) small {
-  flex: 1;
-  overflow-wrap: anywhere;
-  min-width: 100px;
+	flex: 1;
+	overflow-wrap: anywhere;
+	min-width: 100px;
 }
 :global(#host),
 :global(#join),
 :global(#saveEndpoint) {
-  min-width: 140px;
+	min-width: 140px;
 }
 @media (max-width: 520px) {
-  main {
-    margin: 12px auto;
-  }
-  h1 {
-    width: 100%;
-    margin: 0;
-  }
-  header {
-    justify-content: flex-start;
-  }
-  article {
-    padding: 14px;
-  }
-  article > div {
-    min-width: 100%;
-  }
-  article > button {
-    flex: 1;
-  }
-  :global(#self) {
-    width: 100%;
-  }
+	main {
+		margin: 12px auto;
+	}
+	h1 {
+		width: 100%;
+		margin: 0;
+	}
+	header {
+		justify-content: flex-start;
+	}
+	article {
+		padding: 14px;
+	}
+	article > div {
+		min-width: 100%;
+	}
+	article > button {
+		flex: 1;
+	}
+	:global(#self) {
+		width: 100%;
+	}
 }

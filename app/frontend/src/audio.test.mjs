@@ -1,153 +1,171 @@
-import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
-import { join, playback, schedule } from './audio.mjs'
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { join } from "./audio/join.mjs";
+import { schedule } from "./audio/schedule.mjs";
+import { playback } from "./audio.mjs";
 
-test('最初の音は15ms後から再生する', () => {
-  assert.equal(schedule(0, 1), 1.015)
-})
+const first = 1.015;
+const arrival = 1.01;
+const late = 1.045;
+const backlog = 0.04;
+const overflow = 1.056;
 
-test('音声が間に合えば直前の末尾から連続して再生する', () => {
-  assert.equal(schedule(1.015, 1.01), 1.015)
-})
+const delay = 0.015;
+const packet = 0.01;
+const laterStart = 16.015;
+const later = 16;
+const limit = 16.055;
 
-test('45msの遅れを取り戻した直後のパケットを捨てない', () => {
-  const restart = schedule(1.015, 1.045)
-  const last = restart + 0.04
-  assert.equal(schedule(last, 1.045), last)
-})
+const rate = 48000;
+const fadeStart = 1.002;
+const restartTime = 1.005;
+const frames = 480;
+const amplitude = 0.25;
 
-test('再生待ちが55msを超えたら音声を追加しない', () => {
-  assert.equal(schedule(1.056, 1), undefined)
-})
+const fadeFrames = 96;
+const step = 0.125;
 
-test('起動直後に10msずつ積み上げた55ms目を再生する', () => {
-  const next = 0.015 + 0.01 + 0.01 + 0.01 + 0.01
-  assert.equal(schedule(next, 0), next)
-})
+test("最初の音は15ms後から再生する", () => {
+	assert.equal(schedule(0, 1), first);
+});
 
-test('再生が進んでも55ms目を再生する', () => {
-  const next = 16.015 + 0.01 + 0.01 + 0.01 + 0.01
-  assert.equal(schedule(next, 16), next)
-})
+test("音声が間に合えば直前の末尾から連続して再生する", () => {
+	assert.equal(schedule(first, arrival), first);
+});
 
-test('上限を1サンプル超えたら再生を見送る', () => {
-  assert.equal(schedule(16.055 + 1 / 48000, 16), undefined)
-})
+test("45msの遅れを取り戻した直後のパケットを捨てない", () => {
+	const restart = schedule(first, late);
+	const last = restart + backlog;
+	assert.equal(schedule(last, late), last);
+});
 
-test('残りがちょうどフェード時間なら再開時刻を取り直す', () => {
-  assert.equal(schedule(1.002, 1), 1.005)
-})
+test("再生待ちが55msを超えたら音声を追加しない", () => {
+	assert.equal(schedule(overflow, 1), undefined);
+});
 
-test('フェード開始まで1サンプル残っていれば連続して再生する', () => {
-  const next = 1.002 + 1 / 48000
-  assert.equal(schedule(next, 1), next)
-})
+test("起動直後に10msずつ積み上げた55ms目を再生する", () => {
+	const next = delay + packet + packet + packet + packet;
+	assert.equal(schedule(next, 0), next);
+});
 
-test('音声断片を送信元と同じ48 kHzでつなぐ', (t) => {
-  let rate
-  class Context {
-    constructor(options) {
-      rate = options.sampleRate
-    }
-    createGain() {
-      return { connect() {}, disconnect() {} }
-    }
-    async resume() {}
-    async close() {}
-  }
-  const previous = globalThis.AudioContext
-  t.after(() => {
-    if (previous) globalThis.AudioContext = previous
-    else delete globalThis.AudioContext
-  })
-  globalThis.AudioContext = Context
-  const player = playback({})
-  player.close()
-  assert.equal(rate, 48000)
-})
+test("再生が進んでも55ms目を再生する", () => {
+	const next = laterStart + packet + packet + packet + packet;
+	assert.equal(schedule(next, later), next);
+});
 
-test('届かなかった音声の前後で波形が飛ぶときは直前の値からつなぐ', () => {
-  const samples = new Float32Array(480).fill(-0.25)
-  join(samples, 0.25, 0, false)
-  assert.equal(samples[0], 0.25)
-  assert.equal(samples[96], -0.25)
-})
+test("上限を1サンプル超えたら再生を見送る", () => {
+	assert.equal(schedule(limit + 1 / rate, later), undefined);
+});
 
-test('音楽の連続した上り坂は加工しない', () => {
-  const samples = Float32Array.from({ length: 480 }, (_, i) => Math.min(i * 0.125, 1))
-  const original = samples.slice()
-  join(samples, -0.125, 0.125, false)
-  assert.deepEqual(samples, original)
-})
+test("残りがちょうどフェード時間なら再開時刻を取り直す", () => {
+	assert.equal(schedule(fadeStart, 1), restartTime);
+});
 
-function setup(t) {
-  const players = []
-  class Player {
-    constructor() {
-      players.push(this)
-    }
-    async play() {
-      this.playing = true
-    }
-    pause() {
-      this.playing = false
-    }
-  }
-  class Context {
-    state = 'running'
-    createGain() {
-      return { gain: { value: 1 }, connect() {}, disconnect() {} }
-    }
-    createMediaStreamSource(stream) {
-      return {
-        connect() {
-          stream.connected = true
-        },
-        disconnect() {
-          stream.connected = false
-        },
-      }
-    }
-    async resume() {}
-    async close() {}
-  }
-  const original = Object.getOwnPropertyDescriptors(globalThis)
-  function install(name, value) {
-    Object.defineProperty(globalThis, name, { configurable: true, value })
-    t.after(() => {
-      if (original[name]) Object.defineProperty(globalThis, name, original[name])
-      else Reflect.deleteProperty(globalThis, name)
-    })
-  }
-  install('AudioContext', Context)
-  install('Audio', Player)
-  install('MediaStream', class {})
-  const button = {}
-  const sound = playback(button)
-  t.after(() => sound.close())
-  return { sound, players, button }
+test("フェード開始まで1サンプル残っていれば連続して再生する", () => {
+	const next = fadeStart + 1 / rate;
+	assert.equal(schedule(next, 1), next);
+});
+
+test("音声断片を送信元と同じ48 kHzでつなぐ", (suite) => {
+	const { output } = setup(suite);
+	assert.equal(output.sampleRate, rate);
+});
+
+test("届かなかった音声の前後で波形が飛ぶときは直前の値からつなぐ", () => {
+	const samples = new Float32Array(frames).fill(-amplitude);
+	join(samples, { previous: amplitude, slope: 0, hasSkipped: false });
+	assert.equal(samples[0], amplitude);
+	assert.equal(samples[fadeFrames], -amplitude);
+});
+
+test("音楽の連続した上り坂は加工しない", () => {
+	const samples = Float32Array.from(new Float32Array(frames).keys(), (index) =>
+		Math.min(index * step, 1),
+	);
+	const original = samples.slice();
+	join(samples, { previous: -step, slope: step, hasSkipped: false });
+	assert.deepEqual(samples, original);
+});
+
+function install(suite, { name, value }) {
+	const original = Object.getOwnPropertyDescriptor(globalThis, name);
+	Object.defineProperty(globalThis, name, { configurable: true, value });
+	suite.after(() => {
+		if (original) {
+			Object.defineProperty(globalThis, name, original);
+		} else {
+			Reflect.deleteProperty(globalThis, name);
+		}
+	});
 }
 
-test('Chromiumの音声要素は消音してWeb Audioからだけ音を出す', (t) => {
-  const { sound, players } = setup(t)
-  sound.attach({})
-  assert.equal(players[0].playing && players[0].muted, true)
-})
+function streamSource(stream) {
+	return {
+		connect() {
+			stream.isConnected = true;
+		},
+		disconnect() {
+			stream.isConnected = false;
+		},
+	};
+}
 
-test('切断時に古い音声トラックを出力から外す', (t) => {
-  const { sound, players } = setup(t)
-  sound.attach({})
-  const stream = players[0].srcObject
-  sound.detach()
-  assert.equal(stream.connected, false)
-  assert.equal(players[0].srcObject, null)
-})
+function createGain() {
+	return { gain: { value: 1 }, connect() {}, disconnect() {} };
+}
 
-test('再接続前のトラックが遅れて終了しても現在の音を止めない', (t) => {
-  const { sound, players } = setup(t)
-  const previous = {}
-  sound.attach(previous)
-  sound.attach({})
-  previous.onended()
-  assert.equal(players[1].srcObject.connected, true)
-})
+function setup(suite) {
+	const players = [];
+	const output = {};
+	function Player() {
+		players.push(this);
+		this.play = async () => {
+			this.isPlaying = true;
+		};
+		this.pause = () => {
+			this.isPlaying = false;
+		};
+	}
+
+	function Context(options) {
+		output.sampleRate = options.sampleRate;
+		this.state = "running";
+		this.createGain = createGain;
+		this.createMediaStreamSource = streamSource;
+		this.resume = async () => {};
+		this.close = async () => {};
+	}
+
+	install(suite, { name: "AudioContext", value: Context });
+	install(suite, { name: "Audio", value: Player });
+	install(suite, { name: "MediaStream", value: function Stream() {} });
+	const button = {};
+	const sound = playback(button);
+	suite.after(() => sound.close());
+
+	return { sound, players, button, output };
+}
+
+test("Chromiumの音声要素は消音してWeb Audioからだけ音を出す", (suite) => {
+	const { sound, players } = setup(suite);
+	sound.attach({});
+	assert.ok(players[0].isPlaying && players[0].muted);
+});
+
+test("切断時に古い音声トラックを出力から外す", (suite) => {
+	const { sound, players } = setup(suite);
+	sound.attach({});
+	const stream = players[0].srcObject;
+	sound.detach();
+	assert.ok(!stream.isConnected);
+	assert.equal(players[0].srcObject, null);
+});
+
+test("再接続前のトラックが遅れて終了しても現在の音を止めない", (suite) => {
+	const { sound, players } = setup(suite);
+	const previous = {};
+	sound.attach(previous);
+	sound.attach({});
+	previous.onended();
+	assert.ok(players[1].srcObject.isConnected);
+});

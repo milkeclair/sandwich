@@ -1,63 +1,108 @@
-type Picture = { generation: number; image: string }
+type Picture = { generation: number; image: string };
 
 type Display = {
-  next: () => void
-  shown: (generation: number) => void
-  failed: () => void
+	next: () => void;
+	shown: (generation: number) => void;
+	failed: () => void;
+};
+
+function draw(canvas: HTMLCanvasElement, image: HTMLImageElement) {
+	const context = canvas.getContext("2d");
+
+	if (!context || !image.naturalWidth || !image.naturalHeight) {
+		throw Error();
+	}
+
+	if (canvas.width !== image.naturalWidth) {
+		canvas.width = image.naturalWidth;
+	}
+
+	if (canvas.height !== image.naturalHeight) {
+		canvas.height = image.naturalHeight;
+	}
+
+	context.drawImage(image, 0, 0);
+}
+
+function frames(display: Display) {
+	const frame = {
+		isClosed: false,
+		isWaiting: false,
+		generation: 0,
+		animation: requestAnimationFrame(request),
+	};
+	function close() {
+		frame.isClosed = true;
+		cancelAnimationFrame(frame.animation);
+	}
+
+	function request() {
+		if (frame.isClosed) {
+			return;
+		}
+
+		frame.isWaiting = true;
+		try {
+			display.next();
+		} catch {
+			close();
+			display.failed();
+		}
+	}
+
+	return { frame, close, request };
 }
 
 export function desktop(canvas: HTMLCanvasElement, display: Display) {
-  let closed = false
-  let waiting = false
-  let generation = 0
-  let animation = requestAnimationFrame(request)
+	const { frame, close, request } = frames(display);
+	async function receive(picture: Picture) {
+		if (!frame.isWaiting || frame.isClosed) {
+			return;
+		}
 
-  function close() {
-    closed = true
-    cancelAnimationFrame(animation)
-  }
+		frame.isWaiting = false;
+		try {
+			const image = createImage(picture, frame.generation);
+			await image.decode();
 
-  function request() {
-    if (closed) return
-    waiting = true
-    try {
-      display.next()
-    } catch {
-      close()
-      display.failed()
-    }
-  }
+			if (frame.isClosed) {
+				return;
+			}
 
-  async function receive(picture: Picture) {
-    if (!waiting || closed) return
-    waiting = false
-    try {
-      if (
-        !Number.isSafeInteger(picture.generation) ||
-        picture.generation < 1 ||
-        picture.generation < generation
-      )
-        throw Error()
-      const image = new Image()
-      image.src = `data:image/jpeg;base64,${picture.image}`
-      await image.decode()
-      if (closed) return
-      const context = canvas.getContext('2d')
-      if (!context || !image.naturalWidth || !image.naturalHeight) throw Error()
-      if (canvas.width !== image.naturalWidth) canvas.width = image.naturalWidth
-      if (canvas.height !== image.naturalHeight) canvas.height = image.naturalHeight
-      context.drawImage(image, 0, 0)
-      if (generation !== picture.generation) {
-        generation = picture.generation
-        display.shown(generation)
-      }
-      if (!closed) animation = requestAnimationFrame(request)
-    } catch {
-      if (closed) return
-      close()
-      display.failed()
-    }
-  }
+			draw(canvas, image);
 
-  return { receive, close }
+			if (frame.generation !== picture.generation) {
+				frame.generation = picture.generation;
+				display.shown(frame.generation);
+			}
+
+			if (!frame.isClosed) {
+				frame.animation = requestAnimationFrame(request);
+			}
+		} catch {
+			if (frame.isClosed) {
+				return;
+			}
+
+			close();
+			display.failed();
+		}
+	}
+
+	return { receive, close };
+}
+
+function createImage(picture: Picture, generation: number) {
+	if (
+		!Number.isSafeInteger(picture.generation) ||
+		picture.generation < 1 ||
+		picture.generation < generation
+	) {
+		throw Error();
+	}
+
+	const image = new Image();
+	image.src = `data:image/jpeg;base64,${picture.image}`;
+
+	return image;
 }

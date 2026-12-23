@@ -1,37 +1,8 @@
-type Bridge = { postMessage: (message: string) => void }
-
-declare global {
-  interface Window {
-    copyReply?: (seq: number, success: boolean) => void
-  }
-}
-
-let desktop: Bridge | undefined
-let sequence = 0
-const pending = new Map<number, (success: boolean) => void>()
+import { type Bridge, requests } from "./copyRequests";
+import { replies } from "./replies";
 
 export function clipboard(bridge?: Bridge) {
-  desktop = bridge
-  window.copyReply = (seq, success) => pending.get(seq)?.(success)
-}
-
-export function copyText(text: string) {
-  const bridge = desktop
-  if (!bridge) return navigator.clipboard.writeText(text)
-  const seq = ++sequence
-  return new Promise<void>((resolve, reject) => {
-    function finish(success: boolean) {
-      clearTimeout(timer)
-      pending.delete(seq)
-      if (success) resolve()
-      else reject(Error())
-    }
-    const timer = setTimeout(() => finish(false), 5000)
-    pending.set(seq, finish)
-    try {
-      bridge.postMessage('sandwich:copy:' + JSON.stringify({ seq, text }))
-    } catch {
-      finish(false)
-    }
-  })
+	requests.desktop = bridge;
+	replies.copyReply = (seq, isSuccessful) =>
+		requests.pending.get(seq)?.(isSuccessful);
 }

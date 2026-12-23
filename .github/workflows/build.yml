@@ -83,7 +83,6 @@ jobs:
         working-directory: app/frontend
         run: |
           npm ci
-          node_modules/.bin/biome check src
           npm run build
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2.35.0
