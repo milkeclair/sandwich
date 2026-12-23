@@ -15,7 +15,11 @@ import (
 
 //export verifyChain
 func verifyChain(handle C.uintptr_t, host *C.char, data unsafe.Pointer, size C.size_t) C.int {
-	link := cgo.Handle(handle).Value().(*stream)
+	link := streamFor(cgo.Handle(handle))
+	if link == nil {
+		return 0
+	}
+
 	link.login.verified = false
 	link.login.err = ErrCertificate
 	const maxChain = 1 << 20

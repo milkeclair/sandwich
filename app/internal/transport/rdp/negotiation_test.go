@@ -23,27 +23,34 @@ func negotiation(t *testing.T) (net.Conn, uint32) {
 	go func() { result <- client.Connect(ctx, local) }()
 	t.Cleanup(func() {
 		_ = peer.Close()
+
 		if err := <-result; !errors.Is(err, ErrStream) {
 			t.Errorf("接続終了の結果 %v", err)
 		}
 	})
+
 	if err := peer.SetDeadline(time.Now().Add(limit)); err != nil {
 		t.Fatal(err)
 	}
+
 	return peer, readRequest(t, peer)
 }
 
 func readRequest(t *testing.T, peer net.Conn) uint32 {
 	t.Helper()
+
 	var header [4]byte
 	if _, err := io.ReadFull(peer, header[:]); err != nil {
 		t.Fatal(err)
 	}
+
 	length := int(binary.BigEndian.Uint16(header[2:])) - len(header)
+
 	const negotiationSize = 8
 	if length < negotiationSize {
 		t.Fatal("要求された認証方式がありません")
 	}
+
 	packet := make([]byte, length)
 	if _, err := io.ReadFull(peer, packet); err != nil {
 		t.Fatal(err)
@@ -68,6 +75,7 @@ func TestTLSOnly(t *testing.T) {
 	if _, err := peer.Write(response); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := peer.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
 		t.Fatalf("NLAなしで通信を継続 %v", err)
 	}
@@ -75,14 +83,17 @@ func TestTLSOnly(t *testing.T) {
 
 func TestHybrid(t *testing.T) {
 	peer, _ := negotiation(t)
+
 	response := []byte{3, 0, 0, 19, 14, 0xd0, 0, 0, 0, 0, 0, 2, 0, 8, 0, 2, 0, 0, 0}
 	if _, err := peer.Write(response); err != nil {
 		t.Fatal(err)
 	}
+
 	var header [6]byte
 	if _, err := io.ReadFull(peer, header[:]); err != nil {
 		t.Fatal(err)
 	}
+
 	const handshake, hello = 22, 1
 	if header[0] != handshake || header[5] != hello {
 		t.Fatal("TLS接続を開始できません")
