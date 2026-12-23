@@ -145,3 +145,54 @@ func TestPanelNoFrame(t *testing.T) {
 		t.Fatal("表示前に再接続します")
 	}
 }
+
+func TestStopAfterClose(t *testing.T) {
+	panel := NewPanel(panelID)
+	panel.sent = 1
+	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
+	panel.Close()
+	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"stop"}`)
+
+	if panel.CanResume(io.EOF) {
+		t.Fatal("通信終了と重なった手動切断が無視されました")
+	}
+}
+
+func TestGapBeforeEOF(t *testing.T) {
+	panel := NewPanel(panelID)
+	panel.sent = 1
+	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
+	panel.Handle(`{"id":"` + panelID + `","seq":34,"kind":"next"}`)
+
+	if panel.CanResume(io.ErrUnexpectedEOF) {
+		t.Fatal("入力順を復元できず停止した画面で再接続を許可しました")
+	}
+}
+
+func TestStaleStop(t *testing.T) {
+	panel := NewPanel(panelID)
+	panel.sent = 1
+	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
+	panel.Close()
+	panel.Handle(`{"id":"11111111-2222-4333-8444-555555555557","seq":2,"kind":"stop"}`)
+
+	if !panel.CanResume(io.EOF) {
+		t.Fatal("別の画面の手動切断で通常画面への移行を中止しました")
+	}
+}
+
+func TestPressureBeforeEOF(t *testing.T) {
+	panel := NewPanel(panelID)
+	panel.sent = 1
+	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
+
+	for len(panel.inputs) < cap(panel.inputs) {
+		panel.inputs <- Command{}
+	}
+
+	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"key","code":"KeyB","generation":1,"down":false}`)
+
+	if panel.CanResume(io.EOF) {
+		t.Fatal("解放を送れずに停止した画面で再接続を許可しました")
+	}
+}
