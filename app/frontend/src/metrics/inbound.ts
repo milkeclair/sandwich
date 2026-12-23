@@ -10,7 +10,7 @@ interface Packets {
 export interface Inbound {
 	id: string;
 	track: string;
-	frames: number;
+	frames: { received: number; dropped: number; decoded: number };
 	seconds: number;
 	packets: Packets;
 }
@@ -39,7 +39,7 @@ function changes(current: Inbound, previous: Inbound) {
 		current.packets.retransmitted,
 		previous.packets.retransmitted,
 	);
-	const decoded = delta(current.frames, previous.frames);
+	const decoded = delta(current.frames.decoded, previous.frames.decoded);
 	const seconds = current.seconds - previous.seconds;
 
 	const packetLossPct =
@@ -49,6 +49,8 @@ function changes(current: Inbound, previous: Inbound) {
 
 	return {
 		packets: { received, missing, retransmitted, packetLossPct },
+		framesReceived: delta(current.frames.received, previous.frames.received),
+		framesDropped: delta(current.frames.dropped, previous.frames.dropped),
 		decoded,
 		decodeMs:
 			decoded && seconds >= 0 ? (seconds * milliseconds) / decoded : undefined,
@@ -80,7 +82,11 @@ export function inbound(
 		const current: Inbound = {
 			id: video.id,
 			track,
-			frames: video.framesDecoded,
+			frames: {
+				received: video.framesReceived,
+				dropped: video.framesDropped,
+				decoded: video.framesDecoded,
+			},
 			seconds: video.totalDecodeTime,
 			packets: {
 				received: video.packetsReceived,

@@ -66,6 +66,8 @@ const sample = {
 	intervalMs: 1000.1,
 	fps: 59.9999,
 	drawn: 60,
+	framesReceived: 60,
+	framesDropped: 0,
 	decoded: 60,
 	drawLossPct: 0,
 	decodeMs: 12,
@@ -97,4 +99,15 @@ it("極端に長い数値が続いても保存上限を超えない", () => {
 	});
 
 	expect(samples().length).toBeLessThanOrEqual(maxBytes);
+});
+
+it("受信側で破棄がなかった区間と枚数を取得できない区間を区別する", () => {
+	addSample({ framesReceived: 30, framesDropped: 0 });
+	addSample({ framesReceived: 20 });
+	const [first, second] = samples().split("\n");
+	expect(JSON.parse(first)).toMatchObject({
+		framesReceived: 30,
+		framesDropped: 0,
+	});
+	expect(JSON.parse(second)).not.toHaveProperty("framesDropped");
 });

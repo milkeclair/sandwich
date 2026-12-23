@@ -133,3 +133,58 @@ it("取得に失敗した区間をまたいで損失率を計算しない", asyn
 	);
 	expect(metrics.sample?.packetLossPct).toBeUndefined();
 });
+
+it("受信した映像と受信側で破棄した映像を区間ごとの枚数で記録する", async () => {
+	const metrics = createMetrics("VP9");
+	metrics.source.track = "screen";
+	await metrics.read(
+		reports({ ...video, framesReceived: 100, framesDropped: 8 }),
+	);
+	await metrics.read(
+		reports({ ...video, framesReceived: 127, framesDropped: 10 }),
+	);
+	expect(metrics.sample).toMatchObject({
+		framesReceived: 27,
+		framesDropped: 2,
+	});
+});
+
+it("受信枚数が変わらない区間にはゼロを記録する", async () => {
+	const metrics = createMetrics("VP9");
+	metrics.source.track = "screen";
+	const stream = reports({ ...video, framesReceived: 100 });
+	await metrics.read(stream);
+	await metrics.read(stream);
+	expect(metrics.sample?.framesReceived).toBe(0);
+});
+
+it("破棄枚数のカウンターが戻った区間は欠測にする", async () => {
+	const metrics = createMetrics("VP9");
+	metrics.source.track = "screen";
+	await metrics.read(reports({ ...video, framesDropped: 8 }));
+	await metrics.read(reports({ ...video, framesDropped: 1 }));
+	expect(metrics.sample?.framesDropped).toBeUndefined();
+});
+
+it("受信統計がパケットだけの場合はフレーム数を推定しない", async () => {
+	const metrics = await measured();
+	await metrics.read(reports({ ...video, packetsReceived: 180 }));
+	expect(metrics.sample?.framesReceived).toBeUndefined();
+});
+
+it("映像の切り替え直後は直前の受信枚数との差を記録しない", async () => {
+	const metrics = createMetrics("VP9");
+	metrics.source.track = "screen";
+	await metrics.read(reports({ ...video, framesReceived: 100 }));
+	await metrics.read(reports({ ...video, id: "R02", framesReceived: 180 }));
+	expect(metrics.sample?.framesReceived).toBeUndefined();
+});
+
+it("破棄枚数の欠測を挟んだ区間をまとめて数えない", async () => {
+	const metrics = createMetrics("VP9");
+	metrics.source.track = "screen";
+	await metrics.read(reports({ ...video, framesDropped: 8 }));
+	await metrics.read(reports(video));
+	await metrics.read(reports({ ...video, framesDropped: 16 }));
+	expect(metrics.sample?.framesDropped).toBeUndefined();
+});

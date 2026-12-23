@@ -15,6 +15,8 @@ const fields = [
 	"intervalMs",
 	"fps",
 	"drawn",
+	"framesReceived",
+	"framesDropped",
 	"decoded",
 	"drawLossPct",
 	"decodeMs",
