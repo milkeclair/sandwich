@@ -12,7 +12,7 @@ export async function notify(
 	// 通知先が応答しなくても、確定済みの失効を失敗と表示せず、未送信分を次回に残す。
 	await Promise.allSettled(
 		notices.map(async ({ key, room, nonce }) => {
-			await rooms.getByName("v2:" + room).disconnect(key, nonce);
+			await rooms.getByName(`v2:${room}`).disconnect(key, nonce);
 			storage.sql.exec("DELETE FROM notices WHERE nonce=?", nonce);
 		}),
 	);

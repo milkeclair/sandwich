@@ -16,7 +16,7 @@ export async function download(
 	// 配信側にはファイル名だけを渡す。Access の Cookie やメールアドレスは仲介側で止める。
 
 	const result = await service.fetch(
-		new Request("https://updates.invalid/" + name, { redirect: "manual" }),
+		new Request(`https://updates.invalid/${name}`, { redirect: "manual" }),
 	);
 
 	if (result.status !== ok) {

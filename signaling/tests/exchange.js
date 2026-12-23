@@ -10,7 +10,7 @@ export async function exchangeKeys(host, viewer) {
 	host.ws.send(
 		JSON.stringify({
 			type: "hostKey",
-			key: "B".repeat(prefixLength) + "A",
+			key: `${"B".repeat(prefixLength)}A`,
 			known: false,
 			signature: "A".repeat(signatureLength),
 		}),
@@ -20,7 +20,7 @@ export async function exchangeKeys(host, viewer) {
 	viewer.ws.send(
 		JSON.stringify({
 			type: "viewerKey",
-			key: "C".repeat(prefixLength) + "A",
+			key: `${"C".repeat(prefixLength)}A`,
 			known: false,
 			signature: "A".repeat(signatureLength),
 		}),

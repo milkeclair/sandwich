@@ -43,7 +43,7 @@ it("他人の鍵を失効できない", async () => {
 
 	await registry.manage(owner, {
 		origin,
-		input: await proof(guest.entry.key + "." + result.generation),
+		input: await proof(`${guest.entry.key}.${result.generation}`),
 	});
 	expect(
 		await registry.active(guest.entry.key, { generation: result.generation }),

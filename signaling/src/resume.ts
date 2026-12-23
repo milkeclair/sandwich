@@ -31,7 +31,7 @@ export async function resume(
 		return new Response(null, { status: 400 });
 	}
 
-	const limit = await attempts.limit({ key: "resume:" + ip });
+	const limit = await attempts.limit({ key: `resume:${ip}` });
 
 	if (!limit.success) {
 		return new Response(null, { status: 429 });
@@ -77,9 +77,9 @@ async function open(
 		return new Response(null, { status: 403 });
 	}
 
-	const room = rooms.getByName("v2:" + device.id);
+	const room = rooms.getByName(`v2:${device.id}`);
 
-	return room.fetch(origin + "/v2/host/" + device.id, {
+	return room.fetch(`${origin}/v2/host/${device.id}`, {
 		headers: {
 			Upgrade: "websocket",
 			"X-Verified-Email": device.owner,

@@ -10,7 +10,7 @@ import { register } from "./register.js";
 const keyLength = 43;
 const conflict = 409;
 
-const origin = "http://127.0.0.1:" + Number(process.env.PORT);
+const origin = `http://127.0.0.1:${Number(process.env.PORT)}`;
 
 test("承認要求後のオファーを操作側へそのまま届ける", {
 	timeout: 10000,
@@ -61,7 +61,7 @@ test("承認を待つ間は別の操作側を受け付けない", {
 	await register(context, { role: "viewer", target: host.id });
 	await request;
 	const other = new WebSocket(
-		origin.replace("http:", "ws:") + "/v2/viewer/" + host.id,
+		`${origin.replace("http:", "ws:")}/v2/viewer/${host.id}`,
 		{ origin },
 	);
 	const [, response] = await once(other, "unexpected-response");
@@ -91,7 +91,7 @@ test("オファーに先行した操作側の応答を拒否する", {
 
 async function sendInvalid(context, file) {
 	const payload = await readFile(
-		new URL("../../protocol/fixtures/" + file, import.meta.url),
+		new URL(`../../protocol/fixtures/${file}`, import.meta.url),
 		"utf8",
 	);
 	const host = await register(context, { role: "host" });

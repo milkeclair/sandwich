@@ -111,7 +111,7 @@ it("受信登録を解除すると待機中の受付も終了する", async () =
 it("再開用の証明だけで操作側の接続は開始できない", async () => {
 	const host = await receiver();
 	const response = await exports.default.fetch(
-		host.origin + "/v2/viewer/" + host.id,
+		`${host.origin}/v2/viewer/${host.id}`,
 		{
 			headers: await host.proof(),
 		},
@@ -131,14 +131,14 @@ it("端末登録を削除した後は発行済みの要求でも再開できな�
 		throw Error();
 	}
 
-	await admin.manage(entry.key + "." + entry.generation);
+	await admin.manage(`${entry.key}.${entry.generation}`);
 	expect((await host.connect(headers)).status).toBe(forbidden);
 });
 
 it("別の仲介先に対する署名を拒否する", async () => {
 	const host = await receiver();
 	const origin = "https://other.example";
-	const response = await exports.default.fetch(origin + "/v2/resume", {
+	const response = await exports.default.fetch(`${origin}/v2/resume`, {
 		headers: { ...(await host.proof()), Origin: origin },
 	});
 	expect(response.status).toBe(forbidden);
@@ -161,7 +161,7 @@ it("未認証の要求は上限に達すると新たに記録しない", async (
 it("再開の署名では端末一覧を取得できない", async () => {
 	const host = await receiver();
 	const response = await exports.default.fetch(
-		host.origin + "/v2/devices/challenge",
+		`${host.origin}/v2/devices/challenge`,
 		{
 			method: "POST",
 			headers: await host.proof(),

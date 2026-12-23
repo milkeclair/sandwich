@@ -64,7 +64,7 @@ async function register({
 export async function waiting() {
 	const client = await credentials();
 	const { key, id, sign } = client;
-	const room = exports.Room.getByName("v2:" + id);
+	const room = exports.Room.getByName(`v2:${id}`);
 	const headers = {
 		Origin: origin,
 		Upgrade: "websocket",
@@ -72,7 +72,7 @@ export async function waiting() {
 	};
 	const registry = await register(client);
 
-	const response = await room.fetch(origin + "/v2/host/" + id, { headers });
+	const response = await room.fetch(`${origin}/v2/host/${id}`, { headers });
 	const ws = response.webSocket;
 
 	if (!ws) {
@@ -109,6 +109,6 @@ export async function waiting() {
 		registry,
 		origin,
 		email,
-		url: origin + "/v2/viewer/" + id,
+		url: `${origin}/v2/viewer/${id}`,
 	};
 }

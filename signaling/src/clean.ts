@@ -21,7 +21,7 @@ export async function clean(
 	await storage.setAlarm(Date.now() + retryMs);
 	await Promise.allSettled(
 		batch.map(async ({ key, id }) => {
-			await rooms.getByName("v2:" + id).forget(key);
+			await rooms.getByName(`v2:${id}`).forget(key);
 			sql.exec("DELETE FROM legacy WHERE key=?", key);
 		}),
 	);

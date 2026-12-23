@@ -81,7 +81,7 @@ async function route(
 	forwarded.headers.delete("X-Receiver-Permission");
 	forwarded.headers.set("X-Verified-Email", email);
 
-	return env.ROOMS.getByName("v2:" + target).fetch(forwarded);
+	return env.ROOMS.getByName(`v2:${target}`).fetch(forwarded);
 }
 
 export const worker = {

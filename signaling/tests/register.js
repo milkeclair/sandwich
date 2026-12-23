@@ -9,13 +9,13 @@ import { manage } from "./manage.js";
 const keyLength = 43;
 const ok = 200;
 
-const origin = "http://127.0.0.1:" + Number(process.env.PORT);
+const origin = `http://127.0.0.1:${Number(process.env.PORT)}`;
 
 export async function register(context, { role, target, viewerRevocation }) {
 	const { key, privateKey, id } = device();
 	assert.equal((await manage({ key, privateKey }, "enroll")).status, ok);
-	const route = role + "/" + (target ?? id);
-	const ws = new WebSocket(origin.replace("http:", "ws:") + "/v2/" + route, {
+	const route = `${role}/${target ?? id}`;
+	const ws = new WebSocket(`${origin.replace("http:", "ws:")}/v2/${route}`, {
 		origin,
 	});
 	context.after(() => ws.terminate());

@@ -47,7 +47,7 @@ it("登録削除直後に通知が中断しても台帳の再起動後に古い�
 			throw Error("登録がない");
 		}
 
-		const request = await proof(lost.key + "." + device.generation);
+		const request = await proof(`${lost.key}.${device.generation}`);
 		const reason = closed(lost.ws);
 		// 失効の確定後、通知処理へ進む前に呼び出し元が終了する。
 		await runInDurableObject(registry, async (_room, ctx) => {
@@ -88,7 +88,7 @@ it("通知が届いたら再試行の予約と一時保存した通知先を破�
 			throw Error("登録がない");
 		}
 
-		const request = await proof(lost.key + "." + device.generation);
+		const request = await proof(`${lost.key}.${device.generation}`);
 
 		if (!(await registry.manage(email, { origin, input: request }))) {
 			throw Error("登録を削除できない");

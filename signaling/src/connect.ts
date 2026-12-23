@@ -41,7 +41,7 @@ export function connect({ ctx, get }: Pick<Channel, "ctx" | "get">) {
 		const ws = pair[1];
 
 		const session: State = {
-			endpoint: { role, target, email, origin: url.origin + "/" },
+			endpoint: { role, target, email, origin: `${url.origin}/` },
 			phase: {
 				stage: "challenge",
 				nonce: crypto.randomUUID(),

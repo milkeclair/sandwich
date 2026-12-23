@@ -20,7 +20,7 @@ it("休止中の接続が保存した平坦な登録情報を読み戻し、同�
 				role: "host",
 				target: host.id,
 				email: host.email,
-				origin: host.origin + "/",
+				origin: `${host.origin}/`,
 				stage: "active",
 				nonce: host.nonce,
 				expires: 0,

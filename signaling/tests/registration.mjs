@@ -10,17 +10,17 @@ const ok = 200;
 const notFound = 404;
 const forbidden = 403;
 
-const origin = "http://127.0.0.1:" + Number(process.env.PORT);
+const origin = `http://127.0.0.1:${Number(process.env.PORT)}`;
 async function connect(context, owner) {
 	const ws = new WebSocket(
-		origin.replace("http:", "ws:") + "/v2/host/" + owner.id,
+		`${origin.replace("http:", "ws:")}/v2/host/${owner.id}`,
 		{ origin },
 	);
 	context.after(() => ws.terminate());
 	const [message] = await once(ws, "message");
 	const { nonce, lease } = JSON.parse(message);
 	const input = Buffer.from(
-		"sandwich/registration/v1/" + origin + "/host/" + owner.id + "/" + nonce,
+		`sandwich/registration/v1/${origin}/host/${owner.id}/${nonce}`,
 	);
 	const signature = sign(null, input, owner.privateKey).toString("base64url");
 
@@ -62,7 +62,7 @@ test("署名確認前の接続情報を受け付けない", async (context) => {
 });
 
 test("端末署名のない旧経路を受け付けない", async () => {
-	const ws = new WebSocket(origin.replace("http:", "ws:") + "/host/123456789", {
+	const ws = new WebSocket(`${origin.replace("http:", "ws:")}/host/123456789`, {
 		origin,
 	});
 	const [, response] = await once(ws, "unexpected-response");
@@ -105,7 +105,7 @@ test("同じ所有者が失効させた端末の受付を閉じて自動再登�
 	await register(context, { owner: lost });
 	const old = list.devices.find((item) => item.key === lost.key);
 	assert.equal(
-		(await manage(admin, lost.key + "." + old.generation)).status,
+		(await manage(admin, `${lost.key}.${old.generation}`)).status,
 		forbidden,
 	);
 	const current = await (await manage(lost, "list")).json();
@@ -126,14 +126,14 @@ test("以前の署名形式で登録識別子の照合を省略できない", {
 }, async (context) => {
 	const owner = device();
 	assert.equal((await manage(owner, "enroll")).status, ok);
-	const route = "/host/" + owner.id;
-	const ws = new WebSocket(origin.replace("http:", "ws:") + "/v2" + route, {
+	const route = `/host/${owner.id}`;
+	const ws = new WebSocket(`${origin.replace("http:", "ws:")}/v2${route}`, {
 		origin,
 	});
 	context.after(() => ws.terminate());
 	const [challenge] = await once(ws, "message");
 	const input = Buffer.from(
-		"sandwich/v2/" + origin + route + "/" + JSON.parse(challenge).nonce,
+		`sandwich/v2/${origin}${route}/${JSON.parse(challenge).nonce}`,
 	);
 	const signature = sign(null, input, owner.privateKey).toString("base64url");
 	const closed = once(ws, "close");

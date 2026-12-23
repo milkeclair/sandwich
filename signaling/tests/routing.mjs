@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 const notFound = 404;
 
-const origin = "http://127.0.0.1:" + Number(process.env.PORT);
+const origin = `http://127.0.0.1:${Number(process.env.PORT)}`;
 
 test("仲介先のルートはアプリの識別名だけを返す", async () => {
 	const response = await fetch(origin);
@@ -16,7 +16,7 @@ test("仲介先のルートはアプリの識別名だけを返す", async () =>
 test("別のオリジンからのWebSocket接続を受け付けない", {
 	timeout: 5000,
 }, async (context) => {
-	const request = get(origin + "/v2/host/ABCD-EFGH-JKMN", {
+	const request = get(`${origin}/v2/host/ABCD-EFGH-JKMN`, {
 		headers: {
 			Connection: "Upgrade",
 			Upgrade: "websocket",

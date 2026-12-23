@@ -39,7 +39,7 @@ function directory(
 			throw Error("登録がない");
 		}
 
-		await manage(role + "." + device.generation);
+		await manage(`${role}.${device.generation}`);
 	}
 
 	return { registry, change, manage };
@@ -75,9 +75,9 @@ export async function receiver(
 ) {
 	const client = await credentials();
 	const { key, id, sign } = client;
-	const room = exports.Room.getByName("v2:" + id);
+	const room = exports.Room.getByName(`v2:${id}`);
 
-	const url = origin + "/v2/resume";
+	const url = `${origin}/v2/resume`;
 	const headers = {
 		Origin: origin,
 		"X-Device-Key": key,
@@ -96,7 +96,7 @@ export async function receiver(
 		});
 
 		if (!response.ok) {
-			throw Error("要求発行に失敗 " + response.status);
+			throw Error(`要求発行に失敗 ${response.status}`);
 		}
 
 		const { nonce } = await response.json<{ nonce: string }>();

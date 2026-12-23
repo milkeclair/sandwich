@@ -28,7 +28,7 @@ export async function setup() {
 	const proof = async (target: string) =>
 		admin.sign(
 			target === lost.entry.key
-				? target + "." + registration.generation
+				? `${target}.${registration.generation}`
 				: target,
 			await registry.challenge(owner, admin.entry.key),
 		);
