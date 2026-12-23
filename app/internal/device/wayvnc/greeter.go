@@ -12,6 +12,8 @@ import (
 )
 
 const (
+	// 環境変数で差し替えられたバスに画面の所有者を問い合わせない。
+	systemAddress = "unix:path=/run/dbus/system_bus_socket"
 	loginService  = "org.freedesktop.login1"
 	manager       = "/org/freedesktop/login1"
 	seatInterface = loginService + ".Seat"
@@ -54,7 +56,7 @@ func protect(ctx context.Context, conn net.Conn) (net.Conn, error) {
 		return nil, err
 	}
 
-	bus, err := dbus.ConnectSystemBus()
+	bus, err := dbus.Connect(systemAddress)
 	if err != nil {
 		return nil, err
 	}
