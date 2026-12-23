@@ -14,7 +14,8 @@ import (
 
 type dialer func(context.Context) (net.Conn, string, error)
 
-func serve(ctx context.Context, link *peer.Link, dial dialer) error {
+// ServeRDP は照合した接続をWindows標準のRDPへ転送する。
+func ServeRDP(ctx context.Context, link *peer.Link, dial dialer) error {
 	const startTimeout = 15 * time.Second
 	start, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()

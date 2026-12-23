@@ -38,7 +38,7 @@ func TestUnsigned(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = serve(t.Context(), link, func(context.Context) (net.Conn, string, error) {
+	err = ServeRDP(t.Context(), link, func(context.Context) (net.Conn, string, error) {
 		t.Fatal("応答署名の検証前に接続しました")
 
 		return nil, "", io.EOF

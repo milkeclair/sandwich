@@ -10,7 +10,7 @@ import (
 )
 
 // Check はこのPCの設定だけを調べる。通信先の証明書は操作側で照合する。
-func Check() error { return check(setting, running) }
+func Check() error { return Validate(setting, running) }
 
 func setting(path, name string) (uint64, bool, error) {
 	key, err := registry.OpenKey(registry.LOCAL_MACHINE, path, registry.QUERY_VALUE|registry.WOW64_64KEY)

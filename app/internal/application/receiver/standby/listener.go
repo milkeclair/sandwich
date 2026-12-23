@@ -52,6 +52,22 @@ type listener struct {
 	configure func(*wailsapi.Devices) *signaling.Recovery
 }
 
+// Run はOSの受付条件を確認してから、登録済みの端末向けに受付を開始する。
+func Run(ctx context.Context, file, origin string) error {
+	config, closeSocket, err := prepareListener()
+	if err != nil {
+		return err
+	}
+
+	if closeSocket != nil {
+		defer closeSocket()
+	}
+
+	config.file, config.origin = file, origin
+
+	return listen(ctx, config)
+}
+
 func listen(ctx context.Context, config listener) error {
 	available := guard(config.endpointGuard)
 	if err := prepare(ctx, available); err != nil {

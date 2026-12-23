@@ -12,7 +12,8 @@ const (
 
 type lookup func(string, string) (uint64, bool, error)
 
-func check(read lookup, running func() (bool, error)) error {
+// Validate はWindowsのローカル設定、グループポリシーとサービスの稼働状態を照合する。
+func Validate(read lookup, running func() (bool, error)) error {
 	if err := read.required(requirement{path: server, key: deny, want: 0, reason: ErrDisabled}); err != nil {
 		return err
 	}
