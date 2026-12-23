@@ -17,18 +17,29 @@ func installed() (string, error) {
 	if runtime.GOOS == "windows" {
 		return os.Executable()
 	}
+
 	path := os.Getenv("APPIMAGE")
-	if !filepath.IsAbs(path) || filepath.Base(path) != "sandwich.AppImage" {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || filepath.Base(path) != "sandwich.AppImage" {
 		return "", errInvalid
 	}
-	info, err := os.Lstat(path)
+
+	dir, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return "", errInvalid
+	}
+
+	defer func() { _ = dir.Close() }()
+
+	info, err := dir.Lstat("sandwich.AppImage")
 	if err != nil || !info.Mode().IsRegular() {
 		return "", errInvalid
 	}
+
 	return path, nil
 }
 
 func (pkg downloaded) prepare(_ context.Context) (string, error) {
 	path := pkg.path
+
 	return path, os.Chmod(path, executable)
 }
