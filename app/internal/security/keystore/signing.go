@@ -15,7 +15,7 @@ type Signing struct {
 
 // Generate は登録要求を送る前に保存できるよう、暗号化したシードも返す。
 func (s Signing) Generate() (ed25519.PrivateKey, []byte, error) {
-	box, err := storageBox(s.Root, "sandwich/signing/v1/"+filepath.Base(s.Dir))
+	block, err := storageBlock(s.Root, "sandwich/signing/v1/"+filepath.Base(s.Dir))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -28,7 +28,7 @@ func (s Signing) Generate() (ed25519.PrivateKey, []byte, error) {
 	seed := key.Seed()
 	defer clear(seed)
 
-	sealed, err := encrypt(box, record{plaintext: seed})
+	sealed, err := encrypt(block, record{plaintext: seed})
 	if err != nil {
 		clear(key)
 

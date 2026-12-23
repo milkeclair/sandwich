@@ -10,7 +10,7 @@ type Screen struct {
 
 // Seal は保存先の登録に結び付けて暗号化します。
 func (s Screen) Seal(value string) ([]byte, error) {
-	box, err := storageBox(s.Key, "sandwich/screencast/v1")
+	block, err := storageBlock(s.Key, "sandwich/screencast/v1")
 	if err != nil {
 		return nil, err
 	}
@@ -18,7 +18,7 @@ func (s Screen) Seal(value string) ([]byte, error) {
 	ticket := []byte(value)
 	defer clear(ticket)
 
-	return encrypt(box, record{plaintext: ticket, scope: []byte(s.Scope)})
+	return encrypt(block, record{plaintext: ticket, scope: []byte(s.Scope)})
 }
 
 // Open は同じ登録で保護した情報だけを復号します。

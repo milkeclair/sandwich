@@ -19,6 +19,15 @@ type Tickets struct {
 }
 
 func storageBox(root ed25519.PrivateKey, info string) (cipher.AEAD, error) {
+	block, err := storageBlock(root, info)
+	if err != nil {
+		return nil, err
+	}
+
+	return openBox(block)
+}
+
+func storageBlock(root ed25519.PrivateKey, info string) (cipher.Block, error) {
 	if len(root) != ed25519.PrivateKeySize {
 		return nil, ErrLocked
 	}
@@ -32,16 +41,21 @@ func storageBox(root ed25519.PrivateKey, info string) (cipher.AEAD, error) {
 	}
 	defer clear(key)
 
-	return openBox(key)
+	return aes.NewCipher(key)
 }
 
-func openBox(key []byte) (cipher.AEAD, error) {
-	block, err := aes.NewCipher(key)
+func openBox(block cipher.Block) (cipher.AEAD, error) {
+	box, err := cipher.NewGCMWithRandomNonce(block)
 	if err != nil {
 		return nil, err
 	}
 
-	return cipher.NewGCMWithRandomNonce(block)
+	// 保存形式はSealが生成したnonceを先頭に含む。
+	if box.NonceSize() != 0 {
+		return nil, ErrLocked
+	}
+
+	return box, nil
 }
 
 type record struct {
@@ -49,10 +63,10 @@ type record struct {
 	scope     []byte
 }
 
-func encrypt(box cipher.AEAD, input record) ([]byte, error) {
-	// nonceはSealが生成して先頭に付ける。呼び出し元の指定が必要な方式では保存できない。
-	if box.NonceSize() != 0 {
-		return nil, ErrLocked
+func encrypt(block cipher.Block, input record) ([]byte, error) {
+	box, err := openBox(block)
+	if err != nil {
+		return nil, err
 	}
 
 	return box.Seal(nil, nil, input.plaintext, input.scope), nil
@@ -116,7 +130,7 @@ func (s Tickets) Write(value string) error {
 		return err
 	}
 
-	box, err := storageBox(s.Key, "sandwich/access/v1/"+filepath.Base(s.Dir))
+	block, err := storageBlock(s.Key, "sandwich/access/v1/"+filepath.Base(s.Dir))
 	if err != nil {
 		return err
 	}
@@ -124,7 +138,7 @@ func (s Tickets) Write(value string) error {
 	plaintext := []byte(value)
 	defer clear(plaintext)
 
-	sealed, err := encrypt(box, record{plaintext: plaintext})
+	sealed, err := encrypt(block, record{plaintext: plaintext})
 	if err != nil {
 		return err
 	}

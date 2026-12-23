@@ -3,6 +3,7 @@
 package keystore
 
 import (
+	"crypto/aes"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
@@ -58,7 +59,12 @@ func OpenService(key, sealed []byte) (ed25519.PrivateKey, error) {
 		return nil, ErrLocked
 	}
 
-	box, err := openBox(key)
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, ErrLocked
+	}
+
+	box, err := openBox(block)
 	if err != nil {
 		return nil, ErrLocked
 	}
