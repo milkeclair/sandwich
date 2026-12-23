@@ -29,7 +29,10 @@ func (a *assembler) Pop() *media.Sample {
 			continue
 		}
 
-		if a.lost && !keyframe(sample.Data) {
+		drop := a.lost && !keyframe(sample.Data)
+		a.counts.record(drop)
+
+		if drop {
 			continue
 		}
 

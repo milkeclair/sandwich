@@ -21,6 +21,7 @@ type shutdown struct {
 }
 
 type playback struct {
+	frames  [maxScreens]atomic.Pointer[frameCounts]
 	sound   atomic.Bool
 	channel atomic.Pointer[webrtc.DataChannel]
 	queued  chan struct{}

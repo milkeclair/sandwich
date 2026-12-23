@@ -40,7 +40,9 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 		return
 	}
 
-	builder := newBuilder()
+	builder := newBuilder(track.SSRC())
+	call.frames[index].Store(builder.counts)
+
 	var requested time.Time
 
 	for {
@@ -90,8 +92,9 @@ func (call *stream) frame(ctx context.Context, index int, encoded []byte) bool {
 }
 
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
-func newBuilder() *assembler {
+func newBuilder(ssrc webrtc.SSRC) *assembler {
 	return &assembler{
+		counts:        &frameCounts{ssrc: ssrc},
 		SampleBuilder: samplebuilder.New(maxLate, &codecs.VP9Packet{}, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
 	}
 }
@@ -110,6 +113,7 @@ type arrival struct {
 }
 
 type assembler struct {
+	counts *frameCounts
 	delivery
 	arrival
 	*samplebuilder.SampleBuilder

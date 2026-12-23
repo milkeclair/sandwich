@@ -86,7 +86,7 @@ type videoTrial struct {
 	frame []byte
 }
 
-func exchange(t *testing.T, frame []byte) *webrtc.PeerConnection {
+func exchange(t *testing.T, frame []byte) *stream {
 	t.Helper()
 	left := loop(t)
 
@@ -113,7 +113,7 @@ func exchange(t *testing.T, frame []byte) *webrtc.PeerConnection {
 	trial := videoTrial{playbackTrial: playLocal(ctx, t, left), track: track, frame: frame}
 	trial.verify(ctx, t, input)
 
-	return trial.call.peer
+	return trial.call
 }
 
 func (trial videoTrial) verify(ctx context.Context, t *testing.T, input <-chan string) {

@@ -12,7 +12,7 @@ import (
 )
 
 func TestLargeFrame(t *testing.T) {
-	builder := newBuilder()
+	builder := newBuilder(0)
 	frame := append([]byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}, bytes.Repeat([]byte{0, 1}, 128*1024)...)
 
 	sender := rtp.NewPacketizer(1200, 96, 1, &codecs.VP9Payloader{}, rtp.NewFixedSequencer(1), videoClock)
@@ -79,7 +79,7 @@ func TestCancelDrawing(t *testing.T) {
 }
 
 func TestImmediateFrame(t *testing.T) {
-	builder := newBuilder()
+	builder := newBuilder(0)
 	builder.Push(&rtp.Packet{SequenceNumber: 65535, Marker: true, Payload: []byte{0x0c, 1}})
 	builder.Push(&rtp.Packet{SequenceNumber: 0, Timestamp: 18000, Marker: true, Payload: []byte{0x0c, 2}})
 	builder.Pop()
@@ -91,7 +91,7 @@ func TestImmediateFrame(t *testing.T) {
 }
 
 func TestReorderedFrame(t *testing.T) {
-	builder := newBuilder()
+	builder := newBuilder(0)
 	builder.Push(&rtp.Packet{SequenceNumber: 1, Marker: true, Payload: []byte{0x0c, 1}})
 	builder.Push(&rtp.Packet{SequenceNumber: 2, Timestamp: 18000, Payload: []byte{0x08, 2}})
 	builder.Pop()

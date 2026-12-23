@@ -6,13 +6,31 @@ import (
 	"time"
 )
 
+func TestReceivedFrames(t *testing.T) {
+	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
+	call := exchange(t, frame)
+
+	for _, entry := range call.reports() {
+		report, ok := entry.(map[string]any)
+		if ok && report["trackIdentifier"] == "screen-1" {
+			if report["framesReceived"] != uint64(1) {
+				t.Fatalf("組み立て済みの映像は1枚、記録値は%v", report["framesReceived"])
+			}
+
+			return
+		}
+	}
+
+	t.Fatal("モニター1の統計がありません")
+}
+
 func TestInboundStats(t *testing.T) {
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
-	conn := exchange(t, frame)
+	call := exchange(t, frame)
 	deadline := time.Now().Add(3 * time.Second)
 
 	for {
-		stats := reports(conn)
+		stats := call.reports()
 		for _, entry := range stats {
 			report, ok := entry.(map[string]any)
 			if ok && report["trackIdentifier"] == "screen-1" && report["packetsReceived"] == uint32(2) {
@@ -47,4 +65,24 @@ func TestStatsRequest(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("統計応答なし")
 	}
+}
+
+func TestOtherSource(t *testing.T) {
+	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
+	call := exchange(t, frame)
+	current := call.frames[1].Load()
+	call.frames[1].Store(&frameCounts{ssrc: current.ssrc + 1})
+
+	for _, entry := range call.reports() {
+		report, ok := entry.(map[string]any)
+		if ok && report["trackIdentifier"] == "screen-1" {
+			if _, exists := report["framesReceived"]; exists {
+				t.Fatal("同じ画面の別ストリームの枚数が混入しました")
+			}
+
+			return
+		}
+	}
+
+	t.Fatal("モニター1の統計がありません")
 }
