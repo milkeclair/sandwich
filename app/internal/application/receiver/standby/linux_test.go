@@ -131,3 +131,36 @@ func TestPauseWaiting(t *testing.T) {
 		}
 	})
 }
+
+func TestLinuxStaleSocket(t *testing.T) {
+	dir := linuxDir(t)
+	file := endpoint(t, dir)
+	path := filepath.Join(dir, "sandwich-wayvnc.sock")
+
+	old, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old.SetUnlinkOnClose(false)
+
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	synctest.Test(t, func(t *testing.T) {
+		time.AfterFunc(500*time.Millisecond, func() {
+			if err := os.Remove(path); err != nil {
+				t.Error(err)
+
+				return
+			}
+
+			listenWayVNC(t, dir)
+		})
+
+		if err := Run(t.Context(), file, origin); !errors.Is(err, signaling.ErrRegistration) {
+			t.Fatal("古いソケットが置き換わる前に受付を終了しました", err)
+		}
+	})
+}

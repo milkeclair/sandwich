@@ -7,6 +7,8 @@ import (
 	"errors"
 	"os"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/milkeclair/sandwich/app/internal/application/role/recovery"
 	"github.com/milkeclair/sandwich/app/internal/device/wayvnc"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
@@ -31,7 +33,8 @@ func prepareListener() (listener, func(), error) {
 		var err error
 
 		socket, err = wayvnc.Open()
-		if errors.Is(err, os.ErrNotExist) {
+		// 再起動時は前のソケットが残ったまま次の待受を準備する場合がある。
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, unix.ECONNREFUSED) {
 			return errors.Join(errSwitching, err)
 		}
 
