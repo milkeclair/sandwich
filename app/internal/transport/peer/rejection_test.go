@@ -45,7 +45,7 @@ func TestOtherSigner(t *testing.T) {
 func TestRevoked(t *testing.T) {
 	host, viewer := devices(t)
 
-	first, _ := exchange(t, host, viewer)
+	first, _ := host.exchange(t, viewer)
 	if err := host.store.Revoke(t.Context(), host.setup.Target); err != nil {
 		t.Fatal(err)
 	}

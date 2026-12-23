@@ -14,13 +14,13 @@ const (
 
 // New はTURNを使わずに直接接続を試みます。
 func New() (*webrtc.PeerConnection, error) {
-	return connect(nil, webrtc.SettingEngine{}, config())
+	return connect(nil, network{config: config()})
 }
 
 // NewSender はこの接続に限って送信側の帯域推定を有効にする。
 func NewSender() (*webrtc.PeerConnection, *Bandwidth, error) {
 	estimate := new(Bandwidth)
-	conn, err := connect(estimate, webrtc.SettingEngine{}, config())
+	conn, err := connect(estimate, network{config: config()})
 
 	return conn, estimate, err
 }
@@ -29,7 +29,12 @@ func config() webrtc.Configuration {
 	return webrtc.Configuration{ICEServers: []webrtc.ICEServer{{URLs: []string{"stun:stun.cloudflare.com:3478"}}}}
 }
 
-func connect(estimate *Bandwidth, settings webrtc.SettingEngine, config webrtc.Configuration) (*webrtc.PeerConnection, error) {
+type network struct {
+	settings webrtc.SettingEngine
+	config   webrtc.Configuration
+}
+
+func connect(estimate *Bandwidth, route network) (*webrtc.PeerConnection, error) {
 	engine := &webrtc.MediaEngine{}
 	if err := engine.RegisterDefaultCodecs(); err != nil {
 		return nil, err
@@ -52,9 +57,9 @@ func connect(estimate *Bandwidth, settings webrtc.SettingEngine, config webrtc.C
 	}
 
 	registry.Add(delayFactory{})
-	api := webrtc.NewAPI(webrtc.WithMediaEngine(engine), webrtc.WithInterceptorRegistry(registry), webrtc.WithSettingEngine(settings))
+	api := webrtc.NewAPI(webrtc.WithMediaEngine(engine), webrtc.WithInterceptorRegistry(registry), webrtc.WithSettingEngine(route.settings))
 
-	return api.NewPeerConnection(config)
+	return api.NewPeerConnection(route.config)
 }
 
 // Offer はICE候補をまとめて送るため収集を待ちます。

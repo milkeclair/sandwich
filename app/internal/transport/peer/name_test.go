@@ -83,7 +83,7 @@ func TestNameLength(t *testing.T) {
 func TestNamePurpose(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
-	first, second := exchange(t, host, viewer)
+	first, second := host.exchange(t, viewer)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
 

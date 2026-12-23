@@ -15,7 +15,7 @@ func vncPair(t *testing.T) (VNCConn, VNCConn) {
 	t.Helper()
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
-	first, second := exchange(t, host, viewer)
+	first, second := host.exchange(t, viewer)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
 
@@ -35,7 +35,7 @@ func vncPair(t *testing.T) (VNCConn, VNCConn) {
 func TestVNCWrongPurpose(t *testing.T) {
 	host, viewer := devices(t)
 
-	first, _ := exchange(t, host, viewer)
+	first, _ := host.exchange(t, viewer)
 	if _, err := first.OpenVNC(t.Context()); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestVNCRevoked(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
 
-	first, _ := exchange(t, host, viewer)
+	first, _ := host.exchange(t, viewer)
 	if err := host.store.Revoke(t.Context(), host.setup.Target); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestVNCNameCanceled(t *testing.T) {
 func TestVNCTarget(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
-	_, link := exchange(t, host, viewer)
+	_, link := host.exchange(t, viewer)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
 

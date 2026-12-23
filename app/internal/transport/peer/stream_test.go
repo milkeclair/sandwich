@@ -15,7 +15,7 @@ import (
 func streams(t *testing.T) (*Stream, *Stream) {
 	t.Helper()
 	host, viewer := devices(t)
-	first, second := exchange(t, host, viewer)
+	first, second := host.exchange(t, viewer)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
 
@@ -79,7 +79,7 @@ func TestCloseReader(t *testing.T) {
 func TestWrongStream(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
-	_, second := exchange(t, host, viewer)
+	_, second := host.exchange(t, viewer)
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	defer cancel()
 

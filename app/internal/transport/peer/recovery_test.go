@@ -74,7 +74,7 @@ func (e endpoint) link(t *testing.T) *Link {
 	settings.SetIncludeLoopbackCandidate(true)
 	settings.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
 
-	link, err := newLink(t.Context(), e.setup, settings, webrtc.Configuration{})
+	link, err := newLink(t.Context(), e.setup, network{settings: settings})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func (e endpoint) link(t *testing.T) *Link {
 	return link
 }
 
-func exchange(t *testing.T, host, viewer endpoint) (*Link, *Link) {
+func (host endpoint) exchange(t *testing.T, viewer endpoint) (*Link, *Link) {
 	t.Helper()
 	first, second := host.link(t), viewer.link(t)
 

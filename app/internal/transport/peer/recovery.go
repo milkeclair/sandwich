@@ -40,18 +40,18 @@ type Link struct {
 
 // NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。
 func NewLink(ctx context.Context, recovery Recovery) (*Link, error) {
-	return newLink(ctx, recovery, webrtc.SettingEngine{}, config())
+	return newLink(ctx, recovery, network{config: config()})
 }
 
-func newLink(ctx context.Context, recovery Recovery, settings webrtc.SettingEngine, network webrtc.Configuration) (*Link, error) {
+func newLink(ctx context.Context, recovery Recovery, route network) (*Link, error) {
 	if err := recovery.check(ctx); err != nil {
 		return nil, err
 	}
 
-	settings.DetachDataChannels()
-	settings.EnableDataChannelBlockWrite(true)
+	route.settings.DetachDataChannels()
+	route.settings.EnableDataChannelBlockWrite(true)
 
-	conn, err := connect(nil, settings, network)
+	conn, err := connect(nil, route)
 	if err != nil {
 		return nil, err
 	}

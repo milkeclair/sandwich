@@ -59,7 +59,7 @@ func TestDesktopSignature(t *testing.T) {
 func TestVNCOffer(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.VNC, authentication.VNC
-	exchange(t, host, viewer)
+	host.exchange(t, viewer)
 }
 
 func TestVNCAttribute(t *testing.T) {

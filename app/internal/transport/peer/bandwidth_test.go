@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pion/interceptor"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
@@ -16,7 +15,7 @@ func link(t *testing.T, b *Bandwidth) *webrtc.PeerConnection {
 	settings.SetIncludeLoopbackCandidate(true)
 	settings.SetInterfaceFilter(func(name string) bool { return name == "lo0" || name == "lo" || name == "Loopback Pseudo-Interface 1" })
 
-	conn, err := connect(b, settings, webrtc.Configuration{})
+	conn, err := connect(b, network{settings: settings})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,8 +25,15 @@ func link(t *testing.T, b *Bandwidth) *webrtc.PeerConnection {
 	return conn
 }
 
-func negotiate(t *testing.T, local, remote *webrtc.PeerConnection, description webrtc.SessionDescription) {
+type negotiation struct {
+	local, remote *webrtc.PeerConnection
+	description   webrtc.SessionDescription
+}
+
+func negotiate(t *testing.T, step negotiation) {
 	t.Helper()
+
+	local, remote, description := step.local, step.remote, step.description
 
 	ready := webrtc.GatheringCompletePromise(local)
 	if err := local.SetLocalDescription(description); err != nil {
@@ -59,27 +65,14 @@ func startVideo(t *testing.T, b *Bandwidth) *webrtc.TrackLocalStaticSample {
 		t.Fatal(err)
 	}
 
-	go func() {
-		for {
-			if _, _, err := output.ReadRTCP(); err != nil {
-				return
-			}
-		}
-	}()
-	receiver.OnTrack(func(in *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
-		for {
-			if _, _, err := in.ReadRTP(); err != nil {
-				return
-			}
-		}
-	})
+	readVideo(output, receiver)
 
 	offer, err := sender.CreateOffer(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	negotiate(t, sender, receiver, offer)
+	negotiate(t, negotiation{local: sender, remote: receiver, description: offer})
 
 	answer, err := receiver.CreateAnswer(nil)
 	if err != nil {
@@ -90,7 +83,7 @@ func startVideo(t *testing.T, b *Bandwidth) *webrtc.TrackLocalStaticSample {
 		t.Fatal("TWCCが合意されていません")
 	}
 
-	negotiate(t, receiver, sender, answer)
+	negotiate(t, negotiation{local: receiver, remote: sender, description: answer})
 
 	return track
 }
@@ -125,50 +118,9 @@ func TestTransportFeedback(t *testing.T) {
 func TestNoFeedback(t *testing.T) {
 	var estimate Bandwidth
 	sender := link(t, &estimate)
-	var settings webrtc.SettingEngine
-	settings.SetIncludeLoopbackCandidate(true)
-	settings.SetInterfaceFilter(func(name string) bool { return name == "lo0" || name == "lo" || name == "Loopback Pseudo-Interface 1" })
-	api := webrtc.NewAPI(webrtc.WithSettingEngine(settings), webrtc.WithInterceptorRegistry(&interceptor.Registry{}))
+	receiver, received := silentReceiver(t)
+	track := silentTrack(t, videoPeers{sender: sender, receiver: receiver})
 
-	receiver, err := api.NewPeerConnection(webrtc.Configuration{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = receiver.Close() }()
-	received := make(chan struct{})
-	receiver.OnTrack(func(in *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
-		if _, _, err := in.ReadRTP(); err == nil {
-			close(received)
-		}
-	})
-
-	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: 90000}, "screen-0", "desktop-0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err = sender.AddTrack(track); err != nil {
-		t.Fatal(err)
-	}
-
-	offer, err := sender.CreateOffer(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	negotiate(t, sender, receiver, offer)
-
-	answer, err := receiver.CreateAnswer(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if strings.Contains(answer.SDP, "transport-wide-cc") {
-		t.Fatal("未対応端末の条件を満たしていません")
-	}
-
-	negotiate(t, receiver, sender, answer)
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	timeout := time.NewTimer(5 * time.Second)
