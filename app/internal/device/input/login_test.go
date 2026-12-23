@@ -9,7 +9,13 @@ import (
 )
 
 func localLogin() login {
-	return login{ID: "1", Kind: "wayland", User: 1000, Active: true}
+	var current login
+	current.ID = "1"
+	current.Kind = "wayland"
+	current.User = 1000
+	current.Active = true
+
+	return current
 }
 
 func TestActiveLogin(t *testing.T) {
@@ -20,6 +26,7 @@ func TestActiveLogin(t *testing.T) {
 
 func TestLockedLogin(t *testing.T) {
 	current := localLogin()
+
 	current.Locked = true
 	if current.matches("1", 1000) {
 		t.Fatal("ロック中も操作できる")
@@ -40,6 +47,7 @@ func TestOtherUser(t *testing.T) {
 
 func TestRemoteLogin(t *testing.T) {
 	current := localLogin()
+
 	current.Remote = true
 	if current.matches("1", 1000) {
 		t.Fatal("遠隔セッションで操作できる")
@@ -48,13 +56,14 @@ func TestRemoteLogin(t *testing.T) {
 
 func TestInactiveLogin(t *testing.T) {
 	current := localLogin()
+
 	current.Active = false
 	if current.matches("1", 1000) {
 		t.Fatal("非アクティブなセッションを使用した")
 	}
 }
 
-func desktopProperties() map[string]dbus.Variant {
+func desktopProperties() attributes {
 	return map[string]dbus.Variant{
 		"User":  dbus.MakeVariant([]any{uint32(1000), dbus.ObjectPath("/org/freedesktop/login1/user/_1000")}),
 		"Class": dbus.MakeVariant("user"),
@@ -66,7 +75,7 @@ func desktopProperties() map[string]dbus.Variant {
 }
 
 func TestDesktopProperties(t *testing.T) {
-	if !authorized(desktopProperties(), "1", 1000) {
+	if !desktopProperties().authorized("1", 1000) {
 		t.Fatal("logindのセッションを認識できない")
 	}
 }
@@ -74,15 +83,17 @@ func TestDesktopProperties(t *testing.T) {
 func TestMissingLock(t *testing.T) {
 	props := desktopProperties()
 	delete(props, "LockedHint")
-	if authorized(props, "1", 1000) {
+
+	if props.authorized("1", 1000) {
 		t.Fatal("ロック状態が不明")
 	}
 }
 
 func TestDesktopGreeter(t *testing.T) {
 	props := desktopProperties()
+
 	props["Class"] = dbus.MakeVariant("greeter")
-	if authorized(props, "1", 1000) {
+	if props.authorized("1", 1000) {
 		t.Fatal("ログイン画面を通常の共有先と判定しました")
 	}
 }
@@ -90,23 +101,26 @@ func TestDesktopGreeter(t *testing.T) {
 func TestDesktopUnknown(t *testing.T) {
 	props := desktopProperties()
 	delete(props, "Class")
-	if authorized(props, "1", 1000) {
+
+	if props.authorized("1", 1000) {
 		t.Fatal("種別不明の画面を通常の共有先と判定しました")
 	}
 }
 
 func TestDesktopLockScreen(t *testing.T) {
 	props := desktopProperties()
+
 	props["Class"] = dbus.MakeVariant("lock-screen")
-	if authorized(props, "1", 1000) {
+	if props.authorized("1", 1000) {
 		t.Fatal("ロック画面を通常の共有先と判定しました")
 	}
 }
 
 func TestDesktopUnseated(t *testing.T) {
 	props := desktopProperties()
+
 	props["Seat"] = dbus.MakeVariant([]any{"", dbus.ObjectPath("/")})
-	if authorized(props, "1", 1000) {
+	if props.authorized("1", 1000) {
 		t.Fatal("現地の画面に紐づかないセッションを許可しました")
 	}
 }
@@ -114,23 +128,26 @@ func TestDesktopUnseated(t *testing.T) {
 func TestDesktopMissingSeat(t *testing.T) {
 	props := desktopProperties()
 	delete(props, "Seat")
-	if authorized(props, "1", 1000) {
+
+	if props.authorized("1", 1000) {
 		t.Fatal("座席を確認せずに許可しました")
 	}
 }
 
 func TestDesktopClosing(t *testing.T) {
 	props := desktopProperties()
+
 	props["State"] = dbus.MakeVariant("closing")
-	if authorized(props, "1", 1000) {
+	if props.authorized("1", 1000) {
 		t.Fatal("終了中のセッションを許可しました")
 	}
 }
 
 func TestDesktopInvalidSeat(t *testing.T) {
 	props := desktopProperties()
+
 	props["Seat"] = dbus.MakeVariant([]any{"seat0", dbus.ObjectPath("/")})
-	if authorized(props, "1", 1000) {
+	if props.authorized("1", 1000) {
 		t.Fatal("座席の参照先がありません")
 	}
 }

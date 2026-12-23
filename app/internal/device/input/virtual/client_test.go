@@ -6,6 +6,7 @@ import "testing"
 
 func TestUnavailable(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", t.TempDir()+"/missing")
+
 	if client := Open("Virtual-1"); client != nil {
 		client.Close()
 		t.Fatal("存在しない画面で入力開始")

@@ -9,6 +9,7 @@ package input
 import "C"
 
 import (
+	"context"
 	"image"
 	"os"
 	"strings"
@@ -35,7 +36,7 @@ func CanApprove() bool {
 			return false
 		}
 		defer func() { _ = bus.Close() }()
-		return localSession(bus)
+		return localSession(context.Background(), bus)
 	}
 	return CanRestore()
 }
@@ -47,12 +48,12 @@ func CanRestore() bool {
 		return false
 	}
 	defer func() { _ = bus.Close() }()
-	return unlocked(bus)
+	return unlocked(context.Background(), bus)
 }
 
 func symbol(code string) C.xkb_keysym_t {
 	if len(code) == 4 && strings.HasPrefix(code, "Key") && code[3] >= 'A' && code[3] <= 'Z' {
-		return C.xkb_keysym_t(code[3] + 32)
+		return C.xkb_keysym_t(code[3] + ('a' - 'A'))
 	}
 	if len(code) == 6 && strings.HasPrefix(code, "Digit") && code[5] >= '0' && code[5] <= '9' {
 		return C.xkb_keysym_t(code[5])
@@ -72,19 +73,20 @@ type wayland struct {
 }
 
 // Portal は共有中の画面に対応する入力経路と終了処理を返す。
-func Portal(session *portal.Session, layout capture.Layout) (*Gate, func(), string) {
+func Portal(ctx context.Context, session *portal.Session) (*Gate, func(), string) {
+	layout := session.Screens()
 	if len(layout) == 0 {
 		return nil, nil, noOutput
 	}
-	d := &wayland{session: session, keys: make(map[int32]bool), buttons: make(map[int32]bool)}
+	driver := &wayland{session: session, keys: make(map[int32]bool), buttons: make(map[int32]bool)}
 	if len(layout) == 1 {
-		d.focus = layout[0].ID
+		driver.focus = layout[0].ID
 	}
 	closeDevices := func() {
-		if d.system != nil {
-			_ = d.system.Close()
+		if driver.system != nil {
+			_ = driver.system.Close()
 		}
-		for _, device := range d.native {
+		for _, device := range driver.native {
 			device.Close()
 		}
 	}
@@ -92,37 +94,45 @@ func Portal(session *portal.Session, layout capture.Layout) (*Gate, func(), stri
 	if err != nil {
 		return nil, nil, notActive
 	}
-	d.system = bus
+	driver.system = bus
 	if _, ok := session.Output(layout[0].ID); ok {
-		d.native = make(map[uint32]*virtual.Client)
-		d.bounds = make(map[uint32]image.Point)
-		for _, m := range layout {
-			name, ok := session.Output(m.ID)
-			if !ok || !d.safe() {
-				closeDevices()
-				return nil, nil, notActive
-			}
-			device := virtual.Open(name)
-			if device == nil {
-				closeDevices()
-				return nil, nil, noVirtual
-			}
-			d.native[m.ID] = device
-			d.bounds[m.ID] = m.Bounds.Size()
+		if reason := driver.open(ctx, layout); reason != "" {
+			closeDevices()
+			return nil, nil, reason
 		}
 	}
-	return &Gate{driver: d}, closeDevices, ""
+	return &Gate{driver: driver}, closeDevices, ""
 }
 
-func (d *wayland) safe() bool {
+func (d *wayland) open(ctx context.Context, layout capture.Layout) string {
+	d.native = make(map[uint32]*virtual.Client)
+	d.bounds = make(map[uint32]image.Point)
+	for _, display := range layout {
+		name, ok := d.session.Output(display.ID)
+		if !ok || !d.active(ctx) {
+			return notActive
+		}
+		device := virtual.Open(name)
+		if device == nil {
+			return noVirtual
+		}
+		d.native[display.ID] = device
+		d.bounds[display.ID] = display.Bounds.Size()
+	}
+	return ""
+}
+
+func (d *wayland) safe() bool { return d.active(context.Background()) }
+
+func (d *wayland) active(ctx context.Context) bool {
 	if d.system == nil || !d.session.Active() {
 		return false
 	}
 	if d.native != nil {
-		if !unlocked(d.system) {
+		if !unlocked(ctx, d.system) {
 			return false
 		}
-	} else if !localSession(d.system) {
+	} else if !localSession(ctx, d.system) {
 		return false
 	}
 	for _, device := range d.native {

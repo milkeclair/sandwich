@@ -22,6 +22,7 @@ func TestOtherDesktop(t *testing.T) {
 
 func TestSharedOutput(t *testing.T) {
 	stream := dbus.MakeVariant([]node{{ID: 42, Props: options{"source_type": dbus.MakeVariant(uint32(1)), "mapping_id": dbus.MakeVariant("Virtual-1")}}})
+
 	outputs, ok := monitorNames(stream)
 	if !ok || outputs[42] != "Virtual-1" {
 		t.Fatal(outputs)

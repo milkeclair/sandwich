@@ -125,7 +125,7 @@ func TestActiveLoginRestoresSelection(t *testing.T) {
 		restored = true
 		return portal.Selection{}, nil
 	}
-	session, reason := portal.Open(t.Context(), testID, restore, func() bool { return true })
+	session, reason := portal.Open(t.Context(), portal.Resume{Local: testID, Restore: restore, Allowed: func() bool { return true }})
 	if session == nil {
 		t.Fatal(reason)
 	}

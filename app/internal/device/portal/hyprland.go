@@ -14,30 +14,38 @@ func hyprland(desktop string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
 // 仮想ポインターは画面全体を操作する。ウィンドウや領域のみの共有では許可しない。
+
 func monitorNames(streams dbus.Variant) (map[uint32]string, bool) {
 	var nodes []node
 	if streams.Value() == nil || streams.Store(&nodes) != nil || len(nodes) == 0 {
 		return nil, false
 	}
+
 	names := make(map[uint32]string)
-	for _, n := range nodes {
-		if n.Props["source_type"].Value() != uint32(1) {
+
+	for _, nodeInfo := range nodes {
+		if nodeInfo.Props["source_type"].Value() != uint32(1) {
 			return nil, false
 		}
-		name, _ := n.Props["mapping_id"].Value().(string)
+
+		name, _ := nodeInfo.Props["mapping_id"].Value().(string)
 		if strings.ContainsRune(name, 0) || name == "" && len(nodes) > 1 {
 			return nil, false
 		}
-		names[n.ID] = name
+
+		names[nodeInfo.ID] = name
 	}
+
 	return names, true
 }
 
 func (s *Session) Output(id uint32) (string, bool) {
 	name, ok := s.outputs[id]
+
 	return name, ok
 }

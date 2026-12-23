@@ -20,18 +20,23 @@ func (d *desktop) open(ctx context.Context) string {
 	if os.Getenv("WAYLAND_DISPLAY") == "" && os.Getenv("XDG_SESSION_TYPE") != "wayland" {
 		return noWayland
 	}
-	s, failure := portal.Open(ctx, d.local, d.restore, input.CanRestore)
-	if s == nil {
+
+	session, failure := portal.Open(ctx, portal.Resume{Local: d.local, Restore: d.restore, Allowed: input.CanRestore})
+	if session == nil {
 		return failure
 	}
-	screens := s.Screens()
+
+	screens := session.Screens()
 	if len(screens) == 0 {
-		s.Close()
+		session.Close()
+
 		return noScreen
 	}
-	d.close = s.Close
-	d.screens = s.Screens
-	d.video = pipe{&vp9Source{frame: s.Frame}, s}
+
+	d.close = session.Close
+	d.screens = session.Screens
+	d.video = pipe{&vp9Source{frame: session.Frame}, session}
+
 	return ""
 }
 
@@ -39,24 +44,30 @@ func (d *desktop) activate(ctx context.Context, screens capture.Layout) string {
 	if ctx.Err() != nil {
 		return end
 	}
+
 	stream, ok := d.video.(pipe)
 	if !ok {
 		return ""
 	}
-	s := stream.Session
-	if !s.Active() {
+
+	session := stream.Session
+	if !session.Active() {
 		return noScreen
 	}
-	if _, virtual := s.Output(screens[0].ID); virtual {
-		if s.Frame(screens[0]) == nil || ctx.Err() != nil {
+
+	if _, virtual := session.Output(screens[0].ID); virtual {
+		if session.ReadFrame(ctx, screens[0]) == nil || ctx.Err() != nil {
 			return noFrame
 		}
 	}
-	gate, release, failure := input.Portal(s, screens)
+
+	gate, release, failure := input.Portal(ctx, session)
 	if gate == nil {
 		return failure
 	}
-	d.close = func() { release(); s.Close() }
+
+	d.close = func() { release(); session.Close() }
 	d.gate = gate
+
 	return ""
 }

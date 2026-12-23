@@ -41,7 +41,7 @@ func TestPipeWire(t *testing.T) {
 		t.Fatal("画面を開けません")
 	}
 	defer v.close()
-	s := Session{bus: bus, layout: capture.Layout{m}, monitor: m, video: v}
+	s := Session{bus: bus, projection: projection{layout: capture.Layout{m}, monitor: m, video: v}}
 	f := s.Frame(m)
 	if f == nil {
 		t.Fatal("最初のフレームなし")

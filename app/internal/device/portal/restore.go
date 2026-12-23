@@ -15,8 +15,9 @@ const (
 
 func (s *Session) persistent(ctx context.Context) bool {
 	var version dbus.Variant
-	err := s.obj.CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, "org.freedesktop.portal.ScreenCast", "version").Store(&version)
+	err := s.desktop.CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, "org.freedesktop.portal.ScreenCast", "version").Store(&version)
 	number, ok := version.Value().(uint32)
+
 	return err == nil && ok && number >= restoreVersion
 }
 
@@ -25,14 +26,17 @@ func (selection Selection) sources() options {
 	if selection.Save == nil {
 		return opts
 	}
+
 	opts["persist_mode"] = dbus.MakeVariant(untilRevoked)
 	if selection.Token != "" {
 		opts["restore_token"] = dbus.MakeVariant(selection.Token)
 	}
+
 	return opts
 }
 
 func (selection Selection) remember(ctx context.Context, granted options) bool {
 	token, _ := granted["restore_token"].Value().(string)
+
 	return selection.Save == nil || token == "" || selection.Save(ctx, token) == nil
 }
