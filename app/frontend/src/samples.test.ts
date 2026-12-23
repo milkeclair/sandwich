@@ -71,6 +71,12 @@ const sample = {
 	decoded: 60,
 	drawLossPct: 0,
 	decodeMs: 12,
+	decodeMsP95: 15,
+	decodeMsMax: 20,
+	drawMs: 2.3,
+	drawMsP95: 4.2,
+	drawMsMax: 8.5,
+	targetBps: 8000000,
 	encodeMs: 5,
 	rttMs: 10,
 	rxKbps: 5000,
@@ -87,6 +93,7 @@ it("最大件数を保存上限内で出力できる", () => {
 		addSample(sample);
 	});
 
+	expect(samples().split("\n")).toHaveLength(maxRows);
 	expect(new TextEncoder().encode(samples()).length).toBeLessThan(maxBytes);
 });
 it("極端に長い数値が続いても保存上限を超えない", () => {
@@ -110,4 +117,20 @@ it("受信側で破棄がなかった区間と枚数を取得できない区間�
 		framesDropped: 0,
 	});
 	expect(JSON.parse(second)).not.toHaveProperty("framesDropped");
+});
+
+it("復号と描画の時間だけを数値で保存し、経路の識別情報を含めない", () => {
+	const timings = {
+		decodeMs: 2,
+		decodeMsP95: 3,
+		decodeMsMax: 4,
+		drawMs: 0,
+		drawMsP95: 1,
+		drawMsMax: 2,
+	};
+	addSample({ ...timings, trackIdentifier: 123, address: 456 });
+	expect(JSON.parse(samples())).toEqual({
+		timeMs: expect.any(Number),
+		...timings,
+	});
 });

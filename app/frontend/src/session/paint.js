@@ -10,11 +10,7 @@ function record(metrics, { header, meta, trackId }) {
 
 	if (meta) {
 		metrics.present(meta.presentedFrames);
-
-		if (Number.isFinite(meta.processingDuration)) {
-			metrics.counters.decoded++;
-			metrics.counters.decode += meta.processingDuration * milliseconds;
-		}
+		metrics.counters.decode.add(meta.processingDuration * milliseconds);
 	}
 }
 
@@ -44,7 +40,12 @@ export function painter(
 			return;
 		}
 
-		draw(video, { image, width, height });
+		draw(video, {
+			image,
+			width,
+			height,
+			timing: session.metrics?.counters.draw,
+		});
 
 		if (session.metrics) {
 			record(session.metrics, { header, meta, trackId: track.id });
