@@ -45,7 +45,7 @@ func TestCoalescedTicks(t *testing.T) {
 	frames.tick()
 
 	frames.sender.wait = nil
-	if !frames.resume() || frames.resume() || frames.metrics.skipped != 2 {
+	if !frames.resume() || frames.resume() || frames.metrics.coalesced != 2 {
 		t.Fatal("最新の取得要求だけを残せていない")
 	}
 }

@@ -29,7 +29,7 @@ func TestPercentile(t *testing.T) {
 
 func TestNextInterval(t *testing.T) {
 	now := time.Now()
-	m := measurements{start: now, skipped: 1}
+	m := measurements{start: now, buffered: 1}
 	m.record(timings{}, sample{elapsed: 0, write: 0, size: 100})
 	m.report(now.Add(time.Second))
 
