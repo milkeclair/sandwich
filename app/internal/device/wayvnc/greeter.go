@@ -68,7 +68,15 @@ func protect(ctx context.Context, conn net.Conn) (net.Conn, error) {
 		return nil, err
 	}
 
-	watched := &guarded{Conn: conn, bus: bus}
+	process, err := peerProcess(conn)
+	if err != nil {
+		_ = bus.Close()
+
+		return nil, err
+	}
+
+	watched := &guarded{Conn: conn, bus: bus, process: process}
+	go watched.watchExit()
 	go watched.monitor(changes)
 
 	return watched, nil
