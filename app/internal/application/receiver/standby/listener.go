@@ -20,9 +20,13 @@ type endpointGuard struct {
 	check        func() error
 }
 
+func (endpoint endpointGuard) marker() string {
+	return filepath.Join(filepath.Dir(endpoint.file), "receiving-stopped")
+}
+
 func guard(endpoint endpointGuard) func() error {
 	file, origin, check := endpoint.file, endpoint.origin, endpoint.check
-	marker := filepath.Join(filepath.Dir(file), "receiving-stopped")
+	marker := endpoint.marker()
 
 	return func() error {
 		if !filepath.IsAbs(file) {
@@ -74,7 +78,7 @@ func listen(ctx context.Context, config listener) error {
 		return err
 	}
 
-	devices, err := wailsapi.OpenStandby(ctx, config.origin)
+	devices, err := wailsapi.OpenStandby(ctx, config.origin, config.marker())
 	if err != nil {
 		return err
 	}

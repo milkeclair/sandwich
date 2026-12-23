@@ -20,7 +20,7 @@ func TestServiceMissingKey(t *testing.T) {
 	t.Setenv("STATE_DIRECTORY", os.Getenv("XDG_CONFIG_HOME"))
 	t.Setenv("CREDENTIALS_DIRECTORY", "")
 
-	if devices, err := OpenStandby(t.Context(), firstOrigin); devices != nil || !errors.Is(err, keystore.ErrLocked) {
+	if devices, err := OpenStandby(t.Context(), firstOrigin, filepath.Join(t.TempDir(), "receiving-stopped")); devices != nil || !errors.Is(err, keystore.ErrLocked) {
 		t.Fatal("サービスの鍵がないのに個人の保管庫を選択しました", err)
 	}
 }

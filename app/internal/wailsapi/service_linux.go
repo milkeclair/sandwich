@@ -14,8 +14,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-// OpenStandby はサービスの保管場所と鍵を対で扱う。片方が欠けても個人の登録で待ち受けない。
-func OpenStandby(ctx context.Context, origin string) (*Devices, error) {
+// standbyDevices はサービスの保管場所と鍵を対で扱う。片方が欠けても個人の登録で待ち受けない。
+func standbyDevices(ctx context.Context, origin string) (*Devices, error) {
 	credentials, hasKey := os.LookupEnv("CREDENTIALS_DIRECTORY")
 
 	directory, hasState := os.LookupEnv("STATE_DIRECTORY")
