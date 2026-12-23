@@ -31,12 +31,18 @@ func NewDesktop() *Desktop {
 // Frames は接続が終了すると閉じる。
 func (desk *Desktop) Frames() <-chan *rdp.Screen { return desk.frames }
 
+// Controls は復旧画面のログイン確認と操作の受け取り口をまとめる。
+type Controls struct {
+	Prompt   rdp.Prompt
+	Commands <-chan Command
+}
+
 // Run は照合済みの通信を引き取り、照合した方式で画面と入力を扱う。
-func (desk *Desktop) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, commands <-chan Command) error {
+func (desk *Desktop) Run(ctx context.Context, link *peer.Link, controls Controls) error {
 	defer desk.finish()
 	defer link.Close()
 	if link.Purpose() == authentication.VNC {
-		return desk.runVNC(ctx, link, prompt, commands)
+		return desk.runVNC(ctx, link, controls)
 	}
 	stream, host, err := openDesktop(ctx, link)
 	if err != nil {
@@ -47,11 +53,11 @@ func (desk *Desktop) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt
 		return err
 	}
 	defer client.Close()
-	client.Prompt = prompt
+	client.Prompt = controls.Prompt
 	if err = client.Connect(ctx, stream); err != nil {
 		return err
 	}
-	return desk.run(ctx, client, commands)
+	return desk.run(ctx, client, controls.Commands)
 }
 
 func openDesktop(ctx context.Context, link *peer.Link) (*peer.Stream, string, error) {

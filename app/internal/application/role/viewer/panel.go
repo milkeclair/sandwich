@@ -16,15 +16,27 @@ import (
 
 // Panel は照合した操作側の接続一つと、その操作画面を結び付ける。
 type Panel struct {
-	id          string
-	mu          sync.Mutex
-	cancel      context.CancelFunc
-	closed      bool
-	login       *challenge
-	inputs      chan Command
+	id string
+	mu sync.Mutex
+	panelSession
+	panelInput
+	panelFrames
+}
+
+type panelSession struct {
+	cancel context.CancelFunc
+	closed bool
+	login  *challenge
+}
+
+type panelInput struct {
+	inputs  chan Command
+	pending map[int]action
+	next    int
+}
+
+type panelFrames struct {
 	request     chan struct{}
-	pending     map[int]action
-	next        int
 	sent, shown uint64
 }
 
@@ -38,17 +50,24 @@ const inputWindow = 32
 // NewPanel のidには接続の開始時に発行した操作側のnonceを使う。
 func NewPanel(id string) *Panel {
 	return &Panel{
-		id: id, inputs: make(chan Command, inputWindow), request: make(chan struct{}, 1),
-		next: 1, pending: make(map[int]action),
+		id:          id,
+		panelInput:  panelInput{inputs: make(chan Command, inputWindow), next: 1, pending: make(map[int]action)},
+		panelFrames: panelFrames{request: make(chan struct{}, 1)},
 	}
 }
 
+// PanelView は復旧画面で必要な表示処理。
+type PanelView struct {
+	Prompt rdp.Prompt
+	Draw   func(Picture)
+}
+
 // Run は画面が次の画像を待っている間も入力と切断を処理する。
-func (p *Panel) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, draw func(Picture)) error {
+func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	p.mu.Lock()
-	if p.closed || p.cancel != nil || len(p.id) != idLength || draw == nil {
+	if p.closed || p.cancel != nil || len(p.id) != idLength || view.Draw == nil {
 		p.mu.Unlock()
 		link.Close()
 		return rdp.ErrStream
@@ -60,9 +79,9 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, dra
 	go func() {
 		defer close(done)
 		defer p.Close()
-		p.render(ctx, desk, draw)
+		p.render(ctx, desk, view.Draw)
 	}()
-	err := desk.Run(ctx, link, prompt, p.inputs)
+	err := desk.Run(ctx, link, Controls{Prompt: view.Prompt, Commands: p.inputs})
 	p.Close()
 	<-done
 	return err

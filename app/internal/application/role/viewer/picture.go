@@ -27,13 +27,13 @@ func (desk *Desktop) Next(ctx context.Context) (Picture, error) {
 		if frame == nil || frame.Generation == 0 {
 			return Picture{}, rdp.ErrStream
 		}
-		data := codec.Encode(frame.RGBA)
+		encoded := codec.Encode(frame.RGBA)
 		if err := ctx.Err(); err != nil {
 			return Picture{}, err
 		}
-		if len(data) == 0 {
+		if len(encoded) == 0 {
 			return Picture{}, rdp.ErrStream
 		}
-		return Picture{Image: data, Generation: frame.Generation}, nil
+		return Picture{Image: encoded, Generation: frame.Generation}, nil
 	}
 }

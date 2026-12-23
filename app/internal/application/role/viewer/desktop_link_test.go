@@ -41,7 +41,7 @@ func TestDesktopUnverified(t *testing.T) {
 		t.Error("署名照合前に本人確認が始まりました")
 		return rdp.Account{}, rdp.ErrLogin
 	}
-	if err = desk.Run(t.Context(), link, prompt, nil); !errors.Is(err, pairing.ErrKey) {
+	if err = desk.Run(t.Context(), link, Controls{Prompt: prompt}); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal(err)
 	}
 	select {

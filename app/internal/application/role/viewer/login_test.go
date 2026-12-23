@@ -50,16 +50,16 @@ func TestPanelInterrupted(t *testing.T) {
 	panel := NewPanel(panelID)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	var data []byte
+	var password []byte
 	prompt := panel.Prompt(func(_, token string) {
 		panel.Login(`{"id":"` + panelID + `","token":"` + token + `","user":"test","password":"fixture"}`)
-		data = panel.login.account.Password
+		password = panel.login.account.Password
 		cancel()
 	})
 	if _, err := prompt(ctx, "pc.example"); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if len(data) == 0 || string(data) != "\x00\x00\x00\x00\x00\x00\x00" {
+	if len(password) == 0 || string(password) != "\x00\x00\x00\x00\x00\x00\x00" {
 		t.Fatal("中断した入力が残っています")
 	}
 }

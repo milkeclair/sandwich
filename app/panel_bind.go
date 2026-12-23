@@ -8,19 +8,19 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
-func (state *runtimeState) bindDesktop() {
-	signals := state.host.Signals
+func (desktop *runtimeState) bindDesktop() {
+	signals := desktop.host.Signals
 	signals.ViewRDP = func(nonce string, link *peer.Link) {
-		state.lock.Lock()
-		win := state.window
-		state.lock.Unlock()
+		desktop.lock.Lock()
+		win := desktop.window
+		desktop.lock.Unlock()
 		if win == nil {
 			link.Close()
 			return
 		}
 		view := desktopWindow{window: win, id: nonce}
 		// 仲介用WebSocketの寿命とは分けて、登録期限と画面の終了で停止する。
-		_ = view.run(context.Background(), state, signals, link)
+		_ = view.run(context.Background(), panelSession{desktop: desktop, signals: signals, link: link})
 	}
 	signals.ViewVNC = signals.ViewRDP
 }

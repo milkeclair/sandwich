@@ -14,16 +14,16 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/vnc"
 )
 
-func (desk *Desktop) runVNC(ctx context.Context, link *peer.Link, prompt rdp.Prompt, commands <-chan Command) error {
+func (desk *Desktop) runVNC(ctx context.Context, link *peer.Link, controls Controls) error {
 	conn, name, err := openVNC(ctx, link)
 	if err != nil {
 		return err
 	}
-	display, err := vnc.Connect(ctx, vnc.Connection{Conn: conn, Host: name, Prompt: vncPrompt(prompt)})
+	display, err := vnc.Connect(ctx, vnc.Connection{Conn: conn, Host: name, Prompt: vncPrompt(controls.Prompt)})
 	if err != nil {
 		return err
 	}
-	return desk.watchVNC(ctx, conn, display, commands)
+	return desk.watchVNC(ctx, vncSession{conn: conn, display: display}, controls.Commands)
 }
 
 func openVNC(ctx context.Context, link *peer.Link) (peer.VNCConn, string, error) {
@@ -65,7 +65,14 @@ type vncDisplay interface {
 	Input(uint64, input.Event) error
 }
 
-func (desk *Desktop) watchVNC(ctx context.Context, conn io.Closer, display vncDisplay, commands <-chan Command) error {
+type vncSession struct {
+	conn    io.Closer
+	display vncDisplay
+}
+
+func (desk *Desktop) watchVNC(ctx context.Context, session vncSession, commands <-chan Command) error {
+	conn, display := session.conn, session.display
+
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	var workers sync.WaitGroup
