@@ -15,17 +15,22 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp"
 )
 
-func TestDesktopUnverified(t *testing.T) {
+func unsignedLink(t *testing.T) *peer.Link {
+	t.Helper()
+
 	local, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	remote, _, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	target := pairing.FromKey(remote)
 	target.Binding = strings.Repeat("a", 64)
+
 	link, err := peer.NewLink(t.Context(), peer.Recovery{
 		Purpose: authentication.RDP, Origin: "https://example.org",
 		Self: pairing.FromKey(local), Target: target,
@@ -35,15 +40,24 @@ func TestDesktopUnverified(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	return link
+}
+
+func TestDesktopUnverified(t *testing.T) {
+	link := unsignedLink(t)
 	defer link.Close()
 	desk := NewDesktop()
+
 	prompt := func(context.Context, string) (rdp.Account, error) {
 		t.Error("署名照合前に本人確認が始まりました")
+
 		return rdp.Account{}, rdp.ErrLogin
 	}
-	if err = desk.Run(t.Context(), link, Controls{Prompt: prompt}); !errors.Is(err, pairing.ErrKey) {
+	if err := desk.Run(t.Context(), link, Controls{Prompt: prompt}); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal(err)
 	}
+
 	select {
 	case _, ok := <-desk.Frames():
 		if ok {

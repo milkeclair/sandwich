@@ -54,47 +54,73 @@ type panelSession struct {
 func (w desktopWindow) run(ctx context.Context, session panelSession) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+
 	if session.signals == nil || ctx.Err() != nil || !session.signals.WatchViewer(w.id, cancel) {
 		session.link.Close()
+
 		return rdp.ErrStream
 	}
+
 	return w.display(ctx, session)
 }
 
 func (w desktopWindow) display(ctx context.Context, session panelSession) error {
 	desktop, signals, link := session.desktop, session.signals, session.link
-	desktop.lock.Lock()
-	if signals == nil || desktop.host.Signals != signals || desktop.panel != nil || ctx.Err() != nil {
-		desktop.lock.Unlock()
+
+	panel := session.attach(ctx, w.id)
+	if panel == nil {
 		link.Close()
+
 		return rdp.ErrStream
 	}
-	panel := viewer.NewPanel(w.id)
-	desktop.panel = panel
-	desktop.lock.Unlock()
 
-	w.send(desktopEvent{Kind: "start", Protocol: link.Purpose()})
-	prompt := panel.Prompt(func(host, token string) {
-		w.send(desktopEvent{Kind: "login", panelLogin: panelLogin{Host: host, Token: token}})
-	})
-	err := panel.Run(ctx, link, viewer.PanelView{Prompt: prompt, Draw: func(pic viewer.Picture) {
-		w.send(desktopEvent{Kind: "picture", Picture: &pic})
-	}})
+	err := w.show(ctx, panel, link)
 	end := desktopEvent{Kind: "end"}
 	desktop.lock.Lock()
 	if desktop.panel == panel {
 		if desktop.host.Signals == signals && panel.CanResume(err) && desktop.host.Devices.ResumeDesktop(ctx, link, w.id) {
 			end.Reason = "handoff"
 		}
+
 		desktop.closePanel()
 	}
+
 	desktop.lock.Unlock()
+
 	switch {
 	case errors.Is(err, rdp.ErrCertificate), errors.Is(err, vnc.ErrCertificate), errors.Is(err, peer.ErrName):
 		end.Reason = "certificate"
 	case errors.Is(err, rdp.ErrLogin), errors.Is(err, vnc.ErrLogin):
 		end.Reason = "login"
 	}
+
 	w.send(end)
+
 	return err
+}
+
+func (w desktopWindow) show(ctx context.Context, panel *viewer.Panel, link *peer.Link) error {
+	w.send(desktopEvent{Kind: "start", Protocol: link.Purpose()})
+	prompt := panel.Prompt(func(host, token string) {
+		w.send(desktopEvent{Kind: "login", Host: host, Token: token})
+	})
+
+	return panel.Run(ctx, link, viewer.PanelView{Prompt: prompt, Draw: func(pic viewer.Picture) {
+		w.send(desktopEvent{Kind: "picture", Picture: &pic})
+	}})
+}
+
+func (session panelSession) attach(ctx context.Context, nonce string) *viewer.Panel {
+	desktop := session.desktop
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
+
+	if session.signals == nil || desktop.host.Signals != session.signals || desktop.panel != nil || ctx.Err() != nil {
+		return nil
+	}
+
+	panel := viewer.NewPanel(nonce)
+	desktop.panel = panel
+
+	return panel
 }
