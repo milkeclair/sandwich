@@ -56,7 +56,7 @@ func (state *controls) send(target *C.rdpInput, bounds image.Rectangle, event in
 		return state.key(target, scans[event.Code], event.Down)
 	case "move", "button":
 		layout := capture.Layout{{Bounds: bounds}}
-		point, ok := layout.Point(0, event.X, event.Y)
+		point, ok := layout.Point(0, image.Pt(event.X, event.Y))
 		if !ok {
 			return true
 		}

@@ -26,7 +26,8 @@ func (l Layout) Desktop() image.Rectangle {
 }
 
 // Point は正規化座標を選択中の画面の両端に合わせます。
-func (l Layout) Point(index, posX, posY int) (image.Point, bool) {
+func (l Layout) Point(index int, position image.Point) (image.Point, bool) {
+	posX, posY := position.X, position.Y
 	if index < 0 || index >= len(l) || posX < 0 || posY < 0 || posX > axisMax || posY > axisMax {
 		return image.Point{}, false
 	}

@@ -33,7 +33,7 @@ func (display *Display) Input(generation uint64, event input.Event) error {
 	case "move", "button":
 		layout := capture.Layout{{Bounds: display.size}}
 
-		point, ok := layout.Point(0, event.X, event.Y)
+		point, ok := layout.Point(0, image.Pt(event.X, event.Y))
 		if !ok {
 			return nil
 		}

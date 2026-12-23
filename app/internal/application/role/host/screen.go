@@ -1,6 +1,7 @@
 package host
 
 import (
+	"image"
 	"slices"
 	"time"
 
@@ -80,7 +81,7 @@ func (s selection) event(cmd command) (input.Event, bool) {
 	event := input.Event{Monitor: s.Layout[s.Index].ID, Kind: cmd.Kind, Code: cmd.Code, Down: cmd.Down, Y: cmd.Y}
 	switch cmd.Kind {
 	case "move", "button":
-		p, ok := s.Layout.Point(s.Index, cmd.X, cmd.Y)
+		p, ok := s.Layout.Point(s.Index, image.Pt(cmd.X, cmd.Y))
 		if !ok {
 			return input.Event{}, false
 		}
