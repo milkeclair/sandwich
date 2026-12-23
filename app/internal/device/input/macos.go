@@ -82,14 +82,6 @@ func (k *keyboard) blockReason() string { return k.reason }
 
 func (*keyboard) foreground() uint32 { return uint32(C.focusedDisplay()) }
 
-//nolint:mnd // macOS の仮想キーコードと Web の code の対応表。
-var macKeys = map[string]C.CGKeyCode{
-	"KeyA": 0, "KeyS": 1, "KeyD": 2, "KeyF": 3, "KeyH": 4, "KeyG": 5, "KeyZ": 6, "KeyX": 7, "KeyC": 8, "KeyV": 9, "KeyB": 11, "KeyQ": 12, "KeyW": 13, "KeyE": 14, "KeyR": 15, "KeyY": 16, "KeyT": 17,
-	"Digit1": 18, "Digit2": 19, "Digit3": 20, "Digit4": 21, "Digit6": 22, "Digit5": 23, "Digit9": 25, "Digit7": 26, "Minus": 27, "Digit8": 28, "Digit0": 29,
-	"KeyO": 31, "KeyU": 32, "KeyI": 34, "KeyP": 35, "Enter": 36, "KeyL": 37, "KeyJ": 38, "KeyK": 40, "Comma": 43, "Slash": 44, "KeyN": 45, "KeyM": 46, "Period": 47, "Tab": 48, "Space": 49, "Backspace": 51, "Escape": 53,
-	"ShiftLeft": 56, "ControlLeft": 59, "ShiftRight": 60, "ControlRight": 62, "Home": 115, "PageUp": 116, "Delete": 117, "End": 119, "PageDown": 121, "ArrowLeft": 123, "ArrowRight": 124, "ArrowDown": 125, "ArrowUp": 126,
-}
-
 func (k *keyboard) apply(msg Event) bool {
 	var event C.CGEventRef
 	switch msg.Kind {
