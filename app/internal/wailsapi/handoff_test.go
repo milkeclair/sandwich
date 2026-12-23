@@ -43,3 +43,39 @@ func TestHandoffResume(t *testing.T) {
 		t.Fatal("同じ端末で受付を再開できません", err)
 	}
 }
+
+func TestPausedResume(t *testing.T) {
+	devices := registeredReceiver(t)
+	devices.ownership.marker = filepath.Join(devices.profile.tickets.Dir, "receiving-stopped")
+
+	receiver, err := devices.Receiver(t.Context())
+	if err != nil || receiver == nil {
+		t.Fatal("受信登録を取得できません", err)
+	}
+
+	if err := os.WriteFile(devices.ownership.marker, nil, privateFile); err != nil {
+		t.Fatal(err)
+	}
+
+	if signature, err := receiver.Sign(t.Context(), sampleNonce); err == nil || signature != "" {
+		t.Fatal("受信停止後に再開要求に署名しました")
+	}
+}
+
+func TestPausedHost(t *testing.T) {
+	devices := registeredReceiver(t)
+	devices.ownership.marker = filepath.Join(devices.profile.tickets.Dir, "receiving-stopped")
+
+	receiver, err := devices.Receiver(t.Context())
+	if err != nil || receiver == nil {
+		t.Fatal("受信登録を取得できません", err)
+	}
+
+	if err := os.WriteFile(devices.ownership.marker, nil, privateFile); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, signature, err := devices.SignHost(t.Context(), receiver.Device.ID, sampleNonce); err == nil || signature != "" {
+		t.Fatal("受信停止後にホストの確認要求に署名しました")
+	}
+}

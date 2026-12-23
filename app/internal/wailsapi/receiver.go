@@ -63,7 +63,8 @@ func (d *Devices) resumeSigner(device pairing.Device, allowed func(pairing.Store
 			return "", err
 		}
 
-		if !enabled {
+		// 仲介先の応答を待つ間に別のプロセスが受信停止を保存することがある。
+		if !enabled || stopped(d.ownership.marker) {
 			return "", pairing.ErrKey
 		}
 
@@ -93,6 +94,10 @@ func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, s
 
 	if err := d.reserve(ctx); err != nil {
 		return "", "", err
+	}
+
+	if stopped(d.ownership.marker) {
+		return "", "", pairing.ErrKey
 	}
 
 	signature, err := authentication.Sign(authentication.Registration{Key: d.profile.key, Origin: d.profile.origin, Request: "host/" + target + "/" + nonce})
