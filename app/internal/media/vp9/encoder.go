@@ -22,7 +22,8 @@ package vp9
 typedef struct {
     vpx_codec_ctx_t codec;
     vpx_image_t image;
-    int64_t index;
+    int64_t index, next_key;
+    int speed;
 } Encoder;
 
 static void stop(Encoder *e) {
@@ -53,8 +54,7 @@ static Encoder *start(int w, int h, int fps, unsigned kbps) {
         free(e);
         return NULL;
     }
-    if (vpx_codec_control(&e->codec, VP8E_SET_CPUUSED, 8) ||
-        vpx_codec_control(&e->codec, VP9E_SET_TILE_COLUMNS, 2) ||
+    if (vpx_codec_control(&e->codec, VP9E_SET_TILE_COLUMNS, 2) ||
         vpx_codec_control(&e->codec, VP9E_SET_ROW_MT, 1) ||
         // 色空間を省略すると、受信側が変換時と異なる係数を使い緑が暗くなることがある。
         vpx_codec_control(&e->codec, VP9E_SET_COLOR_SPACE, VPX_CS_BT_601) ||
@@ -84,6 +84,12 @@ static int convert(Encoder *e, unsigned char *rgba, int stride) {
 static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int *length) {
     vpx_image_t *img = &e->image;
     if (rgba && convert(e, rgba, stride)) return NULL;
+    // 全画面の圧縮では送出待ちが支配的になる。差分では処理時間を優先する。
+    int speed = (force || e->index == e->next_key) ? 7 : 8;
+    if (e->speed != speed) {
+        if (vpx_codec_control(&e->codec, VP8E_SET_CPUUSED, speed)) return NULL;
+        e->speed = speed;
+    }
     if (vpx_codec_encode(&e->codec, img, e->index++, 1,
         force ? VPX_EFLAG_FORCE_KF : 0, VPX_DL_REALTIME)) return NULL;
     vpx_codec_iter_t it = NULL;
@@ -91,6 +97,9 @@ static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int 
     while ((pkt = vpx_codec_get_cx_data(&e->codec, &it))) {
         if (pkt->kind != VPX_CODEC_CX_FRAME_PKT) continue;
         if (!pkt->data.frame.sz || pkt->data.frame.sz > (1 << 24)) return NULL;
+        // 途中の復旧要求やシーン変更でも定期更新の起点が変わる。
+        if (pkt->data.frame.flags & VPX_FRAME_IS_KEY)
+            e->next_key = e->index - 1 + e->codec.config.enc->kf_max_dist;
         *length = pkt->data.frame.sz;
         return pkt->data.frame.buf;
     }
