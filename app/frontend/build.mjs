@@ -16,14 +16,14 @@ const { outputFiles } = await build({
 await mkdir("../ui", { recursive: true });
 
 for (const file of outputFiles) {
-	await writeFile("../ui/" + basename(file.path), file.contents);
+	await writeFile(`../ui/${basename(file.path)}`, file.contents);
 }
 
 // go list が go:embed の入力を確認するため、先に両画面を配置する。
 const pages = ["screen.html", "setup.html"];
 
 for (const page of pages) {
-	await copyFile(page, "../ui/" + page);
+	await copyFile(page, `../ui/${page}`);
 }
 
 execFileSync(
@@ -44,7 +44,7 @@ const licenses = `<details style="max-width:800px;margin:1rem auto;padding:0 3%"
 for (const page of pages) {
 	const template = await readFile(page, "utf8");
 	await writeFile(
-		"../ui/" + page,
-		template.replace("</html>", () => licenses + "</html>"),
+		`../ui/${page}`,
+		template.replace("</html>", () => `${licenses}</html>`),
 	);
 }

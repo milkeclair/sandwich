@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 
 function openLicenses(page) {
-	const { document } = new JSDOM(readFileSync("../ui/" + page, "utf8")).window;
+	const { document } = new JSDOM(readFileSync(`../ui/${page}`, "utf8")).window;
 	const summary = document.querySelector("details summary");
 	assert.equal(summary?.textContent, "ライセンス");
 	summary.click();
