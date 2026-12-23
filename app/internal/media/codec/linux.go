@@ -16,17 +16,21 @@ static char *compressFrame(guchar *pixels,int width,int height,int stride,gsize 
 }
 */
 import "C"
-import "unsafe"
 
-func encode(p []byte, w, h, stride int) []byte {
+import (
+	"image"
+	"unsafe"
+)
+
+func encode(frame *image.RGBA) []byte {
 	var size C.gsize
-	data := C.compressFrame((*C.guchar)(unsafe.Pointer(&p[0])), C.int(w), C.int(h), C.int(stride), &size)
-	if data == nil {
+	encoded := C.compressFrame((*C.guchar)(unsafe.Pointer(&frame.Pix[0])), C.int(frame.Rect.Dx()), C.int(frame.Rect.Dy()), C.int(frame.Stride), &size)
+	if encoded == nil {
 		return nil
 	}
-	defer C.g_free(C.gpointer(data))
+	defer C.g_free(C.gpointer(encoded))
 	if size > 1<<24 {
 		return nil
 	}
-	return C.GoBytes(unsafe.Pointer(data), C.int(size))
+	return C.GoBytes(unsafe.Pointer(encoded), C.int(size))
 }

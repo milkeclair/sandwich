@@ -17,5 +17,5 @@ func Encode(frame *image.RGBA) []byte {
 		return nil
 	}
 
-	return encode(frame.Pix, w, h, frame.Stride)
+	return encode(frame)
 }
