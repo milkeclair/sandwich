@@ -8,7 +8,7 @@ const resume = () =>
 
 const login = () =>
 	Response.redirect(
-		"https://team.cloudflareaccess.com/cdn-cgi/access/login/" + domain,
+		`https://team.cloudflareaccess.com/cdn-cgi/access/login/${domain}`,
 	);
 
 test("受信再開の到達性検査はCookieを付けず転送を追わない", async () => {

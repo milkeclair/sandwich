@@ -22,11 +22,11 @@ if (!token) {
 }
 
 async function api(path, { body, method = "GET" } = {}) {
-	const response = await fetch("https://api.cloudflare.com/client/v4" + path, {
+	const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
 		method,
 		redirect: "error",
 		headers: {
-			Authorization: "Bearer " + token,
+			Authorization: `Bearer ${token}`,
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify(body),
@@ -52,7 +52,7 @@ async function findZone() {
 
 	while (labels.length > 2) {
 		labels.shift();
-		const zones = await api("/zones?name=" + labels.join("."));
+		const zones = await api(`/zones?name=${labels.join(".")}`);
 
 		if (zones.length === 0) {
 			continue;
@@ -71,16 +71,16 @@ async function findZone() {
 }
 
 const zone = await findZone();
-const account = "/accounts/" + zone.account.id;
-const apps = account + "/access/apps";
-const domains = account + "/workers/domains";
-const dns = "/zones/" + zone.id + "/dns_records?name=" + domain;
+const account = `/accounts/${zone.account.id}`;
+const apps = `${account}/access/apps`;
+const domains = `${account}/workers/domains`;
+const dns = `/zones/${zone.id}/dns_records?name=${domain}`;
 
 const inventory = {
 	records: await api(dns),
 	domains: await api(domains),
-	scripts: await api(account + "/workers/scripts"),
-	apps: await api(apps + "?per_page=100"),
+	scripts: await api(`${account}/workers/scripts`),
+	apps: await api(`${apps}?per_page=100`),
 };
 const existing = inspect(config, inventory);
 const template = JSON.parse(readFileSync("wrangler.json", "utf8"));
@@ -101,10 +101,10 @@ const target =
 		: null);
 
 if (target) {
-	verifyPolicy(await api(apps + "/" + target.id + "/policies"), config);
+	verifyPolicy(await api(`${apps}/${target.id}/policies`), config);
 }
 
-console.log("配備先の照合に成功しました。Worker 名は " + name + " です。");
+console.log(`配備先の照合に成功しました。Worker 名は ${name} です。`);
 
 if (mode === "check") {
 	console.log(
@@ -114,12 +114,12 @@ if (mode === "check") {
 }
 
 // Wrangler は設定ファイルの位置を基準に src を解決する。
-const filename = ".worker-" + randomUUID() + ".json";
+const filename = `.worker-${randomUUID()}.json`;
 writeFileSync(filename, JSON.stringify(worker), { flag: "wx", mode: 0o600 });
 try {
 	execFileSync(
 		"./node_modules/.bin/wrangler",
-		["deploy", "--config", filename, "--var", "EMAIL:" + emails.join(",")],
+		["deploy", "--config", filename, "--var", `EMAIL:${emails.join(",")}`],
 		{
 			stdio: "inherit",
 			env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: zone.account.id },
@@ -151,4 +151,4 @@ if (!bound) {
 	});
 }
 
-console.log("配備先 https://" + domain + "/");
+console.log(`配備先 https://${domain}/`);

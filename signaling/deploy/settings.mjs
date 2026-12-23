@@ -39,5 +39,5 @@ export function settings(env) {
 		.digest("hex")
 		.slice(0, suffixLength);
 
-	return { domain, emails, name: "sandwich-" + suffix };
+	return { domain, emails, name: `sandwich-${suffix}` };
 }

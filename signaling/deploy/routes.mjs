@@ -30,7 +30,7 @@ function login(response, domain) {
 		!url.password &&
 		!url.port &&
 		url.hostname.endsWith(".cloudflareaccess.com") &&
-		url.pathname === "/cdn-cgi/access/login/" + domain
+		url.pathname === `/cdn-cgi/access/login/${domain}`
 	);
 }
 
@@ -38,7 +38,7 @@ export async function verify(domain, request = fetch) {
 	const host = hostname(domain);
 
 	for (const path of ["/v2/resume", ...protectedPaths]) {
-		const response = await request("https://" + host + path, {
+		const response = await request(`https://${host}${path}`, {
 			method: "GET",
 			redirect: "manual",
 			credentials: "omit",
@@ -56,7 +56,7 @@ export async function verify(domain, request = fetch) {
 				);
 			}
 		} else if (!login(response, host)) {
-			throw Error(path + " で Access のログイン要求を確認できません");
+			throw Error(`${path} で Access のログイン要求を確認できません`);
 		}
 	}
 }

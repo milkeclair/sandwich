@@ -71,7 +71,7 @@ test("ワイルドカードの保護範囲に重なると停止する", () => {
 });
 test("ホストの下の個別パスを検出する", () => {
 	assert.throws(
-		() => inspect(config, { ...empty, apps: [{ domain: domain + "/admin" }] }),
+		() => inspect(config, { ...empty, apps: [{ domain: `${domain}/admin` }] }),
 		/重複/,
 	);
 });
