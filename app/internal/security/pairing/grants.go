@@ -2,6 +2,7 @@ package pairing
 
 import (
 	"context"
+	"database/sql"
 	_ "embed"
 )
 
@@ -35,23 +36,8 @@ func (s Store) SetRecovery(ctx context.Context, sealed []byte, devices []Device)
 	}
 
 	for _, device := range devices {
-		key, err := device.PublicKey()
-		if err != nil || !device.Bound() {
-			return ErrKey
-		}
-
-		result, err := transaction.ExecContext(ctx, grant, device.ID, key, device.Binding)
-		if err != nil {
+		if err := device.grantRecovery(ctx, transaction); err != nil {
 			return err
-		}
-
-		count, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-
-		if count != 1 {
-			return ErrKey
 		}
 	}
 
@@ -67,4 +53,27 @@ func (s Store) Standby(ctx context.Context, sealed []byte) (bool, error) {
 	err := s.DB.QueryRowContext(ctx, standby, sealed).Scan(&enabled)
 
 	return enabled, err
+}
+
+func (device Device) grantRecovery(ctx context.Context, transaction *sql.Tx) error {
+	key, err := device.PublicKey()
+	if err != nil || !device.Bound() {
+		return ErrKey
+	}
+
+	result, err := transaction.ExecContext(ctx, grant, device.ID, key, device.Binding)
+	if err != nil {
+		return err
+	}
+
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if count != 1 {
+		return ErrKey
+	}
+
+	return nil
 }
