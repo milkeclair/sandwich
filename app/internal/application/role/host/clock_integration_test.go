@@ -3,6 +3,7 @@
 package host
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -15,29 +16,36 @@ func localPeer(t *testing.T) *webrtc.PeerConnection {
 	settings.SetIncludeLoopbackCandidate(true)
 	settings.SetInterfaceFilter(func(name string) bool { return name == "lo0" || name == "lo" || name == "Loopback Pseudo-Interface 1" })
 	api := webrtc.NewAPI(webrtc.WithSettingEngine(settings))
+
 	conn, err := api.NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = conn.Close() })
+
 	return conn
 }
 
-func deliver(t *testing.T, from, target *webrtc.PeerConnection, desc webrtc.SessionDescription, err error) {
+type exchange struct {
+	from, target *webrtc.PeerConnection
+}
+
+func (pair exchange) deliver(t *testing.T, desc webrtc.SessionDescription) {
 	t.Helper()
-	if err != nil {
+
+	ready := webrtc.GatheringCompletePromise(pair.from)
+	if err := pair.from.SetLocalDescription(desc); err != nil {
 		t.Fatal(err)
 	}
-	ready := webrtc.GatheringCompletePromise(from)
-	if err = from.SetLocalDescription(desc); err != nil {
-		t.Fatal(err)
-	}
+
 	select {
 	case <-ready:
 	case <-time.After(5 * time.Second):
 		t.Fatal("ICE候補を取得できません")
 	}
-	if err = target.SetRemoteDescription(*from.LocalDescription()); err != nil {
+
+	if err := pair.target.SetRemoteDescription(*pair.from.LocalDescription()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -48,31 +56,15 @@ type arrival struct {
 	last  bool
 }
 
-func videoLoop(t *testing.T) (*video, <-chan arrival) {
-	t.Helper()
-	sender, receiver := localPeer(t), localPeer(t)
-	stream, err := attach(sender, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stream.reset)
-	connected := make(chan struct{}, 1)
-	sender.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		if state == webrtc.PeerConnectionStateConnected {
-			select {
-			case connected <- struct{}{}:
-			default:
-			}
-		}
-	})
+func observeTrack(ctx context.Context, receiver *webrtc.PeerConnection) <-chan arrival {
 	received := make(chan arrival, 256)
-	ctx := t.Context()
 	receiver.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
 		for {
 			packet, _, err := track.ReadRTP()
 			if err != nil {
 				return
 			}
+
 			select {
 			case received <- arrival{packet.Timestamp, time.Now(), packet.Marker}:
 			case <-ctx.Done():
@@ -80,15 +72,57 @@ func videoLoop(t *testing.T) (*video, <-chan arrival) {
 			}
 		}
 	})
+
+	return received
+}
+
+func whenConnected(sender *webrtc.PeerConnection) <-chan struct{} {
+	connected := make(chan struct{}, 1)
+	sender.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
+		if phase == webrtc.PeerConnectionStateConnected {
+			select {
+			case connected <- struct{}{}:
+			default:
+			}
+		}
+	})
+
+	return connected
+}
+
+func videoLoop(t *testing.T) (*video, <-chan arrival) {
+	t.Helper()
+	sender, receiver := localPeer(t), localPeer(t)
+
+	stream, err := attach(sender, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(stream.reset)
+	connected := whenConnected(sender)
+	received := observeTrack(t.Context(), receiver)
+
 	offer, err := sender.CreateOffer(nil)
-	deliver(t, sender, receiver, offer, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	exchange{from: sender, target: receiver}.deliver(t, offer)
+
 	answer, err := receiver.CreateAnswer(nil)
-	deliver(t, receiver, sender, answer, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	exchange{from: receiver, target: sender}.deliver(t, answer)
+
 	select {
 	case <-connected:
 	case <-time.After(5 * time.Second):
 		t.Fatal("WebRTC接続に失敗")
 	}
+
 	return stream, received
 }
 
@@ -98,18 +132,23 @@ func readFrame(t *testing.T, received <-chan arrival) arrival {
 	defer timeout.Stop()
 	var first arrival
 	count := 0
+
 	for {
 		select {
 		case packet := <-received:
 			if count == 0 {
 				first = packet
 			}
+
 			count++
+
 			if first.stamp != packet.stamp {
 				t.Fatal("フレーム途中で時刻が変化")
 			}
+
 			if packet.last {
 				t.Logf("%d packets span=%v", count, packet.at.Sub(first.at))
+
 				return first
 			}
 		case <-timeout.C:
@@ -118,11 +157,13 @@ func readFrame(t *testing.T, received <-chan arrival) arrival {
 	}
 }
 
-func writeFrame(t *testing.T, sender *pacer, stream *video, data []byte, at time.Time) {
+func (sender *pacer) writeFrame(t *testing.T, frame videoFrame) {
 	t.Helper()
-	if err := sender.send(t.Context(), videoFrame{stream: stream.tracks[0], encoded: data, captured: at, elapsed: 0, metrics: nil}); err != nil {
+
+	if err := sender.send(t.Context(), frame); err != nil {
 		t.Fatal(err)
 	}
+
 	for sender.wait != nil {
 		select {
 		case <-sender.wait:
@@ -142,16 +183,17 @@ func TestVideoClock(t *testing.T) {
 	start := time.Now()
 	sender := pacer{bps: targetBPS}
 	defer sender.stop()
-	writeFrame(t, &sender, stream, frame, start)
+	sender.writeFrame(t, videoFrame{stream: stream.tracks[0], encoded: frame, captured: start, elapsed: 0, metrics: nil})
 	first := readFrame(t, received)
 	time.Sleep(100 * time.Millisecond)
 	large := append(frame, make([]byte, 24000)...)
 	now := time.Now()
-	writeFrame(t, &sender, stream, large, now)
+	sender.writeFrame(t, videoFrame{stream: stream.tracks[0], encoded: large, captured: now, elapsed: 0, metrics: nil})
 	second := readFrame(t, received)
 	actual := time.Duration(second.stamp-first.stamp) * time.Second / videoClock
 	elapsed := now.Sub(start)
 	t.Logf("elapsed=%v RTP=%v", elapsed, actual)
+
 	if actual < elapsed-time.Millisecond || actual > elapsed+time.Millisecond {
 		t.Fatal("RTP時刻が取得間隔と不一致")
 	}
