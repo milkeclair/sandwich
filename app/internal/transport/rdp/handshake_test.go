@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func handshake(t *testing.T, client *Client, pair tls.Certificate) error {
+func (client *Client) handshake(t *testing.T, pair tls.Certificate) error {
 	t.Helper()
 	local, peer := net.Pipe()
 	ctx, cancel := context.WithTimeout(t.Context(), limit)
@@ -37,8 +37,8 @@ func handshake(t *testing.T, client *Client, pair tls.Certificate) error {
 	}
 	// FreeRDPは認証を中止するとMCSの切断通知だけを送ることがある。
 	disconnect := []byte{3, 0, 0, 9, 2, 0xf0, 0x80, 0x21, 0x80}
-	data, err := io.ReadAll(io.LimitReader(server, int64(len(disconnect)+1)))
-	if err != nil || len(data) > 0 && !bytes.Equal(data, disconnect) {
+	payload, err := io.ReadAll(io.LimitReader(server, int64(len(disconnect)+1)))
+	if err != nil || len(payload) > 0 && !bytes.Equal(payload, disconnect) {
 		t.Fatal("切断通知以外のデータを受信しました", err)
 	}
 	<-done
@@ -57,7 +57,7 @@ func TestVerifiedPrompt(t *testing.T) {
 		}
 		return Account{}, context.Canceled
 	}
-	if err := handshake(t, client, pair); !errors.Is(err, context.Canceled) {
+	if err := client.handshake(t, pair); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	if calls != 1 {
@@ -73,7 +73,7 @@ func TestUntrustedPrompt(t *testing.T) {
 		t.Error("未確認の接続先で本人認証を要求しました")
 		return Account{}, context.Canceled
 	}
-	if err := handshake(t, client, pair); !errors.Is(err, ErrCertificate) {
+	if err := client.handshake(t, pair); !errors.Is(err, ErrCertificate) {
 		t.Fatal(err)
 	}
 }
@@ -82,7 +82,7 @@ func TestMissingPrompt(t *testing.T) {
 	pair, roots := testPair(t)
 	client := newClient(t)
 	client.roots = roots
-	if err := handshake(t, client, pair); !errors.Is(err, ErrLogin) {
+	if err := client.handshake(t, pair); !errors.Is(err, ErrLogin) {
 		t.Fatal(err)
 	}
 }
@@ -99,7 +99,7 @@ func TestWrongName(t *testing.T) {
 		t.Error("別のホスト名の接続先で本人認証を要求しました")
 		return Account{}, context.Canceled
 	}
-	if err := handshake(t, client, pair); !errors.Is(err, ErrCertificate) {
+	if err := client.handshake(t, pair); !errors.Is(err, ErrCertificate) {
 		t.Fatal(err)
 	}
 }
