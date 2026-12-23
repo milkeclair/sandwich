@@ -95,3 +95,17 @@ func testDecoder(t *testing.T) *Decoder {
 
 	return dec
 }
+
+func TestLostPacket(t *testing.T) {
+	dec := testDecoder(t)
+	if _, ok := dec.Decode(nil); !ok {
+		t.Fatal("欠落したパケットを補えません")
+	}
+}
+
+func TestLargePacket(t *testing.T) {
+	dec := testDecoder(t)
+	if _, ok := dec.Decode(make([]byte, maxBytes+1)); ok {
+		t.Fatal("上限を超えるパケットを受理しました")
+	}
+}
