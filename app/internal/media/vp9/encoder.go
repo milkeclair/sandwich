@@ -107,10 +107,10 @@ import (
 
 // Encoder は同一画面の差分を保持するため、同じ送信ループから使用する。
 type Encoder struct {
-	fps, kbps int
-	codec     *C.Encoder
-	size      image.Point
-	force     C.int
+	rates
+	codec         *C.Encoder
+	width, height C.int
+	force         C.int
 }
 
 // Close は切り替え前の画面を次の差分に使わないよう参照画像を破棄する。
@@ -132,26 +132,26 @@ func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 
 // Compress は計測時だけ色変換を独立して呼び出す。通常のフレームは一度のcgo呼び出しで処理する。
 func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Duration) []byte {
-	if kbps < 500 || kbps > 20000 || !valid(frame) || (fps != 30 && fps != 60) {
+	size, ok := dimensions(frame)
+	if !ok || kbps < 500 || kbps > 20000 || (fps != 30 && fps != 60) {
 		return nil
 	}
-	if !e.configure(frame.Bounds().Size(), rates{fps: fps, kbps: kbps}) {
+	if !e.configure(size, rates{fps: C.int(fps), kbps: C.uint(kbps)}) {
 		return nil
 	}
 
 	var length C.int
 	pixels := (*C.uchar)(unsafe.Pointer(&frame.Pix[0]))
-	stride := C.int(frame.Stride)
 	if conversion != nil {
 		start := time.Now()
-		if C.convert(e.codec, pixels, stride) != 0 {
+		if C.convert(e.codec, pixels, size.stride) != 0 {
 			e.Close()
 			return nil
 		}
 		*conversion = time.Since(start)
 		pixels = nil
 	}
-	data := C.encode(e.codec, pixels, stride, e.force, &length)
+	data := C.encode(e.codec, pixels, size.stride, e.force, &length)
 	if data == nil {
 		e.Close()
 		return nil
@@ -160,21 +160,24 @@ func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Du
 	return C.GoBytes(data, length)
 }
 
-type rates struct{ fps, kbps int }
+type rates struct {
+	fps  C.int
+	kbps C.uint
+}
 
-func (e *Encoder) configure(size image.Point, rate rates) bool {
+func (e *Encoder) configure(size layout, rate rates) bool {
 	fps, kbps := rate.fps, rate.kbps
-	width, height := size.X, size.Y
-	if fps != e.fps || size != e.size {
+	width, height := size.width, size.height
+	if fps != e.fps || width != e.width || height != e.height {
 		e.Close()
-		e.codec = C.start(C.int(width), C.int(height), C.int(fps), C.uint(kbps))
+		e.codec = C.start(width, height, fps, kbps)
 		if e.codec == nil {
 			return false
 		}
 		e.fps = fps
-		e.size = size
+		e.width, e.height = width, height
 	} else if e.kbps != kbps {
-		if C.adjust(e.codec, C.uint(kbps)) != 0 {
+		if C.adjust(e.codec, kbps) != 0 {
 			e.Close()
 			return false
 		}
