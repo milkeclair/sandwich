@@ -13,7 +13,7 @@ import (
 const end = "操作を終了しました。"
 
 type display struct {
-	desk    desktop
+	desk    *desktop
 	screens capture.Layout
 }
 type mediaTracks struct {
