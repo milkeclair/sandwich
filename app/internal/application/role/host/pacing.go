@@ -50,10 +50,10 @@ type schedule struct {
 }
 
 type transmission struct {
-	start   time.Time
-	metrics *measurements
-	encode  time.Duration
-	size    int
+	start          time.Time
+	metrics        *measurements
+	encode, waited time.Duration
+	size           int
 }
 
 type pacer struct {
@@ -79,6 +79,7 @@ type videoFrame struct {
 
 func (p *pacer) send(ctx context.Context, frame videoFrame) error {
 	p.start = time.Now()
+	p.waited = 0
 	p.metrics, p.encode, p.size = frame.metrics, frame.elapsed, len(frame.encoded)
 	p.stream = frame.stream
 	p.packets = frame.stream.split(frame.encoded, frame.captured)
@@ -87,6 +88,11 @@ func (p *pacer) send(ctx context.Context, frame videoFrame) error {
 }
 
 func (p *pacer) flush(ctx context.Context) error {
+	// タイマー設定値ではなく、入力の処理なども含めて送出を再開するまでを計る。
+	if p.metrics != nil && p.wait != nil {
+		p.waited += time.Since(p.budget.last)
+	}
+
 	p.wait = nil
 	for len(p.packets) > 0 {
 		if err := ctx.Err(); err != nil {
@@ -115,7 +121,7 @@ func (p *pacer) flush(ctx context.Context) error {
 
 	p.packets = nil
 	if p.metrics != nil {
-		p.metrics.record(p.metrics.frame, sample{elapsed: p.encode, write: time.Since(p.start), size: p.size})
+		p.metrics.record(p.metrics.frame, sample{elapsed: p.encode, write: time.Since(p.start), wait: p.waited, size: p.size})
 		p.metrics = nil
 	}
 

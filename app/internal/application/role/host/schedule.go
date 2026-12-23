@@ -24,7 +24,7 @@ func (f *output) tick() bool {
 	}
 
 	if f.pending && f.metrics != nil {
-		f.metrics.skipped++
+		f.metrics.coalesced++
 	}
 
 	f.pending = true

@@ -53,7 +53,7 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 
 	if target.channel.BufferedAmount() > maxBuffer {
 		if f.metrics != nil {
-			f.metrics.skipped++
+			f.metrics.buffered++
 		}
 
 		return ""

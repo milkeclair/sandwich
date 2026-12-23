@@ -11,19 +11,19 @@ type timings struct {
 }
 
 type samples struct {
-	captures, conversions, encodes, writes, sizes []int64
+	captures, conversions, encodes, writes, waits, sizes []int64
 }
 
 type measurements struct {
 	samples
-	frame   timings
-	start   time.Time
-	skipped int
+	frame               timings
+	start               time.Time
+	coalesced, buffered int
 }
 
 type sample struct {
-	elapsed, write time.Duration
-	size           int
+	elapsed, write, wait time.Duration
+	size                 int
 }
 
 func (m *measurements) record(frame timings, sample sample) {
@@ -31,6 +31,7 @@ func (m *measurements) record(frame timings, sample sample) {
 	m.conversions = append(m.conversions, frame.convert.Microseconds())
 	m.encodes = append(m.encodes, (sample.elapsed - frame.convert).Microseconds())
 	m.writes = append(m.writes, sample.write.Microseconds())
+	m.waits = append(m.waits, sample.wait.Microseconds())
 	m.sizes = append(m.sizes, int64(sample.size))
 }
 
@@ -53,24 +54,28 @@ func (report summary) summarize(name string, values []int64) {
 // 今回送る映像の書き込みはまだ終わっていないので、前回までの完了分を集計する。
 func (m *measurements) report(now time.Time) map[string]int64 {
 	out := summary{
-		"hostIntervalUs": now.Sub(m.start).Microseconds(),
-		"hostFrames":     int64(len(m.writes)),
-		"hostBuffered":   int64(m.skipped),
+		"hostIntervalUs":   now.Sub(m.start).Microseconds(),
+		"hostFrames":       int64(len(m.writes)),
+		"hostBuffered":     int64(m.coalesced + m.buffered),
+		"hostCoalesced":    int64(m.coalesced),
+		"hostBackpressure": int64(m.buffered),
 	}
 	if len(m.writes) > 0 {
 		out.summarize("captureUs", m.captures)
 		out.summarize("convertUs", m.conversions)
 		out.summarize("compressUs", m.encodes)
 		out.summarize("writeUs", m.writes)
+		out.summarize("paceUs", m.waits)
 		out.summarize("frameBytes", m.sizes)
 	}
 
 	m.start = now
-	m.skipped = 0
+	m.coalesced, m.buffered = 0, 0
 	m.captures = m.captures[:0]
 	m.conversions = m.conversions[:0]
 	m.encodes = m.encodes[:0]
 	m.writes = m.writes[:0]
+	m.waits = m.waits[:0]
 	m.sizes = m.sizes[:0]
 
 	return out
