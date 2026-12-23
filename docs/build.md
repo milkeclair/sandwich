@@ -58,6 +58,8 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 
 ログイン前の `--standby` は開発中です。通常版と復旧サービスは同じ非 root ユーザー、同じ `XDG_CONFIG_HOME`（サービスの `StateDirectory`、権限 0700）を使います。登録 DB を複製すると許可の撤回や受信停止がもう一方に届きません。ログイン画面は別のユーザーで動かします。
 
+WayVNC の復旧接続には、接続相手のプロセスを識別できる Linux の `SO_PEERPIDFD` が必要です。監視できない場合は接続を拒否し、元のプロセスが終了したら中継を閉じます。
+
 復旧側は `LoadCredentialEncrypted` の `sandwich-recovery-<接続先の登録ディレクトリ名>` から署名用の保管鍵だけを読みます。旧形式の `sandwich-recovery` は使えません。初回の鍵の設定とサービス導入は未実装です。
 
 統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域を使い、別プロセスで受信登録を復元し、再開要求の署名を登録時の公開鍵で検証します。

@@ -14,7 +14,8 @@ import (
 
 type guarded struct {
 	net.Conn
-	bus *dbus.Conn
+	bus     *dbus.Conn
+	process *os.File
 }
 
 func (bus loginBus) observe(ctx context.Context, cred *unix.Ucred) (chan *dbus.Signal, error) {
@@ -84,6 +85,7 @@ func (bus loginBus) subscribe(ctx context.Context, screen greeter) error {
 
 func (conn *guarded) Close() error {
 	err := conn.Conn.Close()
+	_ = conn.process.Close()
 	_ = conn.bus.Close()
 
 	return err
