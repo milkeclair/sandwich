@@ -10,6 +10,8 @@ import (
 )
 
 const (
+	managerPath      = "/org/freedesktop/login1"
+	managerInterface = "org.freedesktop.login1.Manager"
 	loginService     = "org.freedesktop.login1"
 	sessionInterface = "org.freedesktop.login1.Session"
 	changedSignal    = "org.freedesktop.DBus.Properties.PropertiesChanged"
@@ -51,14 +53,14 @@ func (w *sessionWatch) start(parent context.Context, bus loginBus, path dbus.Obj
 
 	ctx, cancel := context.WithTimeout(parent, queryTimeout)
 	defer cancel()
-	manager := bus.Object(loginService, "/org/freedesktop/login1")
+	manager := bus.Object(loginService, managerPath)
 	var actual dbus.ObjectPath
 
-	if manager.CallWithContext(ctx, loginService+".Manager.GetSession", 0, sessionID).Store(&actual) != nil || !actual.IsValid() || actual == "/" {
+	if manager.CallWithContext(ctx, managerInterface+".GetSession", 0, sessionID).Store(&actual) != nil || !actual.IsValid() || actual == "/" {
 		return false
 	}
 
-	changes := bus.watchSession(ctx, actual)
+	changes := bus.watchSession(ctx, actual, sessionID)
 	if changes == nil {
 		return false
 	}
@@ -68,7 +70,7 @@ func (w *sessionWatch) start(parent context.Context, bus loginBus, path dbus.Obj
 	return true
 }
 
-func (bus loginBus) watchSession(ctx context.Context, path dbus.ObjectPath) chan *dbus.Signal {
+func (bus loginBus) watchSession(ctx context.Context, path dbus.ObjectPath, sessionID string) chan *dbus.Signal {
 	const capacity = 16
 	changes := make(chan *dbus.Signal, capacity)
 	bus.Signal(changes)
@@ -86,6 +88,20 @@ func (bus loginBus) watchSession(ctx context.Context, path dbus.ObjectPath) chan
 		return nil
 	}
 
+	// 終了時にはActiveの変更が通知されず、セッションだけが消える場合がある。
+	err = bus.AddMatchSignalContext(ctx,
+		dbus.WithMatchSender(loginService),
+		dbus.WithMatchObjectPath(managerPath),
+		dbus.WithMatchInterface(managerInterface),
+		dbus.WithMatchMember("SessionRemoved"),
+		dbus.WithMatchArg(0, sessionID),
+	)
+	if err != nil {
+		bus.RemoveSignal(changes)
+
+		return nil
+	}
+
 	return changes
 }
 
@@ -94,7 +110,7 @@ func (w *sessionWatch) current() bool {
 	for w.id != "" {
 		select {
 		case signal := <-w.changes:
-			if signal == nil || (signal.Path == w.path && signal.Name == changedSignal && interrupted(signal)) {
+			if signal == nil || w.ended(signal) {
 				w.id = ""
 			}
 		default:
@@ -103,6 +119,17 @@ func (w *sessionWatch) current() bool {
 	}
 
 	return false
+}
+
+func (w *sessionWatch) ended(signal *dbus.Signal) bool {
+	if signal.Path == managerPath && signal.Name == managerInterface+".SessionRemoved" {
+		var id string
+		var path dbus.ObjectPath
+
+		return dbus.Store(signal.Body, &id, &path) != nil || (id == w.id && path == w.path)
+	}
+
+	return signal.Path == w.path && signal.Name == changedSignal && interrupted(signal)
 }
 
 func interrupted(signal *dbus.Signal) bool {
