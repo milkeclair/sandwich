@@ -50,7 +50,7 @@ func TestLostVP9(t *testing.T) {
 
 func TestDroppedFrames(t *testing.T) {
 	builder := newBuilder(0)
-	builder.Push(packet(packetTime{seq: 1, stamp: 0}, 0x4c, 0x86))
+	builder.Push(packet(packetTime{seq: 1, stamp: 0}, 0x0c, 0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0))
 	builder.Push(packet(packetTime{seq: 2, stamp: 18000}, 0x4c, 0x86))
 	builder.Pop()
 	builder.Pop()
@@ -76,5 +76,29 @@ func TestPartialFrame(t *testing.T) {
 
 	if received, _ := builder.counts.totals(); received != 1 {
 		t.Fatalf("末尾まで届いた枚数 = %d", received)
+	}
+}
+
+func TestInitialDelta(t *testing.T) {
+	builder := newBuilder(0)
+	builder.Push(packet(packetTime{seq: 2, stamp: 3000}, 0x4c, 0x86))
+	builder.Flush()
+
+	if builder.Pop() != nil {
+		t.Fatal("基準画像が届く前に差分画像を渡しました")
+	}
+}
+
+func TestFirstKeyframe(t *testing.T) {
+	builder := newBuilder(0)
+	builder.Push(packet(packetTime{seq: 2, stamp: 3000}, 0x4c, 0x86))
+	builder.Push(packet(packetTime{seq: 3, stamp: 6000}, 0x4c, 0x86))
+	key := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
+	builder.Push(packet(packetTime{seq: 4, stamp: 9000}, append([]byte{0x0c}, key...)...))
+	builder.Flush()
+
+	frame := builder.Pop()
+	if frame == nil || !bytes.Equal(frame.Data, key) || builder.lost {
+		t.Fatal("最初のキーフレームから復号を再開できません")
 	}
 }

@@ -80,7 +80,7 @@ func TestCancelDrawing(t *testing.T) {
 
 func TestImmediateFrame(t *testing.T) {
 	builder := newBuilder(0)
-	builder.Push(&rtp.Packet{SequenceNumber: 65535, Marker: true, Payload: []byte{0x0c, 1}})
+	builder.Push(&rtp.Packet{SequenceNumber: 65535, Marker: true, Payload: []byte{0x0c, 0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}})
 	builder.Push(&rtp.Packet{SequenceNumber: 0, Timestamp: 18000, Marker: true, Payload: []byte{0x0c, 2}})
 	builder.Pop()
 
@@ -92,7 +92,7 @@ func TestImmediateFrame(t *testing.T) {
 
 func TestReorderedFrame(t *testing.T) {
 	builder := newBuilder(0)
-	builder.Push(&rtp.Packet{SequenceNumber: 1, Marker: true, Payload: []byte{0x0c, 1}})
+	builder.Push(&rtp.Packet{SequenceNumber: 1, Marker: true, Payload: []byte{0x0c, 0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}})
 	builder.Push(&rtp.Packet{SequenceNumber: 2, Timestamp: 18000, Payload: []byte{0x08, 2}})
 	builder.Pop()
 	builder.Push(&rtp.Packet{SequenceNumber: 4, Timestamp: 18000, Marker: true, Payload: []byte{4, 4}})
