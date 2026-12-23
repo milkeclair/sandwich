@@ -20,6 +20,9 @@ function start({ session, connection, video, output }) {
 		}
 
 		poll.isReading = true;
+		const timeMs = Date.now();
+		const { width, height } = video;
+		const targetFps = session.header?.fps;
 		const text = await metrics.read(session.peer).catch(() => "未取得");
 		poll.isReading = false;
 
@@ -32,12 +35,7 @@ function start({ session, connection, video, output }) {
 		}
 
 		if (journal.isEnabled && metrics.sample) {
-			addSample({
-				...metrics.sample,
-				width: video.width,
-				height: video.height,
-				targetFps: session.header?.fps,
-			});
+			addSample({ ...metrics.sample, width, height, targetFps }, timeMs);
 		}
 	}, intervalMs);
 }

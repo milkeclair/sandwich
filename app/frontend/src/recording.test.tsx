@@ -41,6 +41,11 @@ function controls() {
 	});
 
 	return {
+		replaceVideo(next: { fps: number; width: number; height: number }) {
+			session.header = { codec: "VP9", fps: next.fps };
+			video.width = next.width;
+			video.height = next.height;
+		},
 		transmit,
 		peer,
 		start: () => updateStats(session),
@@ -70,6 +75,28 @@ it("表示を開かず記録した区間に映像サイズと目標FPSがある"
 		await vi.advanceTimersByTimeAsync(intervalMs);
 	});
 	expect(JSON.parse(samples())).toMatchObject({
+		targetFps: 60,
+		width: 300,
+		height: 150,
+	});
+});
+it("統計の取得中に映像が変わっても、集計した時点の時刻と映像設定を記録する", async () => {
+	const view = controls();
+	fireEvent.click(screen.getByLabelText("この起動中に記録"));
+	const end = Date.now() + intervalMs;
+	view.peer.getStats.mockImplementationOnce(async () => {
+		await new Promise((resolve) => setTimeout(resolve, toggleMs));
+
+		return new Map();
+	});
+	view.start();
+	await vi.advanceTimersByTimeAsync(intervalMs);
+	view.replaceVideo({ fps: 30, width: 1280, height: 720 });
+	await act(async () => {
+		await vi.advanceTimersByTimeAsync(toggleMs);
+	});
+	expect(JSON.parse(samples())).toMatchObject({
+		timeMs: end,
 		targetFps: 60,
 		width: 300,
 		height: 150,

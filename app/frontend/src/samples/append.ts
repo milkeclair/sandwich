@@ -29,10 +29,13 @@ const fields = [
 	"packetLossPct",
 ];
 
-export function append(sample: Record<string, number | undefined>) {
+export function append(
+	sample: Record<string, number | undefined>,
+	timeMs = Date.now(),
+) {
 	const isFirst = !available();
 	const time = performance.now();
-	const row: Record<string, number> = { timeMs: Date.now() };
+	const row: Record<string, number> = { timeMs };
 	// WebRTCの統計には通信先やトラックの識別子も含まれる。
 
 	for (const key of fields) {
