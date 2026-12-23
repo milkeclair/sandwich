@@ -66,7 +66,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
 	) {
 		if (channel.readyState !== "closed") {
 			receiver.post(
-				"sandwich:viewer:" + JSON.stringify({ id, kind, value, request }),
+				`sandwich:viewer:${JSON.stringify({ id, kind, value, request })}`,
 			);
 		}
 	}

@@ -98,7 +98,7 @@ function useLog() {
 		.filter(
 			(row) => (!level || row.level === level) && row.text.includes(query),
 		)
-		.map((row) => row.level + " " + row.text)
+		.map((row) => `${row.level} ${row.text}`)
 		.join("\n");
 
 	return { text, filter, search };

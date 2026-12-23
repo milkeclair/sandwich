@@ -17,25 +17,25 @@ export function summary(
 	{ codec, lost }: Display,
 ) {
 	return [
-		"操作側 " + codec,
+		`操作側 ${codec}`,
 		format(sample.fps, " FPS"),
-		"描画落ち " + format(sample.drawLossPct, "%"),
-		"RTT " + format(sample.rttMs, " ms"),
-		"受信 " + format(sample.rxKbps, " kbps"),
-		"送信 " + format(sample.txKbps, " kbps"),
-		"復号 " + format(sample.decodeMs, " ms"),
+		`描画落ち ${format(sample.drawLossPct, "%")}`,
+		`RTT ${format(sample.rttMs, " ms")}`,
+		`受信 ${format(sample.rxKbps, " kbps")}`,
+		`送信 ${format(sample.txKbps, " kbps")}`,
+		`復号 ${format(sample.decodeMs, " ms")}`,
 		...(sample.hostFrames
 			? [
-					"映像目標 " + format(Number(sample.targetBps) / mega, " Mbps"),
-					"取得 " + format(Number(sample.captureUsMean) / microseconds, " ms"),
+					`映像目標 ${format(Number(sample.targetBps) / mega, " Mbps")}`,
+					`取得 ${format(Number(sample.captureUsMean) / microseconds, " ms")}`,
 					"色変換 " +
 						format(Number(sample.convertUsMean) / microseconds, " ms"),
-					"圧縮 " + format(Number(sample.compressUsMean) / microseconds, " ms"),
-					"送出 " + format(Number(sample.writeUsMean) / microseconds, " ms"),
+					`圧縮 ${format(Number(sample.compressUsMean) / microseconds, " ms")}`,
+					`送出 ${format(Number(sample.writeUsMean) / microseconds, " ms")}`,
 				]
-			: ["ホスト符号化 " + format(sample.encodeMs, " ms")]),
-		"ジッター " + format(sample.jitterMs, " ms"),
-		"区間損失率 " + format(sample.packetLossPct, "%"),
-		"累積パケットロス " + (lost === undefined ? "未取得" : lost + " 個"),
+			: [`ホスト符号化 ${format(sample.encodeMs, " ms")}`]),
+		`ジッター ${format(sample.jitterMs, " ms")}`,
+		`区間損失率 ${format(sample.packetLossPct, "%")}`,
+		`累積パケットロス ${lost === undefined ? "未取得" : `${lost} 個`}`,
 	].join(" ｜ ");
 }

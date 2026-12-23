@@ -16,7 +16,6 @@ export function record(
 		(/失敗|できません|タイムアウト|権限|途切れ|拒否/.test(message)
 			? "エラー"
 			: "情報");
-	const text =
-		new Date().toLocaleTimeString() + " " + message.slice(0, messageLimit);
+	const text = `${new Date().toLocaleTimeString()} ${message.slice(0, messageLimit)}`;
 	updateLog([...journal.entries.slice(1 - entryLimit), { level, text }]);
 }

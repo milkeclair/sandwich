@@ -33,7 +33,7 @@ it("201件目が届くと最も古い1件を破棄する", () => {
 		record("先頭");
 
 		for (const index of Array.from({ length: entryLimit }).keys()) {
-			record(index + " 操作中");
+			record(`${index} 操作中`);
 		}
 	});
 	expect(

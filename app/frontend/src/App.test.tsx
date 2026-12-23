@@ -68,7 +68,7 @@ it("Androidの保存画面に表示中の診断ログを渡す", async () => {
 		await user.click(enabled);
 		const text = logs.querySelector("pre")?.textContent;
 		await user.click(panel.getByRole("button", { name: "保存" }));
-		expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + text);
+		expect(postMessage).toHaveBeenCalledWith(`sandwich:save:${text}`);
 		act(() => replies.saveReply?.("saved"));
 		await user.click(panel.getByRole("button", { name: "クリア" }));
 	} finally {

@@ -26,7 +26,7 @@ it("保存先を選ぶ間に届いた行を含めず、絞り込み結果だけ�
 	const displayed = log();
 	fireEvent.click(screen.getByRole("button", { name: "保存" }));
 	act(() => record("接続失敗"));
-	expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + displayed);
+	expect(postMessage).toHaveBeenCalledWith(`sandwich:save:${displayed}`);
 	expect(document.querySelector("small")?.textContent).toBe("");
 	act(() => replies.saveReply?.("saved"));
 	expect(screen.getByText("保存しました")).toBeDefined();
@@ -68,7 +68,7 @@ it("Androidから操作中は保存先を開かず、切断後に同じログを
 	expect(postMessage).not.toHaveBeenCalled();
 	session.isViewing = false;
 	fireEvent.click(save);
-	expect(postMessage).toHaveBeenCalledWith("sandwich:save:" + text);
+	expect(postMessage).toHaveBeenCalledWith(`sandwich:save:${text}`);
 	act(() => replies.saveReply?.("cancelled"));
 });
 it("保存ボタンを押すと表示内容だけをファイルにする", async () => {
@@ -97,7 +97,7 @@ it("性能ログの保存では状態履歴を含めず数値だけを渡す", (
 		addSample({ fps: 30 });
 	});
 	fireEvent.click(screen.getByRole("button", { name: "性能ログを保存" }));
-	expect(postMessage).toHaveBeenCalledWith("sandwich:metrics:" + samples());
+	expect(postMessage).toHaveBeenCalledWith(`sandwich:metrics:${samples()}`);
 	act(() => replies.saveReply?.("saved"));
 });
 

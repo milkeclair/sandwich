@@ -51,7 +51,7 @@ it("自分の端末では他の端末だけに失効操作を表示する", asyn
 	);
 	fireEvent.click(screen.getByText("自分の端末"));
 	fireEvent.click(await screen.findByText("失効"));
-	expect(screen.getByText(device.id + " を失効")).toBeTruthy();
+	expect(screen.getByText(`${device.id} を失効`)).toBeTruthy();
 	fireEvent.click(screen.getByText("取り消す"));
 	expect(request).toHaveBeenCalledTimes(1);
 });
@@ -91,7 +91,7 @@ it("自分の端末一覧を閉じた後は古い失効ボタンを押しても�
 	);
 	fireEvent.click(screen.getByText("自分の端末"));
 	fireEvent.click(await screen.findByText("失効"));
-	const confirm = screen.getByText(device.id + " を失効");
+	const confirm = screen.getByText(`${device.id} を失効`);
 	fireEvent.click(screen.getByRole("button", { name: "登録済み端末" }));
 	await screen.findByText("登録済みの端末はありません。");
 	await trustedClick(confirm);
@@ -109,7 +109,7 @@ it("確認した端末だけの登録を失効する", async () => {
 	);
 	fireEvent.click(screen.getByText("自分の端末"));
 	fireEvent.click(await screen.findByText("失効"));
-	await trustedClick(screen.getByText(device.id + " を失効"));
+	await trustedClick(screen.getByText(`${device.id} を失効`));
 	expect(request.mock.calls).toEqual([
 		["owned"],
 		["disable", { device: remote }],

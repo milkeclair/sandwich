@@ -32,7 +32,7 @@ async function incoming({
 		} = JSON.parse(raw.slice("sandwich:devices:".length));
 
 		if (action === "revoke") {
-			operations.push("revoke " + target.id + " " + target.key);
+			operations.push(`revoke ${target.id} ${target.key}`);
 		}
 
 		if (action === "revoke" && hold) {
@@ -104,10 +104,7 @@ describe("接続要求の保留中", () => {
 			screen.getByRole("button", { name: "要求を終了して登録解除" }),
 		);
 		await screen.findByText("登録を解除しました。");
-		expect(operations).toEqual([
-			"close",
-			"revoke " + device.id + " " + device.key,
-		]);
+		expect(operations).toEqual(["close", `revoke ${device.id} ${device.key}`]);
 	});
 	it("解除の結果が届くまで新たな受信を開始しない", async () => {
 		const pending = { seq: 0 };
@@ -174,6 +171,6 @@ it("Androidの画面共有許可には承認を受けた接続と同じIDを使�
 	approve(session);
 	expect(request).not.toHaveBeenCalled();
 	expect(bridge.postMessage).toHaveBeenCalledWith(
-		"sandwich:" + JSON.stringify({ kind: "allow", id: nonce }),
+		`sandwich:${JSON.stringify({ kind: "allow", id: nonce })}`,
 	);
 });

@@ -25,7 +25,7 @@ export function copyText(text: string) {
 		const timer = setTimeout(() => finish(false), copyTimeoutMs);
 		requests.pending.set(seq, finish);
 		try {
-			bridge.postMessage("sandwich:copy:" + JSON.stringify({ seq, text }));
+			bridge.postMessage(`sandwich:copy:${JSON.stringify({ seq, text })}`);
 		} catch {
 			finish(false);
 		}
