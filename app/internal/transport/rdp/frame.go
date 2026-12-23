@@ -7,6 +7,7 @@ import "C"
 
 import (
 	"image"
+	"math"
 	"unsafe"
 )
 
@@ -29,7 +30,12 @@ func (client *Client) Frame() *Screen {
 		return nil
 	}
 	stride, height := int(frame.stride), int(frame.height)
-	pixels := C.GoBytes(unsafe.Pointer(frame.primary_buffer), C.int(stride*height))
+	size := stride * height
+	if size <= 0 || size > math.MaxInt32 {
+		return nil
+	}
+	length := C.int(size)
+	pixels := C.GoBytes(unsafe.Pointer(frame.primary_buffer), length)
 	rgba := &image.RGBA{Pix: pixels, Stride: stride, Rect: image.Rect(0, 0, int(frame.width), height)}
 	generation := uint64((*C.DisplayContext)(unsafe.Pointer(ctx)).generation)
 	client.controls.display = generation
