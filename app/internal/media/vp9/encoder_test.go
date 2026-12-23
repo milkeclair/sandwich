@@ -126,11 +126,16 @@ func TestMeasuredFrame(t *testing.T) {
 	defer plain.Close()
 	defer measured.Close()
 	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
-	var conversion time.Duration
+	// 短い変換は時計の分解能によって0になるため、未計測は負の値で区別する。
+	conversion := -time.Nanosecond
 
 	encoded := measured.Compress(frame, 60, 4000, &conversion)
-	if conversion <= 0 || len(encoded) == 0 {
-		t.Fatal("色変換を計測できない")
+	if conversion < 0 {
+		t.Fatal("色変換の所要時間が記録されていません")
+	}
+
+	if len(encoded) == 0 {
+		t.Fatal("計測時のVP9出力が空です")
 	}
 
 	if !bytes.Equal(encoded, plain.Encode(frame, 60)) {
