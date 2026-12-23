@@ -1,7 +1,7 @@
 const capacity = 128;
 const microseconds = 1000;
 
-// 復号は非同期なので、描画時点の受信総数には次のフレームも含まれる。
+// 最小化中は描画が止まっても復号は続くため、復号待ちだけを上限の対象にする。
 export function timeline() {
 	const pending = [];
 	const clock = { last: -1 };
@@ -16,7 +16,7 @@ export function timeline() {
 		return clock.last;
 	}
 
-	function draw(timestamp) {
+	function decoded(timestamp) {
 		const index = pending.indexOf(timestamp);
 
 		if (index < 0) {
@@ -28,5 +28,5 @@ export function timeline() {
 		return index + 1;
 	}
 
-	return { receive, draw };
+	return { receive, decoded };
 }

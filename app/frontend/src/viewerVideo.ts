@@ -8,7 +8,7 @@ const profileZero = 0x80;
 const syncCode = "\x49\x83\x42";
 const payload = "data" satisfies keyof EncodedVideoChunkInit;
 
-type Picture = { frame: VideoFrame; elapsed: number };
+type Picture = { frame: VideoFrame; elapsed: number; received: number };
 type Queue = {
 	decoder?: VideoDecoder;
 	pending: number;
@@ -49,24 +49,29 @@ function playback(
 			return;
 		}
 
-		const { frame, elapsed } = queue.latest;
+		const { frame, elapsed, received } = queue.latest;
 		queue.latest = undefined;
 		queue.animation = requestAnimationFrame(paint);
 		try {
-			const received = queue.frames.draw(frame.timestamp);
-
-			if (received) {
-				draw(frame, { ...current, elapsed, received });
-			}
+			draw(frame, { ...current, elapsed, received });
 		} finally {
 			frame.close();
 		}
 	}
 
 	return (frame: VideoFrame) => {
+		const received = queue.frames.decoded(frame.timestamp);
+
+		if (!received) {
+			frame.close();
+
+			return;
+		}
+
 		queue.latest?.frame.close();
 		queue.latest = {
 			frame,
+			received: (queue.latest?.received ?? 0) + received,
 			elapsed: Math.max(0, performance.now() - frame.timestamp / microseconds),
 		};
 
