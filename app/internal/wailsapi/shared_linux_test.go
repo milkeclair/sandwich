@@ -58,6 +58,8 @@ func TestSharedWithdrawal(t *testing.T) {
 	req.Device.Self = authentication.Identity(owner.profile.key)
 
 	req.Device.Selected = []pairing.Device{}
+	reviewGrants(t, owner)
+
 	if grantRequest(t, grantCase{host: owner, selection: req, allowed: true}).Failed {
 		t.Fatal("通常画面で復旧許可を取り消せません")
 	}
@@ -138,6 +140,8 @@ func grantViewer(t *testing.T, owner *Devices) {
 	req.Device.Self = authentication.Identity(owner.profile.key)
 
 	req.Device.Selected = []pairing.Device{viewer}
+	reviewGrants(t, owner)
+
 	if grantRequest(t, grantCase{host: owner, selection: req, allowed: true}).Failed {
 		t.Fatal("通常画面で復旧を許可できません")
 	}

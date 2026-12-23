@@ -20,7 +20,7 @@ func checkedHost(t *testing.T) (*Devices, request) {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetRecovery(t.Context(), host.profile.sealed, []pairing.Device{req.Device}); err != nil {
+	if err := host.profile.store.SetRecovery(t.Context(), pairing.Grants{Sealed: host.profile.sealed, Previous: nil, Selected: []pairing.Device{req.Device}}); err != nil {
 		t.Fatal(err)
 	}
 

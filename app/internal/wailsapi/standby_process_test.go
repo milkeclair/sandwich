@@ -31,7 +31,7 @@ func TestStandbyProcess(t *testing.T) {
 	}
 
 	origin, _ := testRegistration(t)
-	desktop := grantDesktop(t, origin)
+	desktop, viewer := grantDesktop(t, origin)
 	child := startStandby(t, origin)
 
 	// 時間待ちでは子プロセスが受付を始める前に許可を取り消すことがある。
@@ -40,7 +40,7 @@ func TestStandbyProcess(t *testing.T) {
 		t.Fatal("復旧受付を開始できません", err)
 	}
 
-	if err := desktop.profile.store.SetRecovery(t.Context(), desktop.profile.sealed, nil); err != nil {
+	if err := desktop.profile.store.SetRecovery(t.Context(), pairing.Grants{Sealed: desktop.profile.sealed, Previous: []pairing.Device{viewer}, Selected: nil}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -107,7 +107,7 @@ func (child standbyProcess) finish(t *testing.T) {
 	}
 }
 
-func grantDesktop(t *testing.T, origin string) *Devices {
+func grantDesktop(t *testing.T, origin string) (*Devices, pairing.Device) {
 	t.Helper()
 	desktop := NewDevices(origin)
 	t.Cleanup(desktop.Close)
@@ -129,11 +129,11 @@ func grantDesktop(t *testing.T, origin string) *Devices {
 		t.Fatal(err)
 	}
 
-	if err := store.SetRecovery(ctx, desktop.profile.sealed, []pairing.Device{viewer}); err != nil {
+	if err := store.SetRecovery(ctx, pairing.Grants{Sealed: desktop.profile.sealed, Previous: nil, Selected: []pairing.Device{viewer}}); err != nil {
 		t.Fatal(err)
 	}
 
-	return desktop
+	return desktop, viewer
 }
 
 func checkWithdrawal(t *testing.T, origin string) {

@@ -58,17 +58,24 @@ func (req selection) grants(devices *Devices) (pairing.Device, []pairing.Entry, 
 
 		return self, entries, err
 	case "recovery-save":
-		if req.Device.Self != self || req.Device.Selected == nil {
+		previous := devices.ownership.grants
+		devices.ownership.grants = nil
+
+		if previous == nil || req.Device.Self != self || req.Device.Selected == nil {
 			return self, nil, pairing.ErrKey
 		}
 
-		return self, nil, devices.profile.store.SetRecovery(ctx, devices.profile.sealed, req.Device.Selected)
+		change := pairing.Grants{Sealed: devices.profile.sealed, Previous: previous, Selected: req.Device.Selected}
+
+		return self, nil, devices.profile.store.SetRecovery(ctx, change)
 	default:
 		return self, nil, pairing.ErrKey
 	}
 }
 
 func (d *Devices) listGrants(ctx context.Context) ([]pairing.Entry, error) {
+	d.ownership.grants = nil
+
 	enabled, err := d.profile.store.Receiver(ctx, d.profile.sealed)
 	if err != nil || !enabled {
 		return nil, pairing.ErrKey
@@ -78,6 +85,8 @@ func (d *Devices) listGrants(ctx context.Context) ([]pairing.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	d.ownership.grants = pairing.Granted(entries)
 
 	return slices.DeleteFunc(entries, func(entry pairing.Entry) bool {
 		return !entry.Automatic || !entry.Bound()

@@ -31,6 +31,7 @@ type profile struct {
 }
 
 type ownership struct {
+	grants      []pairing.Device
 	reservation *os.File
 	handoff     bool
 	standby     bool

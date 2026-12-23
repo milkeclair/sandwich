@@ -45,6 +45,8 @@ func grantHost(t *testing.T) (*Devices, selection) {
 	req.Device.Self = authentication.Identity(host.profile.key)
 	req.Device.Selected = []pairing.Device{peer}
 
+	reviewGrants(t, host)
+
 	return host, req
 }
 
@@ -65,6 +67,8 @@ func TestClearGrants(t *testing.T) {
 	if grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {
 		t.Fatal("復旧許可を保存できません")
 	}
+
+	reviewGrants(t, host)
 
 	req.Device.Selected = []pairing.Device{}
 	if grantRequest(t, grantCase{host: host, selection: req, allowed: true}).Failed {

@@ -99,7 +99,10 @@ func (s Store) Revoke(ctx context.Context, device Device) error {
 
 // List は操作画面に表示する登録情報を返します。
 func (s Store) List(ctx context.Context) ([]Entry, error) {
-	rows, err := s.DB.QueryContext(ctx, list)
+	return readEntries(s.DB.QueryContext(ctx, list))
+}
+
+func readEntries(rows *sql.Rows, err error) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}

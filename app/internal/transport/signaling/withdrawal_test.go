@@ -19,7 +19,7 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
 	defer cancel()
 	path := filepath.Join(t.TempDir(), "registration.db")
-	link := registeredLink(t, path)
+	link, target := registeredLink(t, path)
 
 	flow := hostFlow(t)
 	if !flow.Send(vncOffer) || !flow.Receive([]byte(`{"type":"answer"}`)) {
@@ -37,7 +37,7 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 	control := pairing.Store{DB: admin}
 
 	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
-		if err := control.SetRecovery(run, nil, nil); err != nil {
+		if err := control.SetRecovery(run, pairing.Grants{Sealed: nil, Previous: []pairing.Device{target}, Selected: nil}); err != nil {
 			t.Error(err)
 
 			return
@@ -50,7 +50,7 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 	}
 }
 
-func registeredLink(t *testing.T, path string) *peer.Link {
+func registeredLink(t *testing.T, path string) (*peer.Link, pairing.Device) {
 	t.Helper()
 	ctx := t.Context()
 	store := registrationStore(t, path)
@@ -70,7 +70,7 @@ func registeredLink(t *testing.T, path string) *peer.Link {
 		t.Fatal(err)
 	}
 
-	if err := store.SetRecovery(ctx, nil, []pairing.Device{target}); err != nil {
+	if err := store.SetRecovery(ctx, pairing.Grants{Sealed: nil, Previous: nil, Selected: []pairing.Device{target}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,7 +87,7 @@ func registeredLink(t *testing.T, path string) *peer.Link {
 
 	t.Cleanup(link.Close)
 
-	return link
+	return link, target
 }
 
 func TestRecoveryStillAllowed(t *testing.T) {

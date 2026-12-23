@@ -27,7 +27,7 @@ func TestRecoveryRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetRecovery(ctx, next, []Device{sample}); err != nil {
+	if err := store.SetRecovery(ctx, Grants{Sealed: next, Previous: nil, Selected: []Device{sample}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -48,7 +48,7 @@ func TestRecoveryBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.SetRecovery(ctx, nil, []Device{sample}); err != nil {
+	if err := store.SetRecovery(ctx, Grants{Sealed: nil, Previous: nil, Selected: []Device{sample}}); err != nil {
 		t.Fatal(err)
 	}
 

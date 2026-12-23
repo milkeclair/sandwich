@@ -89,7 +89,7 @@ func TestWithdrawBeforeName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetRecovery(ctx, nil, []pairing.Device{host.setup.Target}); err != nil {
+	if err := host.store.SetRecovery(ctx, pairing.Grants{Sealed: nil, Previous: nil, Selected: []pairing.Device{host.setup.Target}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -104,7 +104,7 @@ func TestWithdrawBeforeName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := host.store.SetRecovery(ctx, nil, nil); err != nil {
+	if err := host.store.SetRecovery(ctx, pairing.Grants{Sealed: nil, Previous: []pairing.Device{host.setup.Target}, Selected: nil}); err != nil {
 		t.Fatal(err)
 	}
 
