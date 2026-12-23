@@ -30,7 +30,9 @@ var (
 	lock         sync.Mutex
 	found        capture.Layout
 	callback     = windows.NewCallback(func(id uintptr, _ uintptr, bounds *[4]int32, _ uintptr) uintptr {
-		found = append(found, capture.Display{ID: uint32(id), Bounds: image.Rect(int(bounds[0]), int(bounds[1]), int(bounds[2]), int(bounds[3]))})
+		// 前面ウィンドウの判定と同じ下位32ビットを表示IDに使う。
+		monitor := uint32(id & math.MaxUint32)
+		found = append(found, capture.Display{ID: monitor, Bounds: image.Rect(int(bounds[0]), int(bounds[1]), int(bounds[2]), int(bounds[3]))})
 
 		return 1
 	})
