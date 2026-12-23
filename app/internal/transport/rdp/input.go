@@ -8,6 +8,7 @@ import "C"
 
 import (
 	"image"
+	"math"
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
@@ -56,7 +57,7 @@ func (state *controls) send(target *C.rdpInput, bounds image.Rectangle, event in
 		return state.key(target, scans[event.Code], event.Down)
 	case "move", "button":
 		layout := capture.Layout{{Bounds: bounds}}
-		point, ok := layout.Point(0, event.X, event.Y)
+		point, ok := layout.Point(0, image.Pt(event.X, event.Y))
 		if !ok {
 			return true
 		}
@@ -100,7 +101,12 @@ func (state *controls) key(target *C.rdpInput, code uint32, down bool) bool {
 }
 
 func (state *controls) mouse(target *C.rdpInput, flags uint16) bool {
-	return C.freerdp_input_send_mouse_event(target, C.UINT16(flags), C.UINT16(state.point.X), C.UINT16(state.point.Y)) != 0
+	x, y := state.point.X, state.point.Y
+	if x < 0 || x > math.MaxUint16 || y < 0 || y > math.MaxUint16 {
+		return false
+	}
+	horizontal, vertical := C.UINT16(x), C.UINT16(y)
+	return C.freerdp_input_send_mouse_event(target, C.UINT16(flags), horizontal, vertical) != 0
 }
 
 func (state *controls) button(target *C.rdpInput, name string, down bool) bool {

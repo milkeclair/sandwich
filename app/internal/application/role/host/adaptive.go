@@ -14,14 +14,24 @@ func (p *pressure) record(duration time.Duration) {
 	p.busy += duration
 }
 
+type quality struct {
+	fps  int
+	size resolution
+}
+
 // 自動変更の確定は操作側が世代を進めてから。送信中に勝手に寸法を変えると旧画面の入力が残る。
-func (p *pressure) suggest(now time.Time, fps int, size resolution) int {
+func (p *pressure) suggest(now time.Time, setting quality) int {
+	fps, size := setting.fps, setting.size
+
 	span := now.Sub(p.start)
 	if p.start.IsZero() || span < time.Second || span >= 2*time.Second {
 		*p = pressure{start: now}
+
 		return size.limit
 	}
+
 	const low, high, spare = 0.85, 0.95, 0.65
+
 	ratio := float64(p.frames) / (span.Seconds() * float64(fps))
 	if ratio < low {
 		p.slow++
@@ -32,15 +42,21 @@ func (p *pressure) suggest(now time.Time, fps int, size resolution) int {
 	} else {
 		p.fast, p.slow = 0, 0
 	}
+
 	p.start, p.frames, p.busy = now, 0, 0
-	const down, up = 3, 10
-	if p.slow >= down {
+
+	const lowerAfter, raiseAfter = 3, 10
+	if p.slow >= lowerAfter {
 		p.slow = 0
+
 		return size.lower()
 	}
-	if p.fast >= up {
+
+	if p.fast >= raiseAfter {
 		p.fast = 0
+
 		return size.higher()
 	}
+
 	return size.limit
 }

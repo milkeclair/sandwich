@@ -39,16 +39,22 @@ static CFMutableDataRef compressFrame(void *pixels, int w, int h, int stride) {
 }
 */
 import "C"
-import "unsafe"
 
-func encode(p []byte, w, h, stride int) []byte {
-	data := C.compressFrame(unsafe.Pointer(&p[0]), C.int(w), C.int(h), C.int(stride))
-	if data == 0 {
+import (
+	"image"
+	"unsafe"
+)
+
+func encode(frame *image.RGBA, dims layout) []byte {
+	encoded := C.compressFrame(unsafe.Pointer(&frame.Pix[0]), C.int(dims.width), C.int(dims.height), C.int(dims.stride))
+	if encoded == 0 {
 		return nil
 	}
-	defer C.CFRelease(C.CFTypeRef(data))
-	if C.CFDataGetLength(C.CFDataRef(data)) > 1<<24 {
+	defer C.CFRelease(C.CFTypeRef(encoded))
+	length := C.CFDataGetLength(C.CFDataRef(encoded))
+	if length <= 0 || length > 1<<24 {
 		return nil
 	}
-	return C.GoBytes(unsafe.Pointer(C.CFDataGetBytePtr(C.CFDataRef(data))), C.int(C.CFDataGetLength(C.CFDataRef(data))))
+	size := C.int(length)
+	return C.GoBytes(unsafe.Pointer(C.CFDataGetBytePtr(C.CFDataRef(encoded))), size)
 }

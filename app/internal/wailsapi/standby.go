@@ -8,6 +8,18 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
+// OpenStandby は通常画面の受信停止を復旧側の署名にも反映する。
+func OpenStandby(ctx context.Context, origin, marker string) (*Devices, error) {
+	devices, err := standbyDevices(ctx, origin)
+	if err != nil {
+		return nil, err
+	}
+
+	devices.ownership.marker = marker
+
+	return devices, nil
+}
+
 // Standby は復旧を許可した相手がいない場合に仲介先への接続を省く。
 func (d *Devices) Standby(ctx context.Context) (*signaling.Receiver, error) {
 	return d.receiver(ctx, pairing.Store.Standby)
@@ -17,14 +29,17 @@ func (d *Devices) Standby(ctx context.Context) (*signaling.Receiver, error) {
 func (d *Devices) InspectRecovery(ctx context.Context, local string, msg signaling.Incoming) (authentication.Proof, signaling.Decision, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	proof, decision, err := d.inspect(ctx, local, msg)
 	if err != nil || msg.Type != "viewerKey" || !decision.Automatic {
 		return proof, decision, err
 	}
-	enabled, err := d.store.Recovery(ctx, d.sealed, d.comparison.device)
+
+	enabled, err := d.profile.store.Recovery(ctx, d.profile.sealed, d.connection.comparison.side.device)
 	if err != nil || !enabled {
-		d.comparison = comparison{}
+		d.connection.comparison = comparison{}
 		decision.Automatic = false
 	}
+
 	return proof, decision, err
 }

@@ -5,11 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/coder/websocket"
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
 // Owner は仲介先から届いた接続先と今回の照合用の乱数。
@@ -18,100 +17,131 @@ type Owner struct {
 	Nonce  string         `json:"nonce"`
 }
 
-func (o *Owner) receive(ctx context.Context, client *Client, link *connection, socket *websocket.Conn, flow *session.Exchange, raw []byte) (string, string) {
+func (o *Owner) receive(ctx context.Context, client *Client, packet packet) (string, string) {
 	var msg Incoming
-	if json.Unmarshal(raw, &msg) != nil {
-		return "", "invalid"
+	if json.Unmarshal(packet.payload, &msg) != nil {
+		return "", reasonInvalid
 	}
+
 	switch msg.Type {
-	case "offer":
-		return o.offer(ctx, client, link, socket, flow, msg, string(raw))
+	case offerType:
+		return o.offer(ctx, proposal{client: client, packet: packet, msg: msg})
 	case "challenge":
-		return string(raw), ""
+		return string(packet.payload), ""
 	case "owner":
 		msg.Device.Binding = msg.Binding
-		if link.expected != nil && *link.expected != msg.Device {
-			return "", "mismatch"
+		if packet.link.expected != nil && *packet.link.expected != msg.Device {
+			return "", reasonMismatch
 		}
+
 		if !msg.Device.Bound() || msg.Nonce == "" {
-			return "", "invalid"
+			return "", reasonInvalid
 		}
+
 		o.Device, o.Nonce = msg.Device, msg.Nonce
+
 		return "", ""
 	case "hostKey":
-		if client.Reveal == nil || o.Nonce == "" {
-			return "", "invalid"
-		}
-		proof, decision, err := client.Reveal(ctx, link.nonce, *o, msg.Proof, link.expected != nil)
-		if errors.Is(err, ErrRegistration) {
-			return "", "mismatch"
-		}
-		if err != nil || ctx.Err() != nil {
-			return "", "invalid"
-		}
-		reply, err := json.Marshal(struct {
-			Type string `json:"type"`
-			authentication.Proof
-		}{"viewerKey", proof})
-		if err != nil || !flow.Send(string(reply)) {
-			return "", "invalid"
-		}
-		if socket.Write(ctx, websocket.MessageText, reply) != nil {
-			return "", "failed"
-		}
-		decision.Type = msg.Type
-		result, err := json.Marshal(struct {
-			Owner
-			Decision
-		}{*o, decision})
-		if err != nil {
-			return "", "invalid"
-		}
-		return string(result), ""
+		return o.reveal(ctx, proposal{client: client, packet: packet, msg: msg})
 	default:
-		return "", "invalid"
+		return "", reasonInvalid
 	}
 }
 
-func (link *connection) permits(data string) bool {
-	if link.host {
-		return session.HostCommand(data)
+type proposal struct {
+	client *Client
+	packet packet
+	msg    Incoming
+}
+
+func (o *Owner) reveal(ctx context.Context, request proposal) (string, string) {
+	client, link, msg := request.client, request.packet.link, request.msg
+	if client.Reveal == nil || o.Nonce == "" {
+		return "", reasonInvalid
 	}
+
+	proof, decision, err := client.Reveal(ctx, Verification{Local: link.nonce, Owner: *o, Proof: msg.Proof, Resume: link.expected != nil})
+	if errors.Is(err, ErrRegistration) {
+		return "", reasonMismatch
+	}
+
+	if err != nil || ctx.Err() != nil {
+		return "", reasonInvalid
+	}
+
+	if reason := request.packet.prove(ctx, "viewerKey", proof); reason != "" {
+		return "", reason
+	}
+
+	decision.Type = msg.Type
+
+	result, err := json.Marshal(struct {
+		Owner
+		Decision
+	}{*o, decision})
+	if err != nil {
+		return "", reasonInvalid
+	}
+
+	return string(result), ""
+}
+
+func (link *connection) permits(payload string) bool {
+	if link.host {
+		return session.HostCommand(payload)
+	}
+
 	var msg struct{ Type, Nonce string }
-	if json.Unmarshal([]byte(data), &msg) != nil {
+	if json.Unmarshal([]byte(payload), &msg) != nil {
 		return false
 	}
+
 	switch msg.Type {
 	case "proof":
 		return link.nonce != "" && msg.Nonce == link.nonce
-	case "checked", "answer":
+	case checkedType, answerType:
 		return true
 	default:
 		return false
 	}
 }
 
-func (o *Owner) checkOffer(link *connection, purpose authentication.Purpose) string {
+func (link *connection) checkOffer(o *Owner, purpose authentication.Purpose) string {
 	if !link.desktopOnly {
 		return ""
 	}
+
 	if link.expected == nil || !link.expected.Bound() || *link.expected != o.Device {
-		return "invalid"
+		return reasonInvalid
 	}
+
 	if purpose == authentication.VNC || purpose == authentication.RDP {
-		return "busy"
+		return reasonBusy
 	}
+
 	return ""
 }
 
-func (o *Owner) offer(ctx context.Context, client *Client, link *connection, socket *websocket.Conn, flow *session.Exchange, msg Incoming, raw string) (string, string) {
+func (o *Owner) offer(ctx context.Context, request proposal) (string, string) {
+	client, link, msg := request.client, request.packet.link, request.msg
+
 	purpose := peer.OfferPurpose(msg.SDP)
-	if reason := o.checkOffer(link, purpose); reason != "" {
+	if reason := link.checkOffer(o, purpose); reason != "" {
 		return "", reason
 	}
+
 	if purpose != authentication.Desktop {
 		offer := authentication.Description{Type: msg.Type, Local: o.Nonce, Remote: link.nonce, SDP: msg.SDP, Signature: msg.Signature}
-		return "", client.respond(ctx, link, socket, flow, offer, purpose)
+
+		return "", client.respond(ctx, request.packet.transport, response{purpose: purpose, description: offer})
 	}
-	return raw, ""
+
+	return string(request.packet.payload), ""
+}
+
+type Verification struct {
+	Local  string
+	Owner  Owner
+	Proof  authentication.Proof
+	Resume bool
 }

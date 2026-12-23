@@ -18,33 +18,49 @@ type budget struct {
 	credit int64
 }
 
-func (b *budget) reserve(now time.Time, size int, bps int64) time.Duration {
+type packetCost struct {
+	size int
+	bps  int64
+}
+
+func (b *budget) reserve(now time.Time, packet packetCost) time.Duration {
 	const second = int64(time.Second)
 	const rateFactor = 5
 	const divisor = 2 * 8
-	rate := bps * rateFactor / divisor
+	rate := packet.bps * rateFactor / divisor
 	delta := min(now.Sub(b.last), time.Second)
 	b.last = now
 	b.credit = min(burstBytes*second, b.credit+int64(delta)*rate)
-	cost := int64(size) * second
+
+	cost := int64(packet.size) * second
 	if cost > b.credit {
 		return time.Duration((cost - b.credit + rate - 1) / rate)
 	}
+
 	b.credit -= cost
+
 	return 0
 }
 
-type pacer struct {
-	bps     int64
-	budget  budget
-	wait    <-chan time.Time
-	timer   *time.Timer
-	packets []*rtp.Packet
-	stream  *videoTrack
+type schedule struct {
+	bps    int64
+	budget budget
+	wait   <-chan time.Time
+	timer  *time.Timer
+}
+
+type transmission struct {
 	start   time.Time
 	metrics *measurements
 	encode  time.Duration
 	size    int
+}
+
+type pacer struct {
+	schedule
+	transmission
+	packets []*rtp.Packet
+	stream  *videoTrack
 }
 
 func (p *pacer) stop() {
@@ -53,11 +69,20 @@ func (p *pacer) stop() {
 	}
 }
 
-func (p *pacer) send(ctx context.Context, stream *videoTrack, data []byte, captured time.Time, elapsed time.Duration, metrics *measurements) error {
+type videoFrame struct {
+	stream   *videoTrack
+	encoded  []byte
+	captured time.Time
+	elapsed  time.Duration
+	metrics  *measurements
+}
+
+func (p *pacer) send(ctx context.Context, frame videoFrame) error {
 	p.start = time.Now()
-	p.metrics, p.encode, p.size = metrics, elapsed, len(data)
-	p.stream = stream
-	p.packets = stream.split(data, captured)
+	p.metrics, p.encode, p.size = frame.metrics, frame.elapsed, len(frame.encoded)
+	p.stream = frame.stream
+	p.packets = frame.stream.split(frame.encoded, frame.captured)
+
 	return p.flush(ctx)
 }
 
@@ -67,25 +92,32 @@ func (p *pacer) flush(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+
 		packet := p.packets[0]
-		if pause := p.budget.reserve(time.Now(), packet.MarshalSize(), p.bps); pause > 0 {
+		if pause := p.budget.reserve(time.Now(), packetCost{size: packet.MarshalSize(), bps: p.bps}); pause > 0 {
 			if p.timer == nil {
 				p.timer = time.NewTimer(pause)
 			} else {
 				p.timer.Reset(pause)
 			}
+
 			p.wait = p.timer.C
+
 			return nil
 		}
+
 		if err := p.stream.track.WriteRTP(packet); err != nil {
 			return err
 		}
+
 		p.packets = p.packets[1:]
 	}
+
 	p.packets = nil
 	if p.metrics != nil {
-		p.metrics.record(p.metrics.frame, p.encode, time.Since(p.start), p.size)
+		p.metrics.record(p.metrics.frame, sample{elapsed: p.encode, write: time.Since(p.start), size: p.size})
 		p.metrics = nil
 	}
+
 	return nil
 }

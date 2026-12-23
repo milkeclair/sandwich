@@ -10,6 +10,7 @@ type Vault interface {
 func WithVault(origin string, store Vault) *Client {
 	c := New(origin)
 	c.store = store
+
 	return c
 }
 
@@ -17,6 +18,7 @@ func (c *Client) restore() (string, error) {
 	if c.store == nil {
 		return c.credential, nil
 	}
+
 	return c.store.Read()
 }
 
@@ -24,7 +26,9 @@ func (c *Client) save(key string) error {
 	if c.store != nil {
 		return c.store.Write(key)
 	}
+
 	c.credential = key
+
 	return nil
 }
 
@@ -32,9 +36,12 @@ func (c *Client) save(key string) error {
 func (c *Client) Logout() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if c.active != nil {
 		return ErrAccess
 	}
+
 	c.enrollment = ""
+
 	return c.save("")
 }

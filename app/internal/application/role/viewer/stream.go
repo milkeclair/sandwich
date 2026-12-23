@@ -14,25 +14,38 @@ import (
 // Session の操作はアプリのイベント処理で直列化する。
 type Session struct{ active *stream }
 
-type stream struct {
-	id       string
-	peer     *webrtc.PeerConnection
+type shutdown struct {
 	cancel   context.CancelFunc
-	reply    func(string)
-	sound    atomic.Bool
-	channel  atomic.Pointer[webrtc.DataChannel]
-	queued   chan struct{}
-	stopping bool
 	stopped  chan struct{}
+	stopping bool
+}
+
+type playback struct {
+	frames  [maxScreens]atomic.Pointer[frameCounts]
+	sound   atomic.Bool
+	channel atomic.Pointer[webrtc.DataChannel]
+	queued  chan struct{}
+}
+
+type stream struct {
+	shutdown
+	playback
+	id    string
+	peer  *webrtc.PeerConnection
+	reply func(string)
+}
+
+type videoInfo struct {
+	Screen int    `json:"screen"`
+	Codec  string `json:"codec,omitempty"`
 }
 
 type event struct {
+	videoInfo
 	Request uint64 `json:"request,omitempty"`
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
 	Value   string `json:"value"`
-	Screen  int    `json:"screen"`
-	Codec   string `json:"codec,omitempty"`
 }
 
 const (
@@ -44,6 +57,7 @@ const (
 
 func (call *stream) emit(e event) {
 	e.ID = call.id
+
 	raw, err := json.Marshal(e)
 	if err == nil {
 		call.reply(string(raw))
@@ -51,7 +65,7 @@ func (call *stream) emit(e event) {
 }
 
 func (call *stream) end() {
-	call.emit(event{Kind: "end", Value: "端末間の通信が途切れました。"})
+	call.emit(event{Kind: eventEnd, Value: "端末間の通信が途切れました。"})
 }
 
 // Close は受信と入力送信をまとめて終了する。
@@ -71,6 +85,7 @@ func (call *stream) waitStop() {
 	if !call.stopping {
 		return
 	}
+
 	select {
 	case <-call.stopped:
 	case <-time.After(stopTimeout):
@@ -83,14 +98,24 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	if len(raw) > maxMessage || json.Unmarshal([]byte(raw), &cmd) != nil || len(cmd.ID) != idLength {
 		return
 	}
+
 	if cmd.Kind == "offer" && v.active == nil {
-		v.start(cmd, reply)
+		v.start(incomingOffer{id: cmd.ID, sdp: cmd.Value}, reply)
+
 		return
 	}
+
 	call := v.active
 	if call == nil || call.id != cmd.ID {
 		return
 	}
+
+	v.dispatch(cmd)
+}
+
+func (v *Session) dispatch(cmd event) {
+	call := v.active
+
 	switch cmd.Kind {
 	case "stop":
 		v.Close()
@@ -110,19 +135,24 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	}
 }
 
-func (v *Session) start(cmd event, reply func(string)) {
+type incomingOffer struct{ id, sdp string }
+
+func (v *Session) start(offer incomingOffer, reply func(string)) {
 	conn, err := peer.New()
-	call := &stream{peer: conn, id: cmd.ID, reply: reply}
+
+	call := &stream{peer: conn, id: offer.id, reply: reply}
 	if err != nil {
 		call.end()
+
 		return
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	call.cancel = cancel
 	v.active = call
 	call.listen(ctx)
 	go func() {
-		if call.answer(ctx, cmd.Value) != nil && ctx.Err() == nil {
+		if call.answer(ctx, offer.sdp) != nil && ctx.Err() == nil {
 			call.end()
 		}
 	}()

@@ -27,48 +27,78 @@ type Description struct {
 	Signature string `json:"signature"`
 }
 
-func (desc Description) payload(purpose Purpose, origin, sender, recipient string) ([]byte, error) {
-	if (desc.Type != "offer" && desc.Type != "answer") || len(desc.Local) != 36 || len(desc.Remote) != 36 || desc.Local == desc.Remote || desc.SDP == "" || len(desc.SDP) > 50000 || sender == recipient {
+type Sender struct {
+	Purpose Purpose
+	Origin  string
+	Key     ed25519.PrivateKey
+	Peer    pairing.Device
+}
+
+type Recipient struct {
+	Purpose Purpose
+	Origin  string
+	Self    pairing.Device
+	Peer    pairing.Device
+}
+
+type route struct {
+	purpose   Purpose
+	origin    string
+	sender    string
+	recipient string
+}
+
+func (desc Description) payload(path route) ([]byte, error) {
+	if (desc.Type != "offer" && desc.Type != "answer") || len(desc.Local) != 36 || len(desc.Remote) != 36 || desc.Local == desc.Remote || desc.SDP == "" || len(desc.SDP) > 50000 || path.sender == path.recipient {
 		return nil, pairing.ErrKey
 	}
+
 	var scope string
-	switch purpose {
+
+	switch path.purpose {
 	case Desktop:
 		scope = "sandwich/sdp/v1"
 	case RDP, VNC:
-		scope = "sandwich/sdp/v1/" + string(purpose)
+		scope = "sandwich/sdp/v1/" + string(path.purpose)
 	default:
 		return nil, pairing.ErrKey
 	}
-	return json.Marshal([]string{scope, origin, sender, recipient, desc.Type, desc.Local, desc.Remote, desc.SDP})
+
+	return json.Marshal([]string{scope, path.origin, path.sender, path.recipient, desc.Type, desc.Local, desc.Remote, desc.SDP})
 }
 
 // Seal は宛先を限定し、別の登録相手への転送を防ぎます。
-func (desc Description) Seal(purpose Purpose, origin string, key ed25519.PrivateKey, peer pairing.Device) (string, error) {
-	if _, err := peer.PublicKey(); err != nil {
+func (desc Description) Seal(from Sender) (string, error) {
+	if _, err := from.Peer.PublicKey(); err != nil {
 		return "", err
 	}
-	payload, err := desc.payload(purpose, origin, Identity(key).Key, peer.Key)
+
+	payload, err := desc.payload(route{purpose: from.Purpose, origin: from.Origin, sender: Identity(from.Key).Key, recipient: from.Peer.Key})
 	if err != nil {
 		return "", err
 	}
-	return base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, payload)), nil
+
+	return base64.RawURLEncoding.EncodeToString(ed25519.Sign(from.Key, payload)), nil
 }
 
 // Verify は受信者の視点で乱数の順序を戻し、登録相手の鍵で検証します。
-func (desc Description) Verify(purpose Purpose, origin string, self, peer pairing.Device) error {
-	key, err := peer.PublicKey()
+func (desc Description) Verify(recipient Recipient) error {
+	key, err := recipient.Peer.PublicKey()
 	if err != nil {
 		return pairing.ErrKey
 	}
+
 	signature, err := base64.RawURLEncoding.Strict().DecodeString(desc.Signature)
 	if err != nil {
 		return pairing.ErrKey
 	}
+
 	desc.Local, desc.Remote = desc.Remote, desc.Local
-	payload, err := desc.payload(purpose, origin, peer.Key, self.Key)
+
+	payload, err := desc.payload(route{purpose: recipient.Purpose, origin: recipient.Origin, sender: recipient.Peer.Key, recipient: recipient.Self.Key})
 	if err != nil || !ed25519.Verify(key, payload, signature) {
 		return pairing.ErrKey
 	}
+
 	return nil
 }

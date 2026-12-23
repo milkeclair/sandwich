@@ -18,29 +18,40 @@ type vp9Source struct {
 }
 
 func newSource() (source, string) { return &vp9Source{frame: platform.Frame}, "VP9" }
-func (s *vp9Source) reset()       { s.encoder.Close() }
-func (s *vp9Source) keyframe()    { s.encoder.RequestKeyframe() }
-func (s *vp9Source) snapshot(m capture.Display, fps, bps int, size *resolution, measured *timings) ([]byte, time.Duration) {
+
+func (s *vp9Source) reset() { s.encoder.Close() }
+
+func (s *vp9Source) keyframe() { s.encoder.RequestKeyframe() }
+
+func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([]byte, time.Duration) {
+	size, measured := options.size, options.measured
+
 	var before time.Time
 	if measured != nil {
 		before = time.Now()
 	}
-	frame := s.frame(m)
+
+	frame := s.frame(display)
 	start := time.Now()
 	var conversion *time.Duration
+
 	if measured != nil {
 		measured.capture = start.Sub(before)
 		conversion = &measured.convert
 	}
+
 	if frame != nil {
 		size.original = min(frame.Rect.Dx(), frame.Rect.Dy())
 	}
+
 	frame = s.scaler.Fit(frame, size.limit)
 	if frame == nil {
 		return nil, 0
 	}
+
 	size.pixels = frame.Rect.Size()
 	const kilo = 1000
-	data := s.encoder.Compress(frame, fps, bps/kilo, conversion)
-	return data, time.Since(start)
+	encoded := s.encoder.Compress(frame, options.fps, options.bps/kilo, conversion)
+
+	return encoded, time.Since(start)
 }

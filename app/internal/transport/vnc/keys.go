@@ -8,20 +8,26 @@ func keysym(code string, shift bool) uint32 {
 		if shift {
 			return uint32(letter[0])
 		}
+
 		return uint32(letter[0] + 'a' - 'A')
 	}
+
 	if digit, ok := strings.CutPrefix(code, "Digit"); ok && len(digit) == 1 && digit[0] >= '0' && digit[0] <= '9' {
 		if shift {
 			return uint32(")!@#$%^&*("[digit[0]-'0'])
 		}
+
 		return uint32(digit[0])
 	}
+
 	if pair, ok := symbols[code]; ok {
 		if shift {
 			return uint32(pair[1])
 		}
+
 		return uint32(pair[0])
 	}
+
 	return special[code]
 }
 

@@ -26,6 +26,14 @@ func (client *Client) Connect(ctx context.Context, conn io.ReadWriteCloser) erro
 		}
 		return ErrStream
 	}
+	if err := client.bind(ctx, conn); err != nil {
+		return err
+	}
+
+	return client.negotiate(ctx)
+}
+
+func (client *Client) bind(ctx context.Context, conn io.ReadWriteCloser) error {
 	link := newStream(ctx, conn)
 	link.login.prompt, link.login.roots = client.Prompt, client.roots
 	client.Prompt = nil
@@ -40,6 +48,11 @@ func (client *Client) Connect(ctx context.Context, conn io.ReadWriteCloser) erro
 	link.native = native
 	link.cancel = context.AfterFunc(ctx, link.stop)
 	go link.receive()
+	return nil
+}
+
+func (client *Client) negotiate(ctx context.Context) error {
+	link := client.stream
 	if C.freerdp_connect(client.instance) == 0 {
 		client.Close()
 		if ctx.Err() != nil {

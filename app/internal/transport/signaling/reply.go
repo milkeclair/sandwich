@@ -5,38 +5,60 @@ import (
 	"encoding/json"
 
 	"github.com/coder/websocket"
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 )
 
-func (c *Client) respond(ctx context.Context, link *connection, socket *websocket.Conn, flow *session.Exchange, offer authentication.Description, purpose authentication.Purpose) string {
+type response struct {
+	purpose     authentication.Purpose
+	description authentication.Description
+}
+
+func (c *Client) respond(ctx context.Context, wire transport, offer response) string {
+	purpose := offer.purpose
+
 	respond, view := c.AnswerRDP, c.ViewRDP
 	if purpose == authentication.VNC {
 		respond, view = c.AnswerVNC, c.ViewVNC
 	} else if purpose != authentication.RDP {
-		return "invalid"
+		return reasonInvalid
 	}
+
 	if respond == nil || view == nil {
 		return "unsupported"
 	}
-	desktop, answer, err := respond(ctx, offer)
+
+	desktop, answer, err := respond(ctx, offer.description)
 	if err != nil || desktop == nil {
-		return "invalid"
+		return reasonInvalid
 	}
+
 	if desktop.Purpose() != purpose {
 		desktop.Close()
-		return "invalid"
+
+		return reasonInvalid
 	}
-	data, err := json.Marshal(map[string]string{"type": answer.Type, "sdp": answer.SDP, "signature": answer.Signature})
-	if err != nil || len(data) > messageLimit || answer.Type != "answer" || !flow.Send(string(data)) {
+
+	if reason := wire.answer(ctx, answer); reason != "" {
 		desktop.Close()
-		return "invalid"
+
+		return reason
 	}
-	if socket.Write(ctx, websocket.MessageText, data) != nil || ctx.Err() != nil {
-		desktop.Close()
-		return "failed"
+
+	c.renew(wire.link, wire.link.notify)
+	go view(wire.link.nonce, desktop)
+
+	return ""
+}
+
+func (wire transport) answer(ctx context.Context, answer authentication.Description) string {
+	payload, err := json.Marshal(map[string]string{typeField: answer.Type, sdpField: answer.SDP, signatureField: answer.Signature})
+	if err != nil || len(payload) > messageLimit || answer.Type != answerType || !wire.flow.Send(string(payload)) {
+		return reasonInvalid
 	}
-	c.renew(link, link.notify)
-	go view(link.nonce, desktop)
+
+	if wire.socket.Write(ctx, websocket.MessageText, payload) != nil || ctx.Err() != nil {
+		return reasonFailed
+	}
+
 	return ""
 }

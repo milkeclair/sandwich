@@ -31,27 +31,38 @@ func NewDesktop() *Desktop {
 // Frames は接続が終了すると閉じる。
 func (desk *Desktop) Frames() <-chan *rdp.Screen { return desk.frames }
 
+// Controls は復旧画面のログイン確認と操作の受け取り口をまとめる。
+type Controls struct {
+	Prompt   rdp.Prompt
+	Commands <-chan Command
+}
+
 // Run は照合済みの通信を引き取り、照合した方式で画面と入力を扱う。
-func (desk *Desktop) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, commands <-chan Command) error {
+func (desk *Desktop) Run(ctx context.Context, link *peer.Link, controls Controls) error {
 	defer desk.finish()
 	defer link.Close()
+
 	if link.Purpose() == authentication.VNC {
-		return desk.runVNC(ctx, link, prompt, commands)
+		return desk.runVNC(ctx, link, controls)
 	}
+
 	stream, host, err := openDesktop(ctx, link)
 	if err != nil {
 		return err
 	}
+
 	client, err := rdp.New(host)
 	if err != nil {
 		return err
 	}
 	defer client.Close()
-	client.Prompt = prompt
+
+	client.Prompt = controls.Prompt
 	if err = client.Connect(ctx, stream); err != nil {
 		return err
 	}
-	return desk.run(ctx, client, commands)
+
+	return desk.run(ctx, client, controls.Commands)
 }
 
 func openDesktop(ctx context.Context, link *peer.Link) (*peer.Stream, string, error) {
@@ -59,14 +70,17 @@ func openDesktop(ctx context.Context, link *peer.Link) (*peer.Stream, string, er
 	const startTimeout = 15 * time.Second
 	start, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
+
 	stream, err := link.Open(start, authentication.RDP)
 	if err != nil {
 		return nil, "", err
 	}
+
 	name, err := stream.ReadName(start)
 	if err != nil {
 		return nil, "", err
 	}
+
 	return stream, name, nil
 }
 
@@ -81,9 +95,11 @@ func (desk *Desktop) run(ctx context.Context, client desktopClient, commands <-c
 		if err := client.Poll(ctx); err != nil {
 			return err
 		}
+
 		if err := drain(ctx, client, commands); err != nil {
 			return err
 		}
+
 		if frame := client.Frame(); frame != nil {
 			desk.discard()
 			desk.frames <- frame
@@ -110,11 +126,13 @@ func drain(ctx context.Context, client desktopClient, commands <-chan Command) e
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+
 		select {
 		case command, ok := <-commands:
 			if !ok {
 				return context.Canceled
 			}
+
 			if err := client.Input(command.Generation, command.Event); err != nil {
 				return err
 			}
@@ -122,5 +140,6 @@ func drain(ctx context.Context, client desktopClient, commands <-chan Command) e
 			return nil
 		}
 	}
+
 	return nil
 }

@@ -10,21 +10,27 @@ import (
 func (d *Devices) RegisterViewer(ctx context.Context, local string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	check := &d.comparison
-	if d.closed || check.viewer || !check.started || !check.verified || local == "" || check.local != local {
+
+	check := &d.connection.comparison
+	if d.closed || check.side.viewer || !check.progress.started || !check.proof.verified || local == "" || check.side.local != local {
 		return pairing.ErrKey
 	}
+
 	select {
-	case <-check.done:
+	case <-check.side.done:
 		return pairing.ErrKey
 	default:
 	}
+
 	save, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
+
 	if err := d.record(save); err != nil {
 		return err
 	}
-	check.pendingDisplay = true
+
+	check.progress.pendingDisplay = true
+
 	return nil
 }
 
@@ -32,46 +38,58 @@ func (d *Devices) RegisterViewer(ctx context.Context, local string) error {
 func (d *Devices) Displayed(local string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	check := &d.comparison
-	if !check.pendingDisplay || local != check.local {
+
+	check := &d.connection.comparison
+	if !check.progress.pendingDisplay || local != check.side.local {
 		return
 	}
-	check.pendingDisplay = false
-	d.recovery.Reset(check.device, check.local)
+
+	check.progress.pendingDisplay = false
+	d.connection.recovery.Reset(check.side.device, check.side.local)
 }
 
 func (d *Devices) record(ctx context.Context) error {
-	check := &d.comparison
+	check := &d.connection.comparison
 	// 共有の準備中に解除された相手を新規登録として復活させない。
-	if check.known {
+	if check.consent.known {
 		if err := d.recheck(ctx); err != nil {
 			*check = comparison{}
+
 			return err
 		}
 	} else {
-		if err := d.store.Register(ctx, check.device); err != nil {
+		if err := d.profile.store.Register(ctx, check.side.device); err != nil {
 			return err
 		}
-		check.known = true
+
+		check.consent.known = true
 	}
+
 	// 操作側からの登録要求は、最初の映像を描画した後に届く。
-	if check.viewer {
-		d.recovery.Reset(check.device, check.local)
+	if check.side.viewer {
+		d.connection.recovery.Reset(check.side.device, check.side.local)
 	}
+
 	return nil
 }
 
-func (d *Devices) viewerSettings(ctx context.Context, req request, res *result) error {
-	if !d.comparison.viewer || !d.comparison.matches(req) || !d.comparison.verified {
+func (d *Devices) viewerSettings(ctx context.Context, call operation) error {
+	req, reply := call.req, call.reply
+
+	if !d.connection.comparison.side.viewer || !d.connection.comparison.matches(req) || !d.connection.comparison.proof.verified {
 		return pairing.ErrKey
 	}
+
 	if req.Action == "video" {
-		return d.store.SaveVideo(ctx, req.Device, req.Video)
+		return d.profile.store.SaveVideo(ctx, req.Device, req.Video)
 	}
+
 	if err := d.record(ctx); err != nil {
 		return err
 	}
-	settings, err := d.store.Video(ctx, req.Device)
-	res.Video = &settings
+
+	settings, err := d.profile.store.Video(ctx, req.Device)
+	reply.Video = &settings
+
 	return err
 }

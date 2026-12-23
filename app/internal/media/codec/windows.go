@@ -74,14 +74,18 @@ done:
 }
 */
 import "C"
-import "unsafe"
 
-func encode(p []byte, w, h, stride int) []byte {
+import (
+	"image"
+	"unsafe"
+)
+
+func encode(frame *image.RGBA, dims layout) []byte {
 	var size C.int
-	data := C.compressFrame((*C.BYTE)(unsafe.Pointer(&p[0])), C.int(w), C.int(h), C.int(stride), &size)
-	if data == nil {
+	encoded := C.compressFrame((*C.BYTE)(unsafe.Pointer(&frame.Pix[0])), C.int(dims.width), C.int(dims.height), C.int(dims.stride), &size)
+	if encoded == nil {
 		return nil
 	}
-	defer C.free(unsafe.Pointer(data))
-	return C.GoBytes(unsafe.Pointer(data), size)
+	defer C.free(unsafe.Pointer(encoded))
+	return C.GoBytes(unsafe.Pointer(encoded), size)
 }

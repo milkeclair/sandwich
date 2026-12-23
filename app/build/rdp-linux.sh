@@ -14,11 +14,12 @@ platform=(-DWITH_TIMEZONE_ICU=OFF -DWITH_UNICODE_BUILTIN=ON -DWITH_PULSE=OFF
 libs="-ldl -lpthread -lm"
 source build/rdp-libs.sh
 
-if [[ $# == 0 ]]; then
+if [[ $# == 0 || ${CHECK_RDP:-0} == 1 ]]; then
     go test -count=1 -tags freerdp,freerdp_static \
         . ./internal/transport/rdp ./internal/transport/peer ./internal/application/role/viewer
 fi
 binary="${1:-$root/sandwich}"
+check_go
 go build -p 1 -trimpath -tags production,freerdp -ldflags "${2:--s -w}" -o "$binary" .
 
 export LC_ALL=C

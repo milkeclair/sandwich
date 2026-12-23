@@ -13,5 +13,6 @@ func lockReceiver(file *os.File) error {
 	if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
 		return signaling.ErrInUse
 	}
+
 	return err
 }

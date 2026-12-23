@@ -21,11 +21,12 @@ source build/rdp-libs.sh
 
 export CGO_CFLAGS="$(go env CGO_CFLAGS) -std=gnu11"
 export CGO_LDFLAGS="$(go env CGO_LDFLAGS) -static"
-if [[ $# == 0 ]]; then
+if [[ $# == 0 || ${CHECK_RDP:-0} == 1 ]]; then
     go test -count=1 -tags freerdp,freerdp_static \
         . ./internal/transport/rdp ./internal/transport/peer ./internal/application/role/viewer
 fi
 binary="${1:-$root/sandwich.exe}"
+check_go
 go build -p 1 -trimpath -tags production,freerdp -ldflags "${2:--s -w -H windowsgui}" -o "$binary" .
 
 LC_ALL=C objdump -p "$binary" | awk '/DLL Name:/ {sub(/\r$/, "", $3); print tolower($3)}' > "$root/imports"

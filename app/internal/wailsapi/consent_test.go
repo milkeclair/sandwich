@@ -1,14 +1,19 @@
 package wailsapi
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+)
 
 func approvedHost(t *testing.T) (*Devices, request) {
 	t.Helper()
-	return pendingHost(t, true)
+
+	return pendingHost(hostSetup{test: t, automatic: true})
 }
 
 func TestPendingStart(t *testing.T) {
-	host, req := beforeCheck(t, true)
+	host, req := beforeCheck(hostSetup{test: t, automatic: true})
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("承認前に開始した")
 	}
@@ -26,6 +31,7 @@ func TestSingleStart(t *testing.T) {
 	if !host.StartHost(req.Exchange.Local) {
 		t.Fatal("承認された要求を開始できない")
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("同じ要求を再利用した")
 	}
@@ -33,10 +39,12 @@ func TestSingleStart(t *testing.T) {
 
 func TestCancelledStart(t *testing.T) {
 	host, req := approvedHost(t)
+
 	req.Action = "discard"
-	if err := host.dispatch(t.Context(), req, &result{}, true); err != nil {
+	if err := host.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}); err != nil {
 		t.Fatal(err)
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("取り消した要求を開始した")
 	}
@@ -44,9 +52,10 @@ func TestCancelledStart(t *testing.T) {
 
 func TestRemovedStart(t *testing.T) {
 	host, req := approvedHost(t)
-	if err := host.store.Revoke(t.Context(), req.Device); err != nil {
+	if err := host.profile.store.Revoke(t.Context(), req.Device); err != nil {
 		t.Fatal(err)
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("登録を削除した後で開始した")
 	}
@@ -54,16 +63,17 @@ func TestRemovedStart(t *testing.T) {
 
 func TestWithdrawnStart(t *testing.T) {
 	host, req := approvedHost(t)
-	if err := host.store.SetApproval(t.Context(), req.Device, false); err != nil {
+	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
+
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("自動許可を取り消した後で開始した")
 	}
 }
 
 func TestViewerStart(t *testing.T) {
-	devices := Devices{comparison: comparison{viewer: true, allowed: true, local: "viewer"}}
+	devices := Devices{connection: connection{comparison: comparison{side: participant{viewer: true, local: "viewer"}, consent: permission{allowed: true}}}}
 	if devices.StartHost("viewer") {
 		t.Fatal("操作側の照合結果で共有を開始した")
 	}

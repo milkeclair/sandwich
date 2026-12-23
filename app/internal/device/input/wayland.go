@@ -2,97 +2,160 @@
 
 package input
 
-func (d *wayland) key(k int32, state uint32) bool {
+import (
+	"image"
+	"math"
+)
+
+const (
+	wheelStep        = 120
+	leftButton int32 = 0x110
+)
+
+func (d *wayland) key(keysym int32, press uint32) bool {
 	if d.native != nil {
 		client := d.native[d.focus]
-		return client != nil && client.Key(k, state)
+
+		return client != nil && client.Key(keysym, press)
 	}
-	return d.session.Notify("KeyboardKeysym", k, state)
+
+	return d.session.Notify("KeyboardKeysym", keysym, press)
 }
-func (d *wayland) button(b int32, state uint32) bool {
+
+func (d *wayland) button(b int32, press uint32) bool {
 	if d.native != nil {
 		client := d.native[d.pointer]
-		return client != nil && client.Button(b, state)
+
+		return client != nil && client.Button(b, press)
 	}
-	return d.session.Notify("PointerButton", b, state)
+
+	return d.session.Notify("PointerButton", b, press)
 }
+
 func (d *wayland) foreground() uint32 { return d.focus }
-func (d *wayland) apply(e Event) bool {
-	var state uint32
-	if e.Down {
-		state = 1
-	}
-	switch e.Kind {
+
+func (d *wayland) apply(event Event) bool {
+	switch event.Kind {
 	case "focus":
-		d.focus = 0
-		if d.native != nil {
-			if name, ok := d.session.Output(e.Monitor); ok && focusOutput(name) {
-				d.focus = e.Monitor
-			}
-		}
-		return true
+		return d.selectFocus(event.Monitor)
 	case "move":
-		d.pointer = e.Monitor
+		d.pointer = event.Monitor
 		if d.native != nil {
-			size := d.bounds[e.Monitor]
-			client := d.native[e.Monitor]
-			return client != nil && client.Move(e.X, e.Y, size.X, size.Y)
+			size := d.bounds[event.Monitor]
+			client := d.native[event.Monitor]
+
+			return client != nil && client.Move(image.Pt(event.X, event.Y), size)
 		}
-		return d.session.Notify("PointerMotionAbsolute", e.Monitor, float64(e.X), float64(e.Y))
+
+		return d.session.Notify("PointerMotionAbsolute", event.Monitor, float64(event.X), float64(event.Y))
 	case "wheel":
-		if d.pointer != e.Monitor {
-			return true
-		}
-		if e.Y != 120 && e.Y != -120 {
-			return false
-		}
-		if d.native != nil {
-			client := d.native[e.Monitor]
-			return client != nil && client.Wheel(-e.Y/120)
-		}
-		return d.session.Notify("PointerAxisDiscrete", uint32(0), int32(-e.Y/120))
-	case "button":
-		b := int32(0x110)
-		if e.Code == "right" {
-			b++
-		} else if e.Code != "left" {
-			return false
-		}
-		if !e.Down && !d.buttons[b] {
-			return true
-		}
-		d.buttons[b] = e.Down
-		if !d.button(b, state) {
-			return false
-		}
-		if e.Down {
-			d.focus = e.Monitor
-		}
-		return true
-	case "key":
-		k := int32(symbol(e.Code))
-		if k == 0 || !e.Down && !d.keys[k] {
-			return true
-		}
-		d.keys[k] = e.Down
-		return d.key(k, state)
+		return d.wheel(event)
+	case buttonEvent:
+		return d.click(event)
+	case keyEvent:
+		return d.stroke(event.Code, event.Down)
 	}
+
 	return false
 }
 
+func pressed(down bool) uint32 {
+	if down {
+		return 1
+	}
+
+	return 0
+}
+
+func (d *wayland) wheel(event Event) bool {
+	if d.pointer != event.Monitor {
+		return true
+	}
+
+	if event.Y != wheelStep && event.Y != -wheelStep {
+		return false
+	}
+
+	direction := int32(1)
+	if event.Y > 0 {
+		direction = -1
+	}
+
+	if d.native != nil {
+		client := d.native[event.Monitor]
+
+		return client != nil && client.Wheel(direction)
+	}
+
+	return d.session.Notify("PointerAxisDiscrete", uint32(0), direction)
+}
+
+func (d *wayland) click(event Event) bool {
+	b := leftButton
+	if event.Code == "right" {
+		b++
+	} else if event.Code != "left" {
+		return false
+	}
+
+	if !event.Down && !d.buttons[b] {
+		return true
+	}
+
+	d.buttons[b] = event.Down
+	if !d.button(b, pressed(event.Down)) {
+		return false
+	}
+
+	if event.Down {
+		d.focus = event.Monitor
+	}
+
+	return true
+}
+
+func (d *wayland) stroke(code string, down bool) bool {
+	sym := symbol(code)
+	if sym > math.MaxInt32 {
+		return false
+	}
+
+	keysym := int32(sym)
+	if keysym == 0 || !down && !d.keys[keysym] {
+		return true
+	}
+
+	d.keys[keysym] = down
+
+	return d.key(keysym, pressed(down))
+}
+
 func (d *wayland) release() {
-	for k, down := range d.keys {
-		if down && !d.key(k, 0) {
+	for keysym, down := range d.keys {
+		if down && !d.key(keysym, 0) {
 			break
 		}
 	}
+
 	for b, down := range d.buttons {
 		if down && !d.button(b, 0) {
 			break
 		}
 	}
+
 	d.focus = 0
 	d.pointer = 0
 	clear(d.keys)
 	clear(d.buttons)
+}
+
+func (d *wayland) selectFocus(monitor uint32) bool {
+	d.focus = 0
+	if d.native != nil {
+		if name, ok := d.session.Output(monitor); ok && focusOutput(name) {
+			d.focus = monitor
+		}
+	}
+
+	return true
 }

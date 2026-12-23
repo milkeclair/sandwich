@@ -42,69 +42,102 @@ const (
 func windowOptions(token string) application.WebviewWindowOptions {
 	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
 	init := "<script>" + script + ";sandwichUI.local('" + token + "','" + runtime.GOOS + "')</script>"
-	return application.WebviewWindowOptions{Title: "sandwich", Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
+
+	return application.WebviewWindowOptions{Title: appName, Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
+}
+
+type webMessage struct {
+	origin *application.OriginInfo
+	text   string
+}
+
+type sender struct {
+	platform string
+	token    string
 }
 
 // 送信元URLを取得できないWebViewでも、同梱HTMLにだけ渡した値を照合する。
-func allowed(origin *application.OriginInfo, platform, token, msg string) bool {
-	if platform == "android" {
+func allowed(input webMessage, source sender) bool {
+	origin, msg := input.origin, input.text
+	platform, token := source.platform, source.token
+
+	if platform == osAndroid {
 		return strings.HasPrefix(msg, "sandwich:")
 	}
+
 	if token == "" || !strings.HasPrefix(msg, "sandwich:"+token+":") {
 		return false
 	}
+
 	if origin != nil {
 		if origin.TopOrigin != "" && origin.TopOrigin != origin.Origin {
 			return false
 		}
-		if platform == "darwin" && !origin.IsMainFrame {
+
+		if platform == osDarwin && !origin.IsMainFrame {
 			return false
 		}
+
 		if strings.HasPrefix(origin.Origin, "https:") || strings.HasPrefix(origin.Origin, "http:") {
 			return false
 		}
 	}
-	return platform == "windows" || platform == "darwin" || platform == "linux"
+
+	return platform == "windows" || platform == osDarwin || platform == osLinux
 }
 
 func main() {
 	token := ""
-	if runtime.GOOS != "android" {
+	if runtime.GOOS != osAndroid {
 		token = rand.Text()
 	}
+
 	root, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)
 	}
-	file := filepath.Join(root, "sandwich", "endpoint")
+
+	file := filepath.Join(root, appName, "endpoint")
 	if slices.Contains(os.Args, "--standby") {
-		if err := runStandby(os.Args, file, standby.Run); err != nil {
+		if err := runStandby(startup{args: os.Args, file: file}, standby.Run); err != nil {
 			log.Fatal("復旧の受付を開始または継続できませんでした。")
 		}
+
 		return
 	}
-	state := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
-	if !state.launch(os.Args, endpoint) {
+
+	desktop := &runtimeState{token: token, file: file, setup: "setup:" + rand.Text() + ":"}
+	if !desktop.launch(os.Args, endpoint) {
 		return
 	}
+
+	desktop.run()
+}
+
+func (desktop *runtimeState) run() {
 	app := application.New(application.Options{
-		Name:              "sandwich",
-		Mac:               application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
-		OnShutdown:        state.shutdown,
-		RawMessageHandler: state.receive,
+		Name:       appName,
+		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
+		OnShutdown: desktop.shutdown,
+		RawMessageHandler: func(win application.Window, msg string, origin *application.OriginInfo) {
+			desktop.receive(win, webMessage{text: msg, origin: origin})
+		},
 	})
-	state.app = app
-	if state.origin == "" {
-		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "sandwich", Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", state.setup, 1)})
-		if runtime.GOOS == "darwin" {
-			state.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
+
+	desktop.app = app
+	if desktop.origin == "" {
+		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: appName, Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", desktop.setup, 1)})
+		if runtime.GOOS == osDarwin {
+			desktop.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 		}
 	} else {
-		if runtime.GOOS == "android" {
-			mobile.Store(state)
+		if runtime.GOOS == osAndroid {
+			mobile.Store(desktop)
 		}
-		state.openWindow()
+
+		desktop.openWindow()
 	}
+
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

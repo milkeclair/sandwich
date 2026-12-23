@@ -7,11 +7,13 @@ import (
 
 func TestBurst(t *testing.T) {
 	var b budget
+
 	now := time.Now()
-	if b.reserve(now, burstBytes, targetBPS) != 0 {
+	if b.reserve(now, packetCost{size: burstBytes, bps: targetBPS}) != 0 {
 		t.Fatal("開始時に送出待ち")
 	}
-	if pause := b.reserve(now, mtu, targetBPS); pause != 960*time.Microsecond {
+
+	if pause := b.reserve(now, packetCost{size: mtu, bps: targetBPS}); pause != 960*time.Microsecond {
 		t.Fatal(pause)
 	}
 }
@@ -19,10 +21,11 @@ func TestBurst(t *testing.T) {
 func TestIdleBudget(t *testing.T) {
 	var b budget
 	now := time.Now()
-	b.reserve(now, burstBytes, targetBPS)
+	b.reserve(now, packetCost{size: burstBytes, bps: targetBPS})
 	later := now.Add(time.Hour)
-	b.reserve(later, burstBytes, targetBPS)
-	if b.reserve(later, mtu, targetBPS) == 0 {
+	b.reserve(later, packetCost{size: burstBytes, bps: targetBPS})
+
+	if b.reserve(later, packetCost{size: mtu, bps: targetBPS}) == 0 {
 		t.Fatal("静止中の送信枠を使い過ぎた")
 	}
 }
@@ -30,9 +33,10 @@ func TestIdleBudget(t *testing.T) {
 func TestPartialBudget(t *testing.T) {
 	var b budget
 	now := time.Now()
-	b.reserve(now, burstBytes, targetBPS)
-	b.reserve(now.Add(500*time.Microsecond), mtu, targetBPS)
-	if pause := b.reserve(now.Add(960*time.Microsecond), mtu, targetBPS); pause != 0 {
+	b.reserve(now, packetCost{size: burstBytes, bps: targetBPS})
+	b.reserve(now.Add(500*time.Microsecond), packetCost{size: mtu, bps: targetBPS})
+
+	if pause := b.reserve(now.Add(960*time.Microsecond), packetCost{size: mtu, bps: targetBPS}); pause != 0 {
 		t.Fatal(pause)
 	}
 }
@@ -40,8 +44,9 @@ func TestPartialBudget(t *testing.T) {
 func TestLowerBitrate(t *testing.T) {
 	var b budget
 	now := time.Now()
-	b.reserve(now, burstBytes, targetBPS)
-	if pause := b.reserve(now, mtu, 500000); pause != 7680*time.Microsecond {
+	b.reserve(now, packetCost{size: burstBytes, bps: targetBPS})
+
+	if pause := b.reserve(now, packetCost{size: mtu, bps: 500000}); pause != 7680*time.Microsecond {
 		t.Fatal(pause)
 	}
 }

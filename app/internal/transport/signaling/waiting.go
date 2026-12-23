@@ -17,31 +17,41 @@ func readFrame(ctx context.Context, socket *websocket.Conn, waiting bool) (webso
 	if !waiting {
 		return socket.Read(ctx)
 	}
+
 	wait, cancel := context.WithCancel(ctx)
 	defer cancel()
 	arrived := make(chan struct{})
 	defer close(arrived)
-	go watch(ctx, socket.Ping, arrived, cancel)
+	go watch(ctx, heartbeat{ping: socket.Ping, arrived: arrived, cancel: cancel})
+
 	return socket.Read(wait)
 }
 
+type heartbeat struct {
+	ping    func(context.Context) error
+	arrived <-chan struct{}
+	cancel  context.CancelFunc
+}
+
 // OSが切断を通知しない場合にも、待受だけを新しい接続に切り替える。
-func watch(ctx context.Context, ping func(context.Context) error, arrived <-chan struct{}, cancel context.CancelFunc) {
+func watch(ctx context.Context, monitor heartbeat) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-arrived:
+		case <-monitor.arrived:
 			return
 		case <-ticker.C:
-			if !responsive(ctx, ping) {
+			if !responsive(ctx, monitor.ping) {
 				select {
-				case <-arrived:
+				case <-monitor.arrived:
 				default:
-					cancel()
+					monitor.cancel()
 				}
+
 				return
 			}
 		}
@@ -51,5 +61,6 @@ func watch(ctx context.Context, ping func(context.Context) error, arrived <-chan
 func responsive(ctx context.Context, ping func(context.Context) error) bool {
 	wait, cancel := context.WithTimeout(ctx, pongTimeout)
 	defer cancel()
+
 	return ping(wait) == nil
 }

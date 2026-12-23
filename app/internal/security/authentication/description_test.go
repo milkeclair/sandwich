@@ -7,69 +7,84 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-func signed(t *testing.T) (Description, pairing.Device, pairing.Device) {
+type endpoints struct {
+	self, peer pairing.Device
+}
+
+func signed(t *testing.T) (Description, endpoints) {
 	t.Helper()
+
 	return signedFor(t, Desktop)
 }
 
-func signedFor(t *testing.T, purpose Purpose) (Description, pairing.Device, pairing.Device) {
+func signedFor(t *testing.T, purpose Purpose) (Description, endpoints) {
 	t.Helper()
+
 	_, sender, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, receiver, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	desc := Description{Type: "offer", SDP: "v=0\r\n", Local: "12345678-1234-1234-1234-123456789012", Remote: "12345678-1234-1234-1234-123456789013"}
-	desc.Signature, err = desc.Seal(purpose, "https://example.org/", sender, Identity(receiver))
+
+	desc.Signature, err = desc.Seal(Sender{Purpose: purpose, Origin: "https://example.org/", Key: sender, Peer: Identity(receiver)})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	desc.Local, desc.Remote = desc.Remote, desc.Local
-	return desc, Identity(receiver), Identity(sender)
+
+	return desc, endpoints{self: Identity(receiver), peer: Identity(sender)}
 }
 
 func TestPeer(t *testing.T) {
-	desc, self, peer := signed(t)
-	if err := desc.Verify(Desktop, "https://example.org/", self, peer); err != nil {
+	desc, pair := signed(t)
+	if err := desc.Verify(Recipient{Purpose: Desktop, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestChangedSDP(t *testing.T) {
-	desc, self, peer := signed(t)
+	desc, pair := signed(t)
+
 	desc.SDP += "a=changed"
-	if desc.Verify(Desktop, "https://example.org/", self, peer) == nil {
+	if desc.Verify(Recipient{Purpose: Desktop, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}) == nil {
 		t.Fatal("改変を受理")
 	}
 }
 
 func TestReplay(t *testing.T) {
-	desc, self, peer := signed(t)
+	desc, pair := signed(t)
+
 	desc.Local = "12345678-1234-1234-1234-123456789999"
-	if desc.Verify(Desktop, "https://example.org/", self, peer) == nil {
+	if desc.Verify(Recipient{Purpose: Desktop, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}) == nil {
 		t.Fatal("再利用を受理")
 	}
 }
 
 func TestUnsigned(t *testing.T) {
-	desc, self, peer := signed(t)
+	desc, pair := signed(t)
+
 	desc.Signature = ""
-	if desc.Verify(Desktop, "https://example.org/", self, peer) == nil {
+	if desc.Verify(Recipient{Purpose: Desktop, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}) == nil {
 		t.Fatal("署名なし")
 	}
 }
 
 func TestChangedID(t *testing.T) {
-	desc, self, peer := signed(t)
-	if peer.ID[0] == 'A' {
-		peer.ID = "B" + peer.ID[1:]
+	desc, pair := signed(t)
+	if pair.peer.ID[0] == 'A' {
+		pair.peer.ID = "B" + pair.peer.ID[1:]
 	} else {
-		peer.ID = "A" + peer.ID[1:]
+		pair.peer.ID = "A" + pair.peer.ID[1:]
 	}
-	if desc.Verify(Desktop, "https://example.org/", self, peer) == nil {
+
+	if desc.Verify(Recipient{Purpose: Desktop, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}) == nil {
 		t.Fatal("送信元の端末IDの変更を受理")
 	}
 }
@@ -79,9 +94,11 @@ func TestWrongRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	desc, _, peer := signed(t)
-	peer.ID = ""
-	if _, err := desc.Seal(Desktop, "https://example.org/", key, peer); err == nil {
+
+	desc, pair := signed(t)
+
+	pair.peer.ID = ""
+	if _, err := desc.Seal(Sender{Purpose: Desktop, Origin: "https://example.org/", Key: key, Peer: pair.peer}); err == nil {
 		t.Fatal("宛先のIDがない接続情報に署名")
 	}
 }

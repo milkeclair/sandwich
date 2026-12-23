@@ -9,14 +9,17 @@ import (
 func TestSustainedLoad(t *testing.T) {
 	now := time.Now()
 	size := resolution{original: 1080, pixels: image.Pt(1920, 1080)}
+
 	load := pressure{start: now, frames: 40}
-	if load.suggest(now.Add(time.Second), 60, size) != 0 {
+	if load.suggest(now.Add(time.Second), quality{fps: 60, size: size}) != 0 {
 		t.Fatal("瞬間的な低下で解像度を変更")
 	}
+
 	load.frames = 40
-	load.suggest(now.Add(2*time.Second), 60, size)
+	load.suggest(now.Add(2*time.Second), quality{fps: 60, size: size})
+
 	load.frames = 40
-	if got := load.suggest(now.Add(3*time.Second), 60, size); got != 900 {
+	if got := load.suggest(now.Add(3*time.Second), quality{fps: 60, size: size}); got != 900 {
 		t.Fatal(got)
 	}
 }
@@ -24,16 +27,18 @@ func TestSustainedLoad(t *testing.T) {
 func TestRecovery(t *testing.T) {
 	now := time.Now()
 	size := resolution{limit: 720, original: 1080, pixels: image.Pt(1280, 720)}
+
 	load := pressure{start: now, frames: 30, fast: 9}
-	if got := load.suggest(now.Add(time.Second), 30, size); got != 900 {
+	if got := load.suggest(now.Add(time.Second), quality{fps: 30, size: size}); got != 900 {
 		t.Fatal(got)
 	}
 }
 
 func TestNoHeadroom(t *testing.T) {
 	now := time.Now()
+
 	load := pressure{start: now, frames: 60, fast: 9, busy: time.Second}
-	if got := load.suggest(now.Add(time.Second), 60, resolution{limit: 720, original: 1080}); got != 720 {
+	if got := load.suggest(now.Add(time.Second), quality{fps: 60, size: resolution{limit: 720, original: 1080}}); got != 720 {
 		t.Fatal(got)
 	}
 }
@@ -41,8 +46,9 @@ func TestNoHeadroom(t *testing.T) {
 func TestSuspended(t *testing.T) {
 	now := time.Now()
 	load := pressure{start: now, slow: 2}
+
 	size := resolution{original: 1080, pixels: image.Pt(1920, 1080)}
-	if got := load.suggest(now.Add(time.Minute), 60, size); got != 0 {
+	if got := load.suggest(now.Add(time.Minute), quality{fps: 60, size: size}); got != 0 {
 		t.Fatal(got)
 	}
 }

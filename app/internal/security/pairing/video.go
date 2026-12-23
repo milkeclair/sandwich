@@ -23,8 +23,10 @@ func (s Store) Video(ctx context.Context, device Device) (Video, error) {
 	if err != nil || !device.Bound() {
 		return Video{}, ErrKey
 	}
+
 	var settings Video
 	err = s.DB.QueryRowContext(ctx, video, device.ID, key, device.Binding).Scan(&settings.Resolution, &settings.FPS)
+
 	return settings, err
 }
 
@@ -34,16 +36,20 @@ func (s Store) SaveVideo(ctx context.Context, device Device, settings Video) err
 	if err != nil || !device.Bound() {
 		return ErrKey
 	}
+
 	result, err := s.DB.ExecContext(ctx, saveVideo, settings.Resolution, settings.FPS, device.ID, key, device.Binding)
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
+
 	if count != 1 {
 		return ErrKey
 	}
+
 	return nil
 }

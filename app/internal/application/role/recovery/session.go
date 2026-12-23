@@ -14,26 +14,33 @@ import (
 
 type dialer func(context.Context) (net.Conn, string, error)
 
-func serve(ctx context.Context, link *peer.Link, dial dialer) error {
+// ServeRDP は照合した接続をWindows標準のRDPへ転送する。
+func ServeRDP(ctx context.Context, link *peer.Link, dial dialer) error {
 	const startTimeout = 15 * time.Second
 	start, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 	defer link.Close()
+
 	stream, err := link.Open(start, authentication.RDP)
 	if err != nil {
 		return err
 	}
+
 	local, name, err := dial(start)
 	if err != nil {
 		return err
 	}
+
 	if err = stream.SendName(start, name); err != nil {
 		_ = local.Close()
+
 		return err
 	}
+
 	// サインインの入力を待つ間に、接続開始用の期限で切断しない。
 	cancel()
 	transfer(ctx, stream, local)
+
 	return ctx.Err()
 }
 

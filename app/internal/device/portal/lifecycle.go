@@ -1,0 +1,56 @@
+//go:build linux && !android && cgo
+
+package portal
+
+import (
+	"context"
+
+	"github.com/godbus/dbus/v5"
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
+)
+
+func (s *Session) Active() bool {
+	if !s.bus.Connected() {
+		return false
+	}
+
+	for {
+		select {
+		case signal := <-s.events:
+			if signal == nil || signal.Name == "org.freedesktop.DBus.NameOwnerChanged" || signal.Path == s.handle && signal.Name == "org.freedesktop.portal.Session.Closed" {
+				_ = s.bus.Close()
+
+				return false
+			}
+		default:
+			return true
+		}
+	}
+}
+
+func (s *Session) Screens() capture.Layout {
+	if !s.Active() {
+		return nil
+	}
+
+	return s.layout
+}
+
+func (s *Session) Notify(method string, args ...any) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), notifyTimeout)
+	defer cancel()
+
+	return s.desktop.CallWithContext(ctx, remote+"Notify"+method, 0, append([]any{s.handle, options{}}, args...)...).Err == nil
+}
+
+func (s *Session) Close() {
+	if s.handle != "" && s.bus.Connected() {
+		s.bus.Object(service, s.handle).Call("org.freedesktop.portal.Session.Close", dbus.FlagNoReplyExpected)
+	}
+
+	_ = s.bus.Close()
+
+	if s.video != nil {
+		s.video.close()
+	}
+}

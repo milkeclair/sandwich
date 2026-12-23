@@ -22,49 +22,60 @@ func (d *Devices) OfferVNC(ctx context.Context, local string) (*peer.Link, authe
 
 func (d *Devices) offerRecovery(ctx context.Context, local string, purpose authentication.Purpose) (*peer.Link, authentication.Description, error) {
 	var empty authentication.Description
+
 	setup, key, err := d.claimIncoming(ctx, local, purpose)
 	if err != nil {
 		return nil, empty, err
 	}
 	defer clear(key)
+
 	link, err := peer.NewLink(ctx, setup)
 	if err != nil {
 		return nil, empty, err
 	}
+
 	offer, err := link.Offer(ctx, key)
 	if err == nil {
 		err = ctx.Err()
 	}
+
 	if err != nil {
 		link.Close()
+
 		return nil, empty, err
 	}
+
 	return link, offer, nil
 }
 
 func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authentication.Purpose) (peer.Recovery, ed25519.PrivateKey, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	var empty peer.Recovery
 	if purpose != authentication.RDP && purpose != authentication.VNC {
 		return empty, nil, pairing.ErrKey
 	}
-	check := d.comparison
-	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() || check.local != local {
+
+	check := d.connection.comparison
+	if d.closed || ctx.Err() != nil || check.side.done == nil || check.side.done != ctx.Done() || check.side.local != local {
 		return empty, nil, pairing.ErrKey
 	}
-	if check.viewer || check.started || !check.checked || !check.allowed || !check.known || !check.automatic {
+
+	if check.side.viewer || check.progress.started || !check.proof.checked || !check.consent.allowed || !check.consent.known || !check.consent.automatic {
 		return empty, nil, pairing.ErrKey
 	}
+
 	// 通信候補の収集中に、同じ許可で通常共有を並行して開始させない。
-	d.comparison = comparison{}
-	store, sealed := d.store, slices.Clone(d.sealed)
+	d.connection.comparison = comparison{}
+	store, sealed := d.profile.store, slices.Clone(d.profile.sealed)
 	setup := peer.Recovery{
-		Purpose: purpose, Origin: d.origin, Local: check.local, Remote: check.remote,
-		Self: authentication.Identity(d.key), Target: check.device,
+		Purpose: purpose, Origin: d.profile.origin, Local: check.side.local, Remote: check.side.remote,
+		Self: authentication.Identity(d.profile.key), Target: check.side.device,
 		Allowed: func(ctx context.Context, target pairing.Device) (bool, error) {
 			return store.Recovery(ctx, sealed, target)
 		},
 	}
-	return setup, slices.Clone(d.key), nil
+
+	return setup, slices.Clone(d.profile.key), nil
 }

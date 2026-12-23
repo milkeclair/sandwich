@@ -15,5 +15,6 @@ func lockReceiver(file *os.File) error {
 	if errors.Is(err, unix.EWOULDBLOCK) {
 		return signaling.ErrInUse
 	}
+
 	return err
 }

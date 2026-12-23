@@ -20,6 +20,7 @@ func TestPollCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cancel()
+
 	if err := client.Poll(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
@@ -28,6 +29,7 @@ func TestPollCanceled(t *testing.T) {
 func TestPollClosed(t *testing.T) {
 	client := newClient(t)
 	client.Close()
+
 	if err := client.Poll(t.Context()); !errors.Is(err, ErrStream) {
 		t.Fatal(err)
 	}

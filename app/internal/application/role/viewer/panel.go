@@ -4,7 +4,6 @@ package viewer
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"sync"
@@ -16,15 +15,27 @@ import (
 
 // Panel は照合した操作側の接続一つと、その操作画面を結び付ける。
 type Panel struct {
-	id          string
-	mu          sync.Mutex
-	cancel      context.CancelFunc
-	closed      bool
-	login       *challenge
-	inputs      chan Command
+	id string
+	mu sync.Mutex
+	panelSession
+	panelInput
+	panelFrames
+}
+
+type panelSession struct {
+	cancel context.CancelFunc
+	closed bool
+	login  *challenge
+}
+
+type panelInput struct {
+	inputs  chan Command
+	pending map[int]action
+	next    int
+}
+
+type panelFrames struct {
 	request     chan struct{}
-	pending     map[int]action
-	next        int
 	sent, shown uint64
 }
 
@@ -38,21 +49,30 @@ const inputWindow = 32
 // NewPanel のidには接続の開始時に発行した操作側のnonceを使う。
 func NewPanel(id string) *Panel {
 	return &Panel{
-		id: id, inputs: make(chan Command, inputWindow), request: make(chan struct{}, 1),
-		next: 1, pending: make(map[int]action),
+		id:     id,
+		inputs: make(chan Command, inputWindow), next: 1, pending: make(map[int]action),
+		request: make(chan struct{}, 1),
 	}
 }
 
+// PanelView は復旧画面で必要な表示処理。
+type PanelView struct {
+	Prompt rdp.Prompt
+	Draw   func(Picture)
+}
+
 // Run は画面が次の画像を待っている間も入力と切断を処理する。
-func (p *Panel) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, draw func(Picture)) error {
+func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	p.mu.Lock()
-	if p.closed || p.cancel != nil || len(p.id) != idLength || draw == nil {
+	if p.closed || p.cancel != nil || len(p.id) != idLength || view.Draw == nil {
 		p.mu.Unlock()
 		link.Close()
+
 		return rdp.ErrStream
 	}
+
 	p.cancel = cancel
 	p.mu.Unlock()
 	desk := NewDesktop()
@@ -60,11 +80,12 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, prompt rdp.Prompt, dra
 	go func() {
 		defer close(done)
 		defer p.Close()
-		p.render(ctx, desk, draw)
+		p.render(ctx, desk, view.Draw)
 	}()
-	err := desk.Run(ctx, link, prompt, p.inputs)
+	err := desk.Run(ctx, link, Controls{Prompt: view.Prompt, Commands: p.inputs})
 	p.Close()
 	<-done
+
 	return err
 }
 
@@ -75,15 +96,19 @@ func (p *Panel) render(ctx context.Context, desk *Desktop, draw func(Picture)) {
 			return
 		case <-p.request:
 		}
+
 		picture, err := desk.Next(ctx)
 		if err != nil {
 			return
 		}
+
 		p.mu.Lock()
 		if p.closed {
 			p.mu.Unlock()
+
 			return
 		}
+
 		p.sent = picture.Generation
 		p.mu.Unlock()
 		draw(picture)
@@ -103,73 +128,9 @@ func (p *Panel) stop() {
 		p.login.token = ""
 		close(p.login.ready)
 	}
+
 	if p.cancel != nil {
 		p.cancel()
-	}
-}
-
-// Handle はWailsから別々のgoroutineで届く操作を送信順に戻す。
-func (p *Panel) Handle(raw string) {
-	var msg action
-	if len(raw) > maxControl || json.Unmarshal([]byte(raw), &msg) != nil || msg.ID != p.id {
-		return
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.closed {
-		return
-	}
-	if msg.Kind == "stop" {
-		p.shown = 0
-		p.stop()
-		return
-	}
-	if msg.Seq < p.next {
-		return
-	}
-	if msg.Seq-p.next >= inputWindow {
-		p.stop()
-		return
-	}
-	if _, exists := p.pending[msg.Seq]; exists {
-		return
-	}
-	p.pending[msg.Seq] = msg
-	for {
-		item, ok := p.pending[p.next]
-		if !ok {
-			return
-		}
-		delete(p.pending, p.next)
-		p.next++
-		p.apply(item)
-		if p.closed {
-			return
-		}
-	}
-}
-
-func (p *Panel) apply(msg action) {
-	switch msg.Kind {
-	case "next":
-		select {
-		case p.request <- struct{}{}:
-		default:
-		}
-	case "shown":
-		if msg.Generation == p.sent {
-			p.shown = p.sent
-		}
-	case "move", "button", "key", "wheel", "reset":
-		if p.shown == 0 || msg.Generation != p.shown || p.shown != p.sent {
-			return
-		}
-		select {
-		case p.inputs <- Command{Generation: msg.Generation, Event: msg.Event}:
-		default:
-			// 解放だけを落とすとキーが押されたままになる。
-			p.stop()
-		}
 	}
 }
 
@@ -177,5 +138,6 @@ func (p *Panel) apply(msg action) {
 func (p *Panel) CanResume(err error) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+
 	return p.shown != 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF))
 }

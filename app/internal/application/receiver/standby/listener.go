@@ -15,54 +15,104 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func guard(file, origin string, check func() error) func() error {
-	marker := filepath.Join(filepath.Dir(file), "receiving-stopped")
+type endpointGuard struct {
+	file, origin string
+	check        func() error
+}
+
+func (endpoint endpointGuard) marker() string {
+	return filepath.Join(filepath.Dir(endpoint.file), "receiving-stopped")
+}
+
+func guard(endpoint endpointGuard) func() error {
+	file, origin, check := endpoint.file, endpoint.origin, endpoint.check
+	marker := endpoint.marker()
+
 	return func() error {
 		if !filepath.IsAbs(file) {
 			return os.ErrInvalid
 		}
+
 		if _, err := os.Lstat(marker); !os.IsNotExist(err) {
 			return os.ErrPermission
 		}
+
 		info, err := os.Lstat(file)
 		if err != nil || !info.Mode().IsRegular() {
 			return os.ErrPermission
 		}
+
 		raw, err := os.ReadFile(file)
 		if err != nil || origin == "" || signaling.Address(string(raw)) != origin {
 			return os.ErrPermission
 		}
+
 		return check()
 	}
 }
 
-func listen(ctx context.Context, file, origin string, check func() error, configure func(*wailsapi.Devices) *signaling.Recovery) error {
-	available := guard(file, origin, check)
+type listener struct {
+	endpointGuard
+	configure func(*wailsapi.Devices) *signaling.Recovery
+}
+
+// Run はOSの受付条件を確認してから、登録済みの端末向けに受付を開始する。
+func Run(ctx context.Context, file, origin string) error {
+	config, closeSocket, err := prepareListener()
+	if err != nil {
+		return err
+	}
+
+	if closeSocket != nil {
+		defer closeSocket()
+	}
+
+	config.file, config.origin = file, origin
+
+	return listen(ctx, config)
+}
+
+func listen(ctx context.Context, config listener) error {
+	available := guard(config.endpointGuard)
 	if err := prepare(ctx, available); err != nil {
 		return err
 	}
-	devices, err := wailsapi.OpenStandby(ctx, origin)
+
+	devices, err := wailsapi.OpenStandby(ctx, config.origin, config.marker())
 	if err != nil {
 		return err
 	}
 	defer devices.Close()
-	registration, err := devices.Standby(ctx)
-	if err != nil {
+
+	if err := checkRegistration(ctx, devices); err != nil {
 		return err
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if registration == nil {
-		return signaling.ErrRegistration
-	}
-	signals := signaling.New(origin)
+
+	signals := signaling.New(config.origin)
 	signals.Receiver = devices.Standby
 	signals.SignHost = devices.SignHost
 	signals.Inspect = devices.InspectRecovery
 	signals.CanShare = func() bool { return available() == nil }
-	signals.Recovery = configure(devices)
+	signals.Recovery = config.configure(devices)
+
 	return wait(ctx, signals, available)
+}
+
+func checkRegistration(ctx context.Context, devices *wailsapi.Devices) error {
+	registration, err := devices.Standby(ctx)
+	if err != nil {
+		return err
+	}
+
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	if registration == nil {
+		return signaling.ErrRegistration
+	}
+
+	return nil
 }
 
 // OS起動時にはサービスと画面が順に用意される。待つ間は通常アプリの受付を占有しない。
@@ -70,11 +120,13 @@ func prepare(ctx context.Context, available func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	err := available()
 	for _, delay := range [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second} {
 		if !errors.Is(err, rdphost.ErrStopped) && !errors.Is(err, errSwitching) {
 			break
 		}
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -82,6 +134,7 @@ func prepare(ctx context.Context, available func() error) error {
 			err = available()
 		}
 	}
+
 	return err
 }
 
@@ -98,23 +151,26 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 	signals.Recovery.Serve = func(run context.Context, link *peer.Link) {
 		active.Lock()
 		defer active.Unlock()
+
 		if ctx.Err() == nil && run.Err() == nil && available() == nil {
 			serve(run, link)
 		}
 	}
-	signals.Listen()
+	signals.Listen(ctx)
 	err := monitor(ctx, available)
 	cancel()
 	signals.Close()
 	// 次の受付に端末の占有を渡す前に、画面の中継の終了も待つ。
 	active.Lock()
 	defer active.Unlock()
+
 	return err
 }
 
 func monitor(ctx context.Context, available func() error) error {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():

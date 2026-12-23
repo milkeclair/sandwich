@@ -33,16 +33,22 @@ func open(ctx context.Context, path, mode string) (*sql.DB, error) {
 	if filepath.VolumeName(path) != "" {
 		path = "/" + path
 	}
+
 	uri := url.URL{Scheme: "file", Path: path, RawQuery: "mode=" + mode + "&_busy_timeout=2500&_secure_delete=on"}
+
 	conn, err := sql.Open("sqlite3", uri.String())
 	if err != nil {
 		return nil, err
 	}
+
 	conn.SetMaxOpenConns(1)
+
 	if err = migrate(ctx, conn); err != nil {
 		_ = conn.Close()
+
 		return nil, err
 	}
+
 	return conn, nil
 }
 
@@ -51,10 +57,13 @@ func migrate(ctx context.Context, conn *sql.DB) error {
 	if err != nil {
 		return err
 	}
+
 	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, files, goose.WithGoMigrations(migrationset.LetterID()))
 	if err != nil {
 		return err
 	}
+
 	_, err = provider.Up(ctx)
+
 	return err
 }

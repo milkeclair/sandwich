@@ -10,10 +10,11 @@ import (
 
 func TestLinuxOverlap(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
-	first, _, _ := competingReceiver(t)
-	host := NewHostDevices(first.origin, filepath.Join(first.tickets.Dir, "receiving-stopped"))
+	fixture := competingReceiver(t)
+	first := fixture.first
+	host := NewHostDevices(first.profile.origin, filepath.Join(first.profile.tickets.Dir, "receiving-stopped"))
 	defer host.Close()
-	host.tickets.Dir = first.tickets.Dir
+	host.profile.tickets.Dir = first.profile.tickets.Dir
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -22,6 +23,7 @@ func TestLinuxOverlap(t *testing.T) {
 	}()
 	err := host.reserve(t.Context())
 	<-done
+
 	if err != nil {
 		t.Fatal(err)
 	}

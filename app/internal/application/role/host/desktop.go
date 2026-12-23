@@ -14,5 +14,6 @@ func (d *desktop) activate(ctx context.Context, _ capture.Layout) string {
 	if ctx.Err() != nil {
 		return end
 	}
+
 	return ""
 }

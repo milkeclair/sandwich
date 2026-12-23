@@ -17,6 +17,7 @@ func (b *bitrate) update(now time.Time, target int) {
 		b.bps = targetBPS
 		b.changed = now
 	}
+
 	const rise = 10
 	// 輻輳後に一度に戻すと、直前まで詰まっていた経路へ再び大きな映像が流れる。
 	if target < b.bps {

@@ -14,19 +14,26 @@ import (
 )
 
 const (
-	service = "org.freedesktop.portal.Desktop"
-	root    = "/org/freedesktop/portal/desktop"
-	remote  = "org.freedesktop.portal.RemoteDesktop."
-	cast    = "org.freedesktop.portal.ScreenCast."
+	startTimeout    = 45 * time.Second
+	notifyTimeout   = 300 * time.Millisecond
+	signalBuffer    = 16
+	keyboardPointer = uint32(3)
+	service         = "org.freedesktop.portal.Desktop"
+	root            = "/org/freedesktop/portal/desktop"
+	remote          = "org.freedesktop.portal.RemoteDesktop."
+	cast            = "org.freedesktop.portal.ScreenCast."
 )
 
 type (
 	options = map[string]dbus.Variant
 	Session struct {
 		bus     *dbus.Conn
-		obj     dbus.BusObject
+		desktop dbus.BusObject
 		handle  dbus.ObjectPath
 		events  chan *dbus.Signal
+		projection
+	}
+	projection struct {
 		layout  capture.Layout
 		monitor capture.Display
 		video   *stream
@@ -34,152 +41,141 @@ type (
 	}
 )
 
-func (s *Session) request(ctx context.Context, method string, opts options, args ...any) options {
-	tag := "sandwich_" + rand.Text()
-	opts["handle_token"] = dbus.MakeVariant(tag)
-	owner := strings.ReplaceAll(strings.TrimPrefix(s.bus.Names()[0], ":"), ".", "_")
-	expected := dbus.ObjectPath(root + "/request/" + owner + "/" + tag)
-	var path dbus.ObjectPath
-	if s.obj.CallWithContext(ctx, method, 0, append(args, opts)...).Store(&path) != nil || path != expected {
-		return nil
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			s.bus.Object(service, path).Call("org.freedesktop.portal.Request.Close", dbus.FlagNoReplyExpected)
-			return nil
-		case signal := <-s.events:
-			if signal == nil || signal.Name == "org.freedesktop.portal.Session.Closed" {
-				return nil
-			}
-			if signal.Path != path || signal.Name != "org.freedesktop.portal.Request.Response" {
-				continue
-			}
-			var status uint32
-			var results options
-			if dbus.Store(signal.Body, &status, &results) != nil || status != 0 {
-				return nil
-			}
-			return results
-		}
-	}
+type Resume struct {
+	Local   string
+	Restore Restore
+	Allowed func() bool
 }
 
-func Open(parent context.Context, local string, restore Restore, canRestore func() bool) (*Session, string) {
-	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
+func Open(parent context.Context, resume Resume) (*Session, string) {
+	ctx, cancel := context.WithTimeout(parent, startTimeout)
 	defer cancel()
+
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, noBus
 	}
-	s := &Session{bus: bus, obj: bus.Object(service, root), events: make(chan *dbus.Signal, 16)}
-	bus.Signal(s.events)
+
+	session := &Session{bus: bus, desktop: bus.Object(service, root), events: make(chan *dbus.Signal, signalBuffer)}
+	bus.Signal(session.events)
+
 	if bus.AddMatchSignalContext(ctx, dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchArg(0, service)) != nil {
-		s.Close()
+		session.Close()
+
 		return nil, noBus
 	}
+
 	if bus.AddMatchSignalContext(ctx, dbus.WithMatchSender(service), dbus.WithMatchPathNamespace(root)) != nil {
-		s.Close()
+		session.Close()
+
 		return nil, noBus
 	}
-	if reason := s.start(ctx, local, restore, canRestore); reason != "" {
-		s.Close()
+
+	if reason := session.start(ctx, resume); reason != "" {
+		session.Close()
+
 		return nil, reason
 	}
-	return s, ""
+
+	return session, ""
 }
-func (s *Session) start(ctx context.Context, local string, restore Restore, canRestore func() bool) string {
+
+func (s *Session) start(ctx context.Context, resume Resume) string {
 	virtual := hyprland(os.Getenv("XDG_CURRENT_DESKTOP"))
+
 	serviceName := remote
 	if virtual {
 		serviceName = cast
 	}
-	created := s.request(ctx, serviceName+"CreateSession", options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())})
+
+	created := s.request(ctx, call{method: serviceName + "CreateSession", opts: options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())}})
+
 	name, ok := created["session_handle"].Value().(string)
 	if !ok || !strings.HasPrefix(name, root+"/session/") || !dbus.ObjectPath(name).IsValid() {
 		return noSession
 	}
+
 	s.handle = dbus.ObjectPath(name)
-	if !virtual && s.request(ctx, remote+"SelectDevices", options{"types": dbus.MakeVariant(uint32(3))}, s.handle) == nil {
+	if !virtual && s.request(ctx, call{method: remote + "SelectDevices", opts: options{"types": dbus.MakeVariant(keyboardPointer)}, args: []any{s.handle}}) == nil {
 		return noInput
 	}
+
 	var selection Selection
-	if virtual && restore != nil && s.persistent(ctx) {
-		// 復元情報は取り出すと消えるため、仮想入力を使えない状態で消費しない。
-		if canRestore == nil || !canRestore() {
-			return noLogin
-		}
-		if ctx.Err() != nil {
-			return noRestore
-		}
-		var err error
-		selection, err = restore(ctx, local)
-		if err != nil {
-			return noRestore
+
+	if virtual && resume.Restore != nil && s.persistent(ctx) {
+		var failure string
+
+		selection, failure = resume.selection(ctx)
+		if failure != "" {
+			return failure
 		}
 	}
-	if s.request(ctx, cast+"SelectSources", selection.sources(), s.handle) == nil {
+
+	return s.share(ctx, share{selection: selection, service: serviceName})
+}
+
+func (resume Resume) selection(ctx context.Context) (Selection, string) {
+	// 復元情報は取り出すと消えるため、仮想入力を使えない状態で消費しない。
+	if resume.Allowed == nil || !resume.Allowed() {
+		return Selection{}, noLogin
+	}
+
+	if ctx.Err() != nil {
+		return Selection{}, noRestore
+	}
+
+	selection, err := resume.Restore(ctx, resume.Local)
+	if err != nil {
+		return Selection{}, noRestore
+	}
+
+	return selection, ""
+}
+
+type share struct {
+	selection Selection
+	service   string
+}
+
+func (s *Session) share(ctx context.Context, source share) string {
+	if s.request(ctx, call{method: cast + "SelectSources", opts: source.selection.sources(), args: []any{s.handle}}) == nil {
 		return noSources
 	}
-	granted := s.request(ctx, serviceName+"Start", options{}, s.handle, "")
+
+	granted := s.request(ctx, call{method: source.service + "Start", opts: options{}, args: []any{s.handle, ""}})
 	if granted == nil {
 		return noGrant
 	}
-	if !virtual && granted["devices"].Value() != uint32(3) {
+
+	if reason := s.configure(granted, source.service == cast); reason != "" {
+		return reason
+	}
+
+	if !source.selection.remember(ctx, granted) {
+		return noRestore
+	}
+
+	return ""
+}
+
+func (s *Session) configure(granted options, virtual bool) string {
+	if !virtual && granted["devices"].Value() != keyboardPointer {
 		return noDevices
 	}
+
 	if virtual {
 		names, ok := monitorNames(granted["streams"])
 		if !ok {
 			return noOutput
 		}
+
 		s.outputs = names
 	}
+
 	s.layout = displays(granted["streams"])
 	if len(s.layout) == 0 {
 		return noSize
 	}
-	if !selection.remember(ctx, granted) {
-		return noRestore
-	}
+
 	return ""
-}
-func (s *Session) Active() bool {
-	if !s.bus.Connected() {
-		return false
-	}
-	for {
-		select {
-		case signal := <-s.events:
-			if signal == nil || signal.Name == "org.freedesktop.DBus.NameOwnerChanged" || signal.Path == s.handle && signal.Name == "org.freedesktop.portal.Session.Closed" {
-				s.bus.Close()
-				return false
-			}
-		default:
-			return true
-		}
-	}
-}
-
-func (s *Session) Screens() capture.Layout {
-	if !s.Active() {
-		return nil
-	}
-	return s.layout
-}
-
-func (s *Session) Notify(method string, args ...any) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
-	return s.obj.CallWithContext(ctx, remote+"Notify"+method, 0, append([]any{s.handle, options{}}, args...)...).Err == nil
-}
-
-func (s *Session) Close() {
-	if s.handle != "" && s.bus.Connected() {
-		s.bus.Object(service, s.handle).Call("org.freedesktop.portal.Session.Close", dbus.FlagNoReplyExpected)
-	}
-	s.bus.Close()
-	if s.video != nil {
-		s.video.close()
-	}
 }

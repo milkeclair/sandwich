@@ -82,51 +82,18 @@ func (k *keyboard) blockReason() string { return k.reason }
 
 func (*keyboard) foreground() uint32 { return uint32(C.focusedDisplay()) }
 
-//nolint:mnd // macOS の仮想キーコードと Web の code の対応表。
-var macKeys = map[string]C.CGKeyCode{
-	"KeyA": 0, "KeyS": 1, "KeyD": 2, "KeyF": 3, "KeyH": 4, "KeyG": 5, "KeyZ": 6, "KeyX": 7, "KeyC": 8, "KeyV": 9, "KeyB": 11, "KeyQ": 12, "KeyW": 13, "KeyE": 14, "KeyR": 15, "KeyY": 16, "KeyT": 17,
-	"Digit1": 18, "Digit2": 19, "Digit3": 20, "Digit4": 21, "Digit6": 22, "Digit5": 23, "Digit9": 25, "Digit7": 26, "Minus": 27, "Digit8": 28, "Digit0": 29,
-	"KeyO": 31, "KeyU": 32, "KeyI": 34, "KeyP": 35, "Enter": 36, "KeyL": 37, "KeyJ": 38, "KeyK": 40, "Comma": 43, "Slash": 44, "KeyN": 45, "KeyM": 46, "Period": 47, "Tab": 48, "Space": 49, "Backspace": 51, "Escape": 53,
-	"ShiftLeft": 56, "ControlLeft": 59, "ShiftRight": 60, "ControlRight": 62, "Home": 115, "PageUp": 116, "Delete": 117, "End": 119, "PageDown": 121, "ArrowLeft": 123, "ArrowRight": 124, "ArrowDown": 125, "ArrowUp": 126,
-}
-
 func (k *keyboard) apply(msg Event) bool {
 	var event C.CGEventRef
 	switch msg.Kind {
 	case "focus":
 		C.focusMonitor(C.uint32_t(msg.Monitor))
 		return true
-	case "key":
-		code, ok := macKeys[msg.Code]
-		if !ok || (!msg.Down && !k.keys[msg.Code]) {
-			return true
-		}
-		event = C.CGEventCreateKeyboardEvent(0, code, C.bool(msg.Down))
-		k.keys[msg.Code] = msg.Down
+	case keyEvent:
+		return k.key(msg)
 	case "move":
-		k.point = C.CGPoint{x: C.CGFloat(msg.X), y: C.CGFloat(msg.Y)}
-		if k.buttons["left"] {
-			event = C.CGEventCreateMouseEvent(0, C.kCGEventLeftMouseDragged, k.point, 0)
-		} else if k.buttons["right"] {
-			event = C.CGEventCreateMouseEvent(0, C.kCGEventRightMouseDragged, k.point, 1)
-		} else {
-			event = C.CGEventCreateMouseEvent(0, C.kCGEventMouseMoved, k.point, 0)
-		}
-	case "button":
-		if !msg.Down && !k.buttons[msg.Code] {
-			return true
-		}
-		button, kind := C.CGMouseButton(0), C.CGEventType(C.kCGEventLeftMouseDown)
-		if msg.Code == "right" {
-			button, kind = 1, C.kCGEventRightMouseDown
-		} else if msg.Code != "left" {
-			return false
-		}
-		if !msg.Down {
-			kind++
-		}
-		event = C.CGEventCreateMouseEvent(0, kind, k.point, button)
-		k.buttons[msg.Code] = msg.Down
+		event = k.move(msg.X, msg.Y)
+	case buttonEvent:
+		return k.button(msg)
 	case "wheel":
 		if msg.Y != 120 && msg.Y != -120 {
 			return false
@@ -135,6 +102,39 @@ func (k *keyboard) apply(msg Event) bool {
 	default:
 		return false
 	}
+	return k.post(event)
+}
+
+func (k *keyboard) move(x, y int) C.CGEventRef {
+	k.point = C.CGPoint{x: C.CGFloat(x), y: C.CGFloat(y)}
+	if k.buttons["left"] {
+		return C.CGEventCreateMouseEvent(0, C.kCGEventLeftMouseDragged, k.point, 0)
+	}
+	if k.buttons["right"] {
+		return C.CGEventCreateMouseEvent(0, C.kCGEventRightMouseDragged, k.point, 1)
+	}
+	return C.CGEventCreateMouseEvent(0, C.kCGEventMouseMoved, k.point, 0)
+}
+
+func (k *keyboard) button(msg Event) bool {
+	if !msg.Down && !k.buttons[msg.Code] {
+		return true
+	}
+	button, kind := C.CGMouseButton(0), C.CGEventType(C.kCGEventLeftMouseDown)
+	if msg.Code == "right" {
+		button, kind = 1, C.kCGEventRightMouseDown
+	} else if msg.Code != "left" {
+		return false
+	}
+	if !msg.Down {
+		kind++
+	}
+	event := C.CGEventCreateMouseEvent(0, kind, k.point, button)
+	k.buttons[msg.Code] = msg.Down
+	return k.post(event)
+}
+
+func (k *keyboard) post(event C.CGEventRef) bool {
 	if event == 0 {
 		return false
 	}
@@ -147,12 +147,12 @@ func (k *keyboard) apply(msg Event) bool {
 func (k *keyboard) release() {
 	for code, down := range k.keys {
 		if down {
-			k.apply(Event{Kind: "key", Code: code})
+			k.apply(Event{Kind: keyEvent, Code: code})
 		}
 	}
 	for code, down := range k.buttons {
 		if down {
-			k.apply(Event{Kind: "button", Code: code})
+			k.apply(Event{Kind: buttonEvent, Code: code})
 		}
 	}
 	clear(k.keys)
@@ -168,4 +168,14 @@ func (k *keyboard) modifiers() C.CGEventFlags {
 		flags |= C.kCGEventFlagMaskControl
 	}
 	return flags
+}
+
+func (k *keyboard) key(msg Event) bool {
+	code, ok := macKeys[msg.Code]
+	if !ok || (!msg.Down && !k.keys[msg.Code]) {
+		return true
+	}
+	event := C.CGEventCreateKeyboardEvent(0, code, C.bool(msg.Down))
+	k.keys[msg.Code] = msg.Down
+	return k.post(event)
 }

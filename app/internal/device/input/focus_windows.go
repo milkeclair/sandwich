@@ -3,6 +3,7 @@
 package input
 
 import (
+	"math"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -21,31 +22,42 @@ var (
 
 func selectWindow(window, target uintptr) uintptr {
 	monitor, _, _ := monitorFromWindow.Call(window, 0)
-	if uint32(monitor) != uint32(target) {
+	if uintptr(monitorID(monitor)) != target {
 		return 1
 	}
+
 	shown, _, _ := visible.Call(window)
 	iconic, _, _ := minimized.Call(window)
+
 	accepts, _, _ := enabled.Call(window)
 	if shown == 0 || iconic != 0 || accepts == 0 {
 		return 1
 	}
+
 	const (
 		extendedStyle = ^uintptr(19) // GWL_EXSTYLE (-20)
 		toolWindow    = 0x80
 		noActivate    = 0x08000000
 		cloaked       = 14
 	)
+
 	style, _, _ := windowStyle.Call(window, extendedStyle)
 	if style&(toolWindow|noActivate) != 0 {
 		return 1
 	}
+
 	// 別の仮想デスクトップのウィンドウも IsWindowVisible では表示中になる。
 	var hidden uint32
+
 	result, _, _ := windowAttribute.Call(window, cloaked, uintptr(unsafe.Pointer(&hidden)), unsafe.Sizeof(hidden))
 	if result != 0 || hidden != 0 {
 		return 1
 	}
+
 	_, _, _ = activateWindow.Call(window)
+
 	return 0
 }
+
+// 端末間で共有するモニターIDは、列挙時と同じ下位32ビットを使う。
+func monitorID(handle uintptr) uint32 { return uint32(handle & math.MaxUint32) }

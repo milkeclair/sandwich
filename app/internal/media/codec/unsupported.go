@@ -2,4 +2,6 @@
 
 package codec
 
-func encode([]byte, int, int, int) []byte { return nil }
+import "image"
+
+func encode(*image.RGBA, layout) []byte { return nil }

@@ -10,17 +10,33 @@ import (
 )
 
 type comparison struct {
-	done                       <-chan struct{}
-	local, remote              string
-	device                     pairing.Device
-	invite                     *authentication.Invitation
-	reply                      *authentication.Reply
-	viewer                     bool
-	known, automatic, mutual   bool
-	manual, started            bool
-	pendingDisplay             bool
-	receipt                    string
-	checked, allowed, verified bool
+	side     participant
+	proof    verification
+	consent  permission
+	progress sharing
+}
+
+type participant struct {
+	done          <-chan struct{}
+	local, remote string
+	device        pairing.Device
+	viewer        bool
+}
+
+type verification struct {
+	invite            *authentication.Invitation
+	reply             *authentication.Reply
+	receipt           string
+	checked, verified bool
+}
+
+type permission struct {
+	known, automatic, mutual bool
+	manual, allowed          bool
+}
+
+type sharing struct {
+	started, pendingDisplay bool
 }
 
 type exchange struct {
@@ -32,154 +48,143 @@ type exchange struct {
 }
 
 func (check *comparison) matches(req request) bool {
-	return check.live() && check.local != "" && check.local == req.Exchange.Local && check.device == req.Device
+	return check.live() && check.side.local != "" && check.side.local == req.Exchange.Local && check.side.device == req.Device
 }
 
 func (check *comparison) permits(req request) bool {
 	desc := req.Description
-	return check.live() && check.allowed && check.device == req.Device && desc.Local == check.local && desc.Remote == check.remote
+
+	return check.live() && check.consent.allowed && check.side.device == req.Device && desc.Local == check.side.local && desc.Remote == check.side.remote
 }
 
-func (d *Devices) compare(ctx context.Context, req request, res *result) error {
-	check := &d.comparison
-	data := req.Exchange
+func (d *Devices) compare(ctx context.Context, req request, outcome *result) error {
+	check := &d.connection.comparison
+	exchange := req.Exchange
 	var err error
+
 	switch req.Action {
 	case "discard":
-		if check.local == data.Local {
+		if check.side.local == exchange.Local {
 			*check = comparison{}
 		}
+
 		return nil
 	case "invite":
-		*check = comparison{local: data.Local, viewer: true}
-		check.invite, res.Commitment, err = authentication.Invite(d.origin, res.Self, req.Challenge, data.Local)
+		*check = comparison{side: participant{local: exchange.Local, viewer: true}}
+		check.proof.invite, outcome.Commitment, err = authentication.Invite(authentication.Offer{Origin: d.profile.origin, Viewer: outcome.Self, Target: req.Challenge, Nonce: exchange.Local})
+
 		return err
-	case "accept":
-		if !req.Device.Bound() {
-			return pairing.ErrKey
-		}
-		res.Known, err = d.store.Known(ctx, req.Device)
-		if err != nil {
-			return err
-		}
-		*check = comparison{local: data.Local, remote: data.Remote, device: req.Device}
-		check.reply, res.Proof, err = authentication.Accept(d.origin, d.key, req.Device, data.Local, data.Remote, data.Commitment, res.Known)
-		return err
+	case actionAccept:
+		return d.accept(ctx, operation{req: req, reply: outcome})
 	}
-	return d.approval(ctx, req, res)
+
+	return d.approval(ctx, req, outcome)
 }
 
-func (d *Devices) approval(ctx context.Context, req request, res *result) error {
-	check := &d.comparison
-	data := req.Exchange
+func (d *Devices) approval(ctx context.Context, req request, reply *result) error {
+	check := &d.connection.comparison
+
 	if !check.matches(req) {
 		return pairing.ErrKey
 	}
+
 	switch req.Action {
-	case "compare":
-		return d.confirm(ctx, req, res)
+	case actionCompare:
+		return d.confirm(ctx, operation{req: req, reply: reply})
 	case "matched":
-		if !check.viewer || check.receipt == "" || check.allowed {
-			return pairing.ErrKey
-		}
-		if err := d.recheck(ctx); err != nil {
-			*check = comparison{}
+		var err error
+		reply.Signature, err = d.matchViewer(ctx)
+
+		return err
+	default:
+		return d.hostApproval(ctx, operation{req: req, reply: reply})
+	}
+}
+
+func (d *Devices) hostApproval(ctx context.Context, call operation) error {
+	check := &d.connection.comparison
+
+	req, reply := call.req, call.reply
+	switch req.Action {
+	case actionChecked:
+		if err := check.verify(req.Exchange.Proof.Signature); err != nil {
 			return err
 		}
-		res.Signature = base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.key, check.confirmation()))
-		check.allowed = true
-	case "checked":
-		if err := check.verify(data.Proof.Signature); err != nil {
-			return err
-		}
-	case "consent":
-		if check.viewer || check.receipt == "" || check.manual || check.automatic || check.allowed {
+	case actionConsent:
+		if check.side.viewer || check.proof.receipt == "" || check.consent.manual || check.consent.automatic || check.consent.allowed {
 			return pairing.ErrKey
 		}
-		check.manual = true
+
+		check.consent.manual = true
 	default:
 		return pairing.ErrKey
 	}
+
+	var err error
+	reply.Ready, err = d.allowHost(ctx)
+
+	return err
+}
+
+func (d *Devices) allowHost(ctx context.Context) (bool, error) {
+	check := &d.connection.comparison
 	if !check.ready() {
-		return nil
+		return false, nil
 	}
+
 	if err := d.recheck(ctx); err != nil {
 		*check = comparison{}
-		return err
+
+		return false, err
 	}
+
 	if ctx.Err() != nil || !check.live() {
 		*check = comparison{}
-		return pairing.ErrKey
+
+		return false, pairing.ErrKey
 	}
-	check.allowed = true
-	res.Ready = true
-	return nil
+
+	check.consent.allowed = true
+
+	return true, nil
 }
 
-// 操作側の開示署名は双方の一時鍵、端末鍵、乱数、仲介先に結び付いている。
-func (check *comparison) confirmation() []byte {
-	return []byte("sandwich/checked/v1/" + check.receipt)
-}
-
-func (check *comparison) verify(signature string) error {
-	if check.viewer || check.receipt == "" || check.checked {
-		return pairing.ErrKey
-	}
-	pub, err := check.device.PublicKey()
-	if err != nil {
-		return err
-	}
-	sig, err := base64.RawURLEncoding.Strict().DecodeString(signature)
-	if err != nil || !ed25519.Verify(pub, check.confirmation(), sig) {
-		return pairing.ErrKey
-	}
-	check.checked = true
-	return nil
-}
-
-func (d *Devices) recheck(ctx context.Context) error {
-	check := &d.comparison
-	if !check.known {
-		return nil
-	}
-	confirm := d.store.Known
-	if check.automatic {
-		confirm = d.store.Automatic
-	}
-	valid, err := confirm(ctx, check.device)
-	if err != nil {
-		return err
-	}
-	if !valid {
-		return pairing.ErrKey
-	}
-	return nil
-}
-
-func (d *Devices) confirm(ctx context.Context, req request, res *result) error {
-	check := &d.comparison
-	data := req.Exchange
+func (d *Devices) accept(ctx context.Context, call operation) error {
+	req, outcome := call.req, call.reply
+	check := &d.connection.comparison
+	exchange := req.Exchange
 	var err error
-	if check.reply == nil {
+
+	if !req.Device.Bound() {
 		return pairing.ErrKey
 	}
-	res.Code, err = check.reply.Confirm(data.Proof)
-	check.reply = nil
+
+	outcome.Known, err = d.profile.store.Known(ctx, req.Device)
 	if err != nil {
 		return err
 	}
-	res.Known, err = d.store.Known(ctx, req.Device)
-	if err != nil {
-		return err
+
+	*check = comparison{side: participant{local: exchange.Local, remote: exchange.Remote, device: req.Device}}
+	check.proof.reply, outcome.Proof, err = authentication.Accept(authentication.Acceptance{Origin: d.profile.origin, Host: d.profile.key, Viewer: req.Device, Local: exchange.Local, Remote: exchange.Remote, Commit: exchange.Commitment, Known: outcome.Known})
+
+	return err
+}
+
+func (d *Devices) matchViewer(ctx context.Context) (string, error) {
+	check := &d.connection.comparison
+
+	if !check.side.viewer || check.proof.receipt == "" || check.consent.allowed {
+		return "", pairing.ErrKey
 	}
-	res.Compare = !res.Known || !data.Proof.Known
-	if !res.Compare {
-		res.Automatic, err = d.store.Automatic(ctx, req.Device)
-		if err != nil {
-			return err
-		}
+
+	if err := d.recheck(ctx); err != nil {
+		*check = comparison{}
+
+		return "", err
 	}
-	check.receipt = data.Proof.Signature
-	check.known, check.automatic = res.Known, res.Automatic
-	return nil
+
+	signature := base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.profile.key, check.confirmation()))
+	check.consent.allowed = true
+
+	return signature, nil
 }

@@ -10,13 +10,15 @@ type Screen struct {
 
 // Seal は保存先の登録に結び付けて暗号化します。
 func (s Screen) Seal(value string) ([]byte, error) {
-	box, err := storageBox(s.Key, "sandwich/screencast/v1")
+	block, err := storageBlock(s.Key, "sandwich/screencast/v1")
 	if err != nil {
 		return nil, err
 	}
-	data := []byte(value)
-	defer clear(data)
-	return box.Seal(nil, nil, data, []byte(s.Scope)), nil
+
+	ticket := []byte(value)
+	defer clear(ticket)
+
+	return encrypt(block, record{plaintext: ticket, scope: []byte(s.Scope)})
 }
 
 // Open は同じ登録で保護した情報だけを復号します。
@@ -25,10 +27,12 @@ func (s Screen) Open(sealed []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := box.Open(nil, nil, sealed, []byte(s.Scope))
+
+	ticket, err := box.Open(nil, nil, sealed, []byte(s.Scope))
 	if err != nil {
 		return "", ErrLocked
 	}
-	defer clear(data)
-	return string(data), nil
+	defer clear(ticket)
+
+	return string(ticket), nil
 }

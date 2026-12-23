@@ -38,18 +38,23 @@ func (s Store) Known(ctx context.Context, device Device) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+
 	var saved []byte
 	var binding string
+
 	err = s.DB.QueryRowContext(ctx, find, device.ID).Scan(&saved, &binding)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
+
 	if err != nil {
 		return false, err
 	}
+
 	if !bytes.Equal(saved, key) {
 		return false, ErrKey
 	}
+
 	return device.Bound() && device.Binding == binding, nil
 }
 
@@ -58,30 +63,37 @@ func (s Store) Register(ctx context.Context, device Device) error {
 	if !device.Bound() {
 		return ErrKey
 	}
+
 	key, err := device.PublicKey()
 	if err != nil {
 		return err
 	}
+
 	if _, err = s.DB.ExecContext(ctx, register, device.ID, key, device.Binding); err != nil {
 		return err
 	}
+
 	known, err := s.Known(ctx, device)
 	if err != nil {
 		return err
 	}
+
 	if !known {
 		return ErrKey
 	}
+
 	return nil
 }
 
 // Revoke はID、鍵、登録識別子が一致する登録を解除します。
-func (s Store) Revoke(ctx context.Context, d Device) error {
-	key, err := d.decode()
+func (s Store) Revoke(ctx context.Context, device Device) error {
+	key, err := device.decode()
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, revoke, d.ID, key, d.Binding)
+
+	_, err = s.DB.ExecContext(ctx, revoke, device.ID, key, device.Binding)
+
 	return err
 }
 
@@ -91,17 +103,22 @@ func (s Store) List(ctx context.Context) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = rows.Close() }()
 	devices := []Entry{}
+
 	for rows.Next() {
 		var deviceID, binding string
 		var key []byte
+
 		var enabled, selected bool
 		if err := rows.Scan(&deviceID, &key, &binding, &enabled, &selected); err != nil {
 			return nil, err
 		}
-		devices = append(devices, Entry{Device: Device{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key)}, Automatic: enabled, Recovery: selected})
+
+		devices = append(devices, Entry{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key), Automatic: enabled, Recovery: selected})
 	}
+
 	return devices, rows.Err()
 }
 
@@ -111,26 +128,36 @@ var approval string
 //go:embed queries/automatic.sql
 var automatic string
 
+type Approval struct {
+	Device    Device
+	Automatic bool
+}
+
 // SetApproval は登録済みの相手だけに自動許可を設定します。
-func (s Store) SetApproval(ctx context.Context, device Device, enabled bool) error {
-	if !device.Bound() {
+func (s Store) SetApproval(ctx context.Context, setting Approval) error {
+	if !setting.Device.Bound() {
 		return ErrKey
 	}
-	key, err := device.decode()
+
+	key, err := setting.Device.decode()
 	if err != nil {
 		return err
 	}
-	result, err := s.DB.ExecContext(ctx, approval, enabled, device.ID, key, device.Binding)
+
+	result, err := s.DB.ExecContext(ctx, approval, setting.Automatic, setting.Device.ID, key, setting.Device.Binding)
 	if err != nil {
 		return err
 	}
+
 	count, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
+
 	if count != 1 {
 		return ErrKey
 	}
+
 	return nil
 }
 
@@ -140,13 +167,17 @@ func (s Store) Automatic(ctx context.Context, device Device) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+
 	if !device.Bound() {
 		return false, nil
 	}
+
 	var enabled bool
+
 	err = s.DB.QueryRowContext(ctx, automatic, device.ID, key, device.Binding).Scan(&enabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
+
 	return enabled, err
 }

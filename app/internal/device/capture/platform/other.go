@@ -8,5 +8,6 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-func Screens() capture.Layout           { return nil }
+func Screens() capture.Layout { return nil }
+
 func Frame(capture.Display) *image.RGBA { return nil }

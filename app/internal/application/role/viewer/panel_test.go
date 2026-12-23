@@ -20,6 +20,7 @@ func TestPanelOrder(t *testing.T) {
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":3}`)
 	panel.Handle(`{"id":"` + panelID + `","seq":3,"kind":"key","code":"KeyA","generation":3,"down":false}`)
 	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"key","code":"KeyA","generation":3,"down":true}`)
+
 	if len(panel.inputs) != 2 || !(<-panel.inputs).Event.Down || (<-panel.inputs).Event.Down {
 		t.Fatal("押下と解放の順序が異なります")
 	}
@@ -29,6 +30,7 @@ func TestPanelBeforeDraw(t *testing.T) {
 	panel := NewPanel(panelID)
 	panel.sent = 2
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"button","generation":2,"down":true}`)
+
 	if len(panel.inputs) != 0 {
 		t.Fatal("未描画の画面に入力されました")
 	}
@@ -40,6 +42,7 @@ func TestPanelResize(t *testing.T) {
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":2}`)
 	panel.sent = 3
 	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"move","x":1,"y":3,"generation":2}`)
+
 	if len(panel.inputs) != 0 {
 		t.Fatal("変更前の画面への移動を受け取りました")
 	}
@@ -49,6 +52,7 @@ func TestPanelPrevious(t *testing.T) {
 	panel := NewPanel(panelID)
 	panel.Handle(`{"id":"11111111-2222-4333-8444-555555555557","seq":1,"kind":"stop"}`)
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"next"}`)
+
 	if len(panel.request) != 1 {
 		t.Fatal("別の接続の終了で停止しました")
 	}
@@ -60,6 +64,7 @@ func TestPanelStop(t *testing.T) {
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":2}`)
 	panel.Handle(`{"id":"` + panelID + `","seq":3,"kind":"stop"}`)
 	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"key","code":"KeyB","generation":2,"down":true}`)
+
 	if len(panel.inputs) != 0 {
 		t.Fatal("終了後の操作が残っています")
 	}
@@ -69,10 +74,13 @@ func TestPanelPressure(t *testing.T) {
 	panel := NewPanel(panelID)
 	panel.sent = 2
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":2}`)
+
 	for len(panel.inputs) < cap(panel.inputs) {
 		panel.inputs <- Command{}
 	}
+
 	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"key","code":"KeyB","generation":2,"down":false}`)
+
 	if !panel.closed {
 		t.Fatal("キーの解放を送れないまま接続を続けています")
 	}
@@ -91,6 +99,7 @@ func TestPanelDraw(t *testing.T) {
 		panel.Handle(`{"id":"` + panelID + `","seq":3,"kind":"wheel","generation":4,"y":-120}`)
 		panel.Close()
 	})
+
 	if len(panel.inputs) != 1 || (<-panel.inputs).Event.Y != -120 {
 		t.Fatal("描画後のホイール操作が届きません")
 	}
@@ -99,6 +108,7 @@ func TestPanelDraw(t *testing.T) {
 func TestPanelGap(t *testing.T) {
 	panel := NewPanel(panelID)
 	panel.Handle(`{"id":"` + panelID + `","seq":33,"kind":"next"}`)
+
 	if !panel.closed {
 		t.Fatal("順序を復元できない入力を受け付けました")
 	}
@@ -109,6 +119,7 @@ func TestPanelHandoff(t *testing.T) {
 	panel.sent = 1
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
 	panel.Close()
+
 	if !panel.CanResume(io.EOF) {
 		t.Fatal("表示後の通信終了を判別できません")
 	}
@@ -119,6 +130,7 @@ func TestPanelCancelled(t *testing.T) {
 	panel.sent = 1
 	panel.Handle(`{"id":"` + panelID + `","seq":1,"kind":"shown","generation":1}`)
 	panel.Handle(`{"id":"` + panelID + `","seq":2,"kind":"stop"}`)
+
 	if panel.CanResume(io.EOF) {
 		t.Fatal("手動で終了した画面から再接続します")
 	}
@@ -128,6 +140,7 @@ func TestPanelNoFrame(t *testing.T) {
 	panel := NewPanel(panelID)
 	panel.sent = 1
 	panel.Close()
+
 	if panel.CanResume(io.ErrUnexpectedEOF) {
 		t.Fatal("表示前に再接続します")
 	}

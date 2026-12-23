@@ -12,6 +12,7 @@ func Configured() Feed {
 	if origin == "" || publicKey == "" || version == "" {
 		return Feed{}
 	}
+
 	return Feed{URL: origin, accessOrigin: accessOrigin, Key: publicKey, Build: version}
 }
 

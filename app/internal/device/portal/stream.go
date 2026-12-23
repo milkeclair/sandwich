@@ -10,7 +10,9 @@ package portal
 import "C"
 
 import (
+	"context"
 	"image"
+	"math"
 	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
@@ -19,44 +21,64 @@ import (
 )
 
 type stream struct {
-	pipe  *C.Screen
-	frame *image.RGBA
-	ready bool
+	pipe          *C.Screen
+	frame         *image.RGBA
+	width, height C.int
+	ready         bool
 }
+
+const firstDescriptor = 3
 
 var initPipeWire = sync.OnceFunc(func() { C.pw_init(nil, nil) })
 
-func openStream(fd int, m capture.Display) *stream {
+func openStream(socket int, display capture.Display) *stream {
+	width, height := display.Bounds.Dx(), display.Bounds.Dy()
+	if display.Bounds.Empty() || width <= 0 || height <= 0 || width > 8192 || height > 8192 {
+		return nil
+	}
+
 	initPipeWire()
-	owned, err := unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 3)
+	owned, err := unix.FcntlInt(uintptr(socket), unix.F_DUPFD_CLOEXEC, firstDescriptor)
 	if err != nil {
 		return nil
 	}
-	pipe := C.start(C.int(owned), C.uint(m.ID))
+	if owned < 0 || owned > math.MaxInt32 {
+		_ = unix.Close(owned)
+		return nil
+	}
+
+	descriptor := C.int(owned)
+	pipe := C.start(descriptor, C.uint(display.ID))
 	if pipe == nil {
 		return nil
 	}
-	return &stream{pipe: pipe, frame: image.NewRGBA(m.Bounds)}
+	return &stream{pipe: pipe, width: C.int(width), height: C.int(height), frame: image.NewRGBA(display.Bounds)}
 }
-func (v *stream) close() { C.stop(v.pipe) }
-func (s *Session) Frame(m capture.Display) *image.RGBA {
-	if !s.Active() || !s.selectStream(m) {
+
+func (video *stream) close() { C.stop(video.pipe) }
+
+func (s *Session) Frame(display capture.Display) *image.RGBA {
+	return s.ReadFrame(context.Background(), display)
+}
+
+func (s *Session) ReadFrame(ctx context.Context, display capture.Display) *image.RGBA {
+	if !s.Active() || !s.selectStream(ctx, display) {
 		return nil
 	}
-	v := s.video
-	wait := 0
-	if !v.ready {
+	video := s.video
+	var wait C.int
+	if !video.ready {
 		wait = 1500
 	}
-	switch C.readFrame(v.pipe, (*C.uchar)(&v.frame.Pix[0]), C.int(m.Bounds.Dx()), C.int(m.Bounds.Dy()), C.int(wait)) {
+	switch C.readFrame(video.pipe, (*C.uchar)(&video.frame.Pix[0]), video.width, video.height, wait) {
 	case 1:
-		v.ready = true
+		video.ready = true
 	case 0:
-		if !v.ready {
+		if !video.ready {
 			return nil
 		}
 	default:
 		return nil
 	}
-	return v.frame
+	return video.frame
 }

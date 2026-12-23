@@ -1,6 +1,7 @@
 package host
 
 import (
+	"image"
 	"slices"
 	"time"
 
@@ -8,39 +9,67 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 )
 
-type command struct {
-	Kind                     string
-	Expired, Enabled         bool
-	FPS, Limit               int
-	Screen, Generation, X, Y int
-	Code                     string
-	Down                     bool
-}
-type selection struct {
-	Layout            capture.Layout
-	Index, Generation int
-	shown, focus      bool
-	first             func()
+type videoOptions struct {
+	Enabled    bool
+	FPS, Limit int
 }
 
-func (s *Session) firstScreen(local string, screens capture.Layout, deadline *time.Timer, notify func(string, string)) selection {
-	return selection{Layout: screens, Generation: 1, first: func() {
-		deadline.Stop()
+type coordinates struct {
+	Screen, Generation, X, Y int
+}
+
+type keyState struct {
+	Code string
+	Down bool
+}
+
+type command struct {
+	videoOptions
+	coordinates
+	keyState
+	Kind    string
+	Expired bool
+}
+
+type visibility struct {
+	shown, focus bool
+	first        func()
+}
+
+type selection struct {
+	visibility
+	Layout            capture.Layout
+	Index, Generation int
+}
+
+type initialView struct {
+	screens  capture.Layout
+	deadline *time.Timer
+	notify   func(string, string)
+}
+
+func (s *Session) firstScreen(local string, initial initialView) selection {
+	return selection{Layout: initial.screens, Generation: 1, first: func() {
+		initial.deadline.Stop()
+
 		if s.Displayed != nil {
 			s.Displayed(local)
 		}
-		notify("active", "")
+
+		initial.notify("active", "")
 	}}
 }
 
-func (s *selection) change(c command) bool {
-	if c.Generation != s.Generation || c.Screen < 0 || c.Screen >= len(s.Layout) {
+func (s *selection) change(cmd coordinates) bool {
+	if cmd.Generation != s.Generation || cmd.Screen < 0 || cmd.Screen >= len(s.Layout) {
 		return false
 	}
-	s.focus = s.Index != c.Screen
-	s.Index = c.Screen
+
+	s.focus = s.Index != cmd.Screen
+	s.Index = cmd.Screen
 	s.Generation++
 	s.shown = false
+
 	return true
 }
 
@@ -48,70 +77,117 @@ func (s selection) event(cmd command) (input.Event, bool) {
 	if cmd.Generation != s.Generation {
 		return input.Event{}, false
 	}
+
 	event := input.Event{Monitor: s.Layout[s.Index].ID, Kind: cmd.Kind, Code: cmd.Code, Down: cmd.Down, Y: cmd.Y}
 	switch cmd.Kind {
 	case "move", "button":
-		p, ok := s.Layout.Point(s.Index, cmd.X, cmd.Y)
+		p, ok := s.Layout.Point(s.Index, image.Pt(cmd.X, cmd.Y))
 		if !ok {
 			return input.Event{}, false
 		}
+
 		event.X, event.Y = p.X, p.Y
-	case "key", "wheel", "reset":
+	case "key", "wheel", resetInput:
 	default:
 		return input.Event{}, false
 	}
+
 	return event, true
 }
 
-func (f *output) control(cmd command, view *selection, desk desktop, apply func(input.Event)) string {
+type controls struct {
+	view    *selection
+	screens func() capture.Layout
+	apply   func(input.Event)
+}
+
+func (f *output) control(cmd command, target controls) string {
+	switch cmd.Kind {
+	case "alive":
+		target.apply(input.Event{Kind: "alive"})
+
+		return ""
+	case "shown":
+		return f.confirm(cmd.coordinates, target)
+	case "select":
+		return f.selectScreen(screenChange{position: cmd.coordinates, limit: cmd.Limit}, target)
+	default:
+		return target.dispatch(cmd)
+	}
+}
+
+func (f *output) confirm(cmd coordinates, target controls) string {
+	view, apply := target.view, target.apply
 	screens := view.Layout
-	if cmd.Kind == "alive" {
-		apply(input.Event{Kind: "alive"})
+
+	if view.shown || f.last == nil || cmd.Generation != view.Generation || cmd.Screen != view.Index {
 		return ""
 	}
-	if cmd.Kind == "shown" {
-		if view.shown || f.last == nil || cmd.Generation != view.Generation || cmd.Screen != view.Index {
-			return ""
-		}
-		if !slices.Equal(screens, desk.screens()) {
-			return end
-		}
-		view.shown = true
-		if view.first != nil {
-			view.first()
-			view.first = nil
-		}
-		if view.focus {
-			apply(input.Event{Kind: "focus", Monitor: screens[view.Index].ID})
-		}
-		return ""
+
+	if !slices.Equal(screens, target.screens()) {
+		return end
 	}
-	if cmd.Kind == "select" {
-		apply(input.Event{Kind: "reset"})
-		if !view.shown || !validLimit(cmd.Limit) || !view.change(cmd) || !slices.Equal(screens, desk.screens()) {
-			return end
-		}
-		f.load = pressure{}
-		f.size = resolution{limit: cmd.Limit}
-		f.last = nil
-		f.metrics = nil
-		f.video.reset()
-		return ""
+
+	view.shown = true
+	if view.first != nil {
+		view.first()
+		view.first = nil
 	}
+
+	if view.focus {
+		apply(input.Event{Kind: "focus", Monitor: screens[view.Index].ID})
+	}
+
+	return ""
+}
+
+type screenChange struct {
+	position coordinates
+	limit    int
+}
+
+func (f *output) selectScreen(change screenChange, target controls) string {
+	view, apply := target.view, target.apply
+	screens := view.Layout
+
+	apply(input.Event{Kind: resetInput})
+
+	if !view.shown || !validLimit(change.limit) || !view.change(change.position) || !slices.Equal(screens, target.screens()) {
+		return end
+	}
+
+	f.load = pressure{}
+	f.size = resolution{limit: change.limit}
+	f.last = nil
+	f.metrics = nil
+	f.video.reset()
+
+	return ""
+}
+
+func (target controls) dispatch(cmd command) string {
+	view, apply := target.view, target.apply
+	screens := view.Layout
+
 	if !view.shown {
 		return ""
 	}
+
 	event, ok := view.event(cmd)
 	if !ok {
 		return ""
 	}
+
 	// 次の描画より先に、旧配置で送られた入力が届くことがある。
-	if event.Kind != "reset" && !slices.Equal(screens, desk.screens()) {
+	if event.Kind != resetInput && !slices.Equal(screens, target.screens()) {
 		return "画面構成が変わりました。再接続してください。"
 	}
+
 	if event.Kind == "button" && event.Down {
 		apply(input.Event{Kind: "move", Monitor: event.Monitor, X: event.X, Y: event.Y})
 	}
+
 	apply(event)
+
 	return ""
 }

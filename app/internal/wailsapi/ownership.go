@@ -20,32 +20,47 @@ const (
 // NewHostDevices は通常画面の起動時に復旧用の受付から引き継ぐ。
 func NewHostDevices(origin, marker string) *Devices {
 	devices := NewDevices(origin)
-	devices.marker = marker
-	devices.handoff = devices.handoff || runtime.GOOS == "windows" || runtime.GOOS == "linux"
+	devices.ownership.marker = marker
+	devices.ownership.handoff = devices.ownership.handoff || runtime.GOOS == "windows" || runtime.GOOS == "linux"
+
 	return devices
 }
 
 // 呼び出し元が d.mu を保持する。受信停止後も別プロセスが勝手に受付を
 // 再開しないよう、仲介接続の寿命ではなく端末登録を閉じるまで保持する。
 func (d *Devices) reserve(ctx context.Context) error {
-	if d.reservation != nil {
+	if d.ownership.reservation != nil {
 		return nil
 	}
-	file, err := os.OpenFile(filepath.Join(d.tickets.Dir, "receiver.lock"), os.O_RDWR|os.O_CREATE, privateFile)
+
+	dir, err := os.OpenRoot(d.profile.tickets.Dir)
 	if err != nil {
 		return err
 	}
+
+	defer func() { _ = dir.Close() }()
+
+	file, err := dir.OpenFile("receiver.lock", os.O_RDWR|os.O_CREATE, privateFile)
+	if err != nil {
+		return err
+	}
+
 	err = lockReceiver(file)
-	if d.handoff && errors.Is(err, signaling.ErrInUse) {
+	if d.ownership.handoff && errors.Is(err, signaling.ErrInUse) {
 		// 旧版の終了や現地サインインの検知が、通常画面の起動より遅れることがある。
 		err = waitReceiver(ctx, file)
 	}
-	d.handoff = false
+
+	d.ownership.handoff = false
+
 	if err != nil {
 		_ = file.Close()
+
 		return err
 	}
-	d.reservation = file
+
+	d.ownership.reservation = file
+
 	return nil
 }
 
@@ -54,6 +69,7 @@ func waitReceiver(ctx context.Context, file *os.File) error {
 	defer cancel()
 	ticker := time.NewTicker(lockInterval)
 	defer ticker.Stop()
+
 	for {
 		select {
 		case <-deadline.Done():
@@ -64,4 +80,21 @@ func waitReceiver(ctx context.Context, file *os.File) error {
 			}
 		}
 	}
+}
+
+func stopped(marker string) bool {
+	if marker == "" {
+		return false
+	}
+
+	dir, err := os.OpenRoot(filepath.Dir(marker))
+	if err != nil {
+		return true
+	}
+
+	defer func() { _ = dir.Close() }()
+
+	_, err = dir.Lstat(filepath.Base(marker))
+
+	return !os.IsNotExist(err)
 }

@@ -27,6 +27,7 @@ func (b *Bandwidth) Target() int {
 	if b == nil || !b.received.Load() {
 		return initialBPS
 	}
+
 	return min(maxBPS, max(minBPS, b.estimator.GetTargetBitrate()))
 }
 
@@ -39,12 +40,14 @@ func (f feedback) WriteRTCP(packets []rtcp.Packet, attributes interceptor.Attrib
 	if err := f.SendSideBWE.WriteRTCP(packets, attributes); err != nil {
 		return err
 	}
+
 	for _, packet := range packets {
 		if report, ok := packet.(*rtcp.TransportLayerCC); ok && len(report.RecvDeltas) > 0 {
 			f.link.received.Store(true)
 			break
 		}
 	}
+
 	return nil
 }
 
@@ -57,12 +60,16 @@ func (b *Bandwidth) install(engine *webrtc.MediaEngine, registry *interceptor.Re
 		if err != nil {
 			return nil, err
 		}
+
 		b.estimator = estimator
+
 		return feedback{estimator, b}, nil
 	})
 	if err != nil {
 		return err
 	}
+
 	registry.Add(factory)
+
 	return webrtc.ConfigureTWCCHeaderExtensionSender(engine, registry)
 }

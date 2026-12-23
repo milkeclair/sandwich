@@ -10,53 +10,66 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-// Recovery は照合を終えた両端の情報。許可の取り消しは接続開始直前にも確認する。
-type Recovery struct {
-	Purpose       authentication.Purpose
-	Origin        string
-	Local, Remote string
+type participants struct {
 	Self, Target  pairing.Device
-	Allowed       func(context.Context, pairing.Device) (bool, error)
+	Local, Remote string
 }
 
-// Link は復旧用の接続を一度だけ開く。接続情報の交換は同じgoroutineで行う。
-type Link struct {
-	recovery Recovery
-	conn     *webrtc.PeerConnection
-	ready    chan *Stream
+// Recovery は照合を終えた両端の情報。許可の取り消しは接続開始直前にも確認する。
+type Recovery struct {
+	participants
+	Purpose authentication.Purpose
+	Origin  string
+	Allowed func(context.Context, pairing.Device) (bool, error)
+}
+
+type lifecycle struct {
 	done     chan struct{}
 	close    sync.Once
 	accepted bool
 	taken    bool
 }
 
-// NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。
-func NewLink(ctx context.Context, recovery Recovery) (*Link, error) {
-	return newLink(ctx, recovery, webrtc.SettingEngine{}, config())
+// Link は復旧用の接続を一度だけ開く。接続情報の交換は同じgoroutineで行う。
+type Link struct {
+	lifecycle
+	recovery Recovery
+	conn     *webrtc.PeerConnection
+	ready    chan *Stream
 }
 
-func newLink(ctx context.Context, recovery Recovery, settings webrtc.SettingEngine, network webrtc.Configuration) (*Link, error) {
+// NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。
+func NewLink(ctx context.Context, recovery Recovery) (*Link, error) {
+	return newLink(ctx, recovery, network{config: config()})
+}
+
+func newLink(ctx context.Context, recovery Recovery, route network) (*Link, error) {
 	if err := recovery.check(ctx); err != nil {
 		return nil, err
 	}
-	settings.DetachDataChannels()
-	settings.EnableDataChannelBlockWrite(true)
-	conn, err := connect(nil, settings, network)
+
+	route.settings.DetachDataChannels()
+	route.settings.EnableDataChannelBlockWrite(true)
+
+	conn, err := connect(nil, route)
 	if err != nil {
 		return nil, err
 	}
+
 	link := &Link{recovery: recovery, conn: conn, ready: make(chan *Stream, 1), done: make(chan struct{})}
 	// 両端が同じ番号を予約する。相手側からの追加チャネルを操作経路にしない。
 	agreed, id := true, uint16(0)
+
 	channel, err := conn.CreateDataChannel(string(recovery.Purpose), &webrtc.DataChannelInit{Negotiated: &agreed, ID: &id})
 	if err != nil {
 		link.Close()
+
 		return nil, err
 	}
+
 	conn.OnDataChannel(func(*webrtc.DataChannel) { go link.Close() })
-	conn.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		switch state {
-		case webrtc.PeerConnectionStateDisconnected, webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
+	conn.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
+		if phase == webrtc.PeerConnectionStateDisconnected || phase == webrtc.PeerConnectionStateFailed || phase == webrtc.PeerConnectionStateClosed {
 			go link.Close()
 		}
 	})
@@ -64,14 +77,17 @@ func newLink(ctx context.Context, recovery Recovery, settings webrtc.SettingEngi
 		raw, err := channel.DetachWithDeadline()
 		if err != nil {
 			go link.Close()
+
 			return
 		}
+
 		select {
 		case link.ready <- &Stream{channel: raw, link: link}:
 		case <-link.done:
 			_ = raw.Close()
 		}
 	})
+
 	return link, nil
 }
 
@@ -79,25 +95,32 @@ func (r Recovery) check(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	if r.Purpose != authentication.RDP && r.Purpose != authentication.VNC {
 		return pairing.ErrKey
 	}
+
 	if r.Origin == "" || len(r.Local) != 36 || len(r.Remote) != 36 || r.Local == r.Remote || r.Allowed == nil || !r.Target.Bound() {
 		return pairing.ErrKey
 	}
+
 	if _, err := r.Self.PublicKey(); err != nil {
 		return err
 	}
+
 	if _, err := r.Target.PublicKey(); err != nil {
 		return err
 	}
+
 	ok, err := r.Allowed(ctx, r.Target)
 	if err != nil {
 		return err
 	}
+
 	if !ok || r.Self.Key == r.Target.Key {
 		return pairing.ErrKey
 	}
+
 	return ctx.Err()
 }
 
@@ -106,18 +129,22 @@ func (link *Link) Open(ctx context.Context, purpose authentication.Purpose) (*St
 	if purpose != link.recovery.Purpose || !link.accepted || link.taken {
 		return nil, pairing.ErrKey
 	}
+
 	link.taken = true
 	select {
 	case <-ctx.Done():
 		link.Close()
+
 		return nil, ctx.Err()
 	case <-link.done:
 		return nil, ErrClosed
 	case stream := <-link.ready:
 		if err := link.recovery.check(ctx); err != nil {
 			link.Close()
+
 			return nil, err
 		}
+
 		select {
 		case <-link.done:
 			return nil, ErrClosed
@@ -136,9 +163,11 @@ func (r Recovery) sign(key ed25519.PrivateKey, desc *webrtc.SessionDescription) 
 	if len(key) != ed25519.PrivateKeySize || authentication.Identity(key).Key != r.Self.Key {
 		return authentication.Description{}, pairing.ErrKey
 	}
+
 	msg := authentication.Description{Type: desc.Type.String(), Local: r.Local, Remote: r.Remote, SDP: desc.SDP}
-	sig, err := msg.Seal(r.Purpose, r.Origin, key, r.Target)
+	sig, err := msg.Seal(authentication.Sender{Purpose: r.Purpose, Origin: r.Origin, Key: key, Peer: r.Target})
 	msg.Signature = sig
+
 	return msg, err
 }
 

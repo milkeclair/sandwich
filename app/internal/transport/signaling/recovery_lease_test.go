@@ -13,10 +13,12 @@ import (
 func TestRecoveryWithdrawal(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+
 	flow := hostFlow(t)
 	if !flow.Send(recoveryOffer) || !flow.Receive([]byte(`{"type":"answer"}`)) {
 		t.Fatal("応答を確認できません")
 	}
+
 	withdrawn := make(chan struct{})
 	desktop := checkedLink(t, func(context.Context, pairing.Device) (bool, error) {
 		select {
@@ -32,16 +34,18 @@ func TestRecoveryWithdrawal(t *testing.T) {
 		case <-ctx.Done():
 			return
 		}
+
 		_ = conn.Write(ctx, websocket.MessageText, []byte(`{"type":"lease"}`))
 		_ = conn.Close(websocket.StatusNormalClosure, "ended")
 	})
 	stopped := false
+
 	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
 		close(withdrawn)
 		<-run.Done()
 		stopped = true
 	}}
-	if reason := recovery.serve(ctx, desktop, socket, flow); reason != "approval_required" || !stopped {
+	if reason := recovery.serve(ctx, desktop, leaseStream{socket: socket, flow: flow}); reason != "approval_required" || !stopped {
 		t.Fatal("許可撤回後の通知で復旧を終了できません", reason)
 	}
 }

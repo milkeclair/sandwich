@@ -12,23 +12,31 @@ import (
 func Console() error {
 	sessionID := windows.WTSGetActiveConsoleSessionId()
 	var sessions *windows.WTS_SESSION_INFO
+
 	var count uint32
 	if windows.WTSEnumerateSessions(0, 0, 1, &sessions, &count) != nil || sessions == nil {
 		return ErrUnavailable
 	}
+
 	defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(sessions)))
-	return console(sessionID, unsafe.Slice(sessions, count), windows.WTSGetActiveConsoleSessionId())
+
+	return console(consoleIDs{before: sessionID, after: windows.WTSGetActiveConsoleSessionId()}, unsafe.Slice(sessions, count))
 }
 
-func console(before uint32, sessions []windows.WTS_SESSION_INFO, after uint32) error {
+type consoleIDs struct{ before, after uint32 }
+
+func console(ids consoleIDs, sessions []windows.WTS_SESSION_INFO) error {
+	before, after := ids.before, ids.after
 	if before == 0 || before == ^uint32(0) || before != after {
 		return ErrUnavailable
 	}
+
 	for _, session := range sessions {
 		// RDP側のサインインで、復旧に使っている通信自体を切らない。
 		if session.SessionID != before {
 			continue
 		}
+
 		switch session.State {
 		case windows.WTSActive:
 			return ErrSignedIn
@@ -38,5 +46,6 @@ func console(before uint32, sessions []windows.WTS_SESSION_INFO, after uint32) e
 			return ErrUnavailable
 		}
 	}
+
 	return ErrUnavailable
 }

@@ -13,26 +13,37 @@ func (a *assembler) Pop() *media.Sample {
 		if sample == nil {
 			return nil
 		}
+
 		headers := sample.RTPHeaders
+
 		last := headers[len(headers)-1]
 		if a.delivered && headers[0].SequenceNumber != a.expected || sample.PrevDroppedPackets != 0 {
 			a.lost = true
 		}
+
 		a.expected = last.SequenceNumber + 1
+
 		a.delivered = true
 		if !last.Marker {
 			a.lost = true
 			continue
 		}
-		if a.lost && !keyframe(sample.Data) {
+
+		drop := a.lost && !keyframe(sample.Data)
+		a.counts.record(drop)
+
+		if drop {
 			continue
 		}
+
 		a.lost = false
+
 		return sample
 	}
 }
 
-func keyframe(data []byte) bool {
+func keyframe(payload []byte) bool {
 	var h vp9.Header
-	return h.Unmarshal(data) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame
+
+	return h.Unmarshal(payload) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame
 }

@@ -12,15 +12,17 @@ func TestOfferSignature(t *testing.T) {
 	if !host.StartHost(req.Exchange.Local) {
 		t.Fatal("共有を開始できない")
 	}
+
 	signature, err := host.SignOffer(req.Exchange.Local, "sdp")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	desc := authentication.Description{
-		Type: "offer", Local: host.comparison.remote, Remote: req.Exchange.Local,
+		Type: "offer", Local: host.connection.comparison.side.remote, Remote: req.Exchange.Local,
 		SDP: "sdp", Signature: signature,
 	}
-	if err := desc.Verify(authentication.Desktop, host.origin, req.Device, authentication.Identity(host.key)); err != nil {
+	if err := desc.Verify(authentication.Recipient{Purpose: authentication.Desktop, Origin: host.profile.origin, Self: req.Device, Peer: authentication.Identity(host.profile.key)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -37,6 +39,7 @@ func TestCancelledOffer(t *testing.T) {
 	defer cancel()
 	host, _ := signedAnswer(ctx, t)
 	cancel()
+
 	if _, err := host.SignOffer(sampleNonce, "sdp"); err == nil {
 		t.Fatal("取り消した接続に署名した")
 	}

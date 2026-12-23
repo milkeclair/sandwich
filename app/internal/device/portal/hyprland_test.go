@@ -13,18 +13,22 @@ func TestHyprland(t *testing.T) {
 		t.Fatal("Hyprland未検出")
 	}
 }
+
 func TestOtherDesktop(t *testing.T) {
 	if hyprland("GNOME") {
 		t.Fatal("別環境で仮想入力を選択")
 	}
 }
+
 func TestSharedOutput(t *testing.T) {
 	stream := dbus.MakeVariant([]node{{ID: 42, Props: options{"source_type": dbus.MakeVariant(uint32(1)), "mapping_id": dbus.MakeVariant("Virtual-1")}}})
+
 	outputs, ok := monitorNames(stream)
 	if !ok || outputs[42] != "Virtual-1" {
 		t.Fatal(outputs)
 	}
 }
+
 func TestWindowDenied(t *testing.T) {
 	stream := dbus.MakeVariant([]node{{ID: 42, Props: options{"source_type": dbus.MakeVariant(uint32(2))}}})
 	if _, ok := monitorNames(stream); ok {

@@ -24,6 +24,7 @@ func (d Device) decode() (ed25519.PublicKey, error) {
 	if err != nil || len(key) != ed25519.PublicKeySize || !idPattern.MatchString(d.ID) {
 		return nil, ErrKey
 	}
+
 	return key, nil
 }
 
@@ -35,10 +36,12 @@ func FromKey(key ed25519.PublicKey) Device {
 // PublicKey は初回でも仲介先が伝えたIDと鍵の対応を確認します。
 func (d Device) PublicKey() (ed25519.PublicKey, error) {
 	key, err := d.decode()
+
 	canonical := FromKey(key)
 	if err != nil || canonical.ID != d.ID || canonical.Key != d.Key {
 		return nil, ErrKey
 	}
+
 	return key, nil
 }
 

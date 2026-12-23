@@ -2,6 +2,7 @@ package pairing
 
 import (
 	"context"
+	"database/sql"
 	_ "embed"
 )
 
@@ -18,34 +19,28 @@ func (s Store) SetRecovery(ctx context.Context, sealed []byte, devices []Device)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = transaction.Rollback() }()
+
 	if _, err := transaction.ExecContext(ctx, clearGrants); err != nil {
 		return err
 	}
+
 	var enabled bool
 	if err := transaction.QueryRowContext(ctx, receiver, sealed).Scan(&enabled); err != nil {
 		return err
 	}
+
 	if !enabled && len(devices) != 0 {
 		return ErrKey
 	}
+
 	for _, device := range devices {
-		key, err := device.PublicKey()
-		if err != nil || !device.Bound() {
-			return ErrKey
-		}
-		result, err := transaction.ExecContext(ctx, grant, device.ID, key, device.Binding)
-		if err != nil {
+		if err := device.grantRecovery(ctx, transaction); err != nil {
 			return err
-		}
-		count, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if count != 1 {
-			return ErrKey
 		}
 	}
+
 	return transaction.Commit()
 }
 
@@ -56,5 +51,29 @@ var standby string
 func (s Store) Standby(ctx context.Context, sealed []byte) (bool, error) {
 	var enabled bool
 	err := s.DB.QueryRowContext(ctx, standby, sealed).Scan(&enabled)
+
 	return enabled, err
+}
+
+func (device Device) grantRecovery(ctx context.Context, transaction *sql.Tx) error {
+	key, err := device.PublicKey()
+	if err != nil || !device.Bound() {
+		return ErrKey
+	}
+
+	result, err := transaction.ExecContext(ctx, grant, device.ID, key, device.Binding)
+	if err != nil {
+		return err
+	}
+
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if count != 1 {
+		return ErrKey
+	}
+
+	return nil
 }

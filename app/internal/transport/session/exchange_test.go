@@ -7,10 +7,12 @@ import (
 
 func listening(t *testing.T) *Exchange {
 	t.Helper()
+
 	x := New(true)
 	if !x.Receive([]byte(`{"type":"challenge"}`)) || !x.Send(`{"type":"proof"}`) || !x.Receive([]byte(`{"type":"ready"}`)) {
 		t.Fatal("待機の準備に失敗")
 	}
+
 	return x
 }
 
@@ -23,6 +25,7 @@ func TestRetry(t *testing.T) {
 func TestOffline(t *testing.T) {
 	x := listening(t)
 	x.Retry()
+
 	if delay := x.Retry(); delay != 2*time.Second {
 		t.Fatal(delay)
 	}
@@ -33,18 +36,21 @@ func TestPending(t *testing.T) {
 	if !x.Receive([]byte(`{"type":"request"}`)) {
 		t.Fatal("承認要求なし")
 	}
+
 	if x.Retry() != 0 {
 		t.Fatal("承認中に待機を再開")
 	}
 }
 
 func TestActive(t *testing.T) {
-	x := requested(t)
-	exchangeKeys(t, x, introducedViewer(t))
-	if !x.Send(`{"type":"offer"}`) || !x.Receive([]byte(`{"type":"answer"}`)) {
+	flow := requested(t)
+	exchangeKeys(t, peers{host: flow, viewer: introducedViewer(t)})
+
+	if !flow.Send(`{"type":"offer"}`) || !flow.Receive([]byte(`{"type":"answer"}`)) {
 		t.Fatal("接続交渉に失敗")
 	}
-	if x.Retry() != 0 {
+
+	if flow.Retry() != 0 {
 		t.Fatal("接続中に待機を再開")
 	}
 }
@@ -60,6 +66,7 @@ func TestDuplicate(t *testing.T) {
 	if !x.Receive([]byte(`{"type":"challenge"}`)) || !x.Send(`{"type":"proof"}`) || !x.Receive([]byte(`{"type":"owner"}`)) {
 		t.Fatal("相手を受理できない")
 	}
+
 	if x.Receive([]byte(`{"type":"owner"}`)) {
 		t.Fatal("相手の差し替えを許可")
 	}
@@ -69,6 +76,7 @@ func TestThirdRetry(t *testing.T) {
 	flow := listening(t)
 	flow.Retry()
 	flow.Retry()
+
 	if delay := flow.Retry(); delay != 4*time.Second {
 		t.Fatal(delay)
 	}
@@ -76,8 +84,8 @@ func TestThirdRetry(t *testing.T) {
 
 func TestLongOutage(t *testing.T) {
 	flow := listening(t)
-	for attempt, seconds := range []time.Duration{1, 2, 4, 8, 16, 30, 60, 60, 60, 60, 60} {
-		if delay := flow.Retry(); delay != seconds*time.Second {
+	for attempt, seconds := range []int{1, 2, 4, 8, 16, 30, 60, 60, 60, 60, 60} {
+		if delay := flow.Retry(); delay != time.Duration(seconds)*time.Second {
 			t.Fatalf("%d回目の待ち時間: %v", attempt+1, delay)
 		}
 	}
@@ -88,9 +96,11 @@ func TestRetryReset(t *testing.T) {
 	flow.Retry()
 	flow.Retry()
 	flow.Retry()
+
 	if !flow.Receive([]byte(`{"type":"challenge"}`)) || !flow.Send(`{"type":"proof"}`) || !flow.Receive([]byte(`{"type":"ready"}`)) {
 		t.Fatal("受付を再開できない")
 	}
+
 	if delay := flow.Retry(); delay != time.Second {
 		t.Fatal(delay)
 	}

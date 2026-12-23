@@ -23,34 +23,20 @@ func (u *updater) stop() {
 }
 
 // handleUpdate は runtimeState のロック下で呼び出す。
-func (state *runtimeState) handleUpdate(msg string, win application.Window) bool {
-	updates := &state.updates
+func (desktop *runtimeState) handleUpdate(msg string, win application.Window) bool {
+	updates := &desktop.updates
+
 	switch msg {
 	case "sandwich:ready":
-		restarted, resume := update.Ready()
-		feed := update.Configured()
-		if feed.URL != "" {
-			if restarted {
-				win.ExecJS("window.scheduleUpdate?.(true)")
-			} else if feed.RequiresAccess() {
-				win.ExecJS("window.scheduleUpdate?.(false,true)")
-			} else {
-				win.ExecJS("window.scheduleUpdate?.(false)")
-			}
-		}
-		if (!restarted || resume) && !state.host.Stopped() {
-			if resume {
-				state.host.Listen()
-			}
-			state.attachReceiver(win)
-		}
+		desktop.ready(win)
 	case "sandwich:check":
 		updates.stop()
 		ctx, cancel := context.WithCancel(context.Background())
 		updates.cancel = cancel
 		updates.answer = make(chan string, 1)
-		feed := update.Configured().WithAccess(state.origin, state.host.Devices.Cached)
-		go check(ctx, feed, win, state.app, updates.answer)
+		feed := update.Configured().WithAccess(desktop.origin, desktop.host.Devices.Cached)
+		job := updateCheck{feed: feed, win: win, app: desktop.app, answer: updates.answer}
+		go job.run(ctx)
 	case "sandwich:apply", "sandwich:resume", "sandwich:later":
 		select {
 		case updates.answer <- msg:
@@ -59,14 +45,36 @@ func (state *runtimeState) handleUpdate(msg string, win application.Window) bool
 	default:
 		return false
 	}
+
 	return true
 }
 
-func check(ctx context.Context, feed update.Feed, win application.Window, app *application.App, answer <-chan string) {
-	started, err := feed.Start(ctx, func() (bool, bool) {
-		win.ExecJS("window.prepareUpdate?.()")
+func scheduleUpdate(win application.Window, restarted bool) {
+	feed := update.Configured()
+	if feed.URL != "" {
+		if restarted {
+			win.ExecJS("window.scheduleUpdate?.(true)")
+		} else if feed.RequiresAccess() {
+			win.ExecJS("window.scheduleUpdate?.(false,true)")
+		} else {
+			win.ExecJS("window.scheduleUpdate?.(false)")
+		}
+	}
+}
+
+type updateCheck struct {
+	feed   update.Feed
+	win    application.Window
+	app    *application.App
+	answer <-chan string
+}
+
+func (job updateCheck) run(ctx context.Context) {
+	started, err := job.feed.Start(ctx, func() (bool, bool) {
+		job.win.ExecJS("window.prepareUpdate?.()")
+
 		select {
-		case action := <-answer:
+		case action := <-job.answer:
 			return action != "sandwich:later", action == "sandwich:resume"
 		case <-ctx.Done():
 			return false, false
@@ -75,14 +83,32 @@ func check(ctx context.Context, feed update.Feed, win application.Window, app *a
 		}
 	})
 	if started {
-		app.Quit()
+		job.app.Quit()
+
 		return
 	}
+
 	if ctx.Err() != nil {
 		return
 	}
+
 	if err != nil {
 		log.Print("更新を見送りました。", err)
 	}
-	win.ExecJS("window.finishUpdate?.()")
+
+	job.win.ExecJS("window.finishUpdate?.()")
+}
+
+func (desktop *runtimeState) ready(win application.Window) {
+	restarted, resume := update.Ready()
+
+	scheduleUpdate(win, restarted)
+
+	if (!restarted || resume) && !desktop.host.Stopped() {
+		if resume {
+			desktop.host.Listen()
+		}
+
+		desktop.attachReceiver(win)
+	}
 }

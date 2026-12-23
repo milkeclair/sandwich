@@ -1,4 +1,4 @@
-//go:build !android
+//go:build (!windows && !darwin && !linux) || ios || (!cgo && !android)
 
 package platform
 
@@ -13,6 +13,7 @@ import (
 func Snapshot(screen capture.Display) ([]byte, time.Duration) {
 	frame := Frame(screen)
 	start := time.Now()
-	data := codec.Encode(frame)
-	return data, time.Since(start)
+	encoded := codec.Encode(frame)
+
+	return encoded, time.Since(start)
 }

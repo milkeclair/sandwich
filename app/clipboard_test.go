@@ -4,8 +4,10 @@ import "testing"
 
 func TestCopyLog(t *testing.T) {
 	var copied string
+
 	reply := copyReply(`{"seq":2,"text":"情報 a\nエラー b"}`, func(text string) bool {
 		copied = text
+
 		return true
 	})
 	if copied != "情報 a\nエラー b" || reply != "window.copyReply?.(2,true)" {

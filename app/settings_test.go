@@ -24,6 +24,7 @@ func TestOverride(t *testing.T) {
 	if err := save(file, target); err != nil {
 		t.Fatal(err)
 	}
+
 	if configured(file, "https://old.example/") != target {
 		t.Fatal("手動設定が使用されない")
 	}
@@ -50,38 +51,43 @@ func TestPath(t *testing.T) {
 func TestPersistPreset(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "endpoint")
 	configured(file, target)
+
 	if configured(file, "https://changed.example/") != target {
 		t.Fatal("更新時に仲介先が変わった")
 	}
 }
 
 func TestSwitchEndpoint(t *testing.T) {
-	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	defer state.shutdown()
-	previous := state.host.Devices
-	if !state.changeEndpoint("https://next.example") || previous == state.host.Devices {
+	desktop := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
+
+	previous := desktop.host.Devices
+	if !desktop.changeEndpoint("https://next.example") || previous == desktop.host.Devices {
 		t.Fatal("登録先が分離されていない")
 	}
-	if configured(state.file, target) != "https://next.example/" {
+
+	if configured(desktop.file, target) != "https://next.example/" {
 		t.Fatal("保存先が変わらない")
 	}
 }
 
 func TestRejectEndpoint(t *testing.T) {
-	state := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	defer state.shutdown()
-	if state.changeEndpoint("http://invalid.example") || state.origin != target {
+	desktop := runtimeState{file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
+
+	if desktop.changeEndpoint("http://invalid.example") || desktop.origin != target {
 		t.Fatal("無効な設定で仲介先が変わった")
 	}
 }
 
 func TestFailedChange(t *testing.T) {
-	state := runtimeState{file: t.TempDir()}
-	state.useEndpoint(target)
-	defer state.shutdown()
-	if state.changeEndpoint("https://next.example/") || state.origin != target {
+	desktop := runtimeState{file: t.TempDir()}
+	desktop.useEndpoint(target)
+	defer desktop.shutdown()
+
+	if desktop.changeEndpoint("https://next.example/") || desktop.origin != target {
 		t.Fatal("保存失敗後に仲介先が変わった")
 	}
 }

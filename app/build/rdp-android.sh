@@ -15,6 +15,7 @@ platform=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_ROOT/build/cmake/android.toolchai
 libs="-ldl -llog -landroid -lm"
 source build/rdp-libs.sh
 
+check_go
 binary="${1:-$root/libwails.so}"
 # Pion が Android のインターフェース列挙に使う anet v0.0.5 は net.zoneCache を参照する。
 go build -p 1 -trimpath -tags production,freerdp -buildmode=c-shared \

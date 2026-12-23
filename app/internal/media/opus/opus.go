@@ -83,9 +83,11 @@ func (d *Decoder) Close() { C.opus_decoder_destroy(d.state) }
 // Decode は1パケット分の音声を復号する。nilの場合は直前の音から欠落を補う。
 func (d *Decoder) Decode(data []byte) (audio.Packet, bool) {
 	var out audio.Packet
-	if len(data) > maxBytes || data != nil && len(data) == 0 {
+	length := len(data)
+	if length > maxBytes || data != nil && length == 0 {
 		return out, false
 	}
-	n := C.opus_decode(d.state, (*C.uchar)(unsafe.SliceData(data)), C.opus_int32(len(data)), (*C.opus_int16)(unsafe.Pointer(&out[0])), samples, 0)
+	size := C.opus_int32(length)
+	n := C.opus_decode(d.state, (*C.uchar)(unsafe.SliceData(data)), size, (*C.opus_int16)(unsafe.Pointer(&out[0])), samples, 0)
 	return out, n == samples
 }

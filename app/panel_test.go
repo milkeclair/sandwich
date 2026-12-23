@@ -14,68 +14,77 @@ type panelProbe struct {
 	stopped bool
 }
 
-func (probe *panelProbe) Login(raw string)  { probe.message = raw }
+func (probe *panelProbe) Login(raw string) { probe.message = raw }
+
 func (probe *panelProbe) Handle(raw string) { probe.message = raw }
-func (probe *panelProbe) Close()            { probe.stopped = true }
+
+func (probe *panelProbe) Close() { probe.stopped = true }
 
 func openedPanel(t *testing.T) (*runtimeState, *panelProbe) {
 	t.Helper()
-	state := &runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	t.Cleanup(state.shutdown)
+	desktop := &runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	t.Cleanup(desktop.shutdown)
 	probe := &panelProbe{}
-	state.panel = probe
-	return state, probe
+	desktop.panel = probe
+
+	return desktop, probe
 }
 
 func TestPanelControl(t *testing.T) {
-	state, probe := openedPanel(t)
-	state.window = &listeningWindow{}
-	state.receive(state.window, "sandwich:test:desktop:"+`{"kind":"next"}`, nil)
+	desktop, probe := openedPanel(t)
+	desktop.window = &listeningWindow{}
+	desktop.receive(desktop.window, webMessage{text: "sandwich:test:desktop:" + `{"kind":"next"}`})
+
 	if probe.message != `{"kind":"next"}` {
 		t.Fatal(probe.message)
 	}
 }
 
 func TestPanelOrigin(t *testing.T) {
-	state, probe := openedPanel(t)
-	state.window = &listeningWindow{}
-	state.receive(state.window, "sandwich:wrong:desktop:"+`{"kind":"stop"}`, nil)
+	desktop, probe := openedPanel(t)
+	desktop.window = &listeningWindow{}
+	desktop.receive(desktop.window, webMessage{text: "sandwich:wrong:desktop:" + `{"kind":"stop"}`})
+
 	if probe.message != "" {
 		t.Fatal("送信元の確認に失敗した操作が届きました")
 	}
 }
 
 func TestPanelEndpoint(t *testing.T) {
-	state, probe := openedPanel(t)
-	state.useEndpoint("https://other.example/")
+	desktop, probe := openedPanel(t)
+	desktop.useEndpoint("https://other.example/")
+
 	if !probe.stopped {
 		t.Fatal("以前の接続先に操作を送れる状態です")
 	}
 }
 
 func TestPanelLogout(t *testing.T) {
-	state, probe := openedPanel(t)
-	state.host.Signals = signaling.New(target)
-	state.receive(&listeningWindow{}, "sandwich:test:logout", nil)
+	desktop, probe := openedPanel(t)
+	desktop.host.Signals = signaling.New(target)
+	desktop.receive(&listeningWindow{}, webMessage{text: "sandwich:test:logout"})
+
 	if !probe.stopped {
 		t.Fatal("ログアウト後も復旧画面が残っています")
 	}
 }
 
 func TestPanelForeignWindow(t *testing.T) {
-	state, probe := openedPanel(t)
-	state.window = &listeningWindow{}
-	state.receive(&listeningWindow{}, "sandwich:test:desktop:login:fixture", nil)
+	desktop, probe := openedPanel(t)
+	desktop.window = &listeningWindow{}
+	desktop.receive(&listeningWindow{}, webMessage{text: "sandwich:test:desktop:login:fixture"})
+
 	if probe.message != "" {
 		t.Fatal("別のウィンドウから回答できました")
 	}
 }
 
 func TestPanelCurrentWindow(t *testing.T) {
-	state, probe := openedPanel(t)
-	state.window = &listeningWindow{}
-	state.receive(state.window, "sandwich:test:desktop:login:fixture", nil)
+	desktop, probe := openedPanel(t)
+	desktop.window = &listeningWindow{}
+	desktop.receive(desktop.window, webMessage{text: "sandwich:test:desktop:login:fixture"})
+
 	if probe.message != "fixture" {
 		t.Fatal("操作中のウィンドウから回答できません")
 	}

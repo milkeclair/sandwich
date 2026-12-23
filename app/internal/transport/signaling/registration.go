@@ -7,7 +7,6 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 )
 
 type challenge struct {
@@ -18,53 +17,88 @@ type challenge struct {
 }
 
 // 署名は要求を受け取った通信に直接返す。再試行間で共有する送信待ち行列には入れない。
-func (c *Client) register(ctx context.Context, socket *websocket.Conn, flow *session.Exchange, path string, link *connection, notify func(string, string)) (string, string) {
+func (c *Client) register(ctx context.Context, wire transport, path string) (string, string) {
 	wait, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
-	kind, data, err := socket.Read(wait)
-	if err != nil {
-		return "", closeReason(err)
+
+	msg, failure := wire.challenge(wait)
+	if failure != "" {
+		return "", failure
 	}
-	var msg challenge
-	if kind != websocket.MessageText || !flow.Receive(data) || json.Unmarshal(data, &msg) != nil || msg.Type != "challenge" {
-		return "", "invalid"
-	}
-	if !msg.Lease {
-		return "", "unsupported"
-	}
-	id, host := strings.CutPrefix(path, "/v2/host/")
+
+	target, host := strings.CutPrefix(path, "/v2/host/")
 	if !host || c.SignHost == nil {
-		return "", "invalid"
+		return "", reasonInvalid
 	}
-	key, signature, err := c.SignHost(wait, id, msg.Nonce)
-	if reason := signatureFailure(wait, err, "storage"); reason != "" {
+
+	local, reason := c.registerHost(wait, wire, registration{id: target, nonce: msg.Nonce})
+	if reason != "" {
 		return "", reason
 	}
+
+	ready, err := json.Marshal(map[string]string{typeField: "ready", nonceField: local, "version": msg.Version})
+	if err != nil {
+		return "", reasonInvalid
+	}
+
+	c.mu.Lock()
+	wire.link.nonce, wire.link.notify = local, wire.notify
+	c.status(wire.link.startup, "listening")
+	c.mu.Unlock()
+
+	return string(ready), ""
+}
+
+func (wire transport) challenge(wait context.Context) (challenge, string) {
+	kind, payload, err := wire.socket.Read(wait)
+	if err != nil {
+		return challenge{}, closeReason(err)
+	}
+
+	var msg challenge
+	if kind != websocket.MessageText || !wire.flow.Receive(payload) || json.Unmarshal(payload, &msg) != nil || msg.Type != "challenge" {
+		return challenge{}, reasonInvalid
+	}
+
+	if !msg.Lease {
+		return challenge{}, "unsupported"
+	}
+
+	return msg, ""
+}
+
+type registration struct {
+	id, nonce string
+}
+
+func (c *Client) registerHost(wait context.Context, wire transport, request registration) (string, string) {
+	key, signature, err := c.SignHost(wait, request.id, request.nonce)
+	if reason := signatureFailure(wait, err, reasonStorage); reason != "" {
+		return "", reason
+	}
+
 	local := uuid.NewString()
+
 	proof, err := json.Marshal(map[string]any{
-		"type": "proof", "nonce": local, "name": link.name, "lease": true,
-		"key": key, "signature": signature, "viewerRevocation": true,
+		typeField: "proof", nonceField: local, "name": wire.link.name, "lease": true,
+		"key": key, signatureField: signature, "viewerRevocation": true,
 	})
-	if err != nil || !flow.Send(string(proof)) {
-		return "", "invalid"
+	if err != nil || !wire.flow.Send(string(proof)) {
+		return "", reasonInvalid
 	}
-	if socket.Write(wait, websocket.MessageText, proof) != nil {
-		return "", "failed"
+
+	if wire.socket.Write(wait, websocket.MessageText, proof) != nil {
+		return "", reasonFailed
 	}
-	kind, data, err = socket.Read(wait)
+
+	kind, payload, err := wire.socket.Read(wait)
 	if err != nil {
 		return "", closeReason(err)
 	}
-	if kind != websocket.MessageText || !flow.Receive(data) || wait.Err() != nil {
-		return "", "invalid"
+
+	if kind != websocket.MessageText || !wire.flow.Receive(payload) || wait.Err() != nil {
+		return "", reasonInvalid
 	}
-	ready, err := json.Marshal(map[string]string{"type": "ready", "nonce": local, "version": msg.Version})
-	if err != nil {
-		return "", "invalid"
-	}
-	c.mu.Lock()
-	link.nonce, link.notify = local, notify
-	c.status(link.startup, "listening")
-	c.mu.Unlock()
-	return string(ready), ""
+
+	return local, ""
 }

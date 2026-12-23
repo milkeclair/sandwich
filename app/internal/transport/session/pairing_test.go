@@ -4,10 +4,12 @@ import "testing"
 
 func requested(t *testing.T) *Exchange {
 	t.Helper()
+
 	host := listening(t)
 	if !host.Receive([]byte(`{"type":"request"}`)) {
 		t.Fatal("接続要求を受け付けない")
 	}
+
 	return host
 }
 
@@ -23,11 +25,16 @@ func TestEarlyViewer(t *testing.T) {
 	}
 }
 
-func disclose(t *testing.T, host, viewer *Exchange) {
+type peers struct{ host, viewer *Exchange }
+
+func disclose(t *testing.T, pair peers) {
 	t.Helper()
+	host, viewer := pair.host, pair.viewer
+
 	if !host.Send(`{"type":"hostKey"}`) || !viewer.Receive([]byte(`{"type":"hostKey"}`)) {
 		t.Fatal("ホストの一時公開鍵を交換できない")
 	}
+
 	if !viewer.Send(`{"type":"viewerKey"}`) || !host.Receive([]byte(`{"type":"viewerKey"}`)) {
 		t.Fatal("操作側の一時公開鍵を交換できない")
 	}
@@ -44,6 +51,7 @@ func TestRepeatedKey(t *testing.T) {
 	if !viewer.Receive([]byte(`{"type":"hostKey"}`)) {
 		t.Fatal("最初の鍵を受理できない")
 	}
+
 	if viewer.Receive([]byte(`{"type":"hostKey"}`)) {
 		t.Fatal("同じ要求で鍵を再度受け付けた")
 	}
@@ -51,7 +59,8 @@ func TestRepeatedKey(t *testing.T) {
 
 func TestRejectAfterKeys(t *testing.T) {
 	host := requested(t)
-	exchangeKeys(t, host, introducedViewer(t))
+	exchangeKeys(t, peers{host: host, viewer: introducedViewer(t)})
+
 	if !host.Send(`{"type":"reject"}`) {
 		t.Fatal("交換後に拒否できない")
 	}
@@ -62,14 +71,17 @@ func TestCanceledExchange(t *testing.T) {
 	if !host.Send(`{"type":"hostKey"}`) {
 		t.Fatal("ホストの一時公開鍵を送信できない")
 	}
+
 	if host.Retry() != 0 {
 		t.Fatal("鍵交換の途中から受付を再開した")
 	}
 }
 
-func exchangeKeys(t *testing.T, host, viewer *Exchange) {
+func exchangeKeys(t *testing.T, pair peers) {
 	t.Helper()
-	disclose(t, host, viewer)
+	host, viewer := pair.host, pair.viewer
+	disclose(t, pair)
+
 	if !viewer.Send(`{"type":"checked"}`) || !host.Receive([]byte(`{"type":"checked"}`)) {
 		t.Fatal("操作側の確認が届かない")
 	}
@@ -77,7 +89,8 @@ func exchangeKeys(t *testing.T, host, viewer *Exchange) {
 
 func TestBeforeCheck(t *testing.T) {
 	host := requested(t)
-	disclose(t, host, introducedViewer(t))
+	disclose(t, peers{host: host, viewer: introducedViewer(t)})
+
 	if host.Send(`{"type":"offer"}`) {
 		t.Fatal("操作側の確認前に接続を開始した")
 	}

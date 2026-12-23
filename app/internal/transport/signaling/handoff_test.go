@@ -11,24 +11,25 @@ func handoffOffer(t *testing.T, raw string) (string, string) {
 	t.Helper()
 	owner := Owner{Device: pairing.Device{Binding: strings.Repeat("a", 64)}}
 	link := &connection{desktopOnly: true, expected: &owner.Device}
-	return owner.receive(t.Context(), &Client{}, link, nil, nil, []byte(raw))
+
+	return owner.receive(t.Context(), &Client{}, packet{link: link, socket: nil, flow: nil, payload: []byte(raw)})
 }
 
 func TestHandoffDesktop(t *testing.T) {
 	const raw = `{"type":"offer","sdp":"v=0\r\n"}`
-	if data, reason := handoffOffer(t, raw); data != raw || reason != "" {
+	if payload, reason := handoffOffer(t, raw); payload != raw || reason != "" {
 		t.Fatal("通常共有を開始できません", reason)
 	}
 }
 
 func TestHandoffVNC(t *testing.T) {
-	if data, reason := handoffOffer(t, vncOffer); data != "" || reason != "busy" {
+	if payload, reason := handoffOffer(t, vncOffer); payload != "" || reason != "busy" {
 		t.Fatal("WayVNCの終了を待てません", reason)
 	}
 }
 
 func TestHandoffRDP(t *testing.T) {
-	if data, reason := handoffOffer(t, recoveryOffer); data != "" || reason != "busy" {
+	if payload, reason := handoffOffer(t, recoveryOffer); payload != "" || reason != "busy" {
 		t.Fatal("RDPを開始せず通常共有を待つ必要があります", reason)
 	}
 }
@@ -36,7 +37,8 @@ func TestHandoffRDP(t *testing.T) {
 func TestHandoffMissing(t *testing.T) {
 	var owner Owner
 	link := &connection{desktopOnly: true}
-	_, reason := owner.receive(t.Context(), &Client{}, link, nil, nil, []byte(`{"type":"offer"}`))
+
+	_, reason := owner.receive(t.Context(), &Client{}, packet{link: link, socket: nil, flow: nil, payload: []byte(`{"type":"offer"}`)})
 	if reason != "invalid" {
 		t.Fatal("登録先の指定がありません")
 	}

@@ -5,23 +5,24 @@ import (
 
 	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
-	"github.com/pion/webrtc/v4"
 )
 
 const mtu = 1200
 
+type packetWriter interface{ WriteRTP(*rtp.Packet) error }
+
 type videoTrack struct {
-	track   *webrtc.TrackLocalStaticRTP
+	track   packetWriter
 	packets rtp.Packetizer
 	start   time.Time
 	ticks   uint64
 }
 
-func newTrack(track *webrtc.TrackLocalStaticRTP) *videoTrack {
+func newTrack(track packetWriter) *videoTrack {
 	return &videoTrack{track: track, packets: rtp.NewPacketizerWithOptions(mtu, &codecs.VP9Payloader{}, rtp.NewRandomSequencer(), videoClock)}
 }
 
-func (v *videoTrack) split(data []byte, at time.Time) []*rtp.Packet {
+func (v *videoTrack) split(encoded []byte, at time.Time) []*rtp.Packet {
 	if v.start.IsZero() {
 		v.start = at
 	} else {
@@ -34,5 +35,6 @@ func (v *videoTrack) split(data []byte, at time.Time) []*rtp.Packet {
 		v.packets.SkipSamples(uint32((ticks - v.ticks) & mask))
 		v.ticks = ticks
 	}
-	return v.packets.Packetize(data, 0)
+
+	return v.packets.Packetize(encoded, 0)
 }

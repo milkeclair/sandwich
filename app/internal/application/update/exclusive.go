@@ -15,11 +15,14 @@ func exclusive(current string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
+
 	release := func() { _ = dir.Close() }
 	if err := unix.Flock(int(dir.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		release()
+
 		return nil, err
 	}
+
 	return release, nil
 }
 

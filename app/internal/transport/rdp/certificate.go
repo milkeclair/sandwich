@@ -15,15 +15,20 @@ import (
 
 //export verifyChain
 func verifyChain(handle C.uintptr_t, host *C.char, data unsafe.Pointer, size C.size_t) C.int {
-	link := cgo.Handle(handle).Value().(*stream)
+	link := streamFor(cgo.Handle(handle))
+	if link == nil {
+		return 0
+	}
+
 	link.login.verified = false
 	link.login.err = ErrCertificate
 	const maxChain = 1 << 20
 	if host == nil || data == nil || size == 0 || size > maxChain {
 		return 0
 	}
+	length := C.int(size)
 	name := C.GoString(host)
-	if !trusted(name, C.GoBytes(data, C.int(size)), link.login.roots) {
+	if !trusted(name, C.GoBytes(data, length), link.login.roots) {
 		return 0
 	}
 	link.login.host = name

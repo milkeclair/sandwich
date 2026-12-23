@@ -1,0 +1,98 @@
+//go:build windows && amd64
+
+package input
+
+func (k *keyboard) apply(event Event) bool {
+	switch event.Kind {
+	case "focus":
+		_, _, _ = enumWindows.Call(focusWindow, uintptr(event.Monitor))
+
+		return true
+	case keyEvent:
+		return k.stroke(event.Code, event.Down)
+	case buttonEvent:
+		return k.click(event.Code, event.Down)
+	case "move":
+		ok, _, _ := cursor.Call(uintptr(event.X), uintptr(event.Y))
+
+		return ok != 0
+	case "wheel":
+		switch event.Y {
+		case wheelStep:
+			return mouse(mouseWheel, wheelStep)
+		case -wheelStep:
+			return mouse(mouseWheel, ^uint32(wheelStep-1))
+		}
+	}
+
+	return false
+}
+
+func (k *keyboard) release() {
+	for code, down := range k.keys {
+		if down {
+			key(code, released)
+		}
+	}
+
+	for flag, down := range k.buttons {
+		if down {
+			mouse(flag*upFactor, 0)
+		}
+	}
+
+	clear(k.keys)
+	clear(k.buttons)
+}
+
+func (*keyboard) foreground() uint32 {
+	window, _, _ := foregroundWindow.Call()
+	if window == 0 {
+		return 0
+	}
+
+	monitor, _, _ := monitorFromWindow.Call(window, 0)
+
+	return monitorID(monitor)
+}
+
+func (k *keyboard) click(code string, down bool) bool {
+	flag := leftDown
+	if code == "right" {
+		flag = rightDown
+	} else if code != "left" {
+		return false
+	}
+
+	if !down && !k.buttons[flag] {
+		return true
+	}
+
+	action := flag
+	if !down {
+		action *= upFactor
+	}
+
+	if !mouse(action, 0) {
+		return false
+	}
+
+	k.buttons[flag] = down
+
+	return true
+}
+
+func (k *keyboard) stroke(name string, down bool) bool {
+	code := lookup(name)
+	if code == 0 || (!down && !k.keys[code]) {
+		return true
+	}
+
+	if !key(code, down) {
+		return false
+	}
+
+	k.keys[code] = down
+
+	return true
+}

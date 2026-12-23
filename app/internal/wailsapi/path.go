@@ -13,7 +13,9 @@ func devicePath(origin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	scope := sha256.Sum256([]byte(origin))
+
 	return filepath.Join(root, "sandwich", fmt.Sprintf("%x", scope[:16]), "devices.db"), nil
 }
 
@@ -23,6 +25,7 @@ func missing(path string) (bool, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return true, nil
 	}
+
 	return false, err
 }
 
@@ -32,6 +35,8 @@ func CanCreateKey(origin string) bool {
 	if err != nil {
 		return false
 	}
+
 	create, err := missing(path)
+
 	return err == nil && create
 }

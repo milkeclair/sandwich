@@ -80,7 +80,11 @@ func (a Account) apply(settings *C.rdpSettings) bool {
 
 //export loginWindows
 func loginWindows(handle C.uintptr_t, settings *C.rdpSettings) C.int {
-	link := cgo.Handle(handle).Value().(*stream)
+	link := streamFor(cgo.Handle(handle))
+	if link == nil {
+		return 0
+	}
+
 	link.login.err = link.login.request(settings)
 	if link.login.err != nil {
 		return 0

@@ -12,7 +12,11 @@ Windows x64 は MSYS2 の UCRT64 シェルでビルドします。Windows 版 CM
 pacman -S --needed make perl mingw-w64-ucrt-x86_64-{gcc,nasm,make,pkgconf,zlib}
 ```
 
-初回に `git config --local core.hooksPath .githooks` を実行します。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。golangci-lint 2.16.0、actionlint と下記の OS 依存も必要です。
+配布用 CI は FreeRDP の準備後に通常・復旧の両構成を forme で検査します。手元では下記の復旧用スクリプトに `CHECK_RDP=1` を指定します。
+
+forme 0.4.1 では外部 API の必須引数と Go の自動生成 nonce に対する指摘で検査が停止します。内蔵の golangci-lint には追加のビルドタグが届かないため、タグ限定コードの静的検査は一部未対応です（[進捗](https://github.com/milkeclair/sandwich/issues/654)）。
+
+初回に `git config --local core.hooksPath .githooks` を実行します。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。actionlint と `gh actions-lock` が必要です。forme は初回に検査ツールを取得し、ハッシュを照合します。
 
 ## ビルド
 

@@ -3,6 +3,7 @@ package viewer
 import (
 	"context"
 	"encoding/base64"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -27,73 +28,95 @@ const (
 func screenIndex(track *webrtc.TrackRemote) (int, bool) {
 	name, ok := strings.CutPrefix(track.StreamID(), "desktop-")
 	index, err := strconv.Atoi(name)
+
 	return index, ok && err == nil && index >= 0 && index < maxScreens
 }
 
 func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	index, ok := screenIndex(track)
-	if !ok {
+	if !ok || track.Codec().MimeType != webrtc.MimeTypeVP9 {
 		call.end()
+
 		return
 	}
-	mime := track.Codec().MimeType
-	if mime != webrtc.MimeTypeVP9 {
-		call.end()
-		return
-	}
-	builder := newBuilder()
+
+	builder := newBuilder(track.SSRC())
+	call.frames[index].Store(builder.counts)
+
 	var requested time.Time
+
 	for {
 		pkt, _, err := track.ReadRTP()
 		if err != nil {
 			return
 		}
+
 		builder.Push(pkt)
-		for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
-			if !call.frame(ctx, index, mime, sample.Data) {
-				call.end()
-				return
-			}
+
+		if !call.drain(ctx, index, builder) {
+			call.end()
+
+			return
 		}
+
 		if builder.lost && time.Since(requested) >= refreshInterval {
 			requested = time.Now()
-			loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(track.SSRC())}
-			if err := call.peer.WriteRTCP([]rtcp.Packet{loss}); err != nil {
+
+			if !call.refresh(track.SSRC()) {
 				call.end()
+
 				return
 			}
 		}
 	}
 }
 
-func (call *stream) frame(ctx context.Context, index int, mime string, data []byte) bool {
-	if len(data) == 0 || len(data) > maxFrame {
+func (call *stream) refresh(ssrc webrtc.SSRC) bool {
+	loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(ssrc)}
+
+	return call.peer.WriteRTCP([]rtcp.Packet{loss}) == nil
+}
+
+func (call *stream) frame(ctx context.Context, index int, encoded []byte) bool {
+	if len(encoded) == 0 || len(encoded) > maxFrame {
 		return false
 	}
+
 	if !call.reserve(ctx) {
 		return false
 	}
-	call.emit(event{Kind: "frame", Screen: index, Codec: mime, Value: base64.StdEncoding.EncodeToString(data)})
+
+	call.emit(event{Kind: "frame", Screen: index, Codec: webrtc.MimeTypeVP9, Value: base64.StdEncoding.EncodeToString(encoded)})
+
 	return true
 }
 
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
-func newBuilder() *assembler {
+func newBuilder(ssrc webrtc.SSRC) *assembler {
 	return &assembler{
+		counts:        &frameCounts{ssrc: ssrc},
 		SampleBuilder: samplebuilder.New(maxLate, &codecs.VP9Packet{}, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
 	}
 }
 
-type assembler struct {
-	*samplebuilder.SampleBuilder
-
+type delivery struct {
 	delivered bool
 	expected  uint16
 	lost      bool
-	next      uint16
-	started   bool
-	gap       uint32
-	waiting   bool
+}
+
+type arrival struct {
+	next    uint16
+	started bool
+	gap     uint32
+	waiting bool
+}
+
+type assembler struct {
+	counts *frameCounts
+	delivery
+	arrival
+	*samplebuilder.SampleBuilder
 }
 
 func (a *assembler) Push(pkt *rtp.Packet) {
@@ -104,17 +127,23 @@ func (a *assembler) Push(pkt *rtp.Packet) {
 		a.waiting = true
 		a.gap = pkt.Timestamp
 	}
+
 	a.next = pkt.SequenceNumber + 1
 	if !pkt.Marker {
 		return
 	}
+
 	if a.waiting {
 		const window = videoClock * maxDelay / time.Second
-		if int32(pkt.Timestamp-a.gap) <= int32(window) {
+		// RTP時刻は32ビットで周回する。半周以上の差は遅着として扱う。
+		elapsed := pkt.Timestamp - a.gap
+		if elapsed > math.MaxInt32 || elapsed <= uint32(window) {
 			return
 		}
+
 		a.waiting = false
 	}
+
 	// WebCodecsには受信時刻を渡すため、次の画像から再生時間を算出する必要がない。
 	a.Flush()
 }
@@ -124,13 +153,16 @@ func (call *stream) reserve(ctx context.Context) bool {
 	if ctx.Err() != nil {
 		return false
 	}
+
 	select {
 	case call.queued <- struct{}{}:
 		return true
 	default:
 	}
+
 	timer := time.NewTimer(time.Second)
 	defer timer.Stop()
+
 	select {
 	case call.queued <- struct{}{}:
 		return ctx.Err() == nil
@@ -139,4 +171,14 @@ func (call *stream) reserve(ctx context.Context) bool {
 	case <-timer.C:
 		return false
 	}
+}
+
+func (call *stream) drain(ctx context.Context, index int, builder *assembler) bool {
+	for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
+		if !call.frame(ctx, index, sample.Data) {
+			return false
+		}
+	}
+
+	return true
 }

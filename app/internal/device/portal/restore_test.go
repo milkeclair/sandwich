@@ -18,6 +18,7 @@ func TestManualSelection(t *testing.T) {
 
 func TestFirstSelection(t *testing.T) {
 	selection := Selection{Save: func(context.Context, string) error { return nil }}
+
 	opts := selection.sources()
 	if opts["persist_mode"].Value() != uint32(2) || opts["restore_token"].Value() != nil {
 		t.Fatal("初回の選択条件が違う")
@@ -34,6 +35,7 @@ func TestRestoreSelection(t *testing.T) {
 func TestNewGrant(t *testing.T) {
 	var saved string
 	selection := Selection{Token: "old", Save: func(_ context.Context, value string) error { saved = value; return nil }}
+
 	granted := options{"restore_token": dbus.MakeVariant("new")}
 	if !selection.remember(t.Context(), granted) || saved != "new" {
 		t.Fatal("更新された許可を保存できない")

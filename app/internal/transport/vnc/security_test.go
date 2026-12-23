@@ -12,10 +12,12 @@ import (
 func TestNegotiation(t *testing.T) {
 	transcript := "RFB 003.008\n\x02\x01\x13\x00\x02\x00\x02\x00\x00\x01\x06\x00\x00\x01\x00\x01"
 	reader := iotest.OneByteReader(strings.NewReader(transcript))
+
 	var sent bytes.Buffer
 	if err := negotiate(wire{reader, &sent}); err != nil {
 		t.Fatal(err)
 	}
+
 	if sent.String() != "RFB 003.008\n\x13\x00\x02\x00\x00\x01\x06" {
 		t.Fatalf("方式の選択が不正です %x", sent.Bytes())
 	}

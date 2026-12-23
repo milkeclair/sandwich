@@ -27,21 +27,23 @@ func (w *lookupWindow) ExecJS(script string) {
 
 func delayedKeyring(t *testing.T) (*runtimeState, *lookupWindow) {
 	t.Helper()
-	state := &runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
-	state.useEndpoint(target)
-	t.Cleanup(state.shutdown)
+	desktop := &runtimeState{token: "test", file: filepath.Join(t.TempDir(), "endpoint")}
+	desktop.useEndpoint(target)
+	t.Cleanup(desktop.shutdown)
 	ready := time.Now().Add(time.Second)
-	state.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
+	desktop.host.Signals.Receiver = func(context.Context) (*signaling.Receiver, error) {
 		if time.Now().Before(ready) {
 			return nil, keystore.ErrUnavailable
 		}
+
 		return nil, nil
 	}
-	state.host.Listen()
+	desktop.host.Listen()
 	synctest.Wait()
 	win := &lookupWindow{started: make(chan struct{}, 2)}
-	state.receive(win, "sandwich:test:ready", nil)
-	return state, win
+	desktop.receive(win, webMessage{text: "sandwich:test:ready"})
+
+	return desktop, win
 }
 
 func TestDelayedKeyring(t *testing.T) {
@@ -51,8 +53,10 @@ func TestDelayedKeyring(t *testing.T) {
 		if len(win.started) != 0 {
 			t.Fatal("鍵保管の起動前に画面から端末を読み出そうとした")
 		}
+
 		time.Sleep(time.Second)
 		synctest.Wait()
+
 		if len(win.started) != 1 {
 			t.Fatal("鍵保管の起動後に受付を画面に引き継げない")
 		}
@@ -62,10 +66,11 @@ func TestDelayedKeyring(t *testing.T) {
 func TestStopDuringKeyring(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
 	synctest.Test(t, func(t *testing.T) {
-		state, win := delayedKeyring(t)
-		state.receive(win, "sandwich:test:stopListening", nil)
+		desktop, win := delayedKeyring(t)
+		desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
 		time.Sleep(time.Minute)
 		synctest.Wait()
+
 		if len(win.started) != 0 {
 			t.Fatal("停止後に古い起動要求を画面へ渡した")
 		}

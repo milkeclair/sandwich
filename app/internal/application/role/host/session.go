@@ -6,37 +6,48 @@ import (
 	"sync"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/application/session"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
-	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
-type desktop struct {
+type captureSource struct {
 	restore portal.Restore
-	local   string
 	screens func() capture.Layout
-	gate    *input.Gate
 	video   source
-	close   func()
 }
 
-// Session は同時に1件だけ受け付けるホスト側の接続です。
-type Session struct {
+type desktop struct {
+	captureSource
+	local string
+	gate  *input.Gate
+	close func()
+}
+
+type hooks struct {
 	Restore   portal.Restore
 	Sharing   func(string)
 	Displayed func(string)
 	Offer     func(string, string) bool
 	Register  func(context.Context, string) error
-	mu        sync.Mutex
-	id        string
-	cancel    context.CancelFunc
-	answer    chan string
-	stopped   bool
-	lease     *time.Timer
-	halt      string
+}
+
+type lifetime struct {
+	mu      sync.Mutex
+	id      string
+	cancel  context.CancelFunc
+	answer  chan string
+	stopped bool
+	lease   *time.Timer
+	halt    string
+}
+
+// Session は同時に1件だけ受け付けるホスト側の接続です。
+type Session struct {
+	hooks
+	lifetime
 }
 type message struct{ Kind, ID string }
 
@@ -53,6 +64,7 @@ const (
 func (s *Session) Busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	return s.cancel != nil
 }
 
@@ -60,67 +72,43 @@ func (s *Session) finish(cancel context.CancelFunc, result string) string {
 	cancel()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if s.lease != nil {
 		s.lease.Stop()
 		s.lease = nil
 	}
+
 	s.cancel = nil
 	// 仲介先の切断通知より先に共有が終わっても、通常終了として受付を再開させない。
 	if s.halt != "" {
 		result = s.halt
 		s.halt = ""
 	}
+
 	return result
 }
 
-func (s *Session) run(ctx context.Context, cancel context.CancelFunc, sessionID string, answer <-chan string, reply func(string)) {
-	notify := report(sessionID, reply)
-	result, reason := "end", "接続を終了しました。"
-	defer func() {
-		notify(s.finish(cancel, result), reason)
-	}()
-	desk := desktop{restore: s.Restore, local: sessionID, screens: platform.Screens, gate: input.New(), close: func() {}}
+func (s *Session) run(ctx context.Context, call sharing) {
+	result := ending{kind: eventEnd, reason: "接続を終了しました。"}
+	defer func() { call.notify(s.finish(call.cancel, result.kind), result.reason) }()
+
+	desk := desktop{restore: s.Restore, local: call.local, screens: platform.Screens, gate: input.New(), close: func() {}}
 	if failure := desk.open(ctx); failure != "" {
-		reason = failure
+		result.reason = failure
+
 		return
 	}
+
 	defer func() { desk.close() }()
+
 	screens := desk.screens()
 	if len(screens) == 0 {
-		reason = "モニターを取得できません。"
+		result.reason = "モニターを取得できません。"
+
 		return
 	}
-	conn, estimate, err := peer.NewSender()
-	if err != nil {
-		return
-	}
-	defer func() { _ = conn.Close() }()
-	video, err := attach(conn, len(screens))
-	if err != nil {
-		return
-	}
-	video.rate.estimate = estimate
-	if desk.video != nil {
-		video.source = desk.video
-	}
-	defer video.reset()
-	sound, channel, err := channels(conn)
-	if err != nil {
-		return
-	}
-	ctx, interrupt := context.WithCancelCause(ctx)
-	defer interrupt(nil)
-	opened, incoming, stopped := listen(conn, channel, interrupt)
-	if reason = s.negotiate(ctx, sessionID, conn, opened, answer); reason != "" {
-		return
-	}
-	// 操作経路を開いた後は、画面の準備に失敗した場合も終了を伝えて再試行を止める。
-	if reason = desk.activate(ctx, screens); reason == "" {
-		reason = s.serve(ctx, cancel, sessionID, sound, channel, incoming, screens, notify, video, desk)
-	}
-	// 操作経路が先に閉じた場合、PeerConnection はまだ connected のことがある。
-	result = s.termination(outcome(context.Cause(ctx), desk.gate.TimedOut()))
-	notifyViewer(channel.SendText, result, stopped)
+
+	result = s.connect(ctx, call, display{desk: desk, screens: screens})
 }
 
 func report(id string, reply func(string)) func(string, string) {
@@ -134,11 +122,14 @@ func report(id string, reply func(string)) func(string, string) {
 func (s *Session) Renew(valid bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	if !valid && s.cancel != nil {
 		s.halt = "revoked"
 		s.cancel()
+
 		return
 	}
+
 	if s.lease != nil {
 		s.lease.Reset(leaseDuration)
 	}
@@ -148,14 +139,19 @@ func (s *Session) activate(ctx context.Context, local string, notify func(string
 	if s.Register == nil || s.Register(ctx, local) != nil {
 		const reason = "端末を登録できません。"
 		notify("blocked", reason)
+
 		return reason
 	}
+
 	if ctx.Err() != nil {
 		return end
 	}
+
 	if s.Sharing != nil {
 		s.Sharing(local)
 	}
+
 	notify("sharing", "")
+
 	return ""
 }

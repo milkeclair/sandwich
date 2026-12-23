@@ -10,76 +10,89 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
-// AnswerRDP はRDP用の要求だけに応答する。
-func (d *Devices) AnswerRDP(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
-	return d.answerRecovery(ctx, offer, authentication.RDP)
-}
-
-// AnswerVNC はVNC用の要求だけに応答する。
-func (d *Devices) AnswerVNC(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
-	return d.answerRecovery(ctx, offer, authentication.VNC)
+// RecoveryAnswer は受付時に決めた用途と一致する要求だけに応答する。
+func (d *Devices) RecoveryAnswer(purpose authentication.Purpose) func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
+	return func(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
+		return d.answerRecovery(ctx, offer, purpose)
+	}
 }
 
 func (d *Devices) answerRecovery(ctx context.Context, offer authentication.Description, purpose authentication.Purpose) (*peer.Link, authentication.Description, error) {
 	var empty authentication.Description
+
 	setup, key, err := d.claimOffer(ctx, offer, purpose)
 	if err != nil {
 		return nil, empty, err
 	}
 	defer clear(key)
+
 	link, err := peer.NewLink(ctx, setup)
 	if err != nil {
 		return nil, empty, err
 	}
+
 	answer, err := link.Answer(ctx, key, offer)
 	if err == nil {
 		err = ctx.Err()
 	}
+
 	if err != nil {
 		link.Close()
+
 		return nil, empty, err
 	}
+
 	return link, answer, nil
 }
 
 func (d *Devices) claimOffer(ctx context.Context, offer authentication.Description, purpose authentication.Purpose) (peer.Recovery, ed25519.PrivateKey, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	var empty peer.Recovery
 	if purpose != authentication.RDP && purpose != authentication.VNC {
 		return empty, nil, pairing.ErrKey
 	}
-	check := d.comparison
-	if d.closed || ctx.Err() != nil || check.done == nil || check.done != ctx.Done() {
+
+	check := d.connection.comparison
+	if d.closed || ctx.Err() != nil || check.side.done == nil || check.side.done != ctx.Done() {
 		return empty, nil, pairing.ErrKey
 	}
-	if !check.viewer || !check.mutual || !check.allowed || check.verified || !check.known {
+
+	if !check.side.viewer || !check.consent.mutual || !check.consent.allowed || check.proof.verified || !check.consent.known {
 		return empty, nil, pairing.ErrKey
 	}
-	if offer.Type != "offer" || offer.Local != check.remote || offer.Remote != check.local || peer.OfferPurpose(offer.SDP) != purpose {
+
+	if offer.Type != offerType || offer.Local != check.side.remote || offer.Remote != check.side.local || peer.OfferPurpose(offer.SDP) != purpose {
 		return empty, nil, pairing.ErrKey
 	}
+
 	if err := d.recheck(ctx); err != nil {
 		return empty, nil, err
 	}
+
 	setup := peer.Recovery{
-		Purpose: purpose, Origin: d.origin,
-		Local: check.local, Remote: check.remote,
-		Self: authentication.Identity(d.key), Target: check.device, Allowed: d.store.Known,
+		Purpose: purpose, Origin: d.profile.origin,
+		Local: check.side.local, Remote: check.side.remote,
+		Self: authentication.Identity(d.profile.key), Target: check.side.device, Allowed: d.profile.store.Known,
 	}
 	// ICE候補の収集中に同じ照合結果から通常共有の署名を発行させない。
-	d.comparison = comparison{}
-	return setup, slices.Clone(d.key), nil
+	d.connection.comparison = comparison{}
+
+	return setup, slices.Clone(d.profile.key), nil
 }
 
 // ResumeDesktop は通常の再試行と同じく、試行ごとにlookupで登録を照合する。
 func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	target, ok := link.VNCTarget(local)
 	if !ok || d.closed || ctx.Err() != nil {
 		return false
 	}
-	d.recovery.Handoff(target, local)
+
+	d.connection.recovery.Handoff(target, local)
+
 	return true
 }

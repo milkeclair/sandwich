@@ -17,29 +17,31 @@ func showWindow(win application.Window) {
 	win.Focus()
 }
 
-func (state *runtimeState) openWindow() {
-	win := state.app.Window.NewWithOptions(windowOptions(state.token))
-	state.window = win
-	if runtime.GOOS != "android" {
-		state.tray.attach(attachTray(state.app, win, func() {
-			state.stopTray(win)
-		}))
+func (desktop *runtimeState) openWindow() {
+	win := desktop.app.Window.NewWithOptions(windowOptions(desktop.token))
+
+	desktop.window = win
+	if runtime.GOOS != osAndroid {
+		desktop.tray.attach(desktop.attachTray(win))
 	}
 }
 
-func attachTray(app *application.App, win *application.WebviewWindow, disconnect func()) func(string) {
+func (desktop *runtimeState) attachTray(win *application.WebviewWindow) func(string) {
+	app := desktop.app
 	tray := app.SystemTray.New()
 	menu := app.NewMenu()
-	title := menu.Add("sandwich").SetEnabled(false)
+	title := menu.Add(appName).SetEnabled(false)
 	menu.Add("ウィンドウを表示").OnClick(func(*application.Context) { showWindow(win) })
-	stop := menu.Add("切断").SetEnabled(false).OnClick(func(*application.Context) { disconnect() })
+	stop := menu.Add("切断").SetEnabled(false).OnClick(func(*application.Context) { desktop.stopTray(win) })
 	menu.AddSeparator()
 	menu.Add("終了").OnClick(func(*application.Context) { app.Quit() })
 	tray.SetIcon(trayIcon).SetMenu(menu)
-	tray.SetTooltip("sandwich")
-	if runtime.GOOS != "darwin" {
+	tray.SetTooltip(appName)
+
+	if runtime.GOOS != osDarwin {
 		tray.OnClick(func() { showWindow(win) })
 	}
+
 	win.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if trayAvailable() {
 			event.Cancel()
@@ -51,15 +53,17 @@ func attachTray(app *application.App, win *application.WebviewWindow, disconnect
 			win.Hide()
 		}
 	})
+
 	return func(mode string) {
 		label := trayTitle(mode)
 		application.InvokeAsync(func() {
 			title.SetLabel(label)
 			tray.SetTooltip(label)
 			stop.SetLabel(stopLabel(mode))
-			stop.SetEnabled(mode != "idle")
-			if runtime.GOOS == "darwin" {
-				if mode == "sharing" {
+			stop.SetEnabled(mode != trayIdle)
+
+			if runtime.GOOS == osDarwin {
+				if mode == traySharing {
 					tray.SetLabel("共有中")
 				} else {
 					tray.SetLabel("")
@@ -77,6 +81,7 @@ func stopLabel(mode string) string {
 	if receiving(mode) {
 		return "受信を停止"
 	}
+
 	switch mode {
 	case "resuming":
 		return "再接続を取り消す"
@@ -91,7 +96,7 @@ func trayTitle(mode string) string {
 		return "sandwich · 受付中"
 	case "request":
 		return "sandwich · 接続要求あり"
-	case "sharing":
+	case traySharing:
 		return "sandwich · 画面共有中"
 	case "viewing":
 		return "sandwich · 操作中"
@@ -102,41 +107,54 @@ func trayTitle(mode string) string {
 	case "starting", "connecting":
 		return "sandwich · 接続中"
 	default:
-		return "sandwich"
+		return appName
 	}
 }
 
-func (state *runtimeState) trayMessage(win application.Window, mode string) {
-	if receiving(mode) && state.host.Stopped() {
+func (desktop *runtimeState) trayMessage(win application.Window, mode string) {
+	if receiving(mode) && desktop.host.Stopped() {
 		return
 	}
-	state.tray.show(mode)
-	if runtime.GOOS == "darwin" {
+
+	desktop.tray.show(mode)
+
+	if runtime.GOOS == osDarwin {
 		// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
-		state.pulse.set(mode == "viewing", func() { win.ExecJS("window.sandwichPulse?.()") })
+		if mode == "viewing" {
+			desktop.pulse.start(func() { win.ExecJS("window.sandwichPulse?.()") })
+		} else {
+			desktop.pulse.stop()
+		}
 	}
 }
 
-func (state *runtimeState) stopTray(win application.Window) {
-	state.lock.Lock()
-	defer state.lock.Unlock()
-	if state.host.Session == nil {
+func (desktop *runtimeState) stopTray(win application.Window) {
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
+
+	if desktop.host.Session == nil {
 		return
 	}
-	local, mode := state.tray.current()
+
+	local, mode := desktop.tray.current()
 	if local != "" {
-		state.host.Session.Disconnect(local)
+		desktop.host.Session.Disconnect(local)
+
 		return
 	}
+
 	if !receiving(mode) {
-		if mode != "idle" {
+		if mode != trayIdle {
 			win.ExecJS("window.stopSession?.()")
 		}
+
 		return
 	}
-	err := state.host.SetPaused(true)
-	state.tray.show("idle")
+
+	err := desktop.host.SetPaused(true)
+	desktop.tray.show(trayIdle)
 	win.ExecJS("window.listeningStopped?.()")
+
 	if err != nil {
 		win.ExecJS("window.listeningError?.(true)")
 	}

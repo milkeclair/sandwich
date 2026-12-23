@@ -17,7 +17,9 @@ func batch() bool {
 	if err != nil || size != length || elevated != 0 {
 		return false
 	}
+
 	groups, err := token.GetTokenGroups()
+
 	return err == nil && scheduled(groups.AllGroups())
 }
 
@@ -27,5 +29,6 @@ func scheduled(groups []windows.SIDAndAttributes) bool {
 			return true
 		}
 	}
+
 	return false
 }

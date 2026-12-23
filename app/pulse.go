@@ -6,21 +6,19 @@ type heartbeat struct {
 	done chan struct{}
 }
 
-// set と stop は runtimeState のロック下で呼ぶ。
-func (h *heartbeat) set(viewing bool, send func()) {
-	if !viewing {
-		h.stop()
-		return
-	}
+// start と stop は runtimeState のロック下で呼ぶ。
+func (h *heartbeat) start(send func()) {
 	if h.done != nil {
 		return
 	}
+
 	done := make(chan struct{})
 	h.done = done
 	go func() {
 		const interval = 900 * time.Millisecond
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
+
 		for {
 			select {
 			case <-done:

@@ -20,54 +20,69 @@ type node struct {
 type size struct{ W, H int32 }
 
 // ポータルの座標はノードごとに独立している。デスクトップ上の位置を加算すると二重にずれる。
+
 func displays(value dbus.Variant) capture.Layout {
 	var nodes []node
 	if value.Value() == nil || value.Store(&nodes) != nil {
 		return nil
 	}
+
 	var layout capture.Layout
+
 	seen := map[uint32]bool{}
 	for _, item := range nodes {
 		if item.ID == 0 || seen[item.ID] {
 			return nil
 		}
+
 		seen[item.ID] = true
+
 		dimensions, ok := item.Props["logical_size"]
 		if !ok {
 			dimensions = item.Props["size"]
 		}
+
 		var dims size
 		if dimensions.Value() == nil || dimensions.Store(&dims) != nil || dims.W <= 0 || dims.H <= 0 || dims.W > 8192 || dims.H > 8192 {
 			return nil
 		}
+
 		layout = append(layout, capture.Display{ID: item.ID, Bounds: image.Rect(0, 0, int(dims.W), int(dims.H))})
 	}
+
 	return layout
 }
 
-func (s *Session) selectStream(m capture.Display) bool {
-	if !slices.Contains(s.layout, m) {
+func (s *Session) selectStream(parent context.Context, display capture.Display) bool {
+	if !slices.Contains(s.layout, display) {
 		return false
 	}
+
 	if s.video != nil {
-		if m == s.monitor {
+		if display == s.monitor {
 			return true
 		}
+
 		s.video.close()
 		s.video = nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+
+	ctx, cancel := context.WithTimeout(parent, time.Second)
 	defer cancel()
-	s.monitor = m
-	var fd dbus.UnixFD
-	if s.obj.CallWithContext(ctx, cast+"OpenPipeWireRemote", 0, s.handle, options{}).Store(&fd) != nil {
+	s.monitor = display
+
+	var descriptor dbus.UnixFD
+	if s.desktop.CallWithContext(ctx, cast+"OpenPipeWireRemote", 0, s.handle, options{}).Store(&descriptor) != nil || descriptor < 0 {
 		return false
 	}
-	file := os.NewFile(uintptr(fd), "portal")
+
+	file := os.NewFile(uintptr(descriptor), "portal")
 	if file == nil {
 		return false
 	}
-	defer file.Close()
-	s.video = openStream(int(fd), s.monitor)
+
+	defer func() { _ = file.Close() }()
+	s.video = openStream(int(descriptor), s.monitor)
+
 	return s.video != nil
 }

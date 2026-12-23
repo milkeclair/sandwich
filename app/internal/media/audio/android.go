@@ -10,14 +10,16 @@ import (
 var active atomic.Pointer[chan Packet]
 
 func capture(ctx context.Context, send func(Packet)) {
-	ch := make(chan Packet, 3)
-	active.Store(&ch)
-	defer active.CompareAndSwap(&ch, nil)
+	const capacity = 3
+	packets := make(chan Packet, capacity)
+	active.Store(&packets)
+	defer active.CompareAndSwap(&packets, nil)
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case p := <-ch:
+		case p := <-packets:
 			send(p)
 		}
 	}

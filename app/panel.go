@@ -23,66 +23,104 @@ type desktopWindow struct {
 
 type desktopEvent struct {
 	Protocol authentication.Purpose `json:"protocol,omitempty"`
-	ID       string                 `json:"id"`
 	Kind     string                 `json:"kind"`
 	Picture  *viewer.Picture        `json:"picture,omitempty"`
-	Host     string                 `json:"host,omitempty"`
-	Token    string                 `json:"token,omitempty"`
 	Reason   string                 `json:"reason,omitempty"`
+	panelLogin
+}
+
+type panelLogin struct {
+	Host  string `json:"host,omitempty"`
+	Token string `json:"token,omitempty"`
 }
 
 func (w desktopWindow) send(event desktopEvent) {
-	event.ID = w.id
-	data, err := json.Marshal(event)
+	payload, err := json.Marshal(struct {
+		ID string `json:"id"`
+		desktopEvent
+	}{ID: w.id, desktopEvent: event})
 	if err == nil {
-		w.window.ExecJS("window.desktopReply?.(" + string(data) + ")")
+		w.window.ExecJS("window.desktopReply?.(" + string(payload) + ")")
 	}
+}
+
+type panelSession struct {
+	desktop *runtimeState
+	signals *signaling.Client
+	link    *peer.Link
 }
 
 // run はGoが照合した復旧接続を引き取る。画面からは接続先や通信方式を指定できない。
-func (w desktopWindow) run(ctx context.Context, state *runtimeState, signals *signaling.Client, link *peer.Link) error {
+func (w desktopWindow) run(ctx context.Context, session panelSession) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	if signals == nil || ctx.Err() != nil || !signals.WatchViewer(w.id, cancel) {
-		link.Close()
+
+	if session.signals == nil || ctx.Err() != nil || !session.signals.WatchViewer(w.id, cancel) {
+		session.link.Close()
+
 		return rdp.ErrStream
 	}
-	return w.display(ctx, state, signals, link)
+
+	return w.display(ctx, session)
 }
 
-func (w desktopWindow) display(ctx context.Context, state *runtimeState, signals *signaling.Client, link *peer.Link) error {
-	state.lock.Lock()
-	if signals == nil || state.host.Signals != signals || state.panel != nil || ctx.Err() != nil {
-		state.lock.Unlock()
+func (w desktopWindow) display(ctx context.Context, session panelSession) error {
+	desktop, signals, link := session.desktop, session.signals, session.link
+
+	panel := session.attach(ctx, w.id)
+	if panel == nil {
 		link.Close()
+
 		return rdp.ErrStream
 	}
-	panel := viewer.NewPanel(w.id)
-	state.panel = panel
-	state.lock.Unlock()
 
-	w.send(desktopEvent{Kind: "start", Protocol: link.Purpose()})
-	prompt := panel.Prompt(func(host, token string) {
-		w.send(desktopEvent{Kind: "login", Host: host, Token: token})
-	})
-	err := panel.Run(ctx, link, prompt, func(pic viewer.Picture) {
-		w.send(desktopEvent{Kind: "picture", Picture: &pic})
-	})
+	err := w.show(ctx, panel, link)
 	end := desktopEvent{Kind: "end"}
-	state.lock.Lock()
-	if state.panel == panel {
-		if state.host.Signals == signals && panel.CanResume(err) && state.host.Devices.ResumeDesktop(ctx, link, w.id) {
+	desktop.lock.Lock()
+	if desktop.panel == panel {
+		if desktop.host.Signals == signals && panel.CanResume(err) && desktop.host.Devices.ResumeDesktop(ctx, link, w.id) {
 			end.Reason = "handoff"
 		}
-		state.closePanel()
+
+		desktop.closePanel()
 	}
-	state.lock.Unlock()
+
+	desktop.lock.Unlock()
+
 	switch {
 	case errors.Is(err, rdp.ErrCertificate), errors.Is(err, vnc.ErrCertificate), errors.Is(err, peer.ErrName):
 		end.Reason = "certificate"
 	case errors.Is(err, rdp.ErrLogin), errors.Is(err, vnc.ErrLogin):
 		end.Reason = "login"
 	}
+
 	w.send(end)
+
 	return err
+}
+
+func (w desktopWindow) show(ctx context.Context, panel *viewer.Panel, link *peer.Link) error {
+	w.send(desktopEvent{Kind: "start", Protocol: link.Purpose()})
+	prompt := panel.Prompt(func(host, token string) {
+		w.send(desktopEvent{Kind: "login", Host: host, Token: token})
+	})
+
+	return panel.Run(ctx, link, viewer.PanelView{Prompt: prompt, Draw: func(pic viewer.Picture) {
+		w.send(desktopEvent{Kind: "picture", Picture: &pic})
+	}})
+}
+
+func (session panelSession) attach(ctx context.Context, nonce string) *viewer.Panel {
+	desktop := session.desktop
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
+
+	if session.signals == nil || desktop.host.Signals != session.signals || desktop.panel != nil || ctx.Err() != nil {
+		return nil
+	}
+
+	panel := viewer.NewPanel(nonce)
+	desktop.panel = panel
+
+	return panel
 }

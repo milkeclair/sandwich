@@ -9,15 +9,19 @@ import (
 func (d *Devices) SignOffer(local, sdp string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	check := &d.comparison
-	if d.closed || check.viewer || !check.started || !check.allowed || check.verified || check.local != local {
+
+	check := &d.connection.comparison
+	if d.closed || check.side.viewer || !check.progress.started || !check.consent.allowed || check.proof.verified || check.side.local != local {
 		return "", pairing.ErrKey
 	}
+
 	select {
-	case <-check.done:
+	case <-check.side.done:
 		return "", pairing.ErrKey
 	default:
 	}
-	desc := authentication.Description{Type: "offer", Local: local, Remote: check.remote, SDP: sdp}
-	return desc.Seal(authentication.Desktop, d.origin, d.key, check.device)
+
+	desc := authentication.Description{Type: offerType, Local: local, Remote: check.side.remote, SDP: sdp}
+
+	return desc.Seal(authentication.Sender{Purpose: authentication.Desktop, Origin: d.profile.origin, Key: d.profile.key, Peer: check.side.device})
 }

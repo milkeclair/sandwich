@@ -8,7 +8,12 @@ package virtual
 #include "client.h"
 */
 import "C"
-import "unsafe"
+
+import (
+	"image"
+	"math"
+	"unsafe"
+)
 
 type Client struct{ ptr *C.struct_client }
 
@@ -21,6 +26,7 @@ func Open(name string) *Client {
 	}
 	return &Client{ptr: p}
 }
+
 func (c *Client) Close() {
 	if c != nil && c.ptr != nil {
 		C.client_close(c.ptr)
@@ -28,13 +34,44 @@ func (c *Client) Close() {
 	}
 }
 func (c *Client) Active() bool { return c.ptr != nil && C.client_sync(c.ptr) != 0 }
-func (c *Client) Move(x, y, w, h int) bool {
-	return c.ptr != nil && x >= 0 && y >= 0 && x < w && y < h && C.client_move(c.ptr, C.int(x), C.int(y), C.int(w), C.int(h)) != 0
+
+type axis struct {
+	position, extent C.int
 }
+
+func coordinate(position, extent int) (axis, bool) {
+	if extent <= 0 || extent > math.MaxInt32 || position < 0 || position > math.MaxInt32 || position >= extent {
+		return axis{}, false
+	}
+
+	return axis{C.int(position), C.int(extent)}, true
+}
+
+func (c *Client) Move(point, size image.Point) bool {
+	x, horizontal := coordinate(point.X, size.X)
+	y, vertical := coordinate(point.Y, size.Y)
+
+	return c.ptr != nil && horizontal && vertical && C.client_move(c.ptr, x.position, y.position, x.extent, y.extent) != 0
+}
+
 func (c *Client) Button(code int32, state uint32) bool {
-	return c.ptr != nil && C.client_button(c.ptr, C.int(code), C.int(state)) != 0
+	if c.ptr == nil || code < 0 || state > 1 {
+		return false
+	}
+
+	down := C.int(state)
+	return C.client_button(c.ptr, C.int(code), down) != 0
 }
+
 func (c *Client) Key(code int32, state uint32) bool {
-	return c.ptr != nil && C.client_key(c.ptr, C.uint(code), C.int(state)) != 0
+	if c.ptr == nil || code <= 0 || state > 1 {
+		return false
+	}
+
+	symbol, down := C.uint(code), C.int(state)
+	return C.client_key(c.ptr, symbol, down) != 0
 }
-func (c *Client) Wheel(step int) bool { return c.ptr != nil && C.client_wheel(c.ptr, C.int(step)) != 0 }
+
+func (c *Client) Wheel(step int32) bool {
+	return c.ptr != nil && (step == 1 || step == -1) && C.client_wheel(c.ptr, C.int(step)) != 0
+}

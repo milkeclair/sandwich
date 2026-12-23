@@ -16,31 +16,38 @@ import (
 func certificate(t *testing.T) ([]byte, *x509.CertPool) {
 	t.Helper()
 	pair, roots := testPair(t)
+
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]}), roots
 }
 
 func testPair(t *testing.T) (tls.Certificate, *x509.CertPool) {
 	t.Helper()
+
 	public, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	now := time.Now()
 	spec := &x509.Certificate{
 		SerialNumber: big.NewInt(1), DNSNames: []string{"pc.example"},
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
+
 	der, err := x509.CreateCertificate(rand.Reader, spec, spec, public, key)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	cert, err := x509.ParseCertificate(der)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	roots := x509.NewCertPool()
 	roots.AddCert(cert)
+
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, roots
 }
 
@@ -74,6 +81,7 @@ func TestMissingHost(t *testing.T) {
 
 func TestBrokenLeaf(t *testing.T) {
 	cert, roots := certificate(t)
+
 	chain := append([]byte("-----BEGIN CERTIFICATE-----\ninvalid\n-----END CERTIFICATE-----\n"), cert...)
 	if trusted("pc.example", chain, roots) {
 		t.Fatal("先頭の証明書が不正な場合に後続の証明書を受理しました")

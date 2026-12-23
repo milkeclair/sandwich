@@ -12,14 +12,18 @@ import (
 
 func (d *desktop) open(_ context.Context) string {
 	d.close = platform.Projection.Stop
+
 	return ""
 }
 
 func (d *desktop) activate(parent context.Context, _ capture.Layout) string {
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	const projectionTimeout = 5 * time.Second
+	ctx, cancel := context.WithTimeout(parent, projectionTimeout)
 	defer cancel()
+
 	if !platform.Projection.Start(ctx) {
 		return "Androidの画面取得を開始できません。"
 	}
+
 	return ""
 }

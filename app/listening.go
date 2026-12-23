@@ -2,31 +2,32 @@ package main
 
 import "github.com/wailsapp/wails/v3/pkg/application"
 
-func (state *runtimeState) attachReceiver(win application.Window) {
-	state.host.Signals.AfterLookup(func() { win.ExecJS("window.startListening?.()") })
+func (desktop *runtimeState) attachReceiver(win application.Window) {
+	desktop.host.Signals.AfterLookup(func() { win.ExecJS("window.startListening?.()") })
 }
 
-func (state *runtimeState) listeningMessage(msg string, win application.Window) bool {
+func (desktop *runtimeState) listeningMessage(msg string, win application.Window) bool {
 	switch msg {
 	case "sandwich:startup":
-		if !state.host.Stopped() {
-			state.attachReceiver(win)
+		if !desktop.host.Stopped() {
+			desktop.attachReceiver(win)
 		}
 	case "sandwich:stopListening":
-		if state.host.SetPaused(true) != nil {
+		if desktop.host.SetPaused(true) != nil {
 			win.ExecJS("window.listeningError?.(true)")
 		}
 	case "sandwich:enableListening", "sandwich:verifyListening":
-		if state.host.SetPaused(false) != nil {
+		if desktop.host.SetPaused(false) != nil {
 			win.ExecJS("window.listeningError?.(false)")
 		} else if msg == "sandwich:verifyListening" {
 			win.ExecJS("window.startListening?.(true)")
 		} else {
-			state.host.Listen()
-			state.attachReceiver(win)
+			desktop.host.Listen()
+			desktop.attachReceiver(win)
 		}
 	default:
 		return false
 	}
+
 	return true
 }
