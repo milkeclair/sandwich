@@ -25,23 +25,29 @@ func TestPictureLoss(t *testing.T) {
 
 	connectTrack(t, left)
 
-	if err = track.WriteRTP(packet(1, 0, 0x0c, 0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0)); err != nil {
+	if err = track.WriteRTP(packet(packetTime{seq: 1, stamp: 0}, 0x0c, 0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0)); err != nil {
 		t.Fatal(err)
 	}
 
-	if err = track.WriteRTP(packet(2, 18000, 0x4c, 0x86)); err != nil {
+	if err = track.WriteRTP(packet(packetTime{seq: 2, stamp: 18000}, 0x4c, 0x86)); err != nil {
 		t.Fatal(err)
 	}
 
-	if err = track.WriteRTP(packet(4, 24000, 0x4c, 0x86)); err != nil {
+	if err = track.WriteRTP(packet(packetTime{seq: 4, stamp: 24000}, 0x4c, 0x86)); err != nil {
 		t.Fatal(err)
 	}
 
-	if err = track.WriteRTP(packet(5, 27000, 0x4c, 0x86)); err != nil {
+	if err = track.WriteRTP(packet(packetTime{seq: 5, stamp: 27000}, 0x4c, 0x86)); err != nil {
 		t.Fatal(err)
 	}
 
-	if err = sender.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+	expectLoss(t, sender)
+}
+
+func expectLoss(t *testing.T, sender *webrtc.RTPSender) {
+	t.Helper()
+
+	if err := sender.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,17 +76,7 @@ func connectTrack(t *testing.T, left *webrtc.PeerConnection) {
 		}
 	})
 
-	offer, err := left.CreateOffer(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ready := webrtc.GatheringCompletePromise(left)
-	if err = left.SetLocalDescription(offer); err != nil {
-		t.Fatal(err)
-	}
-
-	<-ready
+	offer := localOffer(t, left)
 	var answer event
 	call := &stream{peer: loop(t), reply: func(raw string) {
 		var msg event
@@ -90,11 +86,11 @@ func connectTrack(t *testing.T, left *webrtc.PeerConnection) {
 	}}
 	call.listen(ctx)
 
-	if err = call.answer(ctx, left.LocalDescription().SDP); err != nil {
+	if err := call.answer(ctx, offer); err != nil {
 		t.Fatal(err)
 	}
 
-	if err = left.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer.Value}); err != nil {
+	if err := left.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer.Value}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -99,7 +99,7 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	}
 
 	if cmd.Kind == "offer" && v.active == nil {
-		v.start(cmd, reply)
+		v.start(incomingOffer{id: cmd.ID, sdp: cmd.Value}, reply)
 
 		return
 	}
@@ -108,6 +108,12 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	if call == nil || call.id != cmd.ID {
 		return
 	}
+
+	v.dispatch(cmd)
+}
+
+func (v *Session) dispatch(cmd event) {
+	call := v.active
 
 	switch cmd.Kind {
 	case "stop":
@@ -128,10 +134,12 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	}
 }
 
-func (v *Session) start(cmd event, reply func(string)) {
+type incomingOffer struct{ id, sdp string }
+
+func (v *Session) start(offer incomingOffer, reply func(string)) {
 	conn, err := peer.New()
 
-	call := &stream{peer: conn, id: cmd.ID, reply: reply}
+	call := &stream{peer: conn, id: offer.id, reply: reply}
 	if err != nil {
 		call.end()
 
@@ -143,7 +151,7 @@ func (v *Session) start(cmd event, reply func(string)) {
 	v.active = call
 	call.listen(ctx)
 	go func() {
-		if call.answer(ctx, cmd.Value) != nil && ctx.Err() == nil {
+		if call.answer(ctx, offer.sdp) != nil && ctx.Err() == nil {
 			call.end()
 		}
 	}()

@@ -34,14 +34,7 @@ func screenIndex(track *webrtc.TrackRemote) (int, bool) {
 
 func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	index, ok := screenIndex(track)
-	if !ok {
-		call.end()
-
-		return
-	}
-
-	mime := track.Codec().MimeType
-	if mime != webrtc.MimeTypeVP9 {
+	if !ok || track.Codec().MimeType != webrtc.MimeTypeVP9 {
 		call.end()
 
 		return
@@ -58,19 +51,16 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 
 		builder.Push(pkt)
 
-		for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
-			if !call.frame(ctx, index, mime, sample.Data) {
-				call.end()
+		if !call.drain(ctx, index, builder) {
+			call.end()
 
-				return
-			}
+			return
 		}
 
 		if builder.lost && time.Since(requested) >= refreshInterval {
 			requested = time.Now()
 
-			loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(track.SSRC())}
-			if err := call.peer.WriteRTCP([]rtcp.Packet{loss}); err != nil {
+			if !call.refresh(track.SSRC()) {
 				call.end()
 
 				return
@@ -79,7 +69,13 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	}
 }
 
-func (call *stream) frame(ctx context.Context, index int, mime string, encoded []byte) bool {
+func (call *stream) refresh(ssrc webrtc.SSRC) bool {
+	loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(ssrc)}
+
+	return call.peer.WriteRTCP([]rtcp.Packet{loss}) == nil
+}
+
+func (call *stream) frame(ctx context.Context, index int, encoded []byte) bool {
 	if len(encoded) == 0 || len(encoded) > maxFrame {
 		return false
 	}
@@ -88,7 +84,7 @@ func (call *stream) frame(ctx context.Context, index int, mime string, encoded [
 		return false
 	}
 
-	call.emit(event{Kind: "frame", Screen: index, Codec: mime, Value: base64.StdEncoding.EncodeToString(encoded)})
+	call.emit(event{Kind: "frame", Screen: index, Codec: webrtc.MimeTypeVP9, Value: base64.StdEncoding.EncodeToString(encoded)})
 
 	return true
 }
@@ -171,4 +167,14 @@ func (call *stream) reserve(ctx context.Context) bool {
 	case <-timer.C:
 		return false
 	}
+}
+
+func (call *stream) drain(ctx context.Context, index int, builder *assembler) bool {
+	for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
+		if !call.frame(ctx, index, sample.Data) {
+			return false
+		}
+	}
+
+	return true
 }

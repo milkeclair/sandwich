@@ -16,7 +16,7 @@ func (call *stream) stats(request uint64) {
 	call.emit(event{Kind: "stats", Request: request, Value: string(raw)})
 }
 
-func reports(conn *webrtc.PeerConnection) map[string]any {
+func screenNames(conn *webrtc.PeerConnection) map[webrtc.SSRC]string {
 	screens := map[webrtc.SSRC]string{}
 
 	for _, receiver := range conn.GetReceivers() {
@@ -31,6 +31,11 @@ func reports(conn *webrtc.PeerConnection) map[string]any {
 		}
 	}
 
+	return screens
+}
+
+func reports(conn *webrtc.PeerConnection) map[string]any {
+	screens := screenNames(conn)
 	result := map[string]any{}
 
 	for _, entry := range conn.GetStats() {

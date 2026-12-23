@@ -74,29 +74,31 @@ func (call *stream) listen(ctx context.Context) {
 			stop()
 			call.emit(event{Kind: eventLost})
 		})
-		channel.OnMessage(func(msg webrtc.DataChannelMessage) {
-			if !msg.IsString || len(msg.Data) > maxControl {
-				call.end()
-
-				return
-			}
-
-			if string(msg.Data) == `{"stop":true}` {
-				stop()
-				call.emit(event{Kind: eventEnd, Value: "相手が切断しました。"})
-
-				return
-			}
-
-			if string(msg.Data) == `{"lost":true}` {
-				call.emit(event{Kind: eventLost})
-
-				return
-			}
-
-			call.emit(event{Kind: "header", Value: string(msg.Data)})
-		})
+		channel.OnMessage(func(msg webrtc.DataChannelMessage) { call.message(msg, stop) })
 	})
+}
+
+func (call *stream) message(msg webrtc.DataChannelMessage, stop func()) {
+	if !msg.IsString || len(msg.Data) > maxControl {
+		call.end()
+
+		return
+	}
+
+	if string(msg.Data) == `{"stop":true}` {
+		stop()
+		call.emit(event{Kind: eventEnd, Value: "相手が切断しました。"})
+
+		return
+	}
+
+	if string(msg.Data) == `{"lost":true}` {
+		call.emit(event{Kind: eventLost})
+
+		return
+	}
+
+	call.emit(event{Kind: "header", Value: string(msg.Data)})
 }
 
 func (call *stream) send(value string) bool {

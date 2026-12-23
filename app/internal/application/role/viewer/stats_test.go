@@ -4,13 +4,11 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
-
-	"github.com/pion/webrtc/v4"
 )
 
 func TestInboundStats(t *testing.T) {
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
-	conn := exchange(t, webrtc.MimeTypeVP9, frame, frame)
+	conn := exchange(t, frame)
 	deadline := time.Now().Add(3 * time.Second)
 
 	for {
