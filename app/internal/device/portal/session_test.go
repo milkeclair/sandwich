@@ -8,38 +8,50 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
+func testBus(t *testing.T) *dbus.Conn {
+	t.Helper()
+
+	bus, err := dbus.ConnectSessionBus()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		if err := bus.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	return bus
+}
+
 func TestMissingPortal(t *testing.T) {
 	s, reason := Open(t.Context(), Resume{})
 	if s != nil {
 		s.Close()
 		t.Fatal("許可なしで共有を開始")
 	}
+
 	if reason != noSession {
 		t.Fatal(reason)
 	}
 }
 
 func TestRevoked(t *testing.T) {
-	bus, err := dbus.ConnectSessionBus()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer bus.Close()
+	bus := testBus(t)
 	s := Session{bus: bus, handle: root + "/session/test", events: make(chan *dbus.Signal, 1)}
 	s.events <- &dbus.Signal{Name: "org.freedesktop.portal.Session.Closed", Path: s.handle}
+
 	if s.Active() {
 		t.Fatal("取り消された共有が有効")
 	}
 }
 
 func TestOtherSession(t *testing.T) {
-	bus, err := dbus.ConnectSessionBus()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer bus.Close()
+	bus := testBus(t)
 	s := Session{bus: bus, handle: root + "/session/test", events: make(chan *dbus.Signal, 1)}
 	s.events <- &dbus.Signal{Name: "org.freedesktop.portal.Session.Closed", Path: root + "/session/other"}
+
 	if !s.Active() {
 		t.Fatal("別の共有の終了で停止")
 	}
@@ -69,13 +81,10 @@ func TestMissingSize(t *testing.T) {
 }
 
 func TestPortalExit(t *testing.T) {
-	bus, err := dbus.ConnectSessionBus()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer bus.Close()
+	bus := testBus(t)
 	s := Session{bus: bus, events: make(chan *dbus.Signal, 1)}
 	s.events <- &dbus.Signal{Name: "org.freedesktop.DBus.NameOwnerChanged"}
+
 	if s.Active() {
 		t.Fatal("ポータル終了後も共有状態が残った")
 	}
