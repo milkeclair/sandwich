@@ -8,15 +8,15 @@ const profileZero = 0x80;
 const syncCode = "\x49\x83\x42";
 const payload = "data" satisfies keyof EncodedVideoChunkInit;
 
-type Picture = { frame: VideoFrame; elapsed: number; received: number };
 type Queue = {
 	decoder?: VideoDecoder;
 	pending: number;
 	frames: ReturnType<typeof timeline>;
-	latest?: Picture;
+	latest?: VideoFrame;
 	animation: number;
 };
 type Output = {
+	decoded: Media["decoded"];
 	draw: Media["draw"];
 	notify: (raw: string) => void;
 	painted: () => void;
@@ -40,7 +40,11 @@ function playback(
 	{
 		current,
 		draw,
-	}: { current: { screen: number; generation: number }; draw: Media["draw"] },
+		decoded,
+	}: { current: { screen: number; generation: number } } & Pick<
+		Media,
+		"draw" | "decoded"
+	>,
 ) {
 	function paint() {
 		queue.animation = 0;
@@ -49,11 +53,11 @@ function playback(
 			return;
 		}
 
-		const { frame, elapsed, received } = queue.latest;
+		const frame = queue.latest;
 		queue.latest = undefined;
 		queue.animation = requestAnimationFrame(paint);
 		try {
-			draw(frame, { ...current, elapsed, received });
+			draw(frame, { ...current });
 		} finally {
 			frame.close();
 		}
@@ -68,12 +72,13 @@ function playback(
 			return;
 		}
 
-		queue.latest?.frame.close();
-		queue.latest = {
-			frame,
-			received: (queue.latest?.received ?? 0) + received,
+		decoded({
+			...current,
+			replaced: queue.latest !== undefined,
 			elapsed: Math.max(0, performance.now() - frame.timestamp / microseconds),
-		};
+		});
+		queue.latest?.close();
+		queue.latest = frame;
 
 		if (!queue.animation) {
 			paint();
@@ -119,7 +124,7 @@ function start(
 function release(queue: Queue) {
 	cancelAnimationFrame(queue.animation);
 	queue.animation = 0;
-	queue.latest?.frame.close();
+	queue.latest?.close();
 	queue.latest = undefined;
 	const { decoder } = queue;
 	queue.decoder = undefined;
@@ -131,10 +136,10 @@ function release(queue: Queue) {
 	queue.frames = timeline();
 }
 
-export function video({ draw, notify, painted, failed }: Output) {
+export function video({ draw, decoded, notify, painted, failed }: Output) {
 	const current = { screen: 0, generation: 0 };
 	const queue: Queue = { frames: timeline(), pending: 0, animation: 0 };
-	const show = playback(queue, { current, draw });
+	const show = playback(queue, { current, draw, decoded });
 	function acknowledge() {
 		// 復号器が取り出した分だけGo側に次の映像を要求する。
 		const queued = queue.decoder?.decodeQueueSize ?? 0;

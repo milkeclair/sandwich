@@ -78,6 +78,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
 	const stats = statistics((request) => post("stats", { request }));
 	const display = video({
 		draw: receiver.media.draw,
+		decoded: receiver.media.decoded,
 		notify: (raw) => channel.onmessage?.({ [payload]: raw }),
 		painted: () => post("painted"),
 		failed: () =>

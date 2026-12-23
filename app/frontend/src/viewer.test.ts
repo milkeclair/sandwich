@@ -7,7 +7,9 @@ import { linuxViewer } from "./viewer";
 function connect() {
 	const open = vi.fn();
 	const post = vi.fn();
+
 	const draw = vi.fn();
+	const decoded = vi.fn();
 	const audio = vi.fn();
 	const end = vi.fn();
 
@@ -15,7 +17,7 @@ function connect() {
 		post,
 		sign: vi.fn(),
 		open,
-		media: { audio, draw },
+		media: { audio, draw, decoded },
 		end,
 	});
 	function request() {
@@ -24,7 +26,7 @@ function connect() {
 		return JSON.parse(message.slice("sandwich:viewer:".length));
 	}
 
-	return { viewer, request, media: { draw, audio }, end, open };
+	return { viewer, request, media: { draw, audio, decoded }, end, open };
 }
 
 afterEach(() => {
@@ -125,7 +127,7 @@ it("Linuxの復号時間に次の描画までの待ち時間を含めない", ()
 	const {
 		viewer,
 		request,
-		media: { draw },
+		media: { decoded },
 	} = connect();
 	const msg = { id: request().id, screen: 0, codec: "video/VP9" };
 	const value = JSON.stringify({
@@ -142,7 +144,7 @@ it("Linuxの復号時間に次の描画までの待ち時間を含めない", ()
 	replies.viewerReply?.(frame);
 	vi.advanceTimersToNextFrame();
 	viewer.close();
-	expect(draw.mock.calls[1]?.[1].elapsed).toBe(delayMs);
+	expect(decoded.mock.calls[1]?.[0].elapsed).toBe(delayMs);
 });
 
 describe("Linuxの再生音", () => {

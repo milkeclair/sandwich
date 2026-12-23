@@ -22,6 +22,7 @@ interface History {
 }
 
 interface Source {
+	isWebCodecs?: boolean;
 	host?: unknown;
 	track?: string;
 }
@@ -44,6 +45,7 @@ function reset(metrics: Metrics, history: History) {
 		timing: { now, interval: now - history.start },
 		source: {
 			track: metrics.source.track,
+			isWebCodecs: metrics.source.isWebCodecs,
 			host: hostSample(metrics.source.host),
 		},
 		last: history.transport,
@@ -70,10 +72,12 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 	const transport = route(reports, { now, last });
 
 	const video = inbound(reports, { previous, track });
-	const decoded = video?.interval?.decoded;
+	const decoded = source.isWebCodecs
+		? counts.decoded
+		: video?.interval?.decoded;
 	const packets = video?.interval?.packets;
 
-	const loss = received ? percent * (1 - drawn / received) : undefined;
+	const expected = received || video?.interval?.decoded;
 	// 直接描画では動画要素からフレーム単位の復号時間を取得できない。
 	const sample = {
 		...host,
@@ -83,9 +87,9 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 		framesReceived: video?.interval?.framesReceived,
 		framesDropped: video?.interval?.framesDropped,
 		decoded,
-		drawLossPct:
-			loss ??
-			(decoded ? Math.max(0, percent * (1 - drawn / decoded)) : undefined),
+		drawLossPct: expected
+			? Math.max(0, percent * (1 - drawn / expected))
+			: undefined,
 		decodeMs: counts.decoded
 			? counts.decode / counts.decoded
 			: video?.interval?.decodeMs,

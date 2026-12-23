@@ -15,14 +15,15 @@ export type Receiver = {
 };
 export type Media = {
 	audio: (packet: ArrayBuffer) => void;
+	decoded: (info: {
+		screen: number;
+		generation: number;
+		elapsed: number;
+		replaced: boolean;
+	}) => void;
 	draw: (
 		frame: VideoFrame,
-		timing: {
-			screen: number;
-			generation: number;
-			elapsed: number;
-			received: number;
-		},
+		display: { screen: number; generation: number },
 	) => void;
 };
 export type Channel = {

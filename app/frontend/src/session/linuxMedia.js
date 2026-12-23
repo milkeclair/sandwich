@@ -11,13 +11,11 @@ function matches(header, { generation, frame }) {
 	);
 }
 
-function record(session, { screen, elapsed, received }) {
+function record(session, screen) {
 	const { source, counters } = session.metrics;
 	source.track = `screen-${screen}`;
 	counters.frames++;
-	counters.received += received;
-	counters.decoded++;
-	counters.decode += elapsed;
+	counters.received++;
 	counters.encode =
 		session.header.encode < 0
 			? undefined
@@ -28,6 +26,28 @@ export function linuxMedia(connection, { session, video, activate }) {
 	function audio(packet) {
 		if (session === connection.current) {
 			connection.sound?.play(packet);
+		}
+	}
+
+	function decoded({ screen, generation, elapsed, replaced }) {
+		if (
+			session !== connection.current ||
+			session.generation !== generation ||
+			session.screen !== screen ||
+			!session.metrics
+		) {
+			return;
+		}
+
+		const { source, counters } = session.metrics;
+		source.track = `screen-${screen}`;
+		source.isWebCodecs = true;
+		counters.decoded++;
+		counters.decode += elapsed;
+
+		// 描画待ちの最新の1枚は、実際に置き換わるまで破棄に含めない。
+		if (replaced) {
+			counters.received++;
 		}
 	}
 
@@ -52,11 +72,11 @@ export function linuxMedia(connection, { session, video, activate }) {
 		});
 
 		if (session.metrics) {
-			record(session, info);
+			record(session, screen);
 		}
 
 		activate(session, { screen, count: session.header.count });
 	}
 
-	return { audio, draw };
+	return { audio, decoded, draw };
 }

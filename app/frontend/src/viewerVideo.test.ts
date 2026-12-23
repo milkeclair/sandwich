@@ -12,9 +12,11 @@ function player() {
 	vi.useFakeTimers();
 	decoder();
 	const draw = vi.fn();
+	const decoded = vi.fn();
 	const tick = vi.fn<(callback: () => void) => number>(() => 1);
 	vi.stubGlobal("requestAnimationFrame", tick);
 	const stream = video({
+		decoded,
 		draw,
 		notify: vi.fn(),
 		failed: vi.fn(),
@@ -30,7 +32,7 @@ function player() {
 		}),
 	);
 
-	return { stream, draw, tick };
+	return { stream, draw, tick, decoded };
 }
 
 afterEach(() => {
@@ -54,8 +56,8 @@ it("描画を止めても復号が続けば、再開時に最新の映像を描�
 	);
 });
 
-it("描画待ちで置き換えた枚数も次の描画区間に含める", () => {
-	const { stream, draw, tick } = player();
+it("次の描画前に復号が進むと置き換えが通知される", () => {
+	const { stream, decoded, tick } = player();
 	stream.receive(frame);
 	vi.advanceTimersByTime(period);
 	stream.receive(frame);
@@ -65,11 +67,11 @@ it("描画待ちで置き換えた枚数も次の描画区間に含める", () =
 	const paint = tick.mock.calls[0][0];
 	paint();
 	stream.reset();
-	expect(draw.mock.calls[1][1].received).toBe(2);
+	expect(decoded.mock.lastCall?.[0].replaced).toBe(true);
 });
 
 it("画面の切り替えで前の描画待ち枚数を引き継がない", () => {
-	const { stream, draw } = player();
+	const { stream, decoded } = player();
 	stream.receive(frame);
 	vi.advanceTimersByTime(period);
 	stream.receive(frame);
@@ -86,5 +88,5 @@ it("画面の切り替えで前の描画待ち枚数を引き継がない", () =
 	stream.receive({ ...frame, screen: 1 });
 	vi.advanceTimersByTime(period);
 	stream.reset();
-	expect(draw.mock.calls[1][1].received).toBe(1);
+	expect(decoded.mock.lastCall?.[0].replaced).toBe(false);
 });
