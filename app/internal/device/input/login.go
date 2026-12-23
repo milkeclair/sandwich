@@ -39,10 +39,10 @@ type loginBus struct{ *dbus.Conn }
 func (bus loginBus) properties(parent context.Context, path dbus.ObjectPath) attributes {
 	ctx, cancel := context.WithTimeout(parent, queryTimeout)
 	defer cancel()
-	session := bus.Object("org.freedesktop.login1", path)
+	session := bus.Object(loginService, path)
 
 	var props map[string]dbus.Variant
-	if session.CallWithContext(ctx, "org.freedesktop.DBus.Properties.GetAll", 0, "org.freedesktop.login1.Session").Store(&props) != nil {
+	if session.CallWithContext(ctx, "org.freedesktop.DBus.Properties.GetAll", 0, sessionInterface).Store(&props) != nil {
 		return nil
 	}
 
