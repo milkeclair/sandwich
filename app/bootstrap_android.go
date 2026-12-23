@@ -81,6 +81,31 @@ func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, 
 	return 1
 }
 
+//export Java_com_wails_app_WailsBridge_download
+func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C.jstring) C.jboolean {
+	path := C.chars(env, file)
+	if path == nil {
+		return 0
+	}
+	defer C.release(env, file, path)
+	state := mobile.Load()
+	if state == nil {
+		return 0
+	}
+	state.lock.Lock()
+	if state.host.Devices == nil {
+		state.lock.Unlock()
+		return 0
+	}
+	feed := update.Configured().WithAccess(state.origin, state.host.Devices.Cached)
+	state.lock.Unlock()
+	digest, err := feed.Download(context.Background(), C.GoString(path))
+	if err != nil || digest == "" {
+		return 0
+	}
+	return 1
+}
+
 //export Java_com_wails_app_Share_prepare
 func Java_com_wails_app_Share_prepare(env *C.JNIEnv, cls C.jclass, w, h C.jint) C.jboolean {
 	if platform.Projection.Prepare(int(w), int(h)) {
@@ -132,29 +157,4 @@ func Java_com_wails_app_Playback_publish(env *C.JNIEnv, cls C.jclass, samples C.
 	if data := C.pixels(env, samples); data != nil {
 		audio.Publish(*(*audio.Packet)(data))
 	}
-}
-
-//export Java_com_wails_app_WailsBridge_download
-func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C.jstring) C.jboolean {
-	path := C.chars(env, file)
-	if path == nil {
-		return 0
-	}
-	defer C.release(env, file, path)
-	state := mobile.Load()
-	if state == nil {
-		return 0
-	}
-	state.lock.Lock()
-	if state.host.Devices == nil {
-		state.lock.Unlock()
-		return 0
-	}
-	feed := update.Configured().WithAccess(state.origin, state.host.Devices.Cached)
-	state.lock.Unlock()
-	digest, err := feed.Download(context.Background(), C.GoString(path))
-	if err != nil || digest == "" {
-		return 0
-	}
-	return 1
 }
