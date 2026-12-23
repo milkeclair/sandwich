@@ -69,11 +69,15 @@ func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authe
 	// 通信候補の収集中に、同じ許可で通常共有を並行して開始させない。
 	d.connection.comparison = comparison{}
 	store, sealed := d.profile.store, slices.Clone(d.profile.sealed)
+	marker := d.ownership.marker
 	setup := peer.Recovery{
 		Purpose: purpose, Origin: d.profile.origin, Local: check.side.local, Remote: check.side.remote,
 		Self: authentication.Identity(d.profile.key), Target: check.side.device,
 		Allowed: func(ctx context.Context, target pairing.Device) (bool, error) {
-			return store.Recovery(ctx, sealed, target)
+			enabled, err := store.Recovery(ctx, sealed, target)
+
+			// 別プロセスの受信停止は登録DBを変更しない。
+			return enabled && !stopped(marker), err
 		},
 	}
 
