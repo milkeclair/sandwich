@@ -33,7 +33,14 @@ func (d *Devices) reserve(ctx context.Context) error {
 		return nil
 	}
 
-	file, err := os.OpenFile(filepath.Join(d.profile.tickets.Dir, "receiver.lock"), os.O_RDWR|os.O_CREATE, privateFile)
+	dir, err := os.OpenRoot(d.profile.tickets.Dir)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = dir.Close() }()
+
+	file, err := dir.OpenFile("receiver.lock", os.O_RDWR|os.O_CREATE, privateFile)
 	if err != nil {
 		return err
 	}
@@ -73,4 +80,21 @@ func waitReceiver(ctx context.Context, file *os.File) error {
 			}
 		}
 	}
+}
+
+func stopped(marker string) bool {
+	if marker == "" {
+		return false
+	}
+
+	dir, err := os.OpenRoot(filepath.Dir(marker))
+	if err != nil {
+		return true
+	}
+
+	defer func() { _ = dir.Close() }()
+
+	_, err = dir.Lstat(filepath.Base(marker))
+
+	return !os.IsNotExist(err)
 }

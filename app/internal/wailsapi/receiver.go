@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
-	"os"
 	"regexp"
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
@@ -37,10 +36,8 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 	}
 
 	// 占有を待つ間に前の受付が受信停止や登録解除を保存することがある。
-	if d.ownership.marker != "" {
-		if _, err := os.Lstat(d.ownership.marker); !os.IsNotExist(err) {
-			return nil, nil
-		}
+	if stopped(d.ownership.marker) {
+		return nil, nil
 	}
 
 	if enabled, err = allowed(d.profile.store, ctx, d.profile.sealed); err != nil || !enabled {
