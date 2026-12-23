@@ -37,7 +37,7 @@ func (s *Scaler) Fit(frame *image.RGBA, limit int) *image.RGBA {
 		return frame
 	}
 	width, height := (size.X*limit+short/2)/short, (size.Y*limit+short/2)/short
-	if s.buffer == nil || s.buffer.Rect.Size() != image.Pt(width, height) {
+	if !valid(s.buffer) || s.buffer.Rect.Size() != image.Pt(width, height) {
 		s.buffer = image.NewRGBA(image.Rect(0, 0, width, height))
 	}
 	dst := s.buffer

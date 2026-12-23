@@ -62,3 +62,20 @@ func TestShortBuffer(t *testing.T) {
 		t.Fatal("不完全な画面を縮小")
 	}
 }
+
+func TestShortOutput(t *testing.T) {
+	var scaler Scaler
+	frame := image.NewRGBA(image.Rect(0, 0, 64, 48))
+
+	first := scaler.Fit(frame, 24)
+	if first == nil {
+		t.Fatal("最初の縮小に失敗")
+	}
+
+	first.Pix = first.Pix[:0]
+
+	next := scaler.Fit(frame, 24)
+	if next == nil || len(next.Pix) != 32*24*4 {
+		t.Fatal("再利用できない出力を作り直さなかった")
+	}
+}
