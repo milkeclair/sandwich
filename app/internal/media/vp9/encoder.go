@@ -135,23 +135,10 @@ func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Du
 	if kbps < 500 || kbps > 20000 || !valid(frame) || (fps != 30 && fps != 60) {
 		return nil
 	}
-	size := frame.Bounds().Size()
-	width, height := size.X, size.Y
-	if fps != e.fps || size != e.size {
-		e.Close()
-		e.codec = C.start(C.int(width), C.int(height), C.int(fps), C.uint(kbps))
-		if e.codec == nil {
-			return nil
-		}
-		e.fps = fps
-		e.size = size
-	} else if e.kbps != kbps {
-		if C.adjust(e.codec, C.uint(kbps)) != 0 {
-			e.Close()
-			return nil
-		}
+	if !e.configure(frame.Bounds().Size(), rates{fps: fps, kbps: kbps}) {
+		return nil
 	}
-	e.kbps = kbps
+
 	var length C.int
 	pixels := (*C.uchar)(unsafe.Pointer(&frame.Pix[0]))
 	stride := C.int(frame.Stride)
@@ -171,4 +158,28 @@ func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Du
 	}
 	e.force = 0
 	return C.GoBytes(data, length)
+}
+
+type rates struct{ fps, kbps int }
+
+func (e *Encoder) configure(size image.Point, rate rates) bool {
+	fps, kbps := rate.fps, rate.kbps
+	width, height := size.X, size.Y
+	if fps != e.fps || size != e.size {
+		e.Close()
+		e.codec = C.start(C.int(width), C.int(height), C.int(fps), C.uint(kbps))
+		if e.codec == nil {
+			return false
+		}
+		e.fps = fps
+		e.size = size
+	} else if e.kbps != kbps {
+		if C.adjust(e.codec, C.uint(kbps)) != 0 {
+			e.Close()
+			return false
+		}
+	}
+	e.kbps = kbps
+
+	return true
 }

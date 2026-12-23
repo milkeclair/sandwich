@@ -16,13 +16,7 @@ func TestTone(t *testing.T) {
 
 	defer enc.Close()
 
-	dec := NewDecoder()
-	if dec == nil {
-		t.Fatal("デコーダーの初期化失敗")
-	}
-
-	defer dec.Close()
-
+	dec := testDecoder(t)
 	packet := tone(t)
 	var out audio.Packet
 
@@ -47,12 +41,7 @@ func TestTone(t *testing.T) {
 }
 
 func TestEmptyPayload(t *testing.T) {
-	dec := NewDecoder()
-	if dec == nil {
-		t.Fatal("初期化失敗")
-	}
-
-	defer dec.Close()
+	dec := testDecoder(t)
 
 	if _, ok := dec.Decode([]byte{}); ok {
 		t.Fatal("空のRTPペイロードを受理しました")
@@ -92,4 +81,17 @@ func rising(t *testing.T, out audio.Packet) int {
 	}
 
 	return crossings
+}
+
+func testDecoder(t *testing.T) *Decoder {
+	t.Helper()
+
+	dec := NewDecoder()
+	if dec == nil {
+		t.Fatal("初期化失敗")
+	}
+
+	t.Cleanup(dec.Close)
+
+	return dec
 }
