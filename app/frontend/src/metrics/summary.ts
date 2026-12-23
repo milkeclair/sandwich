@@ -7,6 +7,16 @@ function format(value: number | undefined, unit: string) {
 		: value.toFixed(1) + unit;
 }
 
+function sending(total?: number, wait?: number) {
+	const label = `送出 ${format(Number(total) / microseconds, " ms")}`;
+
+	if (total === undefined || wait === undefined || wait > total) {
+		return label;
+	}
+
+	return `${label}（うち待機 ${format(wait / microseconds, " ms")}）`;
+}
+
 interface Display {
 	codec: string;
 	lost?: number;
@@ -31,7 +41,7 @@ export function summary(
 					"色変換 " +
 						format(Number(sample.convertUsMean) / microseconds, " ms"),
 					`圧縮 ${format(Number(sample.compressUsMean) / microseconds, " ms")}`,
-					`送出 ${format(Number(sample.writeUsMean) / microseconds, " ms")}`,
+					sending(sample.writeUsMean, sample.paceUsMean),
 				]
 			: [`ホスト符号化 ${format(sample.encodeMs, " ms")}`]),
 		`ジッター ${format(sample.jitterMs, " ms")}`,
