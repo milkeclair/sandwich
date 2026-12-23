@@ -7,7 +7,13 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-func screenHost(t *testing.T) (*Devices, request, portal.Selection) {
+type screenFixture struct {
+	host      *Devices
+	req       request
+	selection portal.Selection
+}
+
+func screenHost(t *testing.T) screenFixture {
 	t.Helper()
 
 	host, req := approvedHost(t)
@@ -20,12 +26,12 @@ func screenHost(t *testing.T) (*Devices, request, portal.Selection) {
 		t.Fatal("保存できない", err)
 	}
 
-	return host, req, selection
+	return screenFixture{host: host, req: req, selection: selection}
 }
 
 func TestManualScreen(t *testing.T) {
 	host, req := pendingHost(hostSetup{test: t, automatic: false})
-	if !consent(t, host, req) || !host.StartHost(req.Exchange.Local) {
+	if !host.consent(t, req) || !host.StartHost(req.Exchange.Local) {
 		t.Fatal("手動許可できない")
 	}
 
@@ -36,7 +42,9 @@ func TestManualScreen(t *testing.T) {
 }
 
 func TestScreenRestore(t *testing.T) {
-	host, req, selection := screenHost(t)
+	fixture := screenHost(t)
+
+	host, req, selection := fixture.host, fixture.req, fixture.selection
 	if err := selection.Save(t.Context(), "grant"); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +56,9 @@ func TestScreenRestore(t *testing.T) {
 }
 
 func TestScreenOrigin(t *testing.T) {
-	host, req, selection := screenHost(t)
+	fixture := screenHost(t)
+
+	host, req, selection := fixture.host, fixture.req, fixture.selection
 	if err := selection.Save(t.Context(), "grant"); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +70,9 @@ func TestScreenOrigin(t *testing.T) {
 }
 
 func TestScreenRevoked(t *testing.T) {
-	host, req, selection := screenHost(t)
+	fixture := screenHost(t)
+
+	host, req, selection := fixture.host, fixture.req, fixture.selection
 	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: req.Device, Automatic: false}); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +83,8 @@ func TestScreenRevoked(t *testing.T) {
 }
 
 func TestScreenCancelled(t *testing.T) {
-	host, _, selection := screenHost(t)
+	fixture := screenHost(t)
+	host, selection := fixture.host, fixture.selection
 	host.connection.comparison = comparison{}
 
 	if err := selection.Save(t.Context(), "grant"); err == nil {

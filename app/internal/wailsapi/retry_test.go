@@ -33,7 +33,7 @@ func waitingDisplay(t *testing.T) (*Devices, request) {
 	return host, req
 }
 
-func nextRetry(t *testing.T, host *Devices, req request) *session.RetryPlan {
+func (host *Devices) nextRetry(t *testing.T, req request) *session.RetryPlan {
 	t.Helper()
 
 	var reply result
@@ -46,21 +46,21 @@ func nextRetry(t *testing.T, host *Devices, req request) *session.RetryPlan {
 
 func TestRetryLimit(t *testing.T) {
 	host, req := connectedHost(t)
-	if plan := nextRetry(t, host, req); plan == nil || plan.Seconds != 1 {
+	if plan := host.nextRetry(t, req); plan == nil || plan.Seconds != 1 {
 		t.Fatal(plan)
 	}
 
 	req.Exchange.Reason = "busy"
-	if plan := nextRetry(t, host, req); plan == nil || plan.Seconds != 2 {
+	if plan := host.nextRetry(t, req); plan == nil || plan.Seconds != 2 {
 		t.Fatal(plan)
 	}
 
 	req.Exchange.Reason = "disconnected"
-	if plan := nextRetry(t, host, req); plan == nil || plan.Seconds != 4 {
+	if plan := host.nextRetry(t, req); plan == nil || plan.Seconds != 4 {
 		t.Fatal(plan)
 	}
 
-	if nextRetry(t, host, req) != nil {
+	if host.nextRetry(t, req) != nil {
 		t.Fatal("4回目を予約した")
 	}
 }
@@ -70,7 +70,7 @@ func TestStaleRetry(t *testing.T) {
 	stale := req
 
 	stale.Exchange.Local = viewerNonce
-	if nextRetry(t, host, stale) != nil {
+	if host.nextRetry(t, stale) != nil {
 		t.Fatal("同じ端末の古い接続から再試行を予約した")
 	}
 }
@@ -80,9 +80,9 @@ func TestStaleCancellation(t *testing.T) {
 	stale := req
 	stale.Exchange.Local = viewerNonce
 	stale.Exchange.Reason = "ended"
-	nextRetry(t, host, stale)
+	host.nextRetry(t, stale)
 
-	if plan := nextRetry(t, host, req); plan == nil || plan.Attempt != 1 {
+	if plan := host.nextRetry(t, req); plan == nil || plan.Attempt != 1 {
 		t.Fatal("古い接続の終了で現在の再試行を取り消した")
 	}
 }
@@ -93,7 +93,7 @@ func TestRetryRevoked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if nextRetry(t, host, req) != nil {
+	if host.nextRetry(t, req) != nil {
 		t.Fatal("解除した端末に再接続した")
 	}
 }
@@ -102,7 +102,7 @@ func TestRetryRejected(t *testing.T) {
 	host, req := connectedHost(t)
 
 	req.Exchange.Reason = "rejected"
-	if nextRetry(t, host, req) != nil {
+	if host.nextRetry(t, req) != nil {
 		t.Fatal("拒否された接続を再試行した")
 	}
 }
@@ -110,10 +110,10 @@ func TestRetryRejected(t *testing.T) {
 func TestRetryCancelled(t *testing.T) {
 	host, req := connectedHost(t)
 	req.Exchange.Reason = "ended"
-	nextRetry(t, host, req)
+	host.nextRetry(t, req)
 
 	req.Exchange.Reason = "lost"
-	if nextRetry(t, host, req) != nil {
+	if host.nextRetry(t, req) != nil {
 		t.Fatal("手動切断後の通信断で再接続した")
 	}
 }
@@ -123,14 +123,14 @@ func TestRetryBeforeStart(t *testing.T) {
 	req.Action = "retry"
 
 	req.Exchange.Reason = "failed"
-	if nextRetry(t, host, req) != nil {
+	if host.nextRetry(t, req) != nil {
 		t.Fatal("初回の失敗で再接続した")
 	}
 }
 
 func TestRetryReset(t *testing.T) {
 	host, req := connectedHost(t)
-	nextRetry(t, host, req)
+	host.nextRetry(t, req)
 
 	if err := host.RegisterViewer(t.Context(), req.Exchange.Local); err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestRetryReset(t *testing.T) {
 
 	host.Displayed(req.Exchange.Local)
 
-	if plan := nextRetry(t, host, req); plan == nil || plan.Attempt != 1 {
+	if plan := host.nextRetry(t, req); plan == nil || plan.Attempt != 1 {
 		t.Fatal(plan)
 	}
 }
@@ -147,7 +147,7 @@ func TestRetryBinding(t *testing.T) {
 	host, req := connectedHost(t)
 
 	req.Device.Binding = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	if nextRetry(t, host, req) != nil {
+	if host.nextRetry(t, req) != nil {
 		t.Fatal("再登録後の別の相手に再接続した")
 	}
 }

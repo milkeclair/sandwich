@@ -48,7 +48,12 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 	}
 
 	device := authentication.Identity(d.profile.key)
-	sign := func(ctx context.Context, nonce string) (string, error) {
+
+	return &signaling.Receiver{Device: device, Sign: d.resumeSigner(device, allowed)}, nil
+}
+
+func (d *Devices) resumeSigner(device pairing.Device, allowed func(pairing.Store, context.Context, []byte) (bool, error)) func(context.Context, string) (string, error) {
+	return func(ctx context.Context, nonce string) (string, error) {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 
@@ -69,8 +74,6 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 
 		return base64.RawURLEncoding.EncodeToString(ed25519.Sign(d.profile.key, []byte(message))), nil
 	}
-
-	return &signaling.Receiver{Device: device, Sign: sign}, nil
 }
 
 // SignHost はこの端末の受付に対する確認要求だけを署名する。

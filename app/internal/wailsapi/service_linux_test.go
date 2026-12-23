@@ -40,7 +40,7 @@ func TestServiceUnsealed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	openIdentity(t, filepath.Dir(path), root).Close()
+	openIdentity(t, identitySource{dir: filepath.Dir(path), root: root}).Close()
 	if devices, err := openRegistration(t.Context(), firstOrigin, path, signingKey(t, path, root)); devices != nil || !errors.Is(err, keystore.ErrLocked) {
 		t.Fatal("保管鍵を署名鍵として扱いました", err)
 	}
@@ -52,7 +52,7 @@ func TestServiceReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := openIdentity(t, filepath.Dir(path), root)
+	first := openIdentity(t, identitySource{dir: filepath.Dir(path), root: root})
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestServiceWrongKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := openIdentity(t, filepath.Dir(path), root)
+	first := openIdentity(t, identitySource{dir: filepath.Dir(path), root: root})
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestServiceLogout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := openIdentity(t, filepath.Dir(path), root)
+	owner := openIdentity(t, identitySource{dir: filepath.Dir(path), root: root})
 	if err := owner.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}

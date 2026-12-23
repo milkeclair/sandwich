@@ -13,8 +13,14 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-func openIdentity(t *testing.T, dir string, root ed25519.PrivateKey) *Devices {
+type identitySource struct {
+	dir  string
+	root ed25519.PrivateKey
+}
+
+func openIdentity(t *testing.T, identity identitySource) *Devices {
 	t.Helper()
+	dir, root := identity.dir, identity.root
 
 	conn, err := db.Open(t.Context(), filepath.Join(dir, "devices.db"))
 	if err != nil {
@@ -40,7 +46,7 @@ func TestReopenIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	devices := openIdentity(t, dir, root)
+	devices := openIdentity(t, identitySource{dir: dir, root: root})
 
 	first := authentication.Identity(devices.profile.key)
 	if err := devices.rotate(t.Context()); err != nil {
@@ -54,7 +60,7 @@ func TestReopenIdentity(t *testing.T) {
 
 	devices.Close()
 
-	if got := authentication.Identity(openIdentity(t, dir, root).profile.key); got != next {
+	if got := authentication.Identity(openIdentity(t, identitySource{dir: dir, root: root}).profile.key); got != next {
 		t.Fatal("再起動で端末が変わった")
 	}
 }
@@ -67,7 +73,7 @@ func TestKeepLogin(t *testing.T) {
 
 	dir := t.TempDir()
 
-	devices := openIdentity(t, dir, root)
+	devices := openIdentity(t, identitySource{dir: dir, root: root})
 	if err := devices.Write("sample"); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +84,7 @@ func TestKeepLogin(t *testing.T) {
 
 	devices.Close()
 
-	if ticket, err := openIdentity(t, dir, root).Cached(); err != nil || ticket != "sample" {
+	if ticket, err := openIdentity(t, identitySource{dir: dir, root: root}).Cached(); err != nil || ticket != "sample" {
 		t.Fatal("本人確認を再利用できない", err)
 	}
 }
@@ -89,12 +95,12 @@ func TestStaleEnrollment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	devices := openIdentity(t, t.TempDir(), root)
+	devices := openIdentity(t, identitySource{dir: t.TempDir(), root: root})
 	if err := devices.Write("sample"); err != nil {
 		t.Fatal(err)
 	}
 
-	raw := devices.Directory(`{"action":"enroll"}`, false, func(string) bool { return false })
+	raw := devices.Directory(`{"action":"enroll"}`, DirectoryAccess{Busy: false, Claim: func(string) bool { return false }})
 
 	var response result
 	if json.Unmarshal([]byte(raw), &response) != nil || !response.Failed || !devices.profile.key.Equal(root) {
@@ -109,9 +115,9 @@ func TestIdentityConflict(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	first := openIdentity(t, dir, root)
+	first := openIdentity(t, identitySource{dir: dir, root: root})
 
-	second := openIdentity(t, dir, root)
+	second := openIdentity(t, identitySource{dir: dir, root: root})
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}

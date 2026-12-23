@@ -11,7 +11,13 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
-func competingReceiver(t *testing.T) (*Devices, *Devices, *signaling.Receiver) {
+type receiverFixture struct {
+	first    *Devices
+	next     *Devices
+	receiver *signaling.Receiver
+}
+
+func competingReceiver(t *testing.T) receiverFixture {
 	t.Helper()
 	first := registeredReceiver(t)
 
@@ -20,28 +26,33 @@ func competingReceiver(t *testing.T) (*Devices, *Devices, *signaling.Receiver) {
 		t.Fatal("最初の受付を開始できない", err)
 	}
 
-	next := openIdentity(t, first.profile.tickets.Dir, first.profile.tickets.Key)
+	next := openIdentity(t, identitySource{dir: first.profile.tickets.Dir, root: first.profile.tickets.Key})
 	next.profile.origin = first.profile.origin
 
-	return first, next, receiver
+	return receiverFixture{first: first, next: next, receiver: receiver}
 }
 
 func TestDuplicateReceiver(t *testing.T) {
-	_, next, _ := competingReceiver(t)
+	fixture := competingReceiver(t)
+
+	next := fixture.next
 	if _, err := next.Receiver(t.Context()); !errors.Is(err, signaling.ErrInUse) {
 		t.Fatal("同じ登録で二重に待機できる", err)
 	}
 }
 
 func TestDuplicateHostSignature(t *testing.T) {
-	_, next, receiver := competingReceiver(t)
+	fixture := competingReceiver(t)
+
+	next, receiver := fixture.next, fixture.receiver
 	if _, _, err := next.SignHost(t.Context(), receiver.Device.ID, sampleNonce); !errors.Is(err, signaling.ErrInUse) {
 		t.Fatal("別プロセスが同じ受付に署名できる", err)
 	}
 }
 
 func TestReceiverRelease(t *testing.T) {
-	first, next, receiver := competingReceiver(t)
+	fixture := competingReceiver(t)
+	first, next, receiver := fixture.first, fixture.next, fixture.receiver
 	first.Close()
 
 	current, err := next.Receiver(t.Context())
@@ -51,7 +62,8 @@ func TestReceiverRelease(t *testing.T) {
 }
 
 func TestReceiverHandoff(t *testing.T) {
-	first, next, receiver := competingReceiver(t)
+	fixture := competingReceiver(t)
+	first, next, receiver := fixture.first, fixture.next, fixture.receiver
 	next.ownership.handoff = true
 	done := make(chan struct{})
 	go func() {
@@ -68,7 +80,8 @@ func TestReceiverHandoff(t *testing.T) {
 }
 
 func TestCancelHandoff(t *testing.T) {
-	_, next, _ := competingReceiver(t)
+	fixture := competingReceiver(t)
+	next := fixture.next
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cancel()

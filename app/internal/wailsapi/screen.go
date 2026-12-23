@@ -48,7 +48,13 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 		}
 	}
 
-	selection.Save = func(ctx context.Context, token string) error {
+	selection.Save = d.screenSaver(local, device)
+
+	return selection, nil
+}
+
+func (d *Devices) screenSaver(local string, device pairing.Device) func(context.Context, string) error {
+	return func(ctx context.Context, token string) error {
 		d.mu.Lock()
 		defer d.mu.Unlock()
 
@@ -63,6 +69,4 @@ func (d *Devices) Restore(ctx context.Context, local string) (portal.Selection, 
 
 		return d.profile.store.SaveScreen(ctx, device, sealed)
 	}
-
-	return selection, nil
 }

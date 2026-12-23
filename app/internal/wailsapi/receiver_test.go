@@ -23,7 +23,7 @@ func registeredReceiver(t *testing.T) *Devices {
 
 	dir := t.TempDir()
 
-	devices := openIdentity(t, dir, root)
+	devices := openIdentity(t, identitySource{dir: dir, root: root})
 	if err := devices.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func registeredReceiver(t *testing.T) *Devices {
 	}
 
 	devices.Close()
-	reopened := openIdentity(t, dir, root)
+	reopened := openIdentity(t, identitySource{dir: dir, root: root})
 	reopened.profile.origin = "https://sandwich.example/"
 
 	return reopened

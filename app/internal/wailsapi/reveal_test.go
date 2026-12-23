@@ -10,7 +10,14 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
-func invitation(t *testing.T) (*Devices, signaling.Owner, *authentication.Reply, authentication.Proof) {
+type inviteFixture struct {
+	viewer *Devices
+	owner  signaling.Owner
+	reply  *authentication.Reply
+	proof  authentication.Proof
+}
+
+func invitation(t *testing.T) inviteFixture {
 	t.Helper()
 	viewer, key := registeredHost(t.Context(), hostSetup{test: t, automatic: false})
 	host := authentication.Identity(key)
@@ -31,11 +38,13 @@ func invitation(t *testing.T) (*Devices, signaling.Owner, *authentication.Reply,
 		t.Fatal(err)
 	}
 
-	return viewer, owner, reply, proof
+	return inviteFixture{viewer: viewer, owner: owner, reply: reply, proof: proof}
 }
 
 func TestRevokeDuringLogin(t *testing.T) {
-	viewer, owner, _, proof := invitation(t)
+	fixture := invitation(t)
+
+	viewer, owner, proof := fixture.viewer, fixture.owner, fixture.proof
 	if err := viewer.profile.store.Revoke(t.Context(), owner.Device); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +56,9 @@ func TestRevokeDuringLogin(t *testing.T) {
 }
 
 func TestNewComparison(t *testing.T) {
-	viewer, owner, reply, proof := invitation(t)
+	fixture := invitation(t)
+
+	viewer, owner, reply, proof := fixture.viewer, fixture.owner, fixture.reply, fixture.proof
 	if err := viewer.profile.store.Revoke(t.Context(), owner.Device); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +79,8 @@ func TestNewComparison(t *testing.T) {
 }
 
 func TestCancelledComparison(t *testing.T) {
-	viewer, owner, _, proof := invitation(t)
+	fixture := invitation(t)
+	viewer, owner, proof := fixture.viewer, fixture.owner, fixture.proof
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
@@ -85,7 +97,8 @@ func TestCancelledComparison(t *testing.T) {
 }
 
 func TestWrongViewerProof(t *testing.T) {
-	viewer, owner, _, proof := invitation(t)
+	fixture := invitation(t)
+	viewer, owner, proof := fixture.viewer, fixture.owner, fixture.proof
 
 	proof.Signature = ""
 	if _, _, err := viewer.Reveal(t.Context(), signaling.Verification{Local: sampleNonce, Owner: owner, Proof: proof, Resume: true}); !errors.Is(err, pairing.ErrKey) {

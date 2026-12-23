@@ -9,6 +9,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
+const busyWindow = true
+
 func TestIncomingUnknown(t *testing.T) {
 	_, received := incomingHost(t.Context(), incomingCase{test: t, known: false})
 
@@ -60,7 +62,7 @@ func TestIncomingFromUI(t *testing.T) {
 
 	var outcome result
 
-	reply, local := host.Handle(string(raw), true)
+	reply, local := host.Handle(string(raw), busyWindow)
 	if json.Unmarshal([]byte(reply), &outcome) != nil || !outcome.Failed || local != "" {
 		t.Fatal("画面が相手の確認を代行できた")
 	}
@@ -110,7 +112,7 @@ func TestIncomingConsent(t *testing.T) {
 
 	var outcome result
 
-	reply, local := host.Handle(string(raw), true)
+	reply, local := host.Handle(string(raw), busyWindow)
 	if json.Unmarshal([]byte(reply), &outcome) != nil || outcome.Failed || !outcome.Ready || local != sampleNonce || !host.StartHost(local) {
 		t.Fatal("画面からの許可で共有を開始できない")
 	}
@@ -128,7 +130,7 @@ func TestConcurrentConsent(t *testing.T) {
 
 	reply := make(chan string, 1)
 	go func() {
-		payload, _ := host.Handle(string(raw), true)
+		payload, _ := host.Handle(string(raw), busyWindow)
 		reply <- payload
 	}()
 	_, decision, err := host.Inspect(ctx, sampleNonce, signaling.Incoming{Type: "checked", Proof: req.Exchange.Proof})

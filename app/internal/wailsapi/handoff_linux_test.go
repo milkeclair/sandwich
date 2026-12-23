@@ -10,7 +10,8 @@ import (
 
 func TestLinuxOverlap(t *testing.T) {
 	t.Setenv("SANDWICH_RESTART", "")
-	first, _, _ := competingReceiver(t)
+	fixture := competingReceiver(t)
+	first := fixture.first
 	host := NewHostDevices(first.profile.origin, filepath.Join(first.profile.tickets.Dir, "receiving-stopped"))
 	defer host.Close()
 	host.profile.tickets.Dir = first.profile.tickets.Dir

@@ -12,7 +12,7 @@ import (
 
 const nextNonce = "12345678-1234-4234-9234-123456789014"
 
-func trustedViewer(t *testing.T, host *Devices) ed25519.PrivateKey {
+func trustedViewer(t *testing.T, store pairing.Store) ed25519.PrivateKey {
 	t.Helper()
 
 	_, key, err := ed25519.GenerateKey(nil)
@@ -23,19 +23,26 @@ func trustedViewer(t *testing.T, host *Devices) ed25519.PrivateKey {
 	device := authentication.Identity(key)
 
 	device.Binding = testBinding
-	if err := host.profile.store.Register(t.Context(), device); err != nil {
+	if err := store.Register(t.Context(), device); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := host.profile.store.SetApproval(t.Context(), pairing.Approval{Device: device, Automatic: true}); err != nil {
+	if err := store.SetApproval(t.Context(), pairing.Approval{Device: device, Automatic: true}); err != nil {
 		t.Fatal(err)
 	}
 
 	return key
 }
 
-func selectScreen(t *testing.T, host *Devices, viewer ed25519.PrivateKey, local string) portal.Selection {
+type screenRequest struct {
+	host   *Devices
+	viewer ed25519.PrivateKey
+	local  string
+}
+
+func selectScreen(t *testing.T, screen screenRequest) portal.Selection {
 	t.Helper()
+	host, viewer, local := screen.host, screen.viewer, screen.local
 	ctx := t.Context()
 
 	received := incomingWith(ctx, invitationCase{test: t, host: host, viewer: viewer, local: local, known: true, inspect: host.Inspect})
@@ -66,26 +73,26 @@ func TestScreenRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first := openIdentity(t, dir, root)
+	first := openIdentity(t, identitySource{dir: dir, root: root})
 
 	first.profile.origin = "https://example.org/"
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	viewer := trustedViewer(t, first)
+	viewer := trustedViewer(t, first.profile.store)
 
-	selection := selectScreen(t, first, viewer, sampleNonce)
+	selection := selectScreen(t, screenRequest{host: first, viewer: viewer, local: sampleNonce})
 	if err := selection.Save(t.Context(), "grant"); err != nil {
 		t.Fatal(err)
 	}
 
 	first.Close()
 
-	next := openIdentity(t, dir, root)
+	next := openIdentity(t, identitySource{dir: dir, root: root})
 
 	next.profile.origin = first.profile.origin
-	if selectScreen(t, next, viewer, nextNonce).Token != "grant" {
+	if selectScreen(t, screenRequest{host: next, viewer: viewer, local: nextNonce}).Token != "grant" {
 		t.Fatal("再起動後に同じ登録の画面選択を失った")
 	}
 }
@@ -98,22 +105,22 @@ func TestSeparateViewers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first := openIdentity(t, dir, root)
+	first := openIdentity(t, identitySource{dir: dir, root: root})
 	first.profile.origin = "https://example.org/"
-	viewer := trustedViewer(t, first)
-	other := trustedViewer(t, first)
+	viewer := trustedViewer(t, first.profile.store)
+	other := trustedViewer(t, first.profile.store)
 
-	selection := selectScreen(t, first, viewer, sampleNonce)
+	selection := selectScreen(t, screenRequest{host: first, viewer: viewer, local: sampleNonce})
 	if err := selection.Save(t.Context(), "grant"); err != nil {
 		t.Fatal(err)
 	}
 
 	first.Close()
 
-	next := openIdentity(t, dir, root)
+	next := openIdentity(t, identitySource{dir: dir, root: root})
 
 	next.profile.origin = first.profile.origin
-	if selectScreen(t, next, other, nextNonce).Token != "" {
+	if selectScreen(t, screenRequest{host: next, viewer: other, local: nextNonce}).Token != "" {
 		t.Fatal("別の自動許可端末が画面選択を引き継いだ")
 	}
 }

@@ -22,7 +22,7 @@ func sharedRegistration(t *testing.T) (*Devices, *Devices) {
 		t.Fatal(err)
 	}
 	defer clear(root)
-	owner := openIdentity(t, filepath.Dir(path), root)
+	owner := openIdentity(t, identitySource{dir: filepath.Dir(path), root: root})
 	owner.profile.origin = firstOrigin
 	if err := owner.rotate(ctx); err != nil {
 		t.Fatal(err)

@@ -17,7 +17,8 @@ func TestDesktopHandoff(t *testing.T) {
 }
 
 func TestHandoffPaused(t *testing.T) {
-	first, next, _ := competingReceiver(t)
+	fixture := competingReceiver(t)
+	first, next := fixture.first, fixture.next
 
 	next.ownership.marker = filepath.Join(next.profile.tickets.Dir, "receiving-stopped")
 	if err := os.WriteFile(next.ownership.marker, nil, privateFile); err != nil {
@@ -32,7 +33,8 @@ func TestHandoffPaused(t *testing.T) {
 }
 
 func TestHandoffResume(t *testing.T) {
-	first, next, previous := competingReceiver(t)
+	fixture := competingReceiver(t)
+	first, next, previous := fixture.first, fixture.next, fixture.receiver
 	next.ownership.marker = filepath.Join(next.profile.tickets.Dir, "receiving-stopped")
 	first.Close()
 

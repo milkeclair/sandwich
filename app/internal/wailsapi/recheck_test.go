@@ -121,7 +121,7 @@ func TestKeepApproval(t *testing.T) {
 
 func TestManualApproval(t *testing.T) {
 	host, req := pendingHost(hostSetup{test: t, automatic: false})
-	consent(t, host, req)
+	host.consent(t, req)
 
 	if !host.StartHost(req.Exchange.Local) {
 		t.Fatal("手動許可を確定できない")

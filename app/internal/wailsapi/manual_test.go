@@ -14,7 +14,7 @@ func TestMissingConsent(t *testing.T) {
 	}
 }
 
-func consent(t *testing.T, host *Devices, req request) bool {
+func (host *Devices) consent(t *testing.T, req request) bool {
 	t.Helper()
 	req.Action = "consent"
 
@@ -28,7 +28,7 @@ func consent(t *testing.T, host *Devices, req request) bool {
 
 func TestHostFirst(t *testing.T) {
 	host, req := beforeCheck(hostSetup{test: t, automatic: false})
-	if consent(t, host, req) {
+	if host.consent(t, req) {
 		t.Fatal("相手の確認前に開始できた")
 	}
 
@@ -40,7 +40,7 @@ func TestHostFirst(t *testing.T) {
 
 func TestViewerFirst(t *testing.T) {
 	host, req := pendingHost(hostSetup{test: t, automatic: false})
-	if !consent(t, host, req) {
+	if !host.consent(t, req) {
 		t.Fatal("手動許可後に開始できない")
 	}
 }
@@ -57,7 +57,7 @@ func TestStaleConsent(t *testing.T) {
 
 func TestRepeatedConsent(t *testing.T) {
 	host, req := pendingHost(hostSetup{test: t, automatic: false})
-	consent(t, host, req)
+	host.consent(t, req)
 
 	req.Action = "consent"
 	if err := host.dispatch(t.Context(), operation{req: req, reply: &result{}, busy: true}); !errors.Is(err, pairing.ErrKey) {
@@ -67,7 +67,7 @@ func TestRepeatedConsent(t *testing.T) {
 
 func TestConsentAlone(t *testing.T) {
 	host, req := beforeCheck(hostSetup{test: t, automatic: false})
-	consent(t, host, req)
+	host.consent(t, req)
 
 	if host.StartHost(req.Exchange.Local) {
 		t.Fatal("本人の許可だけで開始できた")
