@@ -26,48 +26,60 @@ func (d *Devices) Grants(raw string, allowed bool) string {
 	}
 
 	reply := result{Seq: req.Seq}
-	reply.Failed = !allowed || d.grants(req, &reply) != nil
+
+	if allowed {
+		var err error
+		reply.Self, reply.Devices, err = req.grants(d)
+		reply.Failed = err != nil
+	} else {
+		reply.Failed = true
+	}
+
 	payload, _ := json.Marshal(reply)
 
 	return string(payload)
 }
 
-func (d *Devices) grants(req selection, reply *result) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
+func (req selection) grants(devices *Devices) (pairing.Device, []pairing.Entry, error) {
+	devices.mu.Lock()
+	defer devices.mu.Unlock()
 
-	if err := d.load(context.Background(), existingOnly); err != nil || d.profile.store.DB == nil {
-		return pairing.ErrKey
+	if err := devices.load(context.Background(), existingOnly); err != nil || devices.profile.store.DB == nil {
+		return pairing.Device{}, nil, pairing.ErrKey
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	reply.Self = authentication.Identity(d.profile.key)
+	self := authentication.Identity(devices.profile.key)
 
 	switch req.Action {
 	case "recovery-list":
-		enabled, err := d.profile.store.Receiver(ctx, d.profile.sealed)
-		if err != nil || !enabled {
-			return pairing.ErrKey
-		}
+		entries, err := devices.listGrants(ctx)
 
-		entries, err := d.profile.store.List(ctx)
-		if err != nil {
-			return err
-		}
-
-		reply.Devices = slices.DeleteFunc(entries, func(entry pairing.Entry) bool {
-			return !entry.Automatic || !entry.Bound()
-		})
-
-		return nil
+		return self, entries, err
 	case "recovery-save":
-		if req.Device.Self != reply.Self || req.Device.Selected == nil {
-			return pairing.ErrKey
+		if req.Device.Self != self || req.Device.Selected == nil {
+			return self, nil, pairing.ErrKey
 		}
 
-		return d.profile.store.SetRecovery(ctx, d.profile.sealed, req.Device.Selected)
+		return self, nil, devices.profile.store.SetRecovery(ctx, devices.profile.sealed, req.Device.Selected)
 	default:
-		return pairing.ErrKey
+		return self, nil, pairing.ErrKey
 	}
+}
+
+func (d *Devices) listGrants(ctx context.Context) ([]pairing.Entry, error) {
+	enabled, err := d.profile.store.Receiver(ctx, d.profile.sealed)
+	if err != nil || !enabled {
+		return nil, pairing.ErrKey
+	}
+
+	entries, err := d.profile.store.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(entries, func(entry pairing.Entry) bool {
+		return !entry.Automatic || !entry.Bound()
+	}), nil
 }

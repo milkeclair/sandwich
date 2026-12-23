@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -67,7 +68,9 @@ func (desktop *runtimeState) deviceMessage(win application.Window, msg string) b
 
 	if raw, ok := strings.CutPrefix(msg, "sandwich:directory:"); ok {
 		devices, busy, claim := desktop.host.Devices, desktop.host.Session.Busy(), desktop.host.Signals.ClaimEnrollment
-		go func() { win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, busy, claim) + ")") }()
+		go func() {
+			win.ExecJS("window.deviceReply?.(" + devices.Directory(raw, wailsapi.DirectoryAccess{Busy: busy, Claim: claim}) + ")")
+		}()
 
 		return true
 	}

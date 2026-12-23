@@ -16,18 +16,23 @@ type management struct {
 	Device signaling.Owned
 }
 
+type DirectoryAccess struct {
+	Busy  bool
+	Claim func(string) bool
+}
+
 // Directory は接続相手の登録と所有端末の失効を分ける。
-func (d *Devices) Directory(raw string, busy bool, claim func(string) bool) string {
+func (d *Devices) Directory(raw string, access DirectoryAccess) string {
 	var req management
 	if json.Unmarshal([]byte(raw), &req) != nil {
 		return nullReply
 	}
 
 	reply := result{Seq: req.Seq}
-	if busy || (req.enrolling() && (claim == nil || !claim(req.Action))) {
+	if access.Busy || (req.enrolling() && (access.Claim == nil || !access.Claim(req.Action))) {
 		reply.Failed = true
 	} else {
-		reply.Failed = d.manage(req, &reply) != nil
+		reply.Failed = req.manage(d, &reply) != nil
 	}
 
 	payload, _ := json.Marshal(reply)
@@ -35,19 +40,19 @@ func (d *Devices) Directory(raw string, busy bool, claim func(string) bool) stri
 	return string(payload)
 }
 
-func (d *Devices) manage(req management, reply *result) error {
+func (req management) manage(devices *Devices, reply *result) error {
 	if !req.valid() {
 		return signaling.ErrAccess
 	}
 
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	devices.mu.Lock()
+	defer devices.mu.Unlock()
 
-	if err := d.open(); err != nil {
+	if err := devices.open(); err != nil {
 		return err
 	}
 
-	ticket, err := d.profile.tickets.Read()
+	ticket, err := devices.profile.tickets.Read()
 	if err != nil {
 		return err
 	}
@@ -61,14 +66,27 @@ func (d *Devices) manage(req management, reply *result) error {
 
 	if req.enrolling() {
 		// 応答が届かなくても、次回は仲介先に送った鍵で登録状態を確認できるようにする。
-		if err = d.rotate(ctx); err != nil {
+		if err = devices.rotate(ctx); err != nil {
 			return err
 		}
 	}
 
-	reply.Self = authentication.Identity(d.profile.key)
+	reply.Self = authentication.Identity(devices.profile.key)
 
-	directory := signaling.Directory{Origin: d.profile.origin, Key: d.profile.key, Ticket: ticket}
+	directory := signaling.Directory{Origin: devices.profile.origin, Key: devices.profile.key, Ticket: ticket}
+
+	return devices.updateDirectory(ctx, directoryChange{req: req, reply: reply, directory: directory})
+}
+
+type directoryChange struct {
+	req       management
+	reply     *result
+	directory signaling.Directory
+}
+
+func (d *Devices) updateDirectory(ctx context.Context, change directoryChange) error {
+	req, reply, directory := change.req, change.reply, change.directory
+
 	if req.Action == actionEnrollHost {
 		if err := directory.EnrollHost(ctx); err != nil {
 			return err
@@ -90,17 +108,27 @@ func (d *Devices) manage(req management, reply *result) error {
 		return d.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: d.profile.sealed, Enabled: enabled})
 	}
 
+	var err error
+
 	reply.Owned, err = directory.Manage(ctx, req.Device)
-	if err == nil && req.Action == "owned" {
-		// 変更応答だけが失われた場合は、本人確認後の一覧で保存状態を直す。
-		for _, entry := range reply.Owned {
-			if entry.Device == reply.Self {
-				return d.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: d.profile.sealed, Enabled: entry.Receiver})
-			}
+	if err != nil || req.Action != "owned" {
+		return err
+	}
+
+	return d.syncReceiver(ctx, reply.Owned)
+}
+
+func (d *Devices) syncReceiver(ctx context.Context, owned []signaling.Owned) error {
+	self := authentication.Identity(d.profile.key)
+
+	// 変更応答だけが失われた場合は、本人確認後の一覧で保存状態を直す。
+	for _, entry := range owned {
+		if entry.Device == self {
+			return d.profile.store.SetReceiver(ctx, pairing.Reception{Sealed: d.profile.sealed, Enabled: entry.Receiver})
 		}
 	}
 
-	return err
+	return nil
 }
 
 func (req management) enrolling() bool {
