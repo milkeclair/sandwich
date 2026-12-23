@@ -13,6 +13,18 @@
 				"internal/security",
 				"internal/transport"
 			]
-		}
+		},
+		"publicEntries": [
+			"internal/application/role/recovery/session.go",
+			"internal/application/role/recovery/wayvnc.go",
+			"internal/device/capture/projection/stream.go",
+			"internal/device/input/mobile/keyboard.go",
+			"internal/device/rdphost/settings.go",
+			"internal/media/codec/encoder.go",
+			"internal/transport/vnc/display.go",
+			"internal/transport/vnc/input.go",
+			"internal/transport/vnc/login.go",
+			"internal/wailsapi/path.go"
+		]
 	}
 }

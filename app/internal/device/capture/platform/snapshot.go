@@ -1,4 +1,4 @@
-//go:build !android
+//go:build (!windows && !darwin && !linux) || ios || (!cgo && !android)
 
 package platform
 
