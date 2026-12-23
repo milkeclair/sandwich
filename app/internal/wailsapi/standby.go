@@ -16,6 +16,7 @@ func OpenStandby(ctx context.Context, origin, marker string) (*Devices, error) {
 	}
 
 	devices.ownership.marker = marker
+	devices.ownership.standby = true
 
 	return devices, nil
 }

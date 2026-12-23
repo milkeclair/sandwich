@@ -33,6 +33,7 @@ type profile struct {
 type ownership struct {
 	reservation *os.File
 	handoff     bool
+	standby     bool
 	marker      string
 }
 

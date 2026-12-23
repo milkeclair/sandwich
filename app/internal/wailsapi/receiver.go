@@ -96,11 +96,31 @@ func (d *Devices) SignHost(ctx context.Context, target, nonce string) (string, s
 		return "", "", err
 	}
 
-	if stopped(d.ownership.marker) {
-		return "", "", pairing.ErrKey
+	if err := d.checkHost(ctx); err != nil {
+		return "", "", err
 	}
 
 	signature, err := authentication.Sign(authentication.Registration{Key: d.profile.key, Origin: d.profile.origin, Request: "host/" + target + "/" + nonce})
 
 	return self.Key, signature, err
+}
+
+func (d *Devices) checkHost(ctx context.Context) error {
+	// 再開要求から確認要求までの間に、別プロセスが最後の復旧許可を撤回し得る。
+	if d.ownership.standby {
+		enabled, err := d.profile.store.Standby(ctx, d.profile.sealed)
+		if err != nil {
+			return err
+		}
+
+		if !enabled {
+			return pairing.ErrKey
+		}
+	}
+
+	if stopped(d.ownership.marker) {
+		return pairing.ErrKey
+	}
+
+	return nil
 }
