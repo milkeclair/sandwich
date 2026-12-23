@@ -51,7 +51,7 @@ func TestVNCWrongOffer(t *testing.T) {
 
 func TestVNCUnsigned(t *testing.T) {
 	viewer, offer := readyVNC(t)
-	if _, _, err := viewer.AnswerVNC(t.Context(), offer); !errors.Is(err, pairing.ErrKey) {
+	if _, _, err := viewer.RecoveryAnswer(authentication.VNC)(t.Context(), offer); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("署名なしで応答しました", err)
 	}
 }

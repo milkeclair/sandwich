@@ -10,14 +10,11 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
-// AnswerRDP はRDP用の要求だけに応答する。
-func (d *Devices) AnswerRDP(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
-	return d.answerRecovery(ctx, offer, authentication.RDP)
-}
-
-// AnswerVNC はVNC用の要求だけに応答する。
-func (d *Devices) AnswerVNC(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
-	return d.answerRecovery(ctx, offer, authentication.VNC)
+// RecoveryAnswer は受付時に決めた用途と一致する要求だけに応答する。
+func (d *Devices) RecoveryAnswer(purpose authentication.Purpose) func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
+	return func(ctx context.Context, offer authentication.Description) (*peer.Link, authentication.Description, error) {
+		return d.answerRecovery(ctx, offer, purpose)
+	}
 }
 
 func (d *Devices) answerRecovery(ctx context.Context, offer authentication.Description, purpose authentication.Purpose) (*peer.Link, authentication.Description, error) {

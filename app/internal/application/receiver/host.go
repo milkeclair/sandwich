@@ -7,6 +7,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
@@ -64,8 +65,8 @@ func (h *Host) Configure(config Config) {
 func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
 	signals.Inspect = devices.Inspect
 	signals.Reveal = devices.Reveal
-	signals.AnswerRDP = devices.AnswerRDP
-	signals.AnswerVNC = devices.AnswerVNC
+	signals.AnswerRDP = devices.RecoveryAnswer(authentication.RDP)
+	signals.AnswerVNC = devices.RecoveryAnswer(authentication.VNC)
 	signals.SignHost = devices.SignHost
 	signals.Receiver = devices.Receiver
 }

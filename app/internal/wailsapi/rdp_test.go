@@ -66,7 +66,7 @@ func TestFirstRDP(t *testing.T) {
 
 func TestUnsignedRDP(t *testing.T) {
 	viewer, offer := readyRDP(t)
-	if _, _, err := viewer.AnswerRDP(t.Context(), offer); !errors.Is(err, pairing.ErrKey) {
+	if _, _, err := viewer.RecoveryAnswer(authentication.RDP)(t.Context(), offer); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("署名のない要求に応答しました", err)
 	}
 }
