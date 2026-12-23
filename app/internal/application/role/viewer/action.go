@@ -14,18 +14,17 @@ func (p *Panel) Handle(raw string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if p.closed {
-		return
-	}
-
+	// 通信終了の直後でも、移行判定までに届いた手動切断を優先する。
 	if msg.Kind == "stop" {
-		p.shown = 0
-		p.stop()
-
-		return
+		p.abort()
+	} else if !p.closed {
+		p.enqueue(msg)
 	}
+}
 
-	p.enqueue(msg)
+func (p *Panel) abort() {
+	p.shown = 0
+	p.stop()
 }
 
 func (p *Panel) enqueue(msg action) {
@@ -34,7 +33,7 @@ func (p *Panel) enqueue(msg action) {
 	}
 
 	if msg.Seq-p.next >= inputWindow {
-		p.stop()
+		p.abort()
 
 		return
 	}
@@ -80,7 +79,7 @@ func (p *Panel) apply(msg action) {
 		case p.inputs <- Command{Generation: msg.Generation, Event: msg.Event}:
 		default:
 			// 解放だけを落とすとキーが押されたままになる。
-			p.stop()
+			p.abort()
 		}
 	}
 }
