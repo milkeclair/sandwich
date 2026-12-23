@@ -6,6 +6,7 @@ package rdp
 import "C"
 
 import (
+	"math"
 	"runtime/cgo"
 	"unsafe"
 )
@@ -30,7 +31,12 @@ func streamRead(handle C.uintptr_t, data unsafe.Pointer, size C.int) C.int {
 		return 0
 	}
 
-	return C.int(link.read(unsafe.Slice((*byte)(data), int(size))))
+	count := link.read(unsafe.Slice((*byte)(data), int(size)))
+	if count < -1 || count > math.MaxInt32 {
+		link.stop()
+		return 0
+	}
+	return C.int(count)
 }
 
 //export streamWrite

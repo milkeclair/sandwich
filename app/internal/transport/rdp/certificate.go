@@ -26,8 +26,9 @@ func verifyChain(handle C.uintptr_t, host *C.char, data unsafe.Pointer, size C.s
 	if host == nil || data == nil || size == 0 || size > maxChain {
 		return 0
 	}
+	length := C.int(size)
 	name := C.GoString(host)
-	if !trusted(name, C.GoBytes(data, C.int(size)), link.login.roots) {
+	if !trusted(name, C.GoBytes(data, length), link.login.roots) {
 		return 0
 	}
 	link.login.host = name
