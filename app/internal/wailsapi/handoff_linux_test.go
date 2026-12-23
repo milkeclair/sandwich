@@ -23,6 +23,7 @@ func TestLinuxOverlap(t *testing.T) {
 	}()
 	err := host.reserve(t.Context())
 	<-done
+
 	if err != nil {
 		t.Fatal(err)
 	}
