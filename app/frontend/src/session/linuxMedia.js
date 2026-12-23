@@ -42,8 +42,7 @@ export function linuxMedia(connection, { session, video, activate }) {
 		const { source, counters } = session.metrics;
 		source.track = `screen-${screen}`;
 		source.isWebCodecs = true;
-		counters.decoded++;
-		counters.decode += elapsed;
+		counters.decode.add(elapsed);
 
 		// 描画待ちの最新の1枚は、実際に置き換わるまで破棄に含めない。
 		if (replaced) {
@@ -66,6 +65,7 @@ export function linuxMedia(connection, { session, video, activate }) {
 		// WebKitGTK の仮想画面では既定の描画経路で復号後の待ちが増える。
 		paint(video, {
 			image: frame,
+			timing: session.metrics?.counters.draw,
 			width: frame.displayWidth,
 			height: frame.displayHeight,
 			options: { willReadFrequently: true },

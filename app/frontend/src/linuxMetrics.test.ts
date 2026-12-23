@@ -101,3 +101,37 @@ it("停止中に復号済みの映像を表示しても復帰後の復号枚数�
 	view.reset();
 	expect(view.metrics.sample?.decoded).toBe(0);
 });
+
+it("復号にかかった時間を区間ごとに集計する", async () => {
+	const view = monitor();
+	view.receive();
+	await view.metrics.read(peer);
+	view.reset();
+	expect(view.metrics.sample).toMatchObject({
+		decodeMs: 2,
+		decodeMsP95: 2,
+		decodeMsMax: 2,
+	});
+});
+
+it("描画の呼び出し時間がゼロでも欠測と区別する", async () => {
+	const view = monitor();
+	view.receive();
+	await view.metrics.read(peer);
+	view.reset();
+	expect(view.metrics.sample).toMatchObject({
+		drawMs: 0,
+		drawMsP95: 0,
+		drawMsMax: 0,
+	});
+});
+
+it("描画待ちで復号だけ進んだ区間には描画時間を残さない", async () => {
+	const view = monitor();
+	view.receive();
+	await view.metrics.read(peer);
+	view.receive();
+	await view.metrics.read(peer);
+	view.reset();
+	expect(view.metrics.sample?.drawMsMax).toBeUndefined();
+});

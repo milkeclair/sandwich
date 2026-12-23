@@ -2,6 +2,7 @@ import { hostSample } from "./hostSample";
 import { type Inbound, inbound } from "./metrics/inbound";
 import { type Route, route } from "./metrics/route";
 import { summary } from "./metrics/summary";
+import { timings } from "./metrics/timings";
 
 const milliseconds = 1000;
 const percent = 100;
@@ -9,8 +10,8 @@ const percent = 100;
 interface Counters {
 	frames: number;
 	received: number;
-	decoded: number;
-	decode: number;
+	decode: ReturnType<typeof timings>;
+	draw: ReturnType<typeof timings>;
 	encode?: number;
 }
 
@@ -36,7 +37,7 @@ interface Metrics {
 }
 
 function counters(): Counters {
-	return { frames: 0, received: 0, decoded: 0, decode: 0 };
+	return { frames: 0, received: 0, decode: timings(), draw: timings() };
 }
 
 function reset(metrics: Metrics, history: History) {
@@ -72,8 +73,10 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 	const transport = route(reports, { now, last });
 
 	const video = inbound(reports, { previous, track });
+	const decode = counts.decode.report();
+	const draw = counts.draw.report();
 	const decoded = source.isWebCodecs
-		? counts.decoded
+		? (decode?.count ?? 0)
 		: video?.interval?.decoded;
 	const packets = video?.interval?.packets;
 
@@ -90,9 +93,12 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 		drawLossPct: expected
 			? Math.max(0, percent * (1 - drawn / expected))
 			: undefined,
-		decodeMs: counts.decoded
-			? counts.decode / counts.decoded
-			: video?.interval?.decodeMs,
+		decodeMs: decode?.mean ?? video?.interval?.decodeMs,
+		decodeMsP95: decode?.p95,
+		decodeMsMax: decode?.max,
+		drawMs: draw?.mean,
+		drawMsP95: draw?.p95,
+		drawMsMax: draw?.max,
 		encodeMs: counts.encode,
 		rttMs: transport?.rttMs,
 		rxKbps: transport?.rxKbps,

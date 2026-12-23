@@ -6,8 +6,7 @@ const microsecondsPerMs = 1000;
 function record(counters, { received, started, encoding }) {
 	counters.received += received;
 	counters.frames++;
-	counters.decoded++;
-	counters.decode += performance.now() - started;
+	counters.decode.add(performance.now() - started);
 
 	if (Number.isFinite(encoding)) {
 		counters.encode = encoding / microsecondsPerMs;
@@ -49,6 +48,7 @@ function renderer(connection, { session, video, activate }) {
 			order.painted = number;
 			draw(video, {
 				image: bitmap,
+				timing: session.metrics?.counters.draw,
 				width: bitmap.width,
 				height: bitmap.height,
 			});
