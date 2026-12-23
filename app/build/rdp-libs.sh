@@ -81,3 +81,12 @@ export GOCACHE="$root/go-cache"
 node build/notices.mjs "$root/notices.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$root/notices.txt"
 grep -Fxq 'FreeRDP / WinPR / OpenSSL' "$root/notices.txt"
+
+# FreeRDPのヘッダーとpkg-config設定はこのビルド中だけ利用できる。
+check_go() {
+    [[ ${CHECK_RDP:-0} == 1 ]] || return 0
+    local failed=0
+    GOFLAGS=-tags=integration frontend/node_modules/.bin/forme check go || failed=1
+    GOFLAGS=-tags=integration,freerdp,freerdp_static frontend/node_modules/.bin/forme check go || failed=1
+    return "$failed"
+}

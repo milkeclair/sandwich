@@ -26,12 +26,13 @@ export CGO_CFLAGS="$(go env CGO_CFLAGS) -mmacosx-version-min=$minimum"
 export CGO_CXXFLAGS="$(go env CGO_CXXFLAGS) -mmacosx-version-min=$minimum"
 link="-extldflags=-mmacosx-version-min=$minimum"
 binary="${1:-$root/sandwich}"
-if [[ $# == 0 ]]; then
+if [[ $# == 0 || ${CHECK_RDP:-0} == 1 ]]; then
     go test -count=1 -tags freerdp,freerdp_static -ldflags="$link" \
         . ./internal/transport/rdp ./internal/application/role/viewer 2>&1 | tee "$root/test.log"
     if grep -Fq 'built for newer' "$root/test.log"; then exit 1; fi
 fi
 
+check_go
 go build -p 1 -trimpath -tags production,freerdp -ldflags="${2:--s -w} $link" \
     -o "$binary" . 2>&1 | tee "$root/link.log"
 if grep -Fq 'built for newer' "$root/link.log"; then echo "最低対応OSを超える依存があります" >&2; exit 1; fi
