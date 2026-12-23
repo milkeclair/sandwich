@@ -55,13 +55,14 @@ func (s screenCast) SelectSources(sender dbus.Sender, _ dbus.ObjectPath, opts op
 }
 
 func (s screenCast) Start(sender dbus.Sender, _ dbus.ObjectPath, _ string, opts options) (dbus.ObjectPath, *dbus.Error) {
+	const keyboardPointer = uint32(3)
 	type stream struct {
 		ID    uint32
 		Props options
 	}
 	streams := []stream{{ID: 125, Props: options{"source_type": dbus.MakeVariant(uint32(1)), "size": dbus.MakeVariant(struct{ Width, Height int32 }{1280, 800}), "mapping_id": dbus.MakeVariant("Virtual-1")}}}
 
-	return s.reply(request{sender: sender, opts: opts}, options{"streams": dbus.MakeVariant(streams)})
+	return s.reply(request{sender: sender, opts: opts}, options{"streams": dbus.MakeVariant(streams), "devices": dbus.MakeVariant(keyboardPointer)})
 }
 
 func (s screenCast) OpenRemote(_ dbus.ObjectPath, _ options) (dbus.UnixFD, *dbus.Error) {
