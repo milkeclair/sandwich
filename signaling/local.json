@@ -1,44 +1,42 @@
 {
-  "name": "sandwich-local",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": false,
-  "preview_urls": false,
-  "durable_objects": {
-    "bindings": [
-      {
-        "name": "ROOMS",
-        "class_name": "Room"
-      }
-    ]
-  },
-  "migrations": [
-    {
-      "tag": "v1",
-      "new_sqlite_classes": [
-        "Room"
-      ]
-    }
-  ],
-  "vars": {
-    "EMAIL": "first@example.com,test@example.com"
-  },
-  "access": {
-    "dev": {
-      "aud": "local",
-      "identity": {
-        "email": "test@example.com"
-      }
-    }
-  },
-  "ratelimits": [
-    {
-      "name": "ATTEMPTS",
-      "namespace_id": "482971",
-      "simple": {
-        "limit": 120,
-        "period": 60
-      }
-    }
-  ]
+	"name": "sandwich-local",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "ROOMS",
+				"class_name": "Room"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["Room"]
+		}
+	],
+	"vars": {
+		"EMAIL": "first@example.com,test@example.com"
+	},
+	"access": {
+		"dev": {
+			"aud": "local",
+			"identity": {
+				"email": "test@example.com"
+			}
+		}
+	},
+	"ratelimits": [
+		{
+			"name": "ATTEMPTS",
+			"namespace_id": "482971",
+			"simple": {
+				"limit": 120,
+				"period": 60
+			}
+		}
+	]
 }

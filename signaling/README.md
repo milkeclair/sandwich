@@ -8,14 +8,13 @@
 - 同じアカウントで Zero Trust の初期設定を済ませ、[メールのワンタイム PIN](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)など、使うログイン方法を有効にします。
 - [API トークンを作成](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)します。対象アカウントで Workers Scripts の編集と Access: Apps and Policies の編集、対象ゾーンで Zone と DNS の読み取りを許可します。対象を配備先に限定してください。
 
-
 フォークの Settings → Secrets and variables → Actions を開きます。変数やシークレットの値をコードにコミットする必要はありません。
 
-| 登録先 | 名前 | 値の例 |
-| --- | --- | --- |
-| Variables | `SANDWICH_DOMAIN` | `desk.example.org`（ホスト名のみ） |
-| Secrets | `SANDWICH_EMAILS` | `alice@example.org,bob@example.org`（1件でも可） |
-| Secrets | `CLOUDFLARE_API_TOKEN` | 作成した API トークン |
+| 登録先    | 名前                   | 値の例                                           |
+| --------- | ---------------------- | ------------------------------------------------ |
+| Variables | `SANDWICH_DOMAIN`      | `desk.example.org`（ホスト名のみ）               |
+| Secrets   | `SANDWICH_EMAILS`      | `alice@example.org,bob@example.org`（1件でも可） |
+| Secrets   | `CLOUDFLARE_API_TOKEN` | 作成した API トークン                            |
 
 許可メールは Access と Worker の両方に登録されます。GitHub 上では Secret ですが、Cloudflare の管理権限がある人は確認できます。ドメインは実行ログに表示されます。
 
@@ -50,11 +49,11 @@
 
 ```json
 {
-  "name": "desk-files",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": false,
-  "preview_urls": false,
-  "assets": { "directory": "./assets" }
+	"name": "desk-files",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"assets": { "directory": "./assets" }
 }
 ```
 

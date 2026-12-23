@@ -7,7 +7,7 @@ for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash 
 node --test app/build/edition.test.mjs
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
-app/frontend/node_modules/.bin/biome check --diagnostic-level=error app/frontend/src signaling/src signaling/deploy
+app/frontend/node_modules/.bin/biome check --diagnostic-level=error app/frontend/src
 npm --prefix app/frontend run build
 (
   cd app
