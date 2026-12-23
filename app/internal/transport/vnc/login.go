@@ -15,13 +15,23 @@ import (
 // Prompt は照合済みの名前を表示し、今回だけ使うパスワードの所有権を渡す。
 type Prompt func(context.Context, string) (user string, password []byte, err error)
 
+type Login struct {
+	Host   string
+	Prompt Prompt
+}
+type Connection struct {
+	Conn net.Conn
+	Login
+}
+
 // Connect は登録先に対応する証明書をOSの信頼ストアで検証する。
 // 成功後は呼び出し側が画面終了時に元の接続を閉じる。
-func Connect(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*Display, error) {
+func Connect(ctx context.Context, request Connection) (*Display, error) {
+	conn := request.Conn
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 
-	display, err := login(ctx, conn, host, prompt)
+	display, err := login(ctx, request)
 	if err != nil || ctx.Err() != nil {
 		_ = conn.Close()
 
@@ -35,8 +45,9 @@ func Connect(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*D
 	return display, nil
 }
 
-func login(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*Display, error) {
-	if host == "" || prompt == nil {
+func login(ctx context.Context, request Connection) (*Display, error) {
+	conn := request.Conn
+	if request.Host == "" || request.Prompt == nil {
 		return nil, ErrSecurity
 	}
 
@@ -44,7 +55,7 @@ func login(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*Dis
 		return nil, err
 	}
 
-	secure := tls.Client(conn, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
+	secure := tls.Client(conn, &tls.Config{ServerName: request.Host, MinVersion: tls.VersionTLS12})
 	if err := secure.HandshakeContext(ctx); err != nil {
 		if _, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
 			return nil, ErrCertificate
@@ -53,7 +64,7 @@ func login(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*Dis
 		return nil, ErrSecurity
 	}
 
-	if err := submit(ctx, secure, host, prompt); err != nil {
+	if err := submit(ctx, secure, request.Login); err != nil {
 		return nil, err
 	}
 
@@ -69,12 +80,12 @@ func login(ctx context.Context, conn net.Conn, host string, prompt Prompt) (*Dis
 	return start(secure)
 }
 
-func submit(ctx context.Context, secure io.Writer, host string, prompt Prompt) error {
+func submit(ctx context.Context, secure io.Writer, request Login) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
-	user, password, err := prompt(ctx, host)
+	user, password, err := request.Prompt(ctx, request.Host)
 	defer clear(password)
 
 	if ctx.Err() != nil {

@@ -44,6 +44,10 @@ func negotiate(stream io.ReadWriter) error {
 		return err
 	}
 
+	return agreeVersion(stream)
+}
+
+func agreeVersion(stream io.ReadWriter) error {
 	var revision [2]byte
 	if _, err := io.ReadFull(stream, revision[:]); err != nil {
 		return err

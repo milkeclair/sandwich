@@ -17,11 +17,11 @@ func TestCancelNegotiation(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := Connect(ctx, client, "display.test", func(context.Context, string) (string, []byte, error) {
+		_, err := Connect(ctx, Connection{Conn: client, Host: "display.test", Prompt: func(context.Context, string) (string, []byte, error) {
 			t.Error("照合前に入力を要求しました")
 
 			return "", nil, ErrLogin
-		})
+		}})
 		done <- err
 	}()
 
@@ -48,9 +48,9 @@ func TestCancelNegotiation(t *testing.T) {
 func TestLoginBytes(t *testing.T) {
 	var sent bytes.Buffer
 
-	err := submit(t.Context(), &sent, "display.test", func(context.Context, string) (string, []byte, error) {
+	err := submit(t.Context(), &sent, Login{Host: "display.test", Prompt: func(context.Context, string) (string, []byte, error) {
 		return "人", []byte("test"), nil
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,11 +65,11 @@ func TestCancelPrompt(t *testing.T) {
 	defer cancel()
 	var sent bytes.Buffer
 
-	err := submit(ctx, &sent, "display.test", func(context.Context, string) (string, []byte, error) {
+	err := submit(ctx, &sent, Login{Host: "display.test", Prompt: func(context.Context, string) (string, []byte, error) {
 		cancel()
 
 		return "tester", []byte("test"), nil
-	})
+	}})
 	if !errors.Is(err, context.Canceled) || sent.Len() != 0 {
 		t.Fatal("中断後に認証情報を送信しました")
 	}
@@ -78,9 +78,9 @@ func TestCancelPrompt(t *testing.T) {
 func TestClearPassword(t *testing.T) {
 	password := []byte("test")
 
-	err := submit(t.Context(), io.Discard, "display.test", func(context.Context, string) (string, []byte, error) {
+	err := submit(t.Context(), io.Discard, Login{Host: "display.test", Prompt: func(context.Context, string) (string, []byte, error) {
 		return "tester", password, nil
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,9 +93,9 @@ func TestClearPassword(t *testing.T) {
 func TestBlankUser(t *testing.T) {
 	var sent bytes.Buffer
 
-	err := submit(t.Context(), &sent, "display.test", func(context.Context, string) (string, []byte, error) {
+	err := submit(t.Context(), &sent, Login{Host: "display.test", Prompt: func(context.Context, string) (string, []byte, error) {
 		return " ", []byte("test"), nil
-	})
+	}})
 	if !errors.Is(err, ErrLogin) || sent.Len() != 0 {
 		t.Fatal("空のユーザー名で認証しました")
 	}

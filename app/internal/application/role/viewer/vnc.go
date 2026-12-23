@@ -19,7 +19,7 @@ func (desk *Desktop) runVNC(ctx context.Context, link *peer.Link, prompt rdp.Pro
 	if err != nil {
 		return err
 	}
-	display, err := vnc.Connect(ctx, conn, name, vncPrompt(prompt))
+	display, err := vnc.Connect(ctx, vnc.Connection{Conn: conn, Host: name, Prompt: vncPrompt(prompt)})
 	if err != nil {
 		return err
 	}

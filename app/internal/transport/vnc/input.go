@@ -23,50 +23,53 @@ func (display *Display) Input(generation uint64, event input.Event) error {
 		return nil
 	}
 
-	pressed := &display.controls
-
 	switch event.Kind {
 	case "reset":
 		return display.release()
 	case "key":
-		return display.key(event.Code, event.Down)
+		return display.key(keyEvent{code: event.Code, down: event.Down})
 	case "move", "button":
-		layout := capture.Layout{{Bounds: display.size}}
-
-		point, ok := layout.Point(0, image.Pt(event.X, event.Y))
-		if !ok {
-			return nil
-		}
-
-		if event.Kind == "button" {
-			var mask byte
-
-			switch event.Code {
-			case "left":
-				mask = 1
-			case "right":
-				mask = 4
-			default:
-				return nil
-			}
-
-			if event.Down {
-				pressed.buttons |= mask
-			} else if pressed.buttons&mask != 0 {
-				pressed.buttons &^= mask
-			} else {
-				return nil
-			}
-		}
-
-		pressed.point = point
-
-		return display.pointer(pressed.buttons)
+		return display.move(event)
 	case "wheel":
 		return display.scroll(event.Y)
 	}
 
 	return nil
+}
+
+func (display *Display) move(event input.Event) error {
+	pressed := &display.controls
+	layout := capture.Layout{{Bounds: display.size}}
+
+	point, ok := layout.Point(0, image.Pt(event.X, event.Y))
+	if !ok {
+		return nil
+	}
+
+	if event.Kind == "button" {
+		var mask byte
+
+		switch event.Code {
+		case "left":
+			mask = 1
+		case "right":
+			mask = 4
+		default:
+			return nil
+		}
+
+		if event.Down {
+			pressed.buttons |= mask
+		} else if pressed.buttons&mask != 0 {
+			pressed.buttons &^= mask
+		} else {
+			return nil
+		}
+	}
+
+	pressed.point = point
+
+	return display.pointer(pressed.buttons)
 }
 
 func (display *Display) scroll(delta int) error {
@@ -101,7 +104,13 @@ func (display *Display) pointer(mask byte) error {
 	return write(display.stream, packet[:])
 }
 
-func (display *Display) key(code string, down bool) error {
+type keyEvent struct {
+	code string
+	down bool
+}
+
+func (display *Display) key(event keyEvent) error {
+	code, down := event.code, event.down
 	pressed := &display.controls
 	// Shiftを先に離しても、押下時と同じkeysymで解放する。
 	symbol := pressed.keys[code]
@@ -143,7 +152,7 @@ func (display *Display) key(code string, down bool) error {
 func (display *Display) release() error {
 	pressed := &display.controls
 	for code := range pressed.keys {
-		if err := display.key(code, false); err != nil {
+		if err := display.key(keyEvent{code: code}); err != nil {
 			return err
 		}
 	}
