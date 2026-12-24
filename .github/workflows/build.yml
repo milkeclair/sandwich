@@ -41,7 +41,31 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$PORT/"
           node --test --test-concurrency=1 tests/*.mjs
+  ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 'lts/*'
+      - name: 共通画面の検査とビルド
+        working-directory: app/frontend
+        run: npm ci && npm run build
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: sandwich-ui
+          path: app/ui/
+          retention-days: 1
+          if-no-files-found: error
   package:
+    needs: ui
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -89,11 +113,13 @@ jobs:
           sudo apt-get install -y gnome-keyring dbus-daemon libglib2.0-bin libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libvpx-dev libyuv-dev libwayland-dev libxkbcommon-dev libx11-dev libpipewire-0.3-dev pipewire-bin gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
           gst-inspect-1.0 vp9parse >/dev/null
           gst-inspect-1.0 vp9dec >/dev/null
-      - name: 画面の検査とビルド
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: sandwich-ui
+          path: app/ui
+      - name: ライセンス照合とGoの検査に必要な依存を準備
         working-directory: app/frontend
-        run: |
-          npm ci
-          npm run build
+        run: npm ci
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2.35.0
         with:
