@@ -13,13 +13,34 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: app/go.mod
-          cache-dependency-path: app/go.sum
+          cache-dependency-path: |
+            app/go.sum
+            app/build/native-cache.mjs
+            app/build/native-cache.sh
+            app/build/cache-key.sh
+            app/build/rdp-*.sh
+            app/build/vp9.sh
+            app/build/opus.sh
+            app/build/Info.plist
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2.35.0
         with:
           msystem: UCRT64
           path-type: inherit
           install: make mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-gcc
+      - name: ネイティブ依存のキャッシュキー
+        id: native
+        shell: msys2 {0}
+        working-directory: app
+        run: |
+          key=$(bash build/cache-key.sh)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "SANDWICH_NATIVE_CACHE=$RUNNER_TEMP/sandwich-native" >> "$GITHUB_ENV"
+          echo "CGO_CFLAGS=$(go env CGO_CFLAGS) -DSANDWICH_NATIVE_KEY=0x$key" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/sandwich-native
+          key: native-v1-${{ steps.native.outputs.key }}
       - if: runner.os == 'Windows'
         shell: msys2 {0}
         working-directory: app

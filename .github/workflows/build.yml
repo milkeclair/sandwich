@@ -9,7 +9,7 @@ on:
         type: choice
         required: true
         default: Linux
-        options: [Linux, Windows, macOS, all]
+        options: [Linux, Windows, macOS, all, Windows cache benchmark]
 permissions:
   contents: read
 concurrency:
@@ -41,28 +41,9 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$PORT/"
           node --test --test-concurrency=1 tests/*.mjs
-  package:
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        os: >-
-          ${{ fromJSON(
-            (github.event_name == 'push' || inputs.target == 'all') && '["ubuntu-24.04","windows-latest","macos-15"]' ||
-            inputs.target == 'Windows' && '["windows-latest"]' ||
-            inputs.target == 'macOS' && '["macos-15"]' ||
-            '["ubuntu-24.04"]'
-          ) }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: app
-        shell: bash
-    env:
-      CGO_ENABLED: '1'
-      GOMAXPROCS: '2'
-      CHECK_RDP: '1'
+  ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -74,17 +55,71 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 'lts/*'
+      - name: 共通画面の検査とビルド
+        working-directory: app/frontend
+        run: npm ci && npm run build
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: sandwich-ui
+          path: app/ui/
+          retention-days: 1
+          if-no-files-found: error
+  package:
+    needs: ui
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: >-
+          ${{ fromJSON(
+            (github.event_name == 'push' || inputs.target == 'all') && '["ubuntu-24.04","windows-latest","macos-15"]' ||
+            (inputs.target == 'Windows' || inputs.target == 'Windows cache benchmark') && '["windows-latest"]' ||
+            inputs.target == 'macOS' && '["macos-15"]' ||
+            '["ubuntu-24.04"]'
+          ) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark' && 45 || 25 }}
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    env:
+      CGO_ENABLED: '1'
+      GOMAXPROCS: '2'
+      # 計測専用の手動実行は配布対象ではない。通常の配布・検査は従来どおりformeを実行する。
+      CHECK_RDP: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark' && '0' || '1' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: |
+            app/go.sum
+            app/build/native-cache.mjs
+            app/build/native-cache.sh
+            app/build/cache-key.sh
+            app/build/rdp-*.sh
+            app/build/vp9.sh
+            app/build/opus.sh
+            app/build/Info.plist
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 'lts/*'
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y gnome-keyring dbus-daemon libglib2.0-bin libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libvpx-dev libyuv-dev libwayland-dev libxkbcommon-dev libx11-dev libpipewire-0.3-dev pipewire-bin gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
           gst-inspect-1.0 vp9parse >/dev/null
           gst-inspect-1.0 vp9dec >/dev/null
-      - name: 画面の検査とビルド
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: sandwich-ui
+          path: app/ui
+      - name: ライセンス照合とGoの検査に必要な依存を準備
         working-directory: app/frontend
-        run: |
-          npm ci
-          npm run build
+        run: npm ci
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2.35.0
         with:
@@ -93,6 +128,31 @@ jobs:
           install: >-
             make perl mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-make mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-zlib
+      - name: ネイティブ依存のキャッシュ検査
+        run: node --test build/native-cache.test.mjs
+      - name: ネイティブ依存のキャッシュキー
+        if: runner.os == 'Windows'
+        id: native_windows
+        shell: msys2 {0}
+        working-directory: app
+        run: |
+          key=$(bash build/cache-key.sh)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "SANDWICH_NATIVE_CACHE=$RUNNER_TEMP/sandwich-native" >> "$GITHUB_ENV"
+          echo "CGO_CFLAGS=$(go env CGO_CFLAGS) -DSANDWICH_NATIVE_KEY=0x$key" >> "$GITHUB_ENV"
+      - name: ネイティブ依存のキャッシュキー
+        if: runner.os != 'Windows'
+        id: native
+        working-directory: app
+        run: |
+          key=$(bash build/cache-key.sh)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "SANDWICH_NATIVE_CACHE=$RUNNER_TEMP/sandwich-native" >> "$GITHUB_ENV"
+          echo "CGO_CFLAGS=$(go env CGO_CFLAGS) -DSANDWICH_NATIVE_KEY=0x$key" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/sandwich-native
+          key: native-v1-${{ steps.native_windows.outputs.key || steps.native.outputs.key }}
       - if: runner.os == 'Windows'
         shell: msys2 {0}
         working-directory: app
@@ -119,6 +179,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: bash build/package.sh dist
       - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name != 'workflow_dispatch' || inputs.target != 'Windows cache benchmark'
         with:
           name: desktop-${{ runner.os }}
           path: app/dist/

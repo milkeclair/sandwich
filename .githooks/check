@@ -4,7 +4,7 @@ export GOMAXPROCS=2 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
 actionlint .github/workflows/*.yml
 GH_ACTIONS_LOCK_REPO_ROOT="$PWD" gh actions-lock --verify-local --fail-on-warning
 for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
-node --test app/build/edition.test.mjs
+node --test app/build/edition.test.mjs app/build/native-cache.test.mjs
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
 npm --prefix app/frontend run build

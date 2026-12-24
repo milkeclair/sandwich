@@ -16,7 +16,7 @@ platform=("-DCMAKE_OSX_DEPLOYMENT_TARGET=$minimum")
 libs="-framework VideoToolbox -framework CoreMedia -framework CoreVideo -framework CoreFoundation -framework Carbon -framework IOKit -framework Foundation -framework Security -lobjc"
 source build/rdp-libs.sh
 
-for archive in "$root/static/libfreerdp/libfreerdp3.a" "$root/static/winpr/libwinpr/libwinpr3.a" "$prefix/lib/libssl.a" "$prefix/lib/libcrypto.a"; do
+for archive in "$rdp/static/libfreerdp/libfreerdp3.a" "$rdp/static/winpr/libwinpr/libwinpr3.a" "$prefix/lib/libssl.a" "$prefix/lib/libcrypto.a"; do
     versions=$(otool -l "$archive" | awk '$1=="minos" {print $2}' | sort -u)
     echo "${archive##*/} macOS $versions"
     [[ $versions == "$minimum" ]]
