@@ -47,6 +47,9 @@ export function painter(
 			timing: session.metrics?.counters.draw,
 		});
 
+		session.lastDrawn = performance.now();
+		session.lastRefresh = undefined;
+
 		if (session.metrics) {
 			record(session.metrics, { header, meta, trackId: track.id });
 		}

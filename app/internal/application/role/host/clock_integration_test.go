@@ -90,7 +90,7 @@ func whenConnected(sender *webrtc.PeerConnection) <-chan struct{} {
 	return connected
 }
 
-func videoLoop(t *testing.T) (*video, <-chan arrival) {
+func videoLoop(t *testing.T) (*video, *webrtc.PeerConnection, <-chan arrival) {
 	t.Helper()
 	sender, receiver := localPeer(t), localPeer(t)
 
@@ -123,7 +123,7 @@ func videoLoop(t *testing.T) (*video, <-chan arrival) {
 		t.Fatal("WebRTC接続に失敗")
 	}
 
-	return stream, received
+	return stream, receiver, received
 }
 
 func readFrame(t *testing.T, received <-chan arrival) arrival {
@@ -177,7 +177,7 @@ func (sender *pacer) writeFrame(t *testing.T, frame videoFrame) {
 }
 
 func TestVideoClock(t *testing.T) {
-	stream, received := videoLoop(t)
+	stream, _, received := videoLoop(t)
 	stream.setRate(60)
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	start := time.Now()

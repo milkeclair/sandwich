@@ -1,3 +1,4 @@
+import { recoverVideo } from "../monitor/recoverVideo.mjs";
 import { closeMessage } from "./closeMessage";
 import { pictures } from "./pictures";
 import { query } from "./query";
@@ -36,6 +37,10 @@ function videoInfo(session, { fps, play, adapt, pulse }) {
 			session.header = header;
 			play(session);
 			adapt(session, header);
+			recoverVideo(session, {
+				now: performance.now(),
+				visible: document.visibilityState === "visible" && document.hasFocus(),
+			});
 		}
 	};
 }

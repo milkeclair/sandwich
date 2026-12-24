@@ -81,7 +81,7 @@ static int convert(Encoder *e, unsigned char *rgba, int stride) {
         img->d_w, img->d_h);
 }
 
-static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int *length) {
+static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int *length, int *keyframe) {
     vpx_image_t *img = &e->image;
     if (rgba && convert(e, rgba, stride)) return NULL;
     // 全画面の圧縮では送出待ちが支配的になる。差分では処理時間を優先する。
@@ -98,7 +98,8 @@ static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int 
         if (pkt->kind != VPX_CODEC_CX_FRAME_PKT) continue;
         if (!pkt->data.frame.sz || pkt->data.frame.sz > (1 << 24)) return NULL;
         // 途中の復旧要求やシーン変更でも定期更新の起点が変わる。
-        if (pkt->data.frame.flags & VPX_FRAME_IS_KEY)
+        *keyframe = (pkt->data.frame.flags & VPX_FRAME_IS_KEY) != 0;
+        if (*keyframe)
             e->next_key = e->index - 1 + e->codec.config.enc->kf_max_dist;
         *length = pkt->data.frame.sz;
         return pkt->data.frame.buf;
@@ -109,7 +110,6 @@ static void *encode(Encoder *e, unsigned char *rgba, int stride, int force, int 
 import "C"
 
 import (
-	"image"
 	"time"
 	"unsafe"
 )
@@ -120,6 +120,7 @@ type Encoder struct {
 	codec         *C.Encoder
 	width, height C.int
 	force         C.int
+	keyframeAt    time.Time
 }
 
 // Close は切り替え前の画面を次の差分に使わないよう参照画像を破棄する。
@@ -130,18 +131,9 @@ func (e *Encoder) Close() {
 	*e = Encoder{}
 }
 
-// RequestKeyframe は欠落から復帰するため次の画像を独立して復号可能にする。
-func (e *Encoder) RequestKeyframe() { e.force = 1 }
-
-// Encode は寸法またはフレームレートの変更時にキーフレームから再開する。
-func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
-	const initialKbps = 4000
-	return e.Compress(frame, fps, initialKbps, nil)
-}
-
-// Compress は計測時だけ色変換を独立して呼び出す。通常のフレームは一度のcgo呼び出しで処理する。
-func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Duration) []byte {
-	size, ok := dimensions(frame)
+func (e *Encoder) compress(options compression) []byte {
+	fps, kbps := options.fps, options.kbps
+	size, ok := dimensions(options.frame)
 	if !ok || kbps < 500 || kbps > 20000 || (fps != 30 && fps != 60) {
 		return nil
 	}
@@ -149,9 +141,15 @@ func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Du
 		return nil
 	}
 
-	var length C.int
-	pixels := (*C.uchar)(unsafe.Pointer(&frame.Pix[0]))
-	if conversion != nil {
+	e.refresh(options.now)
+
+	return e.encode(size, options)
+}
+
+func (e *Encoder) encode(size layout, options compression) []byte {
+	var length, keyframe C.int
+	pixels := (*C.uchar)(unsafe.Pointer(&options.frame.Pix[0]))
+	if conversion := options.conversion; conversion != nil {
 		start := time.Now()
 		if C.convert(e.codec, pixels, size.stride) != 0 {
 			e.Close()
@@ -160,12 +158,16 @@ func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Du
 		*conversion = time.Since(start)
 		pixels = nil
 	}
-	data := C.encode(e.codec, pixels, size.stride, e.force, &length)
+	data := C.encode(e.codec, pixels, size.stride, e.force, &length, &keyframe)
 	if data == nil {
 		e.Close()
 		return nil
 	}
 	e.force = 0
+	if keyframe != 0 {
+		e.keyframeAt = options.now
+	}
+
 	return C.GoBytes(data, length)
 }
 

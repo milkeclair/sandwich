@@ -8,7 +8,7 @@ import (
 )
 
 func TestPacingLoop(t *testing.T) {
-	stream, received := videoLoop(t)
+	stream, _, received := videoLoop(t)
 	sender := pacer{bps: targetBPS}
 	defer sender.stop()
 	key := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}

@@ -11,9 +11,10 @@ function message(value: object) {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	document.body.replaceChildren();
 });
-function incoming(isResuming: boolean) {
+function incoming(isResuming: boolean, viewer: object = {}) {
 	vi.useFakeTimers();
 	const device = { id: "ABCD-EFGH-JKMN" };
 	const current = {
@@ -21,6 +22,7 @@ function incoming(isResuming: boolean) {
 		device,
 		resume: isResuming ? { device } : undefined,
 	};
+	Object.assign(current, viewer);
 	const connection: { current: typeof current | null } = { current };
 	const finish = vi.fn(() => {
 		connection.current = null;
@@ -140,4 +142,24 @@ it("後から復号された古い画像は再描画せず解放する", async (
 	await previous;
 	expect(activate).toHaveBeenCalledOnce();
 	expect(first.close).toHaveBeenCalledOnce();
+});
+
+it("映像通知の到着中に描画が止まると、接続を切らず復旧を要求する", () => {
+	document.body.innerHTML = '<span id="rate"></span><span id="quality"></span>';
+	vi.spyOn(document, "hasFocus").mockReturnValue(true);
+	vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+	const isResuming = false;
+	const freezeMs = 2000;
+	const { wire, finish } = incoming(isResuming, {
+		enabled: true,
+		players: new Map([[0, {}]]),
+		lastDrawn: 0,
+	});
+	vi.advanceTimersByTime(freezeMs);
+	wire.onmessage(message({ ...metadata, codec: "VP9" }));
+
+	expect(wire.send).toHaveBeenCalledWith(
+		'{"kind":"refresh","screen":0,"generation":1}',
+	);
+	expect(finish).not.toHaveBeenCalled();
 });
