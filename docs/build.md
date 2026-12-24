@@ -31,6 +31,18 @@ bash build/package.sh ../dist
 
 配布物はルートの `dist/` に生成します。Windows では VP9 と Go で同じ UCRT64 のコンパイラを使います。Linux の AppImage 作成は x64 向けです。
 
+GitHub Actions では OpenSSL・FreeRDP・WinPR、Opus、VP9・libyuv の静的ライブラリとヘッダーを Go のキャッシュとは別に保存します。OS・CPU・SDK/NDK・コンパイラ・ビルドスクリプト・オプションが一致したキャッシュだけを検証して再利用し、壊れている場合は取得元のハッシュを照合して再ビルドします。ライセンス通知とリンク・起動の検査はキャッシュの有無にかかわらず実行します。Android の Gradle Wrapper と依存ダウンロードもキャッシュします。
+
+手元で同じ仕組みを使う場合は、信頼できる自分専用のキャッシュディレクトリを指定してからビルドします。同じディレクトリへの同時ビルドは避けてください。未指定のときは従来の手順です。
+
+```sh
+export SANDWICH_NATIVE_CACHE="$HOME/.cache/sandwich-native"
+bash build/vp9.sh
+bash build/package.sh ../dist
+```
+
+CI のログに `native cache built:` または `native cache hit:` が出ます。Windows の計測のみを手動実行する場合は desktop ワークフローで `Windows cache benchmark` を選びます。通常の Go テスト、リンク・ライセンス検査を実行しますが、配布物は公開せず、計測用のため forme の復旧構成検査は省略します。通常の検査と配布の条件は変わりません。キャッシュには署名鍵や配布物を保存しません。再ビルドが必要な場合は、使用中のビルドがないことを確認してから対象のキャッシュだけを削除してください。
+
 Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCrash)$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。受信処理が異常終了した場合も検査します。
 
 ### Windows の復旧受付

@@ -16,7 +16,14 @@ if [[ "$target" == darwin ]]; then
     export MACOSX_DEPLOYMENT_TARGET
     cache="$cache-$MACOSX_DEPLOYMENT_TARGET"
 fi
-if [[ ! -f "$cache/lib/libyuv.a" ]]; then
+source build/native-cache.sh
+required=(lib/libvpx.a lib/libyuv.a include/vpx/vpx_codec.h include/libyuv/convert.h)
+if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
+    cache=$(native_cache_dir vp9 "$target")
+fi
+if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]] && native_cache_hit "$cache" "${required[@]}"; then
+    :
+elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libyuv.a" ]]; then
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' EXIT
     (
@@ -44,9 +51,23 @@ if [[ ! -f "$cache/lib/libyuv.a" ]]; then
     "${CXX:-c++}" -std=c++17 -fPIC -O3 -fno-exceptions -fno-rtti -I"$yuv/include" -c "$yuv"/source/{convert,convert_argb,convert_from,convert_from_argb,cpu_id,planar_functions,rotate*,row*,scale*,video_common}.cc
     "${AR:-ar}" rcs ../out/lib/libyuv.a ./*.o
     cp -R "$yuv/include/libyuv" ../out/include/
-    mkdir -p "$(dirname "$cache")"
-    mv ../out "$cache"
+    if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
+        stage=$(mktemp -d "$(dirname "$cache")/.build.XXXXXXXX")
+        trap 'rm -rf -- "$stage"' EXIT
+        mkdir -p "$stage/include" "$stage/lib"
+        cp -RL "../out/include/." "$stage/include/"
+        cp "../out"/lib/*.a "$stage/lib/"
+        native_cache_publish "$stage" "$cache" "${required[@]}"
+        rm -rf -- "$stage"
+    else
+        mkdir -p "$(dirname "$cache")"
+        mv "../out" "$cache"
+    fi
     )
+fi
+if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
+    node build/native-cache.mjs verify "$cache"
+    for required_file in "${required[@]}"; do [[ -s "$cache/$required_file" ]]; done
 fi
 mkdir -p "$dest"
 cp -R "$cache/include" "$cache/lib" "$dest/"

@@ -21,7 +21,14 @@ version=1.6.1
 sha=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
 dest="$PWD/internal/media/opus/native/$target-$arch"
 cache="$(go env GOCACHE)/sandwich/opus-$target-$arch-$sha${MACOSX_DEPLOYMENT_TARGET:+-$MACOSX_DEPLOYMENT_TARGET}"
-if [[ ! -f "$cache/lib/libopus.a" ]]; then
+source build/native-cache.sh
+required=(lib/libopus.a include/opus/opus.h)
+if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
+    cache=$(native_cache_dir opus "$target")
+fi
+if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]] && native_cache_hit "$cache" "${required[@]}"; then
+    :
+elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libopus.a" ]]; then
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' EXIT
     (
@@ -32,9 +39,23 @@ if [[ ! -f "$cache/lib/libopus.a" ]]; then
         cd "opus-$version"
         ./configure --prefix="$tmp/out" --disable-shared --enable-static --with-pic --disable-doc --disable-extra-programs "$@"
         make -j4 install
-        mkdir -p "$(dirname "$cache")"
-        mv "$tmp/out" "$cache"
+        if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
+            stage=$(mktemp -d "$(dirname "$cache")/.build.XXXXXXXX")
+            trap 'rm -rf -- "$stage"' EXIT
+            mkdir -p "$stage/include" "$stage/lib"
+            cp -RL "$tmp/out/include/." "$stage/include/"
+            cp "$tmp/out"/lib/*.a "$stage/lib/"
+            native_cache_publish "$stage" "$cache" "${required[@]}"
+            rm -rf -- "$stage"
+        else
+            mkdir -p "$(dirname "$cache")"
+            mv "$tmp/out" "$cache"
+        fi
     )
+fi
+if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
+    node build/native-cache.mjs verify "$cache"
+    for required_file in "${required[@]}"; do [[ -s "$cache/$required_file" ]]; done
 fi
 mkdir -p "$dest"
 cp -R "$cache/include" "$cache/lib" "$dest/"

@@ -9,7 +9,7 @@ on:
         type: choice
         required: true
         default: Linux
-        options: [Linux, Windows, macOS, all]
+        options: [Linux, Windows, macOS, all, Windows cache benchmark]
 permissions:
   contents: read
 concurrency:
@@ -49,12 +49,12 @@ jobs:
         os: >-
           ${{ fromJSON(
             (github.event_name == 'push' || inputs.target == 'all') && '["ubuntu-24.04","windows-latest","macos-15"]' ||
-            inputs.target == 'Windows' && '["windows-latest"]' ||
+            (inputs.target == 'Windows' || inputs.target == 'Windows cache benchmark') && '["windows-latest"]' ||
             inputs.target == 'macOS' && '["macos-15"]' ||
             '["ubuntu-24.04"]'
           ) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark' && 45 || 25 }}
     defaults:
       run:
         working-directory: app
@@ -62,7 +62,8 @@ jobs:
     env:
       CGO_ENABLED: '1'
       GOMAXPROCS: '2'
-      CHECK_RDP: '1'
+      # 計測専用の手動実行は配布対象ではない。通常の配布・検査は従来どおりformeを実行する。
+      CHECK_RDP: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark' && '0' || '1' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -70,7 +71,15 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: app/go.mod
-          cache-dependency-path: app/go.sum
+          cache-dependency-path: |
+            app/go.sum
+            app/build/native-cache.mjs
+            app/build/native-cache.sh
+            app/build/cache-key.sh
+            app/build/rdp-*.sh
+            app/build/vp9.sh
+            app/build/opus.sh
+            app/build/Info.plist
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 'lts/*'
@@ -93,6 +102,31 @@ jobs:
           install: >-
             make perl mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-make mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-zlib
+      - name: ネイティブ依存のキャッシュ検査
+        run: node --test build/native-cache.test.mjs
+      - name: ネイティブ依存のキャッシュキー
+        if: runner.os == 'Windows'
+        id: native_windows
+        shell: msys2 {0}
+        working-directory: app
+        run: |
+          key=$(bash build/cache-key.sh)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "SANDWICH_NATIVE_CACHE=$RUNNER_TEMP/sandwich-native" >> "$GITHUB_ENV"
+          echo "CGO_CFLAGS=$(go env CGO_CFLAGS) -DSANDWICH_NATIVE_KEY=0x$key" >> "$GITHUB_ENV"
+      - name: ネイティブ依存のキャッシュキー
+        if: runner.os != 'Windows'
+        id: native
+        working-directory: app
+        run: |
+          key=$(bash build/cache-key.sh)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "SANDWICH_NATIVE_CACHE=$RUNNER_TEMP/sandwich-native" >> "$GITHUB_ENV"
+          echo "CGO_CFLAGS=$(go env CGO_CFLAGS) -DSANDWICH_NATIVE_KEY=0x$key" >> "$GITHUB_ENV"
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/sandwich-native
+          key: native-v1-${{ steps.native_windows.outputs.key || steps.native.outputs.key }}
       - if: runner.os == 'Windows'
         shell: msys2 {0}
         working-directory: app
@@ -119,6 +153,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: bash build/package.sh dist
       - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name != 'workflow_dispatch' || inputs.target != 'Windows cache benchmark'
         with:
           name: desktop-${{ runner.os }}
           path: app/dist/
