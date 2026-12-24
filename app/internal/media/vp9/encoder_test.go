@@ -129,7 +129,7 @@ func TestMeasuredFrame(t *testing.T) {
 	// 短い変換は時計の分解能によって0になるため、未計測は負の値で区別する。
 	conversion := -time.Nanosecond
 
-	encoded := measured.Compress(frame, 60, 4000, &conversion)
+	encoded := measured.Compress(frame, Options{FPS: 60, Kbps: 4000, Conversion: &conversion})
 	if conversion < 0 {
 		t.Fatal("色変換の所要時間が記録されていません")
 	}
@@ -152,7 +152,7 @@ func TestChangeBitrate(t *testing.T) {
 		t.Fatal("開始できない")
 	}
 
-	packet := encoder.Compress(frame, 60, 500, nil)
+	packet := encoder.Compress(frame, Options{FPS: 60, Kbps: 500, Conversion: nil})
 
 	var header vp9.Header
 	if header.Unmarshal(packet) != nil || !header.NonKeyFrame {
@@ -165,7 +165,7 @@ func TestInvalidBitrate(t *testing.T) {
 	defer encoder.Close()
 
 	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
-	if encoder.Compress(frame, 30, -1, nil) != nil {
+	if encoder.Compress(frame, Options{FPS: 30, Kbps: -1, Conversion: nil}) != nil {
 		t.Fatal("不正な目標値で圧縮した")
 	}
 }

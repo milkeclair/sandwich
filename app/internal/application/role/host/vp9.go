@@ -51,7 +51,7 @@ func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([
 
 	size.pixels = frame.Rect.Size()
 	const kilo = 1000
-	encoded := s.encoder.Compress(frame, options.fps, options.bps/kilo, conversion)
+	encoded := s.encoder.Compress(frame, vp9.Options{FPS: options.fps, Kbps: options.bps / kilo, Conversion: conversion})
 
 	return encoded, time.Since(start)
 }

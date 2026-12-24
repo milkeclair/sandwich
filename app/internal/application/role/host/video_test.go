@@ -3,6 +3,8 @@ package host
 import (
 	"testing"
 	"time"
+
+	"github.com/pion/rtcp"
 )
 
 func TestFastRate(t *testing.T) {
@@ -84,5 +86,26 @@ func TestClockWrap(t *testing.T) {
 	const expected = 14*3600*videoClock - (1 << 32)
 	if ticks := stream.stamp(t, start.Add(14*time.Hour)) - first; ticks != expected {
 		t.Fatal(ticks)
+	}
+}
+
+func TestKeyframeFeedback(t *testing.T) {
+	const ssrc = 42
+	pli := &rtcp.PictureLossIndication{MediaSSRC: ssrc}
+	fir := &rtcp.FullIntraRequest{FIR: []rtcp.FIREntry{{SSRC: ssrc}}}
+
+	if !keyframeRequested(pli, ssrc) || !keyframeRequested(fir, ssrc) {
+		t.Fatal("PLIまたはFIRからのキーフレーム要求を認識できない")
+	}
+}
+
+func TestForeignFeedback(t *testing.T) {
+	const ssrc = 42
+	pli := &rtcp.PictureLossIndication{MediaSSRC: ssrc + 1}
+	fir := &rtcp.FullIntraRequest{FIR: []rtcp.FIREntry{{SSRC: ssrc + 1}}}
+
+	if keyframeRequested(pli, ssrc) || keyframeRequested(fir, ssrc) ||
+		keyframeRequested(&rtcp.TransportLayerNack{MediaSSRC: ssrc}, ssrc) {
+		t.Fatal("別トラックの要求またはNACKをキーフレーム要求として扱った")
 	}
 }

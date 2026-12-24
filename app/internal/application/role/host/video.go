@@ -84,11 +84,38 @@ func feedback(sender *webrtc.RTPSender, requested *atomic.Bool) {
 			return
 		}
 
+		encodings := sender.GetParameters().Encodings
+		if len(encodings) == 0 {
+			continue
+		}
+
 		for _, report := range reports {
-			if _, ok := report.(*rtcp.PictureLossIndication); ok {
+			if keyframeRequested(report, uint32(encodings[0].SSRC)) {
 				requested.Store(true)
+				break
 			}
 		}
+	}
+}
+
+func keyframeRequested(report rtcp.Packet, ssrc uint32) bool {
+	switch report := report.(type) {
+	case *rtcp.PictureLossIndication:
+		return report.MediaSSRC == ssrc
+	case *rtcp.FullIntraRequest:
+		for _, entry := range report.FIR {
+			if entry.SSRC == ssrc {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func (v *video) request(index int) {
+	if v != nil && index >= 0 && index < len(v.requests) {
+		v.requests[index].Store(true)
 	}
 }
 

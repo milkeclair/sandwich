@@ -111,6 +111,12 @@ func (f *output) control(cmd command, target controls) string {
 		return f.confirm(cmd.coordinates, target)
 	case "select":
 		return f.selectScreen(screenChange{position: cmd.coordinates, limit: cmd.Limit}, target)
+	case "refresh":
+		if target.view.shown && cmd.Generation == target.view.Generation && cmd.Screen == target.view.Index {
+			f.video.request(target.view.Index)
+		}
+
+		return ""
 	default:
 		return target.dispatch(cmd)
 	}

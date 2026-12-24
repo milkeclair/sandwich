@@ -76,56 +76,6 @@ func observeTrack(ctx context.Context, receiver *webrtc.PeerConnection) <-chan a
 	return received
 }
 
-func whenConnected(sender *webrtc.PeerConnection) <-chan struct{} {
-	connected := make(chan struct{}, 1)
-	sender.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
-		if phase == webrtc.PeerConnectionStateConnected {
-			select {
-			case connected <- struct{}{}:
-			default:
-			}
-		}
-	})
-
-	return connected
-}
-
-func videoLoop(t *testing.T) (*video, <-chan arrival) {
-	t.Helper()
-	sender, receiver := localPeer(t), localPeer(t)
-
-	stream, err := attach(sender, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(stream.reset)
-	connected := whenConnected(sender)
-	received := observeTrack(t.Context(), receiver)
-
-	offer, err := sender.CreateOffer(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	exchange{from: sender, target: receiver}.deliver(t, offer)
-
-	answer, err := receiver.CreateAnswer(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	exchange{from: receiver, target: sender}.deliver(t, answer)
-
-	select {
-	case <-connected:
-	case <-time.After(5 * time.Second):
-		t.Fatal("WebRTC接続に失敗")
-	}
-
-	return stream, received
-}
-
 func readFrame(t *testing.T, received <-chan arrival) arrival {
 	t.Helper()
 	timeout := time.NewTimer(3 * time.Second)
@@ -177,7 +127,8 @@ func (sender *pacer) writeFrame(t *testing.T, frame videoFrame) {
 }
 
 func TestVideoClock(t *testing.T) {
-	stream, received := videoLoop(t)
+	stream, receiver := videoLoop(t)
+	received := receiver.received
 	stream.setRate(60)
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	start := time.Now()
