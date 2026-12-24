@@ -7,6 +7,12 @@ import (
 	"time"
 )
 
+// Options は圧縮時のフレームレート、目標ビットレートと任意の色変換計測を指定する。
+type Options struct {
+	FPS, Kbps  int
+	Conversion *time.Duration
+}
+
 type compression struct {
 	frame      *image.RGBA
 	fps, kbps  int
@@ -21,12 +27,12 @@ func (e *Encoder) RequestKeyframe() { e.force = 1 }
 func (e *Encoder) Encode(frame *image.RGBA, fps int) []byte {
 	const initialKbps = 4000
 
-	return e.Compress(frame, fps, initialKbps, nil)
+	return e.Compress(frame, Options{FPS: fps, Kbps: initialKbps, Conversion: nil})
 }
 
 // Compress は計測時だけ色変換を独立して呼び出す。通常のフレームは一度のcgo呼び出しで処理する。
-func (e *Encoder) Compress(frame *image.RGBA, fps, kbps int, conversion *time.Duration) []byte {
-	return e.compress(compression{frame: frame, fps: fps, kbps: kbps, conversion: conversion, now: time.Now()})
+func (e *Encoder) Compress(frame *image.RGBA, options Options) []byte {
+	return e.compress(compression{frame: frame, fps: options.FPS, kbps: options.Kbps, conversion: options.Conversion, now: time.Now()})
 }
 
 // 送出待ちで圧縮回数が減っても定期キーフレームの間隔を延ばさない。

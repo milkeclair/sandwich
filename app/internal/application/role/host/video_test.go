@@ -99,7 +99,7 @@ func TestKeyframeFeedback(t *testing.T) {
 	}
 }
 
-func TestKeyframeFeedbackOtherTrack(t *testing.T) {
+func TestForeignFeedback(t *testing.T) {
 	const ssrc = 42
 	pli := &rtcp.PictureLossIndication{MediaSSRC: ssrc + 1}
 	fir := &rtcp.FullIntraRequest{FIR: []rtcp.FIREntry{{SSRC: ssrc + 1}}}

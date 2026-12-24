@@ -51,7 +51,7 @@ func TestDeltaAfterRefresh(t *testing.T) {
 	}
 }
 
-func TestPeriodicKeyframeInElapsedTime(t *testing.T) {
+func TestElapsedKeyframe(t *testing.T) {
 	var encoder Encoder
 	defer encoder.Close()
 	frame := image.NewRGBA(image.Rect(0, 0, 640, 360))

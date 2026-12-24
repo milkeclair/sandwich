@@ -10,21 +10,21 @@ import (
 )
 
 func TestFullIntraRequest(t *testing.T) {
-	stream, receiver, received := videoLoop(t)
+	stream, receiver := videoLoop(t)
 	sender := pacer{bps: targetBPS}
 	defer sender.stop()
 	key := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	sender.writeFrame(t, videoFrame{stream: stream.tracks[0], encoded: key, captured: time.Now()})
-	readFrame(t, received)
+	readFrame(t, receiver.received)
 
-	track := receiver.GetReceivers()[0].Track()
+	track := receiver.conn.GetReceivers()[0].Track()
 	if track == nil {
 		t.Fatal("映像トラックを取得できません")
 	}
 
 	// 映像の復号に必要な参照フレームを失った受信側からの要求を再現する。
 	report := &rtcp.FullIntraRequest{FIR: []rtcp.FIREntry{{SSRC: uint32(track.SSRC()), SequenceNumber: 1}}}
-	if err := receiver.WriteRTCP([]rtcp.Packet{report}); err != nil {
+	if err := receiver.conn.WriteRTCP([]rtcp.Packet{report}); err != nil {
 		t.Fatal(err)
 	}
 
