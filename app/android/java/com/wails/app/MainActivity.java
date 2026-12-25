@@ -284,7 +284,8 @@ public final class MainActivity extends Activity {
             });
             prefs.edit().putString("endpoint",url).apply();
             setContentView(view);
-            view.loadDataWithBaseURL(WailsBridge.PAGE, html, "text/html", "UTF-8", null);
+            // 履歴URLもローカル画面と一致させ、表示URLが about:blank になることを防ぐ。
+            view.loadDataWithBaseURL(WailsBridge.PAGE, html, "text/html", "UTF-8", WailsBridge.PAGE);
         } catch (Exception e) {
             TextView error = new TextView(this);
             error.setText("Android System WebView と端末鍵を確認してください。");
