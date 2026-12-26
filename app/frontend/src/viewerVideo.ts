@@ -137,7 +137,10 @@ function release(queue: Queue) {
 	queue.frames = timeline();
 }
 
-export function video({ draw, decoded, notify, painted, failed }: Output) {
+export function video(
+	{ draw, decoded, notify, painted, failed }: Output,
+	refresh: (screen: number) => void,
+) {
 	const current = { screen: 0, generation: 0 };
 	const queue: Queue = { frames: timeline(), pending: 0, animation: 0 };
 	const show = playback(queue, { current, draw, decoded });
@@ -172,6 +175,9 @@ export function video({ draw, decoded, notify, painted, failed }: Output) {
 			syncCode.every((byte, index) => bytes[index + 1] === byte);
 
 		if (!queue.decoder && !key) {
+			// 映像が画面情報より先に届くと、パケット欠落がなくても復号の基準を失う。
+			refresh(screen);
+
 			return;
 		}
 
