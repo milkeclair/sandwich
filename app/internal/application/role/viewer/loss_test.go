@@ -102,3 +102,10 @@ func TestFirstKeyframe(t *testing.T) {
 		t.Fatal("最初のキーフレームから復号を再開できません")
 	}
 }
+
+func (c *videoTrack) totals() (uint64, uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.received, c.dropped
+}

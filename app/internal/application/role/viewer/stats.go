@@ -56,7 +56,7 @@ func (call *stream) reports() map[string]any {
 				}
 
 				if counts := call.frames[index].Load(); counts != nil && counts.ssrc == stat.SSRC {
-					report["framesReceived"], report["framesDropped"] = counts.totals()
+					counts.report(report)
 				}
 
 				result[stat.ID] = report
