@@ -67,7 +67,7 @@ function accept(session, { finish, retry, info, begin }) {
 			throw Error();
 		}
 
-		readEdges(session, header);
+		readDisplay(session, header);
 
 		if (header.video === 1) {
 			info(header);
@@ -140,12 +140,13 @@ export function channel(connection, options) {
 	};
 }
 
-function readEdges(session, header) {
+function readDisplay(session, header) {
 	if (
 		header.screen === session.screen &&
 		header.generation === session.generation
 	) {
 		session.count = header.count;
+		session.fineWheel = header.fineWheel === true;
 		session.edges =
 			Array.isArray(header.edges) && header.edges.length < header.count
 				? header.edges

@@ -2,8 +2,7 @@ import { cancelMove } from "../pointer/cancelMove.mjs";
 import { position as coordinates } from "../pointer/position.mjs";
 import { queueMove } from "../pointer/queueMove.mjs";
 import { released } from "../pointer/released.mjs";
-
-const wheelStep = 120;
+import { scroll } from "../pointer/scroll";
 
 export function bindPointer(connection, controls) {
 	const move = movement(connection, controls);
@@ -148,7 +147,10 @@ function bindRelease(
 	};
 }
 
-function bindWheel(connection, { video, stale, controlling, transmit, move }) {
+function bindWheel(
+	connection,
+	{ video, stale, controlling, transmit, move, platform },
+) {
 	video.onwheel = (event) => {
 		if (stale(event) || !controlling(event)) {
 			return;
@@ -167,6 +169,10 @@ function bindWheel(connection, { video, stale, controlling, transmit, move }) {
 			return;
 		}
 
-		transmit("wheel", { y: event.deltaY > 0 ? -wheelStep : wheelStep });
+		const change = scroll(connection.current, { event, platform });
+
+		if (change) {
+			transmit("wheel", change);
+		}
 	};
 }
