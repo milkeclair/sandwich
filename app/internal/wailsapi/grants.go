@@ -18,6 +18,11 @@ type selection struct {
 	}
 }
 
+type grantReply struct {
+	result
+	Notice string `json:"notice,omitempty"`
+}
+
 // Grants は現地の通常画面からの操作だけを呼び出し側で確認してから使用する。
 func (d *Devices) Grants(raw string, allowed bool) string {
 	var req selection
@@ -25,12 +30,18 @@ func (d *Devices) Grants(raw string, allowed bool) string {
 		return nullReply
 	}
 
-	reply := result{Seq: req.Seq}
+	var reply grantReply
+	reply.Seq = req.Seq
 
 	if allowed {
 		var err error
 		reply.Self, reply.Devices, err = req.grants(d)
 		reply.Failed = err != nil
+
+		// 受付の準備が整っていなくても、保存済みの許可を取り消せるようにする。
+		if err == nil && req.Action == "recovery-list" {
+			reply.Notice = recoveryNotice()
+		}
 	} else {
 		reply.Failed = true
 	}
