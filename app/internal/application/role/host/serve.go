@@ -99,20 +99,11 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	defer ticker.Stop()
 	frames := output{video: stream.video}
 	defer frames.sender.stop()
+	defer frames.preview.close()
 
-	handle := func(cmd command) string {
-		if ctx.Err() != nil {
-			return end
-		}
+	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
+	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker})
 
-		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
-			frames.configure(cmd, playback{view: view, ticker: ticker})
-
-			return ""
-		}
-
-		return frames.control(cmd, controls{view: &view, screens: stream.desk.screens, apply: screen.apply})
-	}
 	for {
 		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}); reason != "" {
 			return reason
@@ -137,5 +128,32 @@ func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
 				call.cancel()
 			}
 		})
+	}
+}
+
+type frameOptions struct {
+	channel *webrtc.DataChannel
+	ticker  *time.Ticker
+}
+
+func (frames *output) handle(ctx context.Context, target controls, params frameOptions) func(command) string {
+	return func(cmd command) string {
+		if ctx.Err() != nil {
+			return end
+		}
+
+		if cmd.Kind == "preview" || cmd.Kind == "discard" {
+			frames.prepare(ctx, cmd, frameTarget{channel: params.channel, view: *target.view, screens: target.screens})
+
+			return ""
+		}
+
+		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
+			frames.configure(cmd, playback{view: *target.view, ticker: params.ticker})
+
+			return ""
+		}
+
+		return frames.control(cmd, target)
 	}
 }

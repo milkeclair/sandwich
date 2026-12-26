@@ -97,6 +97,7 @@ func (f *output) configure(cmd command, playback playback) {
 			return
 		}
 
+		f.preview.discard()
 		f.sender.load = pressure{}
 		ticker.Reset(f.video.interval)
 

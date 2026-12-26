@@ -21,6 +21,7 @@ type lastFrame struct {
 }
 
 type output struct {
+	preview preview
 	lastFrame
 	size    resolution
 	sender  pacer
@@ -48,6 +49,8 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 	if !slices.Equal(target.view.Layout, target.screens()) {
 		return "画面構成が変わりました。再接続してください。"
 	}
+
+	f.publishPreview(ctx, target)
 
 	if target.channel.BufferedAmount() > maxBuffer {
 		if f.metrics != nil {
@@ -141,6 +144,7 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 
 	if f.last == nil || time.Since(f.sent) >= time.Second {
 		header := map[string]any{"fineWheel": fineWheel, "edges": view.edges(), "codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
+		header["preview"] = len(view.Layout) > 1
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
 		header["limit"] = f.size.limit
 
