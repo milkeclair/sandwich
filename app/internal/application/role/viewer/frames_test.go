@@ -19,12 +19,10 @@ func TestLargeFrame(t *testing.T) {
 	for _, pkt := range sender.Packetize(frame, 4500) {
 		builder.Push(pkt)
 
-		if builder.Pop() != nil {
+		if !pkt.Marker && builder.Pop() != nil {
 			t.Fatal("フレームが途中で分割された")
 		}
 	}
-
-	builder.Push(sender.Packetize([]byte{0x86, 1}, 4500)[0])
 
 	got := builder.Pop()
 	if got == nil || !bytes.Equal(got.Data, frame) {
@@ -102,5 +100,27 @@ func TestReorderedFrame(t *testing.T) {
 	frame := builder.Pop()
 	if frame == nil || !bytes.Equal(frame.Data, []byte{2, 3, 4}) {
 		t.Fatal("遅れたパケットを復元できない")
+	}
+}
+
+func TestInitialGap(t *testing.T) {
+	builder := newBuilder(0)
+	head := packet(packetTime{seq: 1}, 0x08, 0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0)
+	head.Marker = false
+	builder.Push(head)
+	builder.Push(packet(packetTime{seq: 3}, 0x04, 3))
+
+	if builder.Pop() != nil {
+		t.Fatal("欠けた最初の画像が届きました")
+	}
+
+	middle := packet(packetTime{seq: 2}, 0, 2)
+	middle.Marker = false
+	builder.Push(middle)
+	builder.Push(packet(packetTime{seq: 4, stamp: 3000}, 0x4c, 0x86))
+
+	frame := builder.Pop()
+	if frame == nil || !bytes.Equal(frame.Data, []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0, 2, 3}) {
+		t.Fatal("途中で遅れたパケットを復元できません")
 	}
 }

@@ -26,6 +26,9 @@ func TestReceivedFrames(t *testing.T) {
 
 func TestInboundStats(t *testing.T) {
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
+	// 1フレームが2パケットに分かれるサイズにする。
+	const padding = 1500
+	frame = append(frame, make([]byte, padding)...)
 	call := exchange(t, frame)
 	deadline := time.Now().Add(3 * time.Second)
 
