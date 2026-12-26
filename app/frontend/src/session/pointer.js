@@ -130,16 +130,13 @@ function bindRelease(
 	{ video, stale, controlling, transmit, endDrag },
 ) {
 	video.onpointerup = endDrag;
-	video.onlostpointercapture = (event) => {
+	function cancel(event) {
 		if (!stale(event) && connection.current?.drag?.id === event.pointerId) {
 			transmit("reset");
 		}
-	};
-	video.onpointercancel = (event) => {
-		if (!stale(event)) {
-			transmit("reset");
-		}
-	};
+	}
+	video.onlostpointercapture = cancel;
+	video.onpointercancel = cancel;
 	video.oncontextmenu = (event) => {
 		if (controlling()) {
 			event.preventDefault();
