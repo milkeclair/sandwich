@@ -51,9 +51,10 @@ func negotiate(t *testing.T, step negotiation) {
 	}
 }
 
-func startVideo(t *testing.T, b *Bandwidth) *webrtc.TrackLocalStaticSample {
+func startVideo(t *testing.T) (*webrtc.TrackLocalStaticSample, *Bandwidth) {
 	t.Helper()
-	sender, receiver := link(t, b), link(t, nil)
+	estimate := new(Bandwidth)
+	sender, receiver := link(t, estimate), link(t, nil)
 
 	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: 90000}, "screen-0", "desktop-0")
 	if err != nil {
@@ -66,6 +67,15 @@ func startVideo(t *testing.T, b *Bandwidth) *webrtc.TrackLocalStaticSample {
 	}
 
 	readVideo(output, receiver)
+
+	negotiateVideo(t, videoPeers{sender: sender, receiver: receiver})
+
+	return track, estimate
+}
+
+func negotiateVideo(t *testing.T, peers videoPeers) {
+	t.Helper()
+	sender, receiver := peers.sender, peers.receiver
 
 	offer, err := sender.CreateOffer(nil)
 	if err != nil {
@@ -84,13 +94,10 @@ func startVideo(t *testing.T, b *Bandwidth) *webrtc.TrackLocalStaticSample {
 	}
 
 	negotiate(t, negotiation{local: receiver, remote: sender, description: answer})
-
-	return track
 }
 
 func TestTransportFeedback(t *testing.T) {
-	var estimate Bandwidth
-	track := startVideo(t, &estimate)
+	track, estimate := startVideo(t)
 	encoded := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
@@ -104,13 +111,17 @@ func TestTransportFeedback(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if estimate.received.Load() && estimate.Target() != initialBPS {
+			if estimate.received.Load() != 0 && estimate.Target() != initialBPS {
+				if estimate.Route().Kind != "lan" {
+					t.Fatal("選択されたループバック経路を認識できない")
+				}
+
 				t.Log("TWCC受信後の推定bps", estimate.Target())
 
 				return
 			}
 		case <-deadline.C:
-			t.Fatalf("通知=%t 推定=%d", estimate.received.Load(), estimate.Target())
+			t.Fatalf("通知=%t 推定=%d", estimate.received.Load() != 0, estimate.Target())
 		}
 	}
 }
