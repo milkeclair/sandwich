@@ -13,7 +13,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-it("通常画面を待つ間は次の接続にも同じ登録先と方式の制限を渡す", async () => {
+it("通常画面への引き継ぎでは同じ登録先を指定し接続方式はGoに任せる", async () => {
 	vi.useFakeTimers();
 	document.body.innerHTML =
 		'<div id="home"></div><div id="end"></div><div id="status"></div><input id="nickname"><div id="enroll"></div><div id="verifyHost"></div>';
@@ -46,18 +46,19 @@ it("通常画面を待つ間は次の接続にも同じ登録先と方式の制�
 		await retry(current);
 		vi.advanceTimersByTime(retryDelayMs);
 		const raw = postMessage.mock.calls[0][0];
-		expect(JSON.parse(raw.slice("sandwich:signal:".length))).toMatchObject({
+		const command = JSON.parse(raw.slice("sandwich:signal:".length));
+		expect(command).toMatchObject({
 			Action: "connect",
 			Expected: device,
-			DesktopOnly: true,
 		});
+		expect(command).not.toHaveProperty("DesktopOnly");
 	} finally {
 		delete replies.signalReply;
 		document.body.replaceChildren();
 	}
 });
 
-function resumeViewer(isDesktopOnly: boolean) {
+function resumeViewer() {
 	document.body.innerHTML =
 		'<div id="home"></div><div id="end"></div><div id="status"></div><div id="enroll"></div><div id="verifyHost"></div>';
 	const device = {
@@ -81,7 +82,6 @@ function resumeViewer(isDesktopOnly: boolean) {
 		resume: {
 			device,
 			local: "original",
-			desktopOnly: isDesktopOnly,
 		},
 	});
 	const { ID } = JSON.parse(
@@ -99,7 +99,7 @@ function resumeViewer(isDesktopOnly: boolean) {
 }
 
 it("通常画面への引き継ぎ中に画面が準備できていなければ残りの試行を問い合わせる", () => {
-	const viewer = resumeViewer(true);
+	const viewer = resumeViewer();
 	viewer.close("screen_unavailable");
 	expect(viewer.retry).toHaveBeenCalledWith(
 		expect.anything(),
@@ -107,14 +107,33 @@ it("通常画面への引き継ぎ中に画面が準備できていなければ�
 	);
 });
 
-it("通常の再接続で画面を共有できない場合は再送しない", () => {
-	const viewer = resumeViewer(false);
-	viewer.close("screen_unavailable");
-	expect(viewer.retry).not.toHaveBeenCalled();
+it("通常の再接続でGoから再試行の指示がなければ再送しない", async () => {
+	document.body.innerHTML = '<div id="home"></div><div id="end"></div>';
+	const current = {
+		role: "viewer",
+		resume: { device: { id: "ABCD-EFGH-JKMN" }, local: "original" },
+	};
+	const connect = vi.fn();
+	const retry = recovery(
+		{ current },
+		{
+			request: vi.fn().mockResolvedValue({ known: true }),
+			connect,
+			finish: vi.fn(),
+		},
+	);
+	vi.useFakeTimers();
+	try {
+		await retry(current, "screen_unavailable");
+		await vi.runAllTimersAsync();
+		expect(connect).not.toHaveBeenCalled();
+	} finally {
+		document.body.replaceChildren();
+	}
 });
 
 it("通常画面への引き継ぎを相手が拒否したら再送しない", () => {
-	const viewer = resumeViewer(true);
+	const viewer = resumeViewer();
 	viewer.close("rejected");
 	expect(viewer.retry).not.toHaveBeenCalled();
 });
@@ -126,7 +145,6 @@ it("引き継ぎの上限に達したら通信断と区別して画面の確認�
 		resume: {
 			device: { id: "ABCD-EFGH-JKMN" },
 			local: "original",
-			desktopOnly: true,
 		},
 	};
 	const finish = vi.fn();

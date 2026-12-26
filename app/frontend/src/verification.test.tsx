@@ -128,7 +128,7 @@ it("登録済みの発信では接続先の鍵と発信番号を開始時だけ�
 		{
 			path,
 			login: vi.fn(),
-			target: { expected: device, local: "nonce", isDesktopOnly: true },
+			target: { expected: device, local: "nonce" },
 		},
 	);
 	socket.close();
@@ -142,7 +142,6 @@ it("登録済みの発信では接続先の鍵と発信番号を開始時だけ�
 				Path: path,
 				Data: "",
 				Local: "nonce",
-				DesktopOnly: true,
 				Expected: device,
 				Name: "",
 			}),

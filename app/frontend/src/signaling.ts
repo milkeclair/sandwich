@@ -7,7 +7,6 @@ type Target = {
 	name?: string;
 	expected?: { id: string; key: string; binding?: string };
 	local?: string;
-	isDesktopOnly?: boolean;
 };
 type Options = {
 	path: string;
@@ -37,7 +36,6 @@ function sender(
 					Path: path,
 					Data: payload,
 					Local: connecting ? target.local : undefined,
-					DesktopOnly: connecting && target.isDesktopOnly ? true : undefined,
 					Expected: connecting ? target.expected : undefined,
 					Name: connecting ? (target.name ?? "") : undefined,
 				}),
