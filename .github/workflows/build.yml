@@ -180,7 +180,11 @@ jobs:
       - name: 検証用 Linux 成果物の生成
         if: ${{ !cancelled() && runner.os == 'Linux' && (success() || steps.go_checks.outcome == 'failure') }}
         id: test_package
-        run: bash build/package.sh dist
+        run: |
+          mkdir -p dist
+          go build -trimpath -tags production -o dist/sandwich .
+          cp ui/THIRD_PARTY_NOTICES.txt dist/
+          (cd dist && sha256sum sandwich > SHA256SUMS)
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() && steps.test_package.outcome == 'success' }}
         with:
