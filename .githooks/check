@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export GOMAXPROCS=1 MAKEFLAGS=-j1 CMAKE_BUILD_PARALLEL_LEVEL=1 RAYON_NUM_THREADS=1 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
+export RAYON_NUM_THREADS=1 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
+source app/build/serial.sh
 actionlint .github/workflows/*.yml
 GH_ACTIONS_LOCK_REPO_ROOT="$PWD" gh actions-lock --verify-local --fail-on-warning
 for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
@@ -38,4 +39,4 @@ npm --prefix app/frontend run build
   exit 1
 )
 cd app
-GOFLAGS=-tags=integration frontend/node_modules/.bin/forme check go
+GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go

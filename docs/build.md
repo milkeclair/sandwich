@@ -20,13 +20,18 @@ forme 0.5.0 では Go 標準の `NewGCMWithRandomNonce` に対して G407 が報
 
 ## ビルド
 
-```sh
-(cd signaling && npm ci && npm run check && npm test && npm run build)
-cd app
-(cd frontend && npm ci && npm run build)
-bash build/vp9.sh
-go test -p 1 ./...
-bash build/package.sh ../dist
+ローカルのビルドスクリプトと push 前の検査は、Go、ネイティブビルド、Android のジョブ数を1に制限します。Go などを直接実行するときも、`bash app/build/serial.sh` をコマンドの前に付けると同じ制限が適用されます。
+
+```bash
+(
+    source app/build/serial.sh
+    (cd signaling && npm ci && npm run check && npm test && npm run build)
+    cd app
+    (cd frontend && npm ci && npm run build)
+    bash build/vp9.sh
+    go test ./...
+    bash build/package.sh ../dist
+)
 ```
 
 配布物はルートの `dist/` に生成します。Windows では VP9 と Go で同じ UCRT64 のコンパイラを使います。Linux の AppImage 作成は x64 向けです。
