@@ -31,7 +31,7 @@ var symbols = map[string]C.xkb_keysym_t{
 // CanApprove は現在のセッションで承認画面を操作できるか確認する。
 func CanApprove() bool {
 	if os.Getenv("XDG_SESSION_ID") == "" {
-		bus, err := dbus.ConnectSystemBus()
+		bus, err := connectLogin()
 		if err != nil {
 			return false
 		}
@@ -43,7 +43,7 @@ func CanApprove() bool {
 
 // CanRestore は仮想入力に必要なログインセッションを確認する。
 func CanRestore() bool {
-	bus, err := dbus.ConnectSystemBus()
+	bus, err := connectLogin()
 	if err != nil {
 		return false
 	}
@@ -91,7 +91,7 @@ func Portal(ctx context.Context, session *portal.Session) (*Gate, func(), string
 			device.Close()
 		}
 	}
-	bus, err := dbus.ConnectSystemBus()
+	bus, err := connectLogin()
 	if err != nil {
 		return nil, nil, notActive
 	}

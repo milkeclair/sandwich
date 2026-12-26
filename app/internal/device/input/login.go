@@ -36,6 +36,11 @@ type attributes map[string]dbus.Variant
 
 type loginBus struct{ *dbus.Conn }
 
+// ログイン画面の照合と同じく、起動元が指定したバスに承認やロックの判定を任せない。
+func connectLogin() (*dbus.Conn, error) {
+	return dbus.Connect("unix:path=/run/dbus/system_bus_socket")
+}
+
 func (bus loginBus) properties(parent context.Context, path dbus.ObjectPath) attributes {
 	ctx, cancel := context.WithTimeout(parent, queryTimeout)
 	defer cancel()
@@ -123,7 +128,7 @@ func (props attributes) authorized(sessionID string, uid int) bool {
 
 // CanGrant はログイン画面やロック画面からの復旧許可の変更を拒否する。
 func CanGrant() bool {
-	bus, err := dbus.ConnectSystemBus()
+	bus, err := connectLogin()
 	if err != nil {
 		return false
 	}
