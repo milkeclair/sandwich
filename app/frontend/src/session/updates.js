@@ -1,3 +1,4 @@
+import { manual } from "./manual";
 import { query } from "./query";
 import { statusText } from "./status";
 
@@ -47,6 +48,8 @@ function schedule(connection, { update, home, bridge }) {
 	}
 
 	return (hasRestarted, hasAccess = false) => {
+		update.enabled = true;
+
 		// 起動時に端末鍵を開くと、更新確認のためだけにOSの許可画面が出る。
 		if (hasAccess && !hasRestarted) {
 			connection.deferredCheck = check;
@@ -91,12 +94,18 @@ export function bindUpdates(
 		return;
 	}
 
-	const update = { phase: "idle", shouldResume: false };
+	const update = { phase: "idle", shouldResume: false, enabled: false };
+	const finishManual = manual(connection, {
+		update,
+		bridge,
+		available: () => available(connection, home),
+	});
 	window.scheduleUpdate = schedule(connection, { update, home, bridge });
 	window.prepareUpdate = prepare(connection, { update, home, bridge, finish });
-	window.finishUpdate = () => {
+	window.finishUpdate = (failure) => {
 		const wasApplying = update.phase === "applying";
 		update.phase = "idle";
+		finishManual(failure);
 
 		if (!wasApplying) {
 			return;

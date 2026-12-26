@@ -4,7 +4,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"strconv"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/application/update"
@@ -93,7 +93,9 @@ func (job updateCheck) run(ctx context.Context) {
 	}
 
 	if err != nil {
-		log.Print("更新を見送りました。", err)
+		job.win.ExecJS("window.finishUpdate?.(" + strconv.Quote(update.Failure(err)) + ")")
+
+		return
 	}
 
 	job.win.ExecJS("window.finishUpdate?.()")

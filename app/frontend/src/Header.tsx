@@ -8,6 +8,12 @@ export function Header() {
 			<button type="button" id="minimise" hidden>
 				最小化
 			</button>
+			<section id="updateResult" hidden>
+				<small id="updateNotice" aria-live="polite" />
+				<button id="installUpdate" type="button" hidden>
+					更新する
+				</button>
+			</section>
 		</header>
 	);
 }

@@ -14,7 +14,7 @@ type manifest struct {
 type Inspection struct {
 	Current string `json:"current"`
 	Latest  string `json:"latest,omitempty"`
-	State   string `json:"state"`
+	State   string `json:"outcome"`
 }
 
 // Inspect は署名済みの更新情報だけを取得する。本体の取得と適用は既存の更新処理で行う。
@@ -32,14 +32,8 @@ func (f Feed) result(entry manifest, err error) Inspection {
 	result := Inspection{Current: f.Build}
 
 	switch {
-	case errors.Is(err, errAccess):
-		result.State = "access"
-	case errors.Is(err, errOrigin):
-		result.State = "origin"
-	case errors.Is(err, errInvalid):
-		result.State = "invalid"
 	case err != nil:
-		result.State = "failed"
+		result.State = Failure(err)
 	case entry.digest == "":
 		result.State = "current"
 	default:
@@ -48,4 +42,18 @@ func (f Feed) result(entry manifest, err error) Inspection {
 	}
 
 	return result
+}
+
+// Failure は配信先やローカルパスを含むエラー本文を画面に渡さない。
+func Failure(err error) string {
+	switch {
+	case errors.Is(err, errAccess):
+		return "access"
+	case errors.Is(err, errOrigin):
+		return "origin"
+	case errors.Is(err, errInvalid):
+		return "invalid"
+	default:
+		return "failed"
+	}
 }

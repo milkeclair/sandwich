@@ -10,7 +10,8 @@ declare global {
 export const updates: Window & {
 	scheduleUpdate?: (hasRestarted: boolean, hasAccess?: boolean) => void;
 	prepareUpdate?: () => void;
-	finishUpdate?: () => void;
+	finishUpdate?: (failure?: string) => void;
+	updateReply?: (reply: Record<string, string>) => void;
 } = window;
 afterEach(() => {
 	cleanup();
@@ -21,6 +22,7 @@ afterEach(() => {
 	delete updates.scheduleUpdate;
 	delete updates.prepareUpdate;
 	delete updates.finishUpdate;
+	delete updates.updateReply;
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
