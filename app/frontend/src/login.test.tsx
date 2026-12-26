@@ -151,3 +151,27 @@ it("WayVNCの証明書エラーを接続方式とともに表示する", () => {
 	receive({ id: "local", kind: "end", reason: "certificate" });
 	expect(finish).toHaveBeenCalledWith("WayVNCの証明書を確認できません。");
 });
+
+it("接続先の名前と証明書が一致しないときはWindows側の設定を案内する", () => {
+	const { receive, finish } = open();
+	receive({ id: "local", kind: "end", reason: "certificate_name" });
+	expect(finish).toHaveBeenCalledWith(
+		"接続先の名前と証明書が一致しません。Windows側のRDP証明書を確認してください。",
+	);
+});
+
+it("発行元を信頼できないときは操作側での確認を案内する", () => {
+	const { receive, finish } = open();
+	receive({ id: "local", kind: "end", reason: "certificate_issuer" });
+	expect(finish).toHaveBeenCalledWith(
+		"この端末ではWindowsのRDP証明書の発行元を確認できません。",
+	);
+});
+
+it("有効期間外の場合は証明書と時計の確認を案内する", () => {
+	const { receive, finish } = open();
+	receive({ id: "local", kind: "end", reason: "certificate_validity" });
+	expect(finish).toHaveBeenCalledWith(
+		"WindowsのRDP証明書が有効期間外です。証明書の期限とこの端末の日時を確認してください。",
+	);
+});

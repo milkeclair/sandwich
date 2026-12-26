@@ -87,13 +87,7 @@ func (w desktopWindow) display(ctx context.Context, session panelSession) error 
 
 	desktop.lock.Unlock()
 
-	switch {
-	case errors.Is(err, rdp.ErrCertificate), errors.Is(err, vnc.ErrCertificate), errors.Is(err, peer.ErrName):
-		end.Reason = "certificate"
-	case errors.Is(err, rdp.ErrLogin), errors.Is(err, vnc.ErrLogin):
-		end.Reason = "login"
-	}
-
+	end.classify(err)
 	w.send(end)
 
 	return err
@@ -123,4 +117,19 @@ func (session panelSession) attach(ctx context.Context, nonce string) *viewer.Pa
 	desktop.panel = panel
 
 	return panel
+}
+
+func (end *desktopEvent) classify(err error) {
+	switch {
+	case errors.Is(err, rdp.ErrHostname):
+		end.Reason = "certificate_name"
+	case errors.Is(err, rdp.ErrIssuer):
+		end.Reason = "certificate_issuer"
+	case errors.Is(err, rdp.ErrValidity):
+		end.Reason = "certificate_validity"
+	case errors.Is(err, rdp.ErrCertificate), errors.Is(err, vnc.ErrCertificate), errors.Is(err, peer.ErrName):
+		end.Reason = "certificate"
+	case errors.Is(err, rdp.ErrLogin), errors.Is(err, vnc.ErrLogin):
+		end.Reason = "login"
+	}
 }
