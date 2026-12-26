@@ -18,8 +18,8 @@ type seatSession struct {
 }
 
 // Watch は着信前の画面交代も検出する。接続時は別途WayVNCの実プロセスを照合する。
-func (s *Socket) Watch(ctx context.Context) error {
-	if s.observer != nil {
+func (s *Socket) Watch(ctx context.Context, stop context.CancelFunc) error {
+	if s.observer != nil || stop == nil {
 		return os.ErrInvalid
 	}
 
@@ -42,13 +42,15 @@ func (s *Socket) Watch(ctx context.Context) error {
 	}
 
 	s.observer = conn
-	go s.watchSeat(changes)
+	go s.watchSeat(changes, stop)
 
 	return nil
 }
 
-func (s *Socket) watchSeat(changes <-chan *dbus.Signal) {
+func (s *Socket) watchSeat(changes <-chan *dbus.Signal, stop context.CancelFunc) {
 	// 操作側の切断と違い、受付専用の監視が途切れると画面の継続を確認できない。
+	// 受付を解放する前に新しい着信を拒否する。
+	defer stop()
 	defer s.retired.Store(true)
 	s.observeChanges(changes)
 }

@@ -37,9 +37,23 @@ func TestSeatLost(t *testing.T) {
 	socket := waitingSocket(t)
 	changes := make(chan *dbus.Signal)
 	close(changes)
-	socket.watchSeat(changes)
+	socket.watchSeat(changes, func() {})
 
 	if !errors.Is(socket.Check(), os.ErrPermission) {
 		t.Fatal("受付の監視が終了しても画面を利用できます")
+	}
+}
+
+func TestSeatHandoff(t *testing.T) {
+	socket := waitingSocket(t)
+	changes := make(chan *dbus.Signal, 1)
+	changes <- &dbus.Signal{Name: loginService + ".Manager.SessionRemoved"}
+	close(changes)
+
+	var ended error
+	socket.watchSeat(changes, func() { ended = socket.Check() })
+
+	if !errors.Is(ended, os.ErrPermission) {
+		t.Fatal("旧画面への着信を拒否する前に受付を解放しました", ended)
 	}
 }
