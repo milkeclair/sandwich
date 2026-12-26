@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source build/serial.sh
 target=${1:-$(go env GOOS)}
 arch=$(go env GOARCH)
 set --
@@ -42,7 +43,7 @@ elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libopus.a" ]]; then
         tar xzf opus.tar.gz
         cd "opus-$version"
         ./configure --prefix="$tmp/out" --disable-shared --enable-static --with-pic --disable-doc --disable-extra-programs "$@"
-        make -j1 install
+        make -j"$build_jobs" install
         if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
             stage=$(mktemp -d "$(dirname "$cache")/.build.XXXXXXXX")
             trap 'rm -rf -- "$stage"' EXIT

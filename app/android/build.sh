@@ -1,7 +1,7 @@
 set -euo pipefail
 [[ $# == 0 || ( $# == 1 && $1 == --check-rdp ) ]]
+source build/serial.sh
 update_flags=$(go run -p 1 ./build flags)
-export GOMAXPROCS=1
 go mod download
 export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 # Apple Silicon でも NDK のホスト名は darwin-x86_64。
@@ -43,8 +43,10 @@ if [[ -n $update_flags ]]; then
     tasks+=(:app:assembleRelease)
     apks+=(app/build/outputs/apk/release/app-release-unsigned.apk)
 fi
+gradle_jobs=2
+if [[ $build_jobs == 1 ]]; then gradle_jobs=1; fi
 cd "$root"
-bash gradlew --no-daemon --max-workers=1 "${tasks[@]}"
+bash gradlew --no-daemon --max-workers="$gradle_jobs" "${tasks[@]}"
 apk=${apks[0]}
 "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$apk" | grep -F "name='android.permission.POST_NOTIFICATIONS'"
 unzip -p "$apk" assets/screen.html | cmp - "$dest/assets/screen.html"
