@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"runtime/cgo"
 	"unsafe"
 )
@@ -28,7 +29,8 @@ func verifyChain(handle C.uintptr_t, host *C.char, data unsafe.Pointer, size C.s
 	}
 	length := C.int(size)
 	name := C.GoString(host)
-	if !trusted(name, C.GoBytes(data, length), link.login.roots) {
+	if err := verifyHost(name, C.GoBytes(data, length), link.login.roots); err != nil {
+		link.login.err = err
 		return 0
 	}
 	link.login.host = name
@@ -39,28 +41,49 @@ func verifyChain(handle C.uintptr_t, host *C.char, data unsafe.Pointer, size C.s
 	return sessionOnly
 }
 
-func trusted(host string, chain []byte, roots *x509.CertPool) bool {
+func verifyHost(host string, chain []byte, roots *x509.CertPool) error {
 	if host == "" || !bytes.HasPrefix(chain, []byte("-----BEGIN CERTIFICATE-----")) {
-		return false
+		return ErrCertificate
 	}
 	// pem.Decode は壊れたブロックを読み飛ばすため、先頭の証明書だけを渡す。
 	end := []byte("-----END CERTIFICATE-----")
 	first, rest, found := bytes.Cut(chain, end)
 	if !found || bytes.Contains(first[1:], []byte("-----BEGIN ")) {
-		return false
+		return ErrCertificate
 	}
 	block, _ := pem.Decode(chain[:len(first)+len(end)])
 	if block == nil || block.Type != "CERTIFICATE" {
-		return false
+		return ErrCertificate
 	}
 	leaf, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
-		return false
+		return ErrCertificate
 	}
 	intermediates := x509.NewCertPool()
 	if len(bytes.TrimSpace(rest)) > 0 && !intermediates.AppendCertsFromPEM(rest) {
-		return false
+		return ErrCertificate
 	}
 	_, err = leaf.Verify(x509.VerifyOptions{DNSName: host, Roots: roots, Intermediates: intermediates})
-	return err == nil
+	return certificateError(err)
+}
+
+// 検証エラーにはホスト名や証明書が含まれるため、原因の種類だけを返す。
+func certificateError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	if _, ok := errors.AsType[x509.HostnameError](err); ok {
+		return ErrHostname
+	}
+
+	if _, ok := errors.AsType[x509.UnknownAuthorityError](err); ok {
+		return ErrIssuer
+	}
+
+	if invalid, ok := errors.AsType[x509.CertificateInvalidError](err); ok && invalid.Reason == x509.Expired {
+		return ErrValidity
+	}
+
+	return ErrCertificate
 }

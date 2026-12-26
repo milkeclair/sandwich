@@ -70,7 +70,7 @@ func TestUntrustedPrompt(t *testing.T) {
 
 		return Account{}, context.Canceled
 	}
-	if err := client.handshake(t, pair); !errors.Is(err, ErrCertificate) {
+	if err := client.handshake(t, pair); !errors.Is(err, ErrIssuer) {
 		t.Fatal(err)
 	}
 }
@@ -100,7 +100,7 @@ func TestWrongName(t *testing.T) {
 
 		return Account{}, context.Canceled
 	}
-	if err := client.handshake(t, pair); !errors.Is(err, ErrCertificate) {
+	if err := client.handshake(t, pair); !errors.Is(err, ErrHostname) {
 		t.Fatal(err)
 	}
 }
