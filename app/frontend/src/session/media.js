@@ -32,6 +32,7 @@ function screens(
 	const transmit = bindInput(connection, { video, finish, platform });
 	const { scale, updateStats, adapt, restore } = bindControls(connection, {
 		...view,
+		macCursor: platform === "darwin" ? bridge : undefined,
 		transmit,
 		finish,
 		request,

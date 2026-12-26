@@ -1,6 +1,7 @@
 import { content } from "../pointer/content.mjs";
 import { cancelPreview } from "./cancelPreview";
 import { crossing } from "./crossing";
+import { placeCursor } from "./placeCursor";
 import { preload } from "./preload";
 
 const dwellMs = 200;
@@ -20,7 +21,7 @@ function blocked(session, { event, video }) {
 	);
 }
 
-function switchScreen(connection, { video, choose, pending }) {
+function switchScreen(connection, { video, choose, pending, macCursor }) {
 	const { session, generation, event, target } = pending;
 
 	if (
@@ -46,6 +47,11 @@ function switchScreen(connection, { video, choose, pending }) {
 		session.screen === current.screen
 	) {
 		session.landing = { ...current, trusted: event.isTrusted };
+
+		// 映像の受信中にマウスがウィンドウ外へ出るとmacOS側の移動は取り消される。
+		if (macCursor && (current.side === "top" || current.side === "bottom")) {
+			placeCursor(video, { target: session.landing, bridge: macCursor });
+		}
 	}
 }
 
@@ -58,7 +64,7 @@ function matches(wait, { session, target }) {
 	);
 }
 
-export function bindEdges(connection, { video, choose }) {
+export function bindEdges(connection, { video, choose, macCursor }) {
 	const timer = {};
 	function cancel() {
 		clearTimeout(timer.id);
@@ -106,7 +112,7 @@ export function bindEdges(connection, { video, choose }) {
 		preload(session, target.screen);
 		timer.id = setTimeout(() => {
 			timer.pending = undefined;
-			switchScreen(connection, { video, choose, pending });
+			switchScreen(connection, { video, choose, pending, macCursor });
 			cancelPreview(session);
 		}, dwellMs);
 	}
