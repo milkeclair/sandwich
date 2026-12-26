@@ -2,6 +2,7 @@ package peer
 
 import (
 	"sync/atomic"
+	"time"
 
 	"github.com/pion/interceptor"
 	"github.com/pion/interceptor/pkg/cc"
@@ -13,22 +14,36 @@ import (
 const (
 	initialBPS = 4_000_000
 	minBPS     = 500_000
-	maxBPS     = 20_000_000
+	maxBPS     = 50_000_000
 )
 
 // Bandwidth は実際に到着通知が届いた接続だけで推定値を利用する。
 type Bandwidth struct {
 	estimator *gcc.SendSideBWE
-	received  atomic.Bool
+	received  atomic.Int64
+	path      atomic.Pointer[Route]
 }
 
 // Target は未対応の受信側では従来の4Mbpsを維持する。
 func (b *Bandwidth) Target() int {
-	if b == nil || !b.received.Load() {
+	if b == nil {
 		return initialBPS
 	}
 
-	return min(maxBPS, max(minBPS, b.estimator.GetTargetBitrate()))
+	last := b.received.Load()
+	if last == 0 {
+		return initialBPS
+	}
+
+	const maxAge = 3 * time.Second
+	target := min(maxBPS, max(minBPS, b.estimator.GetTargetBitrate()))
+
+	// 受信通知が途切れたときに以前の高い推定を使い続けない。
+	if time.Since(time.UnixMilli(last)) > maxAge {
+		return min(initialBPS, target)
+	}
+
+	return target
 }
 
 type feedback struct {
@@ -43,7 +58,7 @@ func (f feedback) WriteRTCP(packets []rtcp.Packet, attributes interceptor.Attrib
 
 	for _, packet := range packets {
 		if report, ok := packet.(*rtcp.TransportLayerCC); ok && len(report.RecvDeltas) > 0 {
-			f.link.received.Store(true)
+			f.link.received.Store(time.Now().UnixMilli())
 			break
 		}
 	}

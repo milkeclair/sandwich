@@ -15,6 +15,7 @@ func (p *pressure) record(duration time.Duration) {
 }
 
 type quality struct {
+	bps  int
 	fps  int
 	size resolution
 }
@@ -52,7 +53,8 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 		return size.lower()
 	}
 
-	if p.fast >= raiseAfter {
+	const highRate = 20_000_000
+	if p.fast >= raiseAfter || (setting.bps >= highRate && p.fast >= 5) {
 		p.fast = 0
 
 		return size.higher()

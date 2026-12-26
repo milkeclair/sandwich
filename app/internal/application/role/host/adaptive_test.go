@@ -52,3 +52,23 @@ func TestSuspended(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestFastRecovery(t *testing.T) {
+	now := time.Now()
+	load := pressure{start: now, frames: 60, fast: 4}
+	setting := quality{fps: 60, bps: 25_000_000, size: resolution{limit: 720, original: 1080}}
+
+	if got := load.suggest(now.Add(time.Second), setting); got != 900 {
+		t.Fatal("余裕のある回線で画質が戻らない", got)
+	}
+}
+
+func TestBusyEncoder(t *testing.T) {
+	now := time.Now()
+	load := pressure{start: now, frames: 60, fast: 4, busy: time.Second}
+	setting := quality{fps: 60, bps: 25_000_000, size: resolution{limit: 720, original: 1080}}
+
+	if got := load.suggest(now.Add(time.Second), setting); got != 720 {
+		t.Fatal("処理が追いつかないときに画質を上げた", got)
+	}
+}
