@@ -93,6 +93,12 @@ func (f *output) publish(ctx context.Context, target frameTarget, frame picture)
 }
 
 func (f *output) capture(view selection) picture {
+	// モニター・解像度・FPS変更後の先頭は独立画像になる。旧画面の再送待ちを
+	// ここで取り込まないと、制限時間の終了後にもう一度全画面を送ってしまう。
+	if f.last == nil {
+		f.video.refreshed = time.Time{}
+	}
+
 	f.video.refresh(view.Index)
 
 	var timing *timings
