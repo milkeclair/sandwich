@@ -8,12 +8,30 @@ import org.json.JSONObject;
 
 public final class Gestures extends AccessibilityService {
     private static Gestures service;
-    @Override protected void onServiceConnected() { service = this; }
+    static Runnable changed;
+    @Override protected void onServiceConnected() {
+        service = this;
+        update();
+    }
+    private static void update() {
+        SharingTile.refresh();
+        if (changed != null) changed.run();
+    }
+    static void disable() {
+        if (service == null) return;
+        service.disableSelf();
+        service = null;
+        update();
+        Share.stop();
+    }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
     @Override public void onInterrupt() { Share.stop(); }
     @Override public void onDestroy() {
-        service = null;
-        Share.stop();
+        if (service == this) {
+            service = null;
+            update();
+            Share.stop();
+        }
         super.onDestroy();
     }
     static boolean enabled() { return service != null; }

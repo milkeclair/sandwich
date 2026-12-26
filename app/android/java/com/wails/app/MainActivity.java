@@ -3,8 +3,6 @@ package com.wails.app;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.content.Intent;
-import android.media.projection.MediaProjectionManager;
-import org.json.JSONException;
 import android.os.Bundle;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -25,22 +23,9 @@ public final class MainActivity extends Activity {
     private WailsBridge bridge;
     private WebView view;
     private String endpoint;
-    private String pending;
-    private String session;
-    private boolean asking;
+    private Sharing sharing;
     private Updates updates;
     private LogExport logs;
-
-    private void end(String reason) {
-        String id = session;
-        pending = session = null;
-        Share.onEnd = Share.onReady = null;
-        Share.stop();
-        if (id == null) return;
-        bridge.receive("sandwich:{\"kind\":\"stop\",\"id\":" + JSONObject.quote(id) + "}");
-        bridge.executeJavaScript("window.sandwichReply?.({kind:'end',id:"
-            + JSONObject.quote(id) + ",value:" + JSONObject.quote(reason) + "})");
-    }
 
     private static String address(String raw) {
         String value = raw.trim().toLowerCase(Locale.ROOT);
@@ -50,7 +35,7 @@ public final class MainActivity extends Activity {
 
     private boolean changeEndpoint(String raw) {
         String next = address(raw);
-        if (next.isEmpty() || session != null || pending != null) return false;
+        if (next.isEmpty() || sharing.busy()) return false;
         if (next.equals(endpoint)) return true;
         SharedPreferences prefs = getSharedPreferences("sandwich", MODE_PRIVATE);
         try {
@@ -108,79 +93,32 @@ public final class MainActivity extends Activity {
             return;
         }
         if ("sandwich:minimise".equals(body)) { moveTaskToBack(true); return; }
-        if (!body.startsWith("sandwich:{")) { bridge.receive(body); return; }
-        try {
-            JSONObject req = new JSONObject(body.substring(9));
-            String id = req.getString("id");
-            String kind = req.getString("kind");
-            if ("allow".equals(kind)) {
-                if (session != null || asking || id.length()!=36) return;
-                session = id;
-                if (!Gestures.enabled()) {
-                    end("Androidのユーザー補助でsandwichを有効にしてください。");
-                    return;
-                }
-                pending = body;
-                asking = true;
-                if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                            != android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                        !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
-                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 52);
-                } else {
-                    requestAudio();
-                }
-            } else if (id.equals(session) && "stop".equals(kind)) {
-                end("共有を終了しました。");
-            }
-        } catch (JSONException e) { end("接続要求が不正です。"); }
+        if ("sandwich:setup".equals(body)) sharing.setup();
+        else if ("sandwich:finishRetry".equals(body)) sharing.finishRetry();
+        else if (body.startsWith("sandwich:{")) sharing.receive(body);
+        else bridge.receive(body);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (sharing != null) sharing.resumed(true);
+    }
+
+    @Override protected void onPause() {
+        if (sharing != null) sharing.resumed(false);
+        super.onPause();
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
-        if (request != 52 && request != 53) return;
-        // 権限ダイアログの表示中に相手が切断することがある。
-        if (pending == null) {
-            asking = false;
-            return;
-        }
-        if (request == 52) requestAudio();
-        else requestScreen();
-    }
-
-    private void requestAudio() {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 53);
-        } else {
-            requestScreen();
-        }
-    }
-
-    private void requestScreen() {
-        MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
-        Intent consent = android.os.Build.VERSION.SDK_INT >= 34
-            ? manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
-            : manager.createScreenCaptureIntent();
-        startActivityForResult(consent, 51);
+        if (sharing != null) sharing.permissionResult(request);
     }
 
     @Override protected void onActivityResult(int request,int code,Intent data) {
         super.onActivityResult(request,code,data);
         if (request == LogExport.REQUEST) {
             if (logs != null) logs.finish(code, data);
-            return;
-        }
-        if (request!=51) return;
-        asking = false;
-        if (pending == null) return;
-        if (code!=RESULT_OK || data==null) { end("画面共有をキャンセルしました。"); return; }
-        Share.onReady = () -> {
-            if (pending==null) return;
-            bridge.receive(pending);
-            pending = null;
-        };
-        Share.onEnd = () -> end("画面共有を終了しました。");
-        startForegroundService(new Intent(this,Share.class).setAction("share").putExtra("permission",data));
+        } else if (sharing != null) sharing.result(request,code,data);
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -264,6 +202,8 @@ public final class MainActivity extends Activity {
                     getPackageManager().canRequestPackageInstalls()) {
                 updates = new Updates(this, bridge);
             }
+            sharing = new Sharing(this, bridge);
+            sharing.resumed(hasWindowFocus());
             logs = new LogExport(this, bridge);
             WebViewCompat.addWebMessageListener(view,"sandwichAndroid",Collections.singleton(origin),
                 (web, message, source, main, reply) -> {
@@ -274,7 +214,7 @@ public final class MainActivity extends Activity {
             view.setWebViewClient(new WebViewClient() {
                 @Override public boolean shouldOverrideUrlLoading(WebView web, android.webkit.WebResourceRequest request) { return true; }
                 @Override public void onPageStarted(WebView web,String target,android.graphics.Bitmap icon) {
-                    if (session != null) end("画面を移動したため終了しました。");
+                    if (sharing.busy()) sharing.end("画面を移動したため終了しました。");
                 }
                 @Override public void onPageFinished(WebView web, String target) {
                     if (!WailsBridge.PAGE.equals(target) || !target.equals(web.getUrl())) return;
@@ -295,7 +235,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (updates != null) updates.close();
         if (bridge != null) {
-            end("終了しました。");
+            if (sharing != null) sharing.end("終了しました。");
             bridge.close();
         }
         if (view != null) view.destroy();

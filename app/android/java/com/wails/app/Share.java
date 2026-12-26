@@ -31,6 +31,7 @@ public final class Share extends Service {
     private volatile boolean running;
     private int width, height, rotation;
     static Runnable onReady, onEnd;
+    static String session;
 
     static void stop() {
         if (current != null) current.finish();
@@ -56,6 +57,10 @@ public final class Share extends Service {
         if (intent == null || !"share".equals(intent.getAction()) || current != null || onReady == null) {
             stop();
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (session == null || !session.equals(intent.getStringExtra("session"))) {
+            stopSelf(id);
             return START_NOT_STICKY;
         }
         running = true;
