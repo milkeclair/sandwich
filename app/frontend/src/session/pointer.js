@@ -74,7 +74,7 @@ function release(connection, { stale, controlling, move, transmit }) {
 
 function bindMotion(connection, { video, stale, controlling, move, endDrag }) {
 	video.onpointermove = (event) => {
-		if (stale(event) || !controlling()) {
+		if (stale(event) || !controlling(event)) {
 			return;
 		}
 
@@ -150,13 +150,13 @@ function bindRelease(
 
 function bindWheel(connection, { video, stale, controlling, transmit, move }) {
 	video.onwheel = (event) => {
-		if (!controlling()) {
+		if (stale(event) || !controlling(event)) {
 			return;
 		}
 
 		event.preventDefault();
 
-		if (stale(event) || !event.deltaY) {
+		if (!event.deltaY) {
 			return;
 		}
 		// ホイールはホストの現在位置に届く。描画待ちの移動に追い越されないようにする。

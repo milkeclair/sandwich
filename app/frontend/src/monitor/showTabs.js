@@ -22,6 +22,7 @@ function createTab(index) {
 	tab.setAttribute("aria-label", `モニター ${index + 1}`);
 	tab.setAttribute("aria-controls", "display");
 	tab.onkeydown = navigate;
+	tab.onmousedown = (event) => event.preventDefault();
 
 	return tab;
 }

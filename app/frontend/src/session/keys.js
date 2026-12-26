@@ -33,15 +33,7 @@ export function bindKeys(connection, { video, stale, controlling, transmit }) {
 			return;
 		}
 
-		if (
-			event.target === document.body &&
-			connection.current?.enabled &&
-			connection.current.role === "viewer"
-		) {
-			video.focus();
-		}
-
-		if (!controlling()) {
+		if (!controlling(event)) {
 			return;
 		}
 
