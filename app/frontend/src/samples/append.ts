@@ -30,6 +30,7 @@ const fields = [
 	"rxKbps",
 	"txKbps",
 	"jitterMs",
+	"bufferMs",
 	"received",
 	"missing",
 	"retransmitted",

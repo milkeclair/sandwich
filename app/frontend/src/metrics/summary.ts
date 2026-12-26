@@ -33,6 +33,7 @@ export function summary(
 		`RTT ${format(sample.rttMs, " ms")}`,
 		`受信 ${format(sample.rxKbps, " kbps")}`,
 		`送信 ${format(sample.txKbps, " kbps")}`,
+		`受信バッファ待ち ${format(sample.bufferMs, " ms")}`,
 		`復号 ${format(sample.decodeMs, " ms")}`,
 		...(sample.hostFrames
 			? [

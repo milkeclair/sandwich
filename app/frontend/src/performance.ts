@@ -93,7 +93,7 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 		drawLossPct: expected
 			? Math.max(0, percent * (1 - drawn / expected))
 			: undefined,
-		decodeMs: decode?.mean ?? video?.interval?.decodeMs,
+		decodeMs: decode?.mean ?? video?.interval?.timing.decodeMs,
 		decodeMsP95: decode?.p95,
 		decodeMsMax: decode?.max,
 		drawMs: draw?.mean,
@@ -104,6 +104,7 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 		rxKbps: transport?.rxKbps,
 		txKbps: transport?.txKbps,
 		jitterMs: video?.jitterMs,
+		bufferMs: video?.interval?.timing.bufferMs,
 		received: packets?.received,
 		missing: packets?.missing,
 		retransmitted: packets?.retransmitted,

@@ -87,6 +87,7 @@ const sample = {
 	rxKbps: 5000,
 	txKbps: 100,
 	jitterMs: 10,
+	bufferMs: 18.123,
 	received: 1000,
 	missing: 5,
 	retransmitted: 3,
