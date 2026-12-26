@@ -42,10 +42,19 @@ func (desk *Desktop) Run(ctx context.Context, link *peer.Link, controls Controls
 	defer desk.finish()
 	defer link.Close()
 
-	if link.Purpose() == authentication.VNC {
-		return desk.runVNC(ctx, link, controls)
-	}
+	valid := registration(link.Recheck)
+	controls.Prompt = valid.guard(controls.Prompt)
 
+	return valid.watch(ctx, func(run context.Context) error {
+		if link.Purpose() == authentication.VNC {
+			return desk.runVNC(run, link, controls)
+		}
+
+		return desk.runRDP(run, link, controls)
+	})
+}
+
+func (desk *Desktop) runRDP(ctx context.Context, link *peer.Link, controls Controls) error {
 	stream, host, err := openDesktop(ctx, link)
 	if err != nil {
 		return err
