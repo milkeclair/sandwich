@@ -26,7 +26,10 @@ function close(session, { host, reconnecting }) {
 	}
 
 	if (session.token) {
-		host.native(session, "stop");
+		host.native(
+			session,
+			reconnecting && window.sandwichAndroid ? "retry" : "stop",
+		);
 	}
 
 	clearTimeout(session.timer);
@@ -120,6 +123,14 @@ export function ending(connection, options) {
 
 		if (prior.session) {
 			close(prior.session, { host, reconnecting });
+		}
+
+		if (
+			!reconnecting &&
+			window.sandwichAndroid &&
+			(prior.interrupted || prior.opening?.resume || prior.session?.resume)
+		) {
+			window.sandwichAndroid.postMessage("sandwich:finishRetry");
 		}
 
 		reset(options);

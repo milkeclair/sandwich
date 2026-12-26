@@ -11,6 +11,14 @@ const onlineTimeoutMs = 30000;
 
 function runtime(connection, { token, bridge, updates, transmit }) {
 	clipboard(token ? bridge : undefined);
+	const setup = query("#setup");
+	setup.hidden = !window.sandwichAndroid;
+	setup.onclick = (event) => {
+		if (event.isTrusted && window.sandwichAndroid) {
+			bridge.postMessage("sandwich:setup");
+		}
+	};
+
 	updates.textContent = `${version} · 更新を確認`;
 	query("#minimise").hidden = !bridge;
 	query("#minimise").onclick = (event) => {
