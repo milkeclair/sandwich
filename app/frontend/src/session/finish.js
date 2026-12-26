@@ -52,6 +52,7 @@ function reset({ view, actions, scale }) {
 	zoom.value = "100";
 	scale();
 	video.width = 0;
+	monitor.hidden = true;
 	monitor.replaceChildren();
 	video.hidden =
 		query("#end").hidden =

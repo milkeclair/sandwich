@@ -132,12 +132,16 @@ export function App() {
 			</article>
 			<div id="stage" className={viewer.stage}>
 				<div className={viewer.overlay}>
+					<div
+						id="monitor"
+						className={viewer.tabs}
+						role="tablist"
+						aria-label="モニター"
+						hidden
+					/>
 					<details id="tools" hidden>
 						<summary>操作</summary>
 						<section className={viewer.bar}>
-							<label>
-								モニター<select id="monitor"></select>
-							</label>
 							<button type="button" id="sound" hidden>
 								消音
 							</button>
@@ -183,6 +187,7 @@ export function App() {
 				<p id="metrics" hidden></p>
 				<div className={viewer.viewport}>
 					<canvas
+						id="display"
 						tabIndex={-1}
 						style={{ objectFit: "contain", touchAction: "none" }}
 						hidden

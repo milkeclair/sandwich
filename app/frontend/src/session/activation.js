@@ -1,22 +1,20 @@
+import { arrive } from "../monitor/arrive";
+import { showTabs } from "../monitor/showTabs";
 import { enableInput } from "./enableInput";
 import { query } from "./query";
 import { showPartner } from "./showPartner";
 import { statusText } from "./status";
 
-function showControls({ monitor, fps, screen, count }) {
-	if (!monitor.options.length) {
-		for (const index of Array.from({ length: count }).keys()) {
-			monitor.add(new Option(String(index + 1), String(index)));
-		}
-	}
-
-	monitor.value = String(screen);
+function showControls(session, { monitor, fps, screen, count }) {
+	session.active = true;
+	enableInput(session);
+	showTabs(monitor, { screen, count });
 	query("#resolution").disabled = false;
-	monitor.disabled = false;
 	fps.disabled = false;
 }
 
 function enableScreen({
+	bridge,
 	video,
 	monitor,
 	fps,
@@ -46,13 +44,16 @@ function enableScreen({
 			showPartner(session);
 		}
 
-		showControls({ monitor, fps, screen, count });
-		session.active = true;
-		enableInput(session);
+		showControls(session, { monitor, fps, screen, count });
 		tray("viewing");
 		updateStats(session);
 		clearTimeout(session.timer);
 		showVideo(video);
+		try {
+			arrive(session, { video, bridge });
+		} catch {
+			return finish("操作経路が切断されました。");
+		}
 
 		if (session.settings) {
 			const settings = session.settings;
