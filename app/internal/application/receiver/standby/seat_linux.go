@@ -14,6 +14,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/device/systemd"
 	"github.com/milkeclair/sandwich/app/internal/device/wayvnc"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
 const (
@@ -64,7 +65,7 @@ func checkService(ctx context.Context) error {
 		return err
 	}
 
-	log.Print("ログイン画面と登録サービスを照合しました。")
+	log.Print("ログイン画面と登録サービスを照合しました。復旧許可を確認しました。")
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 
@@ -88,13 +89,39 @@ func checkScreen(parent context.Context, uid int) error {
 	defer func() { _ = conn.Close() }()
 
 	screen := wayvnc.Greeter{Conn: conn, UID: uid}
+
+	err = watchGrants(ctx, screen, stop)
+	if errors.Is(err, context.Canceled) {
+		return parent.Err()
+	}
+
+	return err
+}
+
+func watchGrants(ctx context.Context, screen wayvnc.Greeter, stop context.CancelFunc) error {
+	endpoint, err := seatEndpoint()
+	if err != nil {
+		return err
+	}
+
+	access, err := wailsapi.OpenEligibility(ctx, endpoint.origin)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = access.Close() }()
+	screen.Allowed = func(run context.Context) error {
+		target := endpoint
+		target.check = func() error { return access.Check(run) }
+
+		return guard(target)()
+	}
+
 	if err := screen.Watch(ctx, stop); err != nil {
 		return err
 	}
 
-	<-ctx.Done()
-
-	return parent.Err()
+	return monitor(ctx, func() error { return screen.Allowed(ctx) })
 }
 
 func seatConnection(parent context.Context) (*net.UnixConn, error) {
