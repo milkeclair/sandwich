@@ -163,3 +163,19 @@ it("映像通知の到着中に描画が止まると、接続を切らず復旧�
 	);
 	expect(finish).not.toHaveBeenCalled();
 });
+
+it("表示対象の映像でだけ経路を更新する", () => {
+	document.body.innerHTML = '<span id="rate"></span><span id="quality"></span>';
+	const { wire, play } = incoming(false);
+	wire.onmessage(message({ ...metadata, route: { kind: "wan", revision: 1 } }));
+	wire.onmessage(
+		message({
+			...metadata,
+			generation: 0,
+			route: { kind: "lan", revision: 2 },
+		}),
+	);
+	expect(play.mock.calls[0]?.[0]).toMatchObject({
+		route: { name: "WAN（推定）", revision: 1 },
+	});
+});
