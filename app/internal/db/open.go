@@ -43,7 +43,13 @@ func open(ctx context.Context, path, mode string) (*sql.DB, error) {
 
 	conn.SetMaxOpenConns(1)
 
-	if err = migrate(ctx, conn); err != nil {
+	if mode == "ro" {
+		err = conn.PingContext(ctx)
+	} else {
+		err = migrate(ctx, conn)
+	}
+
+	if err != nil {
 		_ = conn.Close()
 
 		return nil, err
