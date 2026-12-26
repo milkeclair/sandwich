@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { allowed } from "./access";
 import { clean } from "./clean";
 import { directory } from "./directory";
+import { type HandoffPeer, handoffPeer } from "./handoff";
 import { notify } from "./notify";
 import { pending } from "./pending";
 import { type Registry, registration } from "./registration";
@@ -20,10 +21,16 @@ export default worker;
 
 // biome-ignore lint/plugin: Cloudflare の RPC には既定の HTTP ハンドラーと同じ入口から DurableObject の派生クラスを公開する必要がある。
 export class Room extends DurableObject<Env> {
-	private registration = registration(
-		this.ctx,
-		(): Registry => this.env.ROOMS.getByName("devices"),
-	);
+	private registryFor = (target?: string): Registry =>
+		this.env.ROOMS.getByName(target ? `v2:${target}` : "devices");
+	private registration = registration(this.ctx, this.registryFor);
+	private approveHandoff = handoffPeer({
+		get: (role) => this.ctx.getWebSockets(role)[0],
+		valid: ({ device, generation, permission }) =>
+			device && generation
+				? this.registryFor().active(device.key, { generation, permission })
+				: undefined,
+	});
 	private registry?: ReturnType<typeof directory>;
 	private get directory() {
 		if (!this.registry) {
@@ -86,6 +93,9 @@ export class Room extends DurableObject<Env> {
 		}
 
 		return result;
+	}
+	handoff(peer: HandoffPeer) {
+		return this.approveHandoff(peer);
 	}
 	disconnect(key: string, nonce: string) {
 		this.registration.disconnect(key, nonce);

@@ -3,11 +3,12 @@ import { connect } from "./connect";
 import { readSession, type State } from "./connection";
 import { exchange } from "./exchange";
 import type { Room } from "./index";
+import { roomRoute } from "./roomRoute";
 
 const normalClose = 1000;
 export type Registry = Pick<
 	DurableObjectStub<Room>,
-	"attach" | "active" | "leave"
+	"attach" | "active" | "leave" | "handoff"
 >;
 type Sockets = Pick<
 	DurableObjectState,
@@ -15,12 +16,12 @@ type Sockets = Pick<
 >;
 export type Channel = {
 	ctx: Sockets;
-	registry: () => Registry;
+	registry: (target?: string) => Registry;
 	get: (role: string) => WebSocket | undefined;
 	end: (ws: WebSocket, reason?: string) => void;
 	valid: (auth: State["auth"]) => Promise<boolean> | undefined;
 };
-export function registration(ctx: Sockets, registry: () => Registry) {
+export function registration(ctx: Sockets, registry: Channel["registry"]) {
 	function disconnect(key: string, nonce: string) {
 		for (const ws of ctx.getWebSockets()) {
 			const session = readSession(ws);
@@ -51,7 +52,7 @@ export function registration(ctx: Sockets, registry: () => Registry) {
 
 		if (session.auth.device) {
 			await registry().leave(session.auth.device.key, {
-				room: session.endpoint.target,
+				room: roomRoute(session.endpoint),
 				nonce: session.phase.nonce,
 			});
 		}
