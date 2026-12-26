@@ -1,63 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
-import { bindControls } from "./session/controls";
-import { bindInput } from "./session/input";
+import { fireEvent, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { viewer } from "./tests/display";
+import { setup } from "./tests/monitor";
 
-afterEach(() => {
-	cleanup();
-	vi.useRealTimers();
-	vi.unstubAllGlobals();
-	vi.restoreAllMocks();
-});
-
+const dwellMs = 200;
 const width = 320;
 const height = 240;
 const middle = 120;
 const right = 319;
-
-function setup() {
-	vi.useFakeTimers();
-	const { connection, video, draw, events } = viewer();
-	const transmit = bindInput(connection, { video, finish: vi.fn() });
-	const monitor = document.querySelector("#monitor");
-	bindControls(connection, {
-		video,
-		monitor,
-		fps: document.querySelector("#fps"),
-		zoom: document.querySelector("#zoom"),
-		transmit,
-		request: vi.fn(),
-		finish: vi.fn(),
-	});
-	video.getBoundingClientRect = () => new DOMRect(0, 0, width, height);
-
-	if (video.parentElement) {
-		video.parentElement.scrollTo = vi.fn();
-	}
-
-	const current = connection.current;
-	Object.assign(current, {
-		count: 2,
-		edges: [
-			{ screen: 0, side: "right", span: height, offset: 0, length: height },
-		],
-	});
-	draw();
-	vi.advanceTimersByTime(1);
-	events.length = 0;
-	function move(clientX: number, buttons = 0) {
-		fireEvent.pointerMove(video, {
-			pointerType: "mouse",
-			clientX,
-			clientY: middle,
-			buttons,
-		});
-	}
-
-	return { current, move, video, events, draw };
-}
 
 it("表示中のモニターを選択済みタブとして示す", () => {
 	setup();
@@ -75,10 +26,13 @@ it("タブを選ぶと古い入力を解放し、切り替え完了まで再選�
 	]);
 });
 
-it("映像の内側から右端に移動すると右隣を選ぶ", () => {
+it("右端で199msでは切り替わらず200msで右隣を選ぶ", () => {
 	const { move, events } = setup();
 	move(middle);
 	move(right);
+	vi.advanceTimersByTime(dwellMs - 1);
+	expect(events.map((raw) => JSON.parse(raw).kind)).not.toContain("select");
+	vi.advanceTimersByTime(1);
 	expect(JSON.parse(events.at(-1) ?? "null")).toMatchObject({
 		kind: "select",
 		screen: 0,
@@ -89,6 +43,7 @@ it("ドラッグ中はモニターを変えない", () => {
 	const { move, current } = setup();
 	move(middle);
 	move(right, 1);
+	vi.advanceTimersByTime(dwellMs);
 	expect(current.screen).toBe(1);
 });
 
@@ -131,6 +86,7 @@ it("右の上下2台の境界上なら下側の左上に移る", () => {
 		clientX: right,
 		clientY: middle,
 	});
+	vi.advanceTimersByTime(dwellMs);
 	expect(current).toMatchObject({ landing: { screen: 2, x: 0, y: 0 } });
 });
 
@@ -143,6 +99,7 @@ it("画面の高さが重ならない部分は端に行っても切り替えな�
 	});
 	move(middle);
 	move(right);
+	vi.advanceTimersByTime(dwellMs);
 	expect(current.screen).toBe(1);
 });
 
@@ -160,12 +117,14 @@ it("映像の余白を除いた下端から下の画面へ移る", () => {
 		clientX: middle,
 		clientY: (width + height) / 2,
 	});
+	vi.advanceTimersByTime(dwellMs);
 	expect(current).toMatchObject({ landing: { screen: 0, x: 0, y: 0 } });
 });
 
 it("外から映像の端に入っただけでは隣へ移らない", () => {
 	const { current, move } = setup();
 	move(right);
+	vi.advanceTimersByTime(dwellMs);
 	expect(current.screen).toBe(1);
 });
 
@@ -174,6 +133,7 @@ it("キーを押したまま端に移動しても切り替えない", () => {
 	move(middle);
 	Object.assign(current, { keys: new Set(["KeyA"]) });
 	move(right);
+	vi.advanceTimersByTime(dwellMs);
 	expect(current.screen).toBe(1);
 });
 
@@ -185,5 +145,6 @@ it("タッチで端までスワイプしても切り替えない", () => {
 		clientX: right,
 		clientY: middle,
 	});
+	vi.advanceTimersByTime(dwellMs);
 	expect(current.screen).toBe(1);
 });

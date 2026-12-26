@@ -1,4 +1,28 @@
-const margin = 2;
+const margin = 8;
+const returnDistance = 24;
+
+function unlock(session, { x, y, box }) {
+	const guard = session.returnEdge;
+
+	if (!guard) {
+		return;
+	}
+
+	const distance = {
+		left: x,
+		right: box.width - x,
+		top: y,
+		bottom: box.height - y,
+	};
+
+	if (distance[guard.side] >= returnDistance) {
+		guard.moved = true;
+	}
+
+	if (guard.moved && performance.now() >= guard.until) {
+		session.returnEdge = undefined;
+	}
+}
 
 function direction({ x, y }, { box, previous }) {
 	if (x <= margin && x < previous.x) {
@@ -64,6 +88,14 @@ function adjacent(edge, { side, ratio, session }) {
 export function crossing(session, { box, event }) {
 	const x = event.clientX - box.left;
 	const y = event.clientY - box.top;
+
+	if (x < 0 || y < 0 || x > box.width || y > box.height) {
+		session.inside = undefined;
+
+		return;
+	}
+
+	unlock(session, { x, y, box });
 	const previous = session.inside;
 	const interior =
 		x > margin &&
@@ -83,10 +115,14 @@ export function crossing(session, { box, event }) {
 
 	const side = direction({ x, y }, { box, previous });
 
-	if (!side) {
+	if (!side || session.returnEdge?.side === side) {
 		return;
 	}
 
+	return destination(session, { side, x, y, box });
+}
+
+function destination(session, { side, x, y, box }) {
 	const horizontal = side === "left" || side === "right";
 	const ratio = horizontal ? y / box.height : x / box.width;
 
@@ -98,7 +134,7 @@ export function crossing(session, { box, event }) {
 		const target = edge && adjacent(edge, { side, ratio, session });
 
 		if (target) {
-			return target;
+			return { ...target, side };
 		}
 	}
 }

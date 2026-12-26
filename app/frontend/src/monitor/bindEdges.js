@@ -1,62 +1,116 @@
 import { content } from "../pointer/content.mjs";
 import { crossing } from "./crossing";
 
+const dwellMs = 200;
+
 function blocked(session, { event, video }) {
 	return (
+		!session?.enabled ||
+		session.role !== "viewer" ||
+		!session.edges?.length ||
 		event.pointerType !== "mouse" ||
 		event.buttons ||
 		session.drag ||
 		session.keys?.size ||
 		document.activeElement !== video ||
-		!document.hasFocus()
+		!document.hasFocus() ||
+		document.hidden
+	);
+}
+
+function switchScreen(connection, { video, choose, pending }) {
+	const { session, generation, event, target } = pending;
+
+	if (
+		connection.current !== session ||
+		session.generation !== generation ||
+		blocked(session, { event, video })
+	) {
+		return;
+	}
+
+	const box = content(video);
+	const current = box && crossing(session, { event, box });
+
+	if (current?.screen !== target.screen || current.side !== target.side) {
+		return;
+	}
+
+	choose(current.screen);
+
+	if (
+		connection.current === session &&
+		!session.enabled &&
+		session.screen === current.screen
+	) {
+		session.landing = { ...current, trusted: event.isTrusted };
+	}
+}
+
+function matches(wait, { session, target }) {
+	return (
+		wait?.session === session &&
+		wait.generation === session.generation &&
+		wait.target.screen === target.screen &&
+		wait.target.side === target.side
 	);
 }
 
 export function bindEdges(connection, { video, choose }) {
+	const timer = {};
+	function cancel() {
+		clearTimeout(timer.id);
+		timer.pending = undefined;
+	}
+
+	function leave() {
+		cancel();
+
+		if (connection.current) {
+			connection.current.inside = undefined;
+		}
+	}
+
 	function move(event) {
 		const session = connection.current;
 
-		if (
-			!session?.enabled ||
-			!session.edges?.length ||
-			session.role !== "viewer" ||
-			event.timeStamp <= session.inputSince
-		) {
-			return;
-		}
-
-		if (blocked(session, { event, video })) {
-			session.inside = undefined;
-
+		if (!session || event.timeStamp <= session.inputSince) {
 			return;
 		}
 
 		const box = content(video);
 
-		if (!box) {
-			return;
+		if (!box || blocked(session, { event, video })) {
+			return leave();
 		}
 
 		const target = crossing(session, { event, box });
 
-		if (event.type === "pointerleave") {
-			session.inside = undefined;
+		if (!target) {
+			return cancel();
 		}
 
-		if (!target) {
+		if (matches(timer.pending, { session, target })) {
+			// 同じ辺に沿った移動では開始時刻を維持し、移動先の座標だけを更新する。
+			timer.pending.event = event;
+
 			return;
 		}
 
-		choose(target.screen);
-
-		if (
-			connection.current === session &&
-			!session.enabled &&
-			session.screen === target.screen
-		) {
-			session.landing = { ...target, trusted: event.isTrusted };
-		}
+		cancel();
+		const pending = { session, generation: session.generation, event, target };
+		timer.pending = pending;
+		timer.id = setTimeout(() => {
+			timer.pending = undefined;
+			switchScreen(connection, { video, choose, pending });
+		}, dwellMs);
 	}
+
 	video.addEventListener("pointermove", move);
-	video.addEventListener("pointerleave", move);
+	video.addEventListener("pointerleave", leave);
+	video.addEventListener("pointerdown", leave);
+	video.addEventListener("pointercancel", leave);
+	video.addEventListener("keydown", leave);
+	video.addEventListener("wheel", leave);
+	video.addEventListener("blur", leave);
 }

@@ -1,7 +1,9 @@
 import { content } from "../pointer/content.mjs";
 
 const maximum = 65535;
-const inset = 5;
+const inset = 12;
+const cooldownMs = 300;
+const opposite = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
 function destination(video, target) {
 	const viewport = video.parentElement;
@@ -44,8 +46,22 @@ export function arrive(session, { video, bridge }) {
 		return;
 	}
 
-	const x = Math.round(target.x * maximum);
-	const y = Math.round(target.y * maximum);
+	const box = content(video);
+
+	if (target.side) {
+		session.returnEdge = {
+			side: opposite[target.side],
+			until: performance.now() + cooldownMs,
+			moved: false,
+		};
+	}
+
+	const x = Math.round(
+		(box && target.side ? inward(target.x, box.width) : target.x) * maximum,
+	);
+	const y = Math.round(
+		(box && target.side ? inward(target.y, box.height) : target.y) * maximum,
+	);
 	session.position = { x, y };
 	session.channel.send(
 		JSON.stringify({ kind: "move", generation: session.generation, x, y }),
@@ -55,4 +71,11 @@ export function arrive(session, { video, bridge }) {
 	if (target.trusted && point && bridge) {
 		bridge.postMessage(`sandwich:cursor:${JSON.stringify(point)}`);
 	}
+}
+
+function inward(ratio, length) {
+	const center = 0.5;
+	const distance = Math.min(inset / length, center);
+
+	return Math.min(1 - distance, Math.max(distance, ratio));
 }
