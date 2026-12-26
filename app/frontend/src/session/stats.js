@@ -60,7 +60,8 @@ function start({ session, connection, video, output }) {
 		}
 
 		if (!output.hidden) {
-			output.textContent = text + summary(session);
+			const route = session.route?.name ?? "判定不能";
+			output.textContent = `経路 ${route} ｜ ${text}${summary(session)}`;
 		}
 
 		if (journal.isEnabled && metrics.sample) {

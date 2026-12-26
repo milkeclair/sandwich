@@ -1,6 +1,7 @@
 import { receivePreview } from "../monitor/receivePreview";
 import { recoverVideo } from "../monitor/recoverVideo.mjs";
 import { closeMessage } from "./closeMessage";
+import { observeRoute } from "./observeRoute";
 import { pictures } from "./pictures";
 import { query } from "./query";
 
@@ -152,6 +153,7 @@ function readDisplay(session, header) {
 		header.screen === session.screen &&
 		header.generation === session.generation
 	) {
+		observeRoute(session, header.route);
 		session.count = header.count;
 		session.fineWheel = header.fineWheel === true;
 		session.edges =
