@@ -45,8 +45,14 @@ export function App() {
 				</article>
 				<label>
 					端末名（任意）
-					<input id="nickname" maxLength={32} autoComplete="off" />
+					<input
+						id="nickname"
+						maxLength={32}
+						autoComplete="off"
+						aria-describedby="nameError"
+					/>
 				</label>
+				<small id="nameError" role="alert" hidden />
 				<small>
 					相手には確認済みのメールアドレス、端末名、公開鍵が表示されます。
 				</small>

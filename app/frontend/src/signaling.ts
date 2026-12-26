@@ -4,7 +4,6 @@ import { replies } from "./replies";
 type Event = Record<"ID" | "Kind" | "Data", string>;
 type Bridge = { postMessage: (raw: string) => void };
 type Target = {
-	name?: string;
 	expected?: { id: string; key: string; binding?: string };
 	local?: string;
 };
@@ -37,7 +36,6 @@ function sender(
 					Data: payload,
 					Local: connecting ? target.local : undefined,
 					Expected: connecting ? target.expected : undefined,
-					Name: connecting ? (target.name ?? "") : undefined,
 				}),
 		);
 	};

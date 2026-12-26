@@ -23,7 +23,8 @@ type Directory = {
 		receiver?: boolean;
 	})[];
 };
+type DeviceName = { nickname: string };
 type Trust = { automatic: boolean; known: boolean };
 type Recovery = { notice?: string };
 export type DeviceReply = Envelope &
-	(Proof | Retry | Directory | Trust | Recovery);
+	(DeviceName | Proof | Retry | Directory | Trust | Recovery);
