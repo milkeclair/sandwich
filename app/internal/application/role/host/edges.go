@@ -1,0 +1,66 @@
+package host
+
+import "image"
+
+// 隣の画面の原点は、共有する辺に沿った現在の画面からの相対位置で表す。
+type edge struct {
+	Side   string `json:"side"`
+	Screen int    `json:"screen"`
+	Span   int    `json:"span"`
+	Offset int    `json:"offset"`
+	Length int    `json:"length"`
+}
+
+func (s selection) edges() []edge {
+	var edges []edge
+	if len(s.Layout) <= 1 {
+		return edges
+	}
+
+	current := s.Layout[s.Index].Bounds
+	for index, display := range s.Layout {
+		if index == s.Index || current.Empty() || display.Bounds.Empty() {
+			continue
+		}
+
+		side := adjacent(current, display.Bounds)
+		if side == "" {
+			continue
+		}
+
+		next := display.Bounds
+		item := edge{Side: side, Screen: index, Span: current.Dy(), Offset: next.Min.Y - current.Min.Y, Length: next.Dy()}
+
+		if side == "top" || side == "bottom" {
+			item.Span, item.Offset, item.Length = current.Dx(), next.Min.X-current.Min.X, next.Dx()
+		}
+
+		edges = append(edges, item)
+	}
+
+	return edges
+}
+
+func adjacent(current, next image.Rectangle) string {
+	if current.Min.Y < next.Max.Y && next.Min.Y < current.Max.Y {
+		if current.Max.X == next.Min.X {
+			return "right"
+		}
+
+		if current.Min.X == next.Max.X {
+			return "left"
+		}
+	}
+
+	if current.Min.X < next.Max.X && next.Min.X < current.Max.X {
+		if current.Max.Y == next.Min.Y {
+			return "bottom"
+		}
+
+		if current.Min.Y == next.Max.Y {
+			return "top"
+		}
+	}
+
+	return ""
+}
