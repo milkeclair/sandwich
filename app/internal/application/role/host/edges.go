@@ -43,24 +43,31 @@ func (s selection) edges() []edge {
 
 func adjacent(current, next image.Rectangle) string {
 	if current.Min.Y < next.Max.Y && next.Min.Y < current.Max.Y {
-		if current.Max.X == next.Min.X {
+		if near(current.Max.X, next.Min.X) {
 			return "right"
 		}
 
-		if current.Min.X == next.Max.X {
+		if near(next.Max.X, current.Min.X) {
 			return "left"
 		}
 	}
 
 	if current.Min.X < next.Max.X && next.Min.X < current.Max.X {
-		if current.Max.Y == next.Min.Y {
+		if near(current.Max.Y, next.Min.Y) {
 			return "bottom"
 		}
 
-		if current.Min.Y == next.Max.Y {
+		if near(next.Max.Y, current.Min.Y) {
 			return "top"
 		}
 	}
 
 	return ""
+}
+
+// OSの配置上の小さな隙間だけを許容し、重なるモニターには移動しない。
+func near(end, start int) bool {
+	const maxGap = 16
+
+	return start >= end && start-end <= maxGap
 }
