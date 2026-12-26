@@ -134,11 +134,20 @@ func (c *Client) lookup(lookup context.Context) (*Receiver, error) {
 	// サービスの起動順だけを待つ。鍵の欠落や利用拒否で確認画面を繰り返さない。
 	flow := session.New(true)
 
+	const maxInterval = 4 * time.Second
+	_, limited := lookup.Deadline()
+
 	for errors.Is(err, keystore.ErrUnavailable) {
+		delay := flow.Retry()
+		// ログイン時は1分で終了する。通信と同じ間隔だと31秒以降に起動した鍵保管庫を見落とす。
+		if limited {
+			delay = min(delay, maxInterval)
+		}
+
 		select {
 		case <-lookup.Done():
 			err = lookup.Err()
-		case <-time.After(flow.Retry()):
+		case <-time.After(delay):
 			receiver, err = c.Receiver(lookup)
 		}
 	}

@@ -2,6 +2,7 @@ package signaling
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -123,4 +124,27 @@ func TestLookupAttach(t *testing.T) {
 	default:
 		t.Fatal("登録確認を待つ画面に通知がありません")
 	}
+}
+
+func TestLoginLateKeyring(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := New("https://example.org/")
+		defer client.Close()
+		started := time.Now()
+		client.Receiver = func(context.Context) (*Receiver, error) {
+			if time.Since(started) < 34*time.Second {
+				return nil, keystore.ErrUnavailable
+			}
+
+			return nil, keystore.ErrLocked
+		}
+
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+
+		_, err := client.lookup(ctx)
+		if !errors.Is(err, keystore.ErrLocked) {
+			t.Fatal("起動期限の後半に準備できた鍵保管庫の応答を取得できません", err)
+		}
+	})
 }
