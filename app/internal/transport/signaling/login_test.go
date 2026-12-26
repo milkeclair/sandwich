@@ -142,7 +142,7 @@ func TestLoginLateKeyring(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
 
-		_, err := client.lookup(ctx)
+		_, err := client.lookup(ctx, true)
 		if !errors.Is(err, keystore.ErrLocked) {
 			t.Fatal("起動期限の後半に準備できた鍵保管庫の応答を取得できません", err)
 		}
