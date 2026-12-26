@@ -16,7 +16,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func prepareListener() (listener, func(), error) {
+func prepareListener(stop context.CancelFunc) (listener, func(), error) {
 	var socket *wayvnc.Socket
 	closeSocket := func() {
 		if socket != nil {
@@ -42,7 +42,7 @@ func prepareListener() (listener, func(), error) {
 	}
 
 	return listener{check: check, configure: func(ctx context.Context, devices *wailsapi.Devices) (*signaling.Recovery, error) {
-		if err := socket.Watch(ctx); err != nil {
+		if err := socket.Watch(ctx, stop); err != nil {
 			return nil, err
 		}
 
