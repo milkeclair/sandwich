@@ -32,10 +32,11 @@ type profile struct {
 
 type ownership struct {
 	reception
-	grants      []pairing.Device
-	reservation *os.File
-	handoff     bool
-	standby     bool
+	grants       []pairing.Device
+	reservation  *os.File
+	recoveryLock *os.File
+	handoff      bool
+	standby      bool
 }
 
 type connection struct {
@@ -70,6 +71,11 @@ func (d *Devices) Close() {
 	if d.ownership.reservation != nil {
 		_ = d.ownership.reservation.Close()
 		d.ownership.reservation = nil
+	}
+
+	if d.ownership.recoveryLock != nil {
+		_ = d.ownership.recoveryLock.Close()
+		d.ownership.recoveryLock = nil
 	}
 }
 

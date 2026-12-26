@@ -138,7 +138,7 @@ func (c *Client) lookup(lookup context.Context, login bool) (*Receiver, error) {
 	_, limited := lookup.Deadline()
 
 	// ログイン時は復旧用の受付が終了するまで同じ準備期限を使い、毎回登録と停止状態を読み直す。
-	for errors.Is(err, keystore.ErrUnavailable) || (login && limited && errors.Is(err, ErrInUse)) {
+	for errors.Is(err, keystore.ErrUnavailable) || (login && limited && errors.Is(err, ErrHandoff)) {
 		delay := flow.Retry()
 		// ログイン時は1分で終了する。通信と同じ間隔だと31秒以降に起動した鍵保管庫を見落とす。
 		if limited {

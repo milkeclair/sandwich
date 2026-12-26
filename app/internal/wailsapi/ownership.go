@@ -45,15 +45,7 @@ func (d *Devices) reserve(ctx context.Context) error {
 		return err
 	}
 
-	err = lockReceiver(file)
-	if d.ownership.handoff && errors.Is(err, signaling.ErrInUse) {
-		// 旧版の終了や現地サインインの検知が、通常画面の起動より遅れることがある。
-		err = waitReceiver(ctx, file)
-	}
-
-	d.ownership.handoff = false
-
-	if err != nil {
+	if err = d.ownership.claim(ctx, dir, file); err != nil {
 		_ = file.Close()
 
 		return err
@@ -62,6 +54,26 @@ func (d *Devices) reserve(ctx context.Context) error {
 	d.ownership.reservation = file
 
 	return nil
+}
+
+func (o *ownership) claim(ctx context.Context, dir *os.Root, file *os.File) error {
+	err := lockReceiver(file)
+	if o.handoff && errors.Is(err, signaling.ErrInUse) {
+		// 旧版の終了や現地サインインの検知が、通常画面の起動より遅れることがある。
+		err = waitReceiver(ctx, file)
+	}
+
+	if !o.standby && errors.Is(err, signaling.ErrInUse) && recovering(dir) {
+		err = signaling.ErrHandoff
+	}
+
+	o.handoff = false
+
+	if err == nil && o.standby {
+		o.recoveryLock, err = markRecovery(dir)
+	}
+
+	return err
 }
 
 func waitReceiver(ctx context.Context, file *os.File) error {
