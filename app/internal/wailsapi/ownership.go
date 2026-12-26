@@ -82,7 +82,17 @@ func waitReceiver(ctx context.Context, file *os.File) error {
 	}
 }
 
-func stopped(marker string) bool {
+type reception struct {
+	marker  string
+	current func() bool
+}
+
+func (r reception) stopped() bool {
+	if r.current != nil && !r.current() {
+		return true
+	}
+
+	marker := r.marker
 	if marker == "" {
 		return false
 	}

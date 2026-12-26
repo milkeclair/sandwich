@@ -119,7 +119,7 @@ func TestServiceLinkedDB(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if privateDB(link) {
+	if _, ok := privateDB(link); ok {
 		t.Fatal("登録先のシンボリックリンクを受け付けました")
 	}
 }

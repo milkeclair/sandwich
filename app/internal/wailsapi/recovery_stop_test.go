@@ -61,3 +61,26 @@ func TestRecoveryMissingDirectory(t *testing.T) {
 		t.Fatal("停止設定を確認できない状態で復旧を許可しました", err)
 	}
 }
+
+func TestRecoveryDetached(t *testing.T) {
+	host, _ := checkedHost(t)
+	current := true
+	host.ownership.current = func() bool { return current }
+
+	setup, key, err := host.claimIncoming(t.Context(), sampleNonce, authentication.VNC)
+	clear(key)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := setup.Allowed(t.Context(), setup.Target); err != nil || !ok {
+		t.Fatal("照合済みの端末を確認できません", err)
+	}
+
+	current = false
+
+	if ok, err := setup.Allowed(t.Context(), setup.Target); err != nil || ok {
+		t.Fatal("登録DBを失った後も復旧中の許可が残りました", err)
+	}
+}

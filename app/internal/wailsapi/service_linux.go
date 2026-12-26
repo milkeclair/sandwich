@@ -60,15 +60,31 @@ func privateState(dir string) bool {
 	return unix.Lstat(dir, &stat) == nil && stat.Mode == unix.S_IFDIR|privateDir && int64(stat.Uid) == int64(os.Geteuid())
 }
 
-func privateDB(path string) bool {
+func privateDB(path string) (unix.Stat_t, bool) {
 	var stat unix.Stat_t
 	if unix.Lstat(path, &stat) != nil || int64(stat.Uid) != int64(os.Geteuid()) {
-		return false
+		return stat, false
 	}
 
 	const writable = 0o022
 
-	return stat.Mode&unix.S_IFMT == unix.S_IFREG && stat.Mode&writable == 0
+	return stat, stat.Mode&unix.S_IFMT == unix.S_IFREG && stat.Mode&writable == 0
+}
+
+// SQLiteはファイルが置き換わっても、開いていた古いDBから許可を読み続けられる。
+func trackRegistration(path string) func() bool {
+	dir := filepath.Dir(path)
+
+	original, ok := privateDB(path)
+	if !ok || !privateState(dir) || !privateState(filepath.Dir(dir)) {
+		return nil
+	}
+
+	return func() bool {
+		current, ok := privateDB(path)
+
+		return ok && current.Dev == original.Dev && current.Ino == original.Ino && privateState(dir) && privateState(filepath.Dir(dir))
+	}
 }
 
 type registration struct {
@@ -77,14 +93,12 @@ type registration struct {
 }
 
 func openRegistration(ctx context.Context, source registration) (*Devices, error) {
-	path := source.path
-
-	dir := filepath.Dir(path)
-	if !privateDB(path) || !privateState(dir) || !privateState(filepath.Dir(dir)) {
+	current := trackRegistration(source.path)
+	if current == nil {
 		return nil, keystore.ErrLocked
 	}
 
-	conn, err := db.OpenExisting(ctx, path)
+	conn, err := db.OpenExisting(ctx, source.path)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +106,7 @@ func openRegistration(ctx context.Context, source registration) (*Devices, error
 	store := pairing.Store{DB: conn}
 
 	sealed, err := store.Identity(ctx)
-	if err != nil || sealed == nil {
+	if err != nil || sealed == nil || !current() {
 		_ = conn.Close()
 
 		return nil, keystore.ErrLocked
@@ -107,7 +121,8 @@ func openRegistration(ctx context.Context, source registration) (*Devices, error
 
 	devices := NewDevices(source.origin)
 	devices.profile.store, devices.profile.sealed, devices.profile.key = store, sealed, key
-	devices.profile.tickets.Dir = dir
+	devices.profile.tickets.Dir = filepath.Dir(source.path)
+	devices.ownership.current = current
 
 	return devices, nil
 }

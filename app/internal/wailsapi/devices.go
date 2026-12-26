@@ -31,11 +31,11 @@ type profile struct {
 }
 
 type ownership struct {
+	reception
 	grants      []pairing.Device
 	reservation *os.File
 	handoff     bool
 	standby     bool
-	marker      string
 }
 
 type connection struct {
