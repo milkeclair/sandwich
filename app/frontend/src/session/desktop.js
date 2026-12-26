@@ -20,6 +20,16 @@ function end(session, { msg, retry, finish }) {
 	}
 
 	switch (msg.reason) {
+		case "certificate_name":
+			return finish(
+				"接続先の名前と証明書が一致しません。Windows側のRDP証明書を確認してください。",
+			);
+		case "certificate_issuer":
+			return finish("この端末ではWindowsのRDP証明書の発行元を確認できません。");
+		case "certificate_validity":
+			return finish(
+				"WindowsのRDP証明書が有効期間外です。証明書の期限とこの端末の日時を確認してください。",
+			);
 		case "certificate":
 			return finish(`${session.system}の証明書を確認できません。`);
 		case "login":
