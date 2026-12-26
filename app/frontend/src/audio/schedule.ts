@@ -1,11 +1,11 @@
-import { format } from "./format.mjs";
+import { format } from "./format";
 
 const { rate, fade } = format;
 const queueLimit = 0.055;
 const initialDelay = 0.015;
 const restartDelay = 0.005;
 
-export function schedule(next, now) {
+export function schedule(next: number, now: number) {
 	// 遅れて届いた音声を再開直後に捨てると、次の到着遅れで再び再生待ちが尽きる。
 	const queued = Math.round((next - now) * rate);
 

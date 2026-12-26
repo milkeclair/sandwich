@@ -1,4 +1,7 @@
-export function queueMove(session, { event, send }) {
+export function queueMove(
+	session: { generation: number; frame?: number; motion?: PointerEvent },
+	{ event, send }: { event: PointerEvent; send: (point: PointerEvent) => void },
+) {
 	session.motion = event;
 
 	if (session.frame !== undefined) {

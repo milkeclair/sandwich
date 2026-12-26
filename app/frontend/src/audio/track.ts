@@ -1,5 +1,18 @@
-export function trackOutput({ button, context, gain, label }) {
-	const active = {};
+export function trackOutput({
+	button,
+	context,
+	gain,
+	label,
+}: {
+	button: HTMLButtonElement;
+	context: AudioContext;
+	gain: GainNode;
+	label: () => void;
+}) {
+	const active: {
+		player?: HTMLAudioElement;
+		source?: MediaStreamAudioSourceNode;
+	} = {};
 
 	function detach() {
 		if (active.player) {
@@ -13,7 +26,7 @@ export function trackOutput({ button, context, gain, label }) {
 		button.hidden = true;
 	}
 
-	function attach(track) {
+	function attach(track: MediaStreamTrack) {
 		detach();
 		// Chromium は受信トラックを音声要素で再生するまで Web Audio に無音を渡す。
 		// 音量を制御する経路は gain に限定する。

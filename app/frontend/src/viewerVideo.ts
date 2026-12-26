@@ -1,5 +1,5 @@
 /// <reference lib="es2026.typedarrays" />
-import { timeline } from "./frames.mjs";
+import { timeline } from "./frames";
 import { headers } from "./viewerHeader";
 import type { Media } from "./viewerTypes";
 

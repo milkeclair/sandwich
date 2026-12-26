@@ -1,4 +1,8 @@
-export function cancelMove(session) {
+export function cancelMove(session: {
+	generation: number;
+	frame?: number;
+	motion?: PointerEvent;
+}) {
 	if (session.frame === undefined) {
 		return;
 	}

@@ -57,7 +57,10 @@ export function setup(platform = "windows") {
 		vi.stubGlobal("chrome", { webview: { postMessage } });
 	}
 
-	vi.spyOn(window, "setInterval").mockReturnValue(1);
+	vi.stubGlobal(
+		"setInterval",
+		vi.fn(() => 1),
+	);
 	const { container } = render(<App />);
 	const viewport = container.querySelector("canvas")?.parentElement;
 

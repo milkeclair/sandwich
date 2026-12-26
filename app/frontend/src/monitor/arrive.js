@@ -1,4 +1,4 @@
-import { content } from "../pointer/content.mjs";
+import { content } from "../pointer/content";
 import { inset } from "./inset";
 import { placeCursor } from "./placeCursor";
 

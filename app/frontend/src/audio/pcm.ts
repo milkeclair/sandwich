@@ -1,14 +1,14 @@
-import { format } from "./format.mjs";
-import { join } from "./join.mjs";
-import { schedule } from "./schedule.mjs";
-import { variation } from "./variation.mjs";
+import { format } from "./format";
+import { join } from "./join";
+import { schedule } from "./schedule";
+import { variation } from "./variation";
 
 const { frames, rate, fade } = format;
 const width = Int16Array.BYTES_PER_ELEMENT;
 const scale = 32768;
 const isLittleEndian = true;
 
-function decode(context, packet) {
+function decode(context: AudioContext, packet: ArrayBuffer) {
 	const buffer = context.createBuffer(1, frames, rate);
 	const samples = buffer.getChannelData(0);
 	const view = new DataView(packet);
@@ -20,7 +20,18 @@ function decode(context, packet) {
 	return buffer;
 }
 
-function prepare({ buffer, tail, start, level }) {
+type Tail = Parameters<typeof join>[1] & { next: number };
+function prepare({
+	buffer,
+	tail,
+	start,
+	level,
+}: {
+	buffer: AudioBuffer;
+	tail: Tail;
+	start: number;
+	level: AudioParam;
+}) {
 	const samples = buffer.getChannelData(0);
 
 	// 次の音声が間に合ったときだけ、直前の末尾のフェードを取り消す。
@@ -37,11 +48,18 @@ function prepare({ buffer, tail, start, level }) {
 	tail.slope = variation(samples, "end");
 }
 
-export function pcm({ context, envelope, button, label, volume }) {
+type Playback = {
+	context: AudioContext;
+	envelope: GainNode;
+	button: HTMLButtonElement;
+	label: () => void;
+	volume: { isMuted: boolean };
+};
+export function pcm({ context, envelope, button, label, volume }: Playback) {
 	const tail = { next: 0, previous: 0, slope: 0, hasSkipped: false };
 	const level = envelope.gain;
 
-	return (packet) => {
+	return (packet: unknown) => {
 		if (
 			!(packet instanceof ArrayBuffer) ||
 			packet.byteLength !== frames * width

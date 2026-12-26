@@ -1,7 +1,7 @@
-import { cancelMove } from "../pointer/cancelMove.mjs";
-import { position as coordinates } from "../pointer/position.mjs";
-import { queueMove } from "../pointer/queueMove.mjs";
-import { released } from "../pointer/released.mjs";
+import { cancelMove } from "../pointer/cancelMove";
+import { position as coordinates } from "../pointer/position";
+import { queueMove } from "../pointer/queueMove";
+import { released } from "../pointer/released";
 import { scroll } from "../pointer/scroll";
 
 export function bindPointer(connection, controls) {

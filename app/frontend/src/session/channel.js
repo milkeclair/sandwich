@@ -1,5 +1,5 @@
 import { receivePreview } from "../monitor/receivePreview";
-import { recoverVideo } from "../monitor/recoverVideo.mjs";
+import { recoverVideo } from "../monitor/recoverVideo";
 import { closeMessage } from "./closeMessage";
 import { observeRoute } from "./observeRoute";
 import { pictures } from "./pictures";
@@ -40,6 +40,7 @@ function videoInfo(session, { fps, play, adapt, pulse }) {
 			play(session);
 			adapt(session, header);
 			recoverVideo(session, {
+				playback: session,
 				now: performance.now(),
 				visible: document.visibilityState === "visible" && document.hasFocus(),
 			});

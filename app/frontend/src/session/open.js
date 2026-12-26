@@ -1,4 +1,4 @@
-import { playback } from "../audio.mjs";
+import { playback } from "../audio";
 import { identifier } from "../identifier";
 import { query } from "./query";
 import { statusText } from "./status";

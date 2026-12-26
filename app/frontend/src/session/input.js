@@ -1,4 +1,4 @@
-import { cancelMove } from "../pointer/cancelMove.mjs";
+import { cancelMove } from "../pointer/cancelMove";
 import { bindKeys } from "./keys";
 import { bindPointer } from "./pointer";
 

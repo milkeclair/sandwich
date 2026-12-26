@@ -1,5 +1,12 @@
 // WebKit は未選択の映像を再生待ちにすると、窓が隠れた時にその要求を中断する。
-export function playMonitor(session, failed) {
+type Player = Pick<HTMLVideoElement, "play" | "pause">;
+type Screen = { screen: number; generation: number };
+type Selection = Screen & {
+	header?: Screen;
+	players?: Map<number, Player>;
+	playing?: Player;
+};
+export function playMonitor(session: Selection, failed: () => void) {
 	const { screen, generation, header } = session;
 
 	if (header?.screen !== screen || header?.generation !== generation) {

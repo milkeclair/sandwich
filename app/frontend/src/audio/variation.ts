@@ -1,6 +1,6 @@
 const windowSize = 8;
 
-export function variation(samples, edge) {
+export function variation(samples: Float32Array, edge?: "end") {
 	const segment =
 		edge === "end"
 			? samples.subarray(-windowSize)

@@ -1,6 +1,6 @@
-import { monitorIndex } from "../monitor/monitorIndex.mjs";
-import { playMonitor } from "../monitor/playMonitor.mjs";
-import { readFrames } from "../monitor/readFrames.mjs";
+import { monitorIndex } from "../monitor/monitorIndex";
+import { playMonitor } from "../monitor/playMonitor";
+import { readFrames } from "../monitor/readFrames";
 import { activation } from "./activation";
 import { painter } from "./paint";
 

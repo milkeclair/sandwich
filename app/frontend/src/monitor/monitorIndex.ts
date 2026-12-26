@@ -1,7 +1,13 @@
 const maxMonitors = 64;
 
 // WebKitは受信時にtrack.idを再生成するため、送信側が画面ごとに付けたストリームIDを使う。
-export function monitorIndex({ track, streams }) {
+export function monitorIndex({
+	track,
+	streams,
+}: {
+	track: { kind: string };
+	streams: readonly { id: string }[];
+}) {
 	if (track.kind !== "video" || streams.length !== 1) {
 		return null;
 	}

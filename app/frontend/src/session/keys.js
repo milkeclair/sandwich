@@ -1,4 +1,4 @@
-import { keyCode } from "../keyboard.mjs";
+import { keyCode } from "../keyboard";
 
 function accepted(session, { event, code }) {
 	session.keys ??= new Set();

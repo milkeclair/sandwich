@@ -1,5 +1,5 @@
 import { desktop } from "../desktop";
-import { cancelMove } from "../pointer/cancelMove.mjs";
+import { cancelMove } from "../pointer/cancelMove";
 import { enableInput } from "./enableInput";
 import { login } from "./login";
 import { query } from "./query";

@@ -1,4 +1,4 @@
-import { content } from "../pointer/content.mjs";
+import { content } from "../pointer/content";
 import { cancelPreview } from "./cancelPreview";
 import { crossing } from "./crossing";
 import { placeCursor } from "./placeCursor";

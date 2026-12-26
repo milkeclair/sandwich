@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
-import { timeline } from "./frames.mjs";
+import { test } from "vitest";
+import { timeline } from "./frames";
 
 const start = 100;
 const later = 150;

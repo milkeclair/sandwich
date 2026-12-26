@@ -1,8 +1,9 @@
+// @vitest-environment jsdom
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
-import { join } from "./audio/join.mjs";
-import { schedule } from "./audio/schedule.mjs";
-import { playback } from "./audio.mjs";
+import { type TestContext, test } from "vitest";
+import { playback } from "./audio";
+import { join } from "./audio/join";
+import { schedule } from "./audio/schedule";
 
 const first = 1.015;
 const arrival = 1.01;
@@ -35,6 +36,7 @@ test("音声が間に合えば直前の末尾から連続して再生する", ()
 
 test("45msの遅れを取り戻した直後のパケットを捨てない", () => {
 	const restart = schedule(first, late);
+	assert.ok(restart !== undefined);
 	const last = restart + backlog;
 	assert.equal(schedule(last, late), last);
 });
@@ -87,10 +89,13 @@ test("音楽の連続した上り坂は加工しない", () => {
 	assert.deepEqual(samples, original);
 });
 
-function install(suite, { name, value }) {
+function install(
+	suite: TestContext,
+	{ name, value }: { name: string; value: unknown },
+) {
 	const original = Object.getOwnPropertyDescriptor(globalThis, name);
 	Object.defineProperty(globalThis, name, { configurable: true, value });
-	suite.after(() => {
+	suite.onTestFinished(() => {
 		if (original) {
 			Object.defineProperty(globalThis, name, original);
 		} else {
@@ -99,7 +104,7 @@ function install(suite, { name, value }) {
 	});
 }
 
-function streamSource(stream) {
+function streamSource(stream: { isConnected: boolean }) {
 	return {
 		connect() {
 			stream.isConnected = true;
@@ -114,10 +119,17 @@ function createGain() {
 	return { gain: { value: 1 }, connect() {}, disconnect() {} };
 }
 
-function setup(suite) {
-	const players = [];
-	const output = {};
-	function Player() {
+type PlayerState = {
+	isPlaying: boolean;
+	muted: boolean;
+	srcObject: { isConnected: boolean };
+	play: () => Promise<void>;
+	pause: () => void;
+};
+function setup(suite: TestContext) {
+	const players: PlayerState[] = [];
+	const output = { sampleRate: 0 };
+	function Player(this: PlayerState) {
 		players.push(this);
 		this.play = async () => {
 			this.isPlaying = true;
@@ -127,11 +139,13 @@ function setup(suite) {
 		};
 	}
 
-	function Context(options) {
+	function Context(this: AudioContext, options: { sampleRate: number }) {
 		output.sampleRate = options.sampleRate;
-		this.state = "running";
-		this.createGain = createGain;
-		this.createMediaStreamSource = streamSource;
+		Object.defineProperty(this, "state", { value: "running" });
+		Object.defineProperty(this, "createMediaStreamSource", {
+			value: streamSource,
+		});
+		Object.assign(this, { createGain });
 		this.resume = async () => {};
 		this.close = async () => {};
 	}
@@ -139,22 +153,24 @@ function setup(suite) {
 	install(suite, { name: "AudioContext", value: Context });
 	install(suite, { name: "Audio", value: Player });
 	install(suite, { name: "MediaStream", value: function Stream() {} });
-	const button = {};
+	install(suite, { name: "MediaStreamTrack", value: function Track() {} });
+	const button = document.createElement("button");
 	const sound = playback(button);
-	suite.after(() => sound.close());
+	assert.ok(sound);
+	suite.onTestFinished(() => sound.close());
 
 	return { sound, players, button, output };
 }
 
 test("Chromiumの音声要素は消音してWeb Audioからだけ音を出す", (suite) => {
 	const { sound, players } = setup(suite);
-	sound.attach({});
+	sound.attach(new MediaStreamTrack());
 	assert.ok(players[0].isPlaying && players[0].muted);
 });
 
 test("切断時に古い音声トラックを出力から外す", (suite) => {
 	const { sound, players } = setup(suite);
-	sound.attach({});
+	sound.attach(new MediaStreamTrack());
 	const stream = players[0].srcObject;
 	sound.detach();
 	assert.ok(!stream.isConnected);
@@ -163,9 +179,10 @@ test("切断時に古い音声トラックを出力から外す", (suite) => {
 
 test("再接続前のトラックが遅れて終了しても現在の音を止めない", (suite) => {
 	const { sound, players } = setup(suite);
-	const previous = {};
+	const previous = new MediaStreamTrack();
 	sound.attach(previous);
-	sound.attach({});
-	previous.onended();
+	sound.attach(new MediaStreamTrack());
+	assert.ok(previous.onended);
+	previous.onended(new Event("ended"));
 	assert.ok(players[1].srcObject.isConnected);
 });

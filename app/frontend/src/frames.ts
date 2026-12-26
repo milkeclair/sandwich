@@ -3,9 +3,9 @@ const microseconds = 1000;
 
 // 最小化中は描画が止まっても復号は続くため、復号待ちだけを上限の対象にする。
 export function timeline() {
-	const pending = [];
+	const pending: number[] = [];
 	const clock = { last: -1 };
-	function receive(now) {
+	function receive(now: number) {
 		if (pending.length >= capacity) {
 			throw Error("映像の復号が進んでいません。");
 		}
@@ -16,7 +16,7 @@ export function timeline() {
 		return clock.last;
 	}
 
-	function decoded(timestamp) {
+	function decoded(timestamp: number) {
 		const index = pending.indexOf(timestamp);
 
 		if (index < 0) {

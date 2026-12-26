@@ -1,5 +1,5 @@
 import { cancelPreview } from "../monitor/cancelPreview";
-import { cancelMove } from "../pointer/cancelMove.mjs";
+import { cancelMove } from "../pointer/cancelMove";
 import { query } from "./query";
 import { statusText } from "./status";
 

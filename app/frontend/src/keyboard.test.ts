@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
-import { keyCode } from "./keyboard.mjs";
+import { test } from "vitest";
+import { keyCode } from "./keyboard";
 
 test("WebView2で物理コードが空のaを送る", () => {
 	assert.equal(keyCode({ code: "", key: "a" }), "KeyA");

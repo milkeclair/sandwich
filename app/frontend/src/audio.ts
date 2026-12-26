@@ -1,6 +1,6 @@
-import { format } from "./audio/format.mjs";
-import { pcm } from "./audio/pcm.mjs";
-import { trackOutput } from "./audio/track.mjs";
+import { format } from "./audio/format";
+import { pcm } from "./audio/pcm";
+import { trackOutput } from "./audio/track";
 
 function openContext() {
 	try {
@@ -14,7 +14,15 @@ function openContext() {
 	}
 }
 
-function controls({ context, button, gain }) {
+function controls({
+	context,
+	button,
+	gain,
+}: {
+	context: AudioContext;
+	button: HTMLButtonElement;
+	gain: GainNode;
+}) {
 	const volume = { isMuted: false };
 	function label() {
 		button.textContent =
@@ -41,7 +49,7 @@ function controls({ context, button, gain }) {
 	return { label, volume };
 }
 
-export function playback(button) {
+export function playback(button: HTMLButtonElement) {
 	const context = openContext();
 
 	if (!context) {

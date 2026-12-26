@@ -1,4 +1,15 @@
-export function keyCode({ type, code, key, isComposing, metaKey, altKey }) {
+type Stroke = Pick<KeyboardEvent, "code"> &
+	Partial<
+		Pick<KeyboardEvent, "type" | "key" | "isComposing" | "metaKey" | "altKey">
+	>;
+export function keyCode({
+	type,
+	code,
+	key = "",
+	isComposing,
+	metaKey,
+	altKey,
+}: Stroke) {
 	// 修飾キーより先に押したキーの解放はホストにも届ける。
 	if (type === "keydown" && (metaKey || altKey)) {
 		return "";

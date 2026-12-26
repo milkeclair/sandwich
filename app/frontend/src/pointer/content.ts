@@ -1,4 +1,6 @@
-export function content(video) {
+export function content(
+	video: Pick<HTMLCanvasElement, "getBoundingClientRect" | "width" | "height">,
+) {
 	const rect = video.getBoundingClientRect();
 	const scale = Math.min(rect.width / video.width, rect.height / video.height);
 

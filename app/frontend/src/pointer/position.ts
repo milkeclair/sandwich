@@ -1,8 +1,11 @@
-import { content } from "./content.mjs";
+import { content } from "./content";
 
 const maximum = 65535;
 
-export function position(video, event) {
+export function position(
+	video: Parameters<typeof content>[0],
+	event: Pick<MouseEvent, "clientX" | "clientY">,
+) {
 	const box = content(video);
 
 	if (!box) {

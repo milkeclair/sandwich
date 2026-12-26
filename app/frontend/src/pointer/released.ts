@@ -1,4 +1,7 @@
-export function released(drag, event) {
+export function released(
+	drag: { id: number; code: string } | undefined,
+	event: Pick<PointerEvent, "pointerId" | "buttons">,
+) {
 	if (!drag || drag.id !== event.pointerId) {
 		return false;
 	}

@@ -1,8 +1,8 @@
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
-import { monitorIndex } from "./monitor/monitorIndex.mjs";
-import { playMonitor } from "./monitor/playMonitor.mjs";
-import { readFrames } from "./monitor/readFrames.mjs";
+import { test } from "vitest";
+import { monitorIndex } from "./monitor/monitorIndex";
+import { playMonitor } from "./monitor/playMonitor";
+import { readFrames } from "./monitor/readFrames";
 
 test("WebKitがトラックIDを置き換えても4番目の画面を識別する", () => {
 	const fourth = 3;
@@ -45,7 +45,8 @@ test("選択した画面のヘッダーが来るまで再生しない", () => {
 		screen: 1,
 		generation: 2,
 		header: { screen: 0, generation: 2 },
-		players: new Map([[1, {}]]),
+		playing: undefined,
+		players: new Map([[1, { play: assert.fail, pause: assert.fail }]]),
 	};
 	playMonitor(session, assert.fail);
 	assert.equal(session.playing, undefined);
@@ -56,15 +57,16 @@ test("同じ画面でも前の切替世代のヘッダーでは再生しない",
 		screen: 0,
 		generation: 3,
 		header: { screen: 0, generation: 1 },
-		players: new Map([[0, {}]]),
+		playing: undefined,
+		players: new Map([[0, { play: assert.fail, pause: assert.fail }]]),
 	};
 	playMonitor(session, assert.fail);
 	assert.equal(session.playing, undefined);
 });
 
 test("直接描画が終わったフレームを次の読み取り前に解放する", async () => {
-	const calls = [];
-	const stream = new ReadableStream({
+	const calls: string[] = [];
+	const stream = new ReadableStream<{ close(): void }>({
 		start(controller) {
 			controller.enqueue({ close: () => calls.push("close") });
 			controller.enqueue({ close: () => calls.push("close") });
@@ -76,8 +78,8 @@ test("直接描画が終わったフレームを次の読み取り前に解放�
 });
 
 test("描画に失敗したフレームも解放する", async () => {
-	const frames = [];
-	const stream = new ReadableStream({
+	const frames: string[] = [];
+	const stream = new ReadableStream<{ close(): void }>({
 		start(controller) {
 			controller.enqueue({
 				close: () => {
@@ -96,9 +98,9 @@ test("描画に失敗したフレームも解放する", async () => {
 });
 
 test("切断すると待機中の読み取りを終了してロックを解放する", async () => {
-	const stream = new ReadableStream();
+	const stream = new ReadableStream<{ close(): void }>();
 	const reader = stream.getReader();
-	const finished = readFrames(reader, assert.fail);
+	const finished = readFrames(reader, () => assert.fail());
 	await reader.cancel();
 	await finished;
 	assert.ok(!stream.locked);

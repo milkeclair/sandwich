@@ -5,6 +5,7 @@
 		"moduleResolution": "bundler",
 		"jsx": "react-jsx",
 		"allowJs": true,
+		"types": ["node"],
 		"strict": true,
 		"noEmit": true
 	},
