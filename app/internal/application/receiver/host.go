@@ -68,6 +68,7 @@ func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
 	signals.AnswerRDP = devices.RecoveryAnswer(authentication.RDP)
 	signals.AnswerVNC = devices.RecoveryAnswer(authentication.VNC)
 	signals.SignHost = devices.SignHost
+	signals.Nickname = devices.Nickname
 	signals.Receiver = devices.Receiver
 }
 

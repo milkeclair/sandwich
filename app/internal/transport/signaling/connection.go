@@ -20,7 +20,6 @@ type invitation struct {
 	nonce       string
 	expected    *pairing.Device
 	desktopOnly bool
-	name        string
 	request     requestPhase
 }
 
@@ -54,8 +53,8 @@ type connection struct {
 }
 type (
 	destination struct {
-		Name, Local string
-		Expected    *pairing.Device
+		Local    string
+		Expected *pairing.Device
 	}
 	command struct {
 		ID, Action, Path, Data string
