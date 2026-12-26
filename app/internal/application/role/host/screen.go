@@ -162,7 +162,7 @@ func (f *output) selectScreen(change screenChange, target controls) string {
 		return end
 	}
 
-	f.preview.discard()
+	f.video.preview.discard()
 	f.sender.load = pressure{}
 	f.size = resolution{limit: change.limit}
 	f.last = nil

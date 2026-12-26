@@ -47,24 +47,24 @@ func (f *output) prepare(ctx context.Context, cmd command, target frameTarget) {
 	}
 
 	if cmd.Kind == "discard" {
-		if cmd.PreviewID == f.preview.id {
-			f.preview.discard()
+		if cmd.PreviewID == f.video.preview.id {
+			f.video.preview.discard()
 		}
 
 		return
 	}
 
-	if cmd.Screen < 0 || cmd.Screen >= len(view.Layout) || cmd.Screen == view.Index || cmd.PreviewID <= f.preview.id {
+	if cmd.Screen < 0 || cmd.Screen >= len(view.Layout) || cmd.Screen == view.Index || cmd.PreviewID <= f.video.preview.id {
 		return
 	}
 
-	f.preview.discard()
+	f.video.preview.discard()
 
 	if !f.spare() || target.channel.BufferedAmount() != 0 || !slices.Equal(view.Layout, target.screens()) {
 		return
 	}
 
-	f.preview.start(ctx, candidate{ID: cmd.PreviewID, Screen: cmd.Screen, Generation: cmd.Generation}, func(wait context.Context) []byte {
+	f.video.preview.start(ctx, candidate{ID: cmd.PreviewID, Screen: cmd.Screen, Generation: cmd.Generation}, func(wait context.Context) []byte {
 		return f.video.thumbnail(wait, view.Layout[cmd.Screen])
 	})
 }
@@ -112,7 +112,7 @@ func (p *preview) take() []byte {
 }
 
 func (f *output) publishPreview(ctx context.Context, target frameTarget) {
-	encoded := f.preview.take()
+	encoded := f.video.preview.take()
 	if len(encoded) == 0 || !target.view.shown || !f.spare() || ctx.Err() != nil || target.channel.BufferedAmount() != 0 {
 		return
 	}

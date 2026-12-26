@@ -99,7 +99,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	defer ticker.Stop()
 	frames := output{video: stream.video}
 	defer frames.sender.stop()
-	defer frames.preview.close()
+	defer frames.video.preview.close()
 
 	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
 	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker})

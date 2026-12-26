@@ -21,7 +21,6 @@ type lastFrame struct {
 }
 
 type output struct {
-	preview preview
 	lastFrame
 	size    resolution
 	sender  pacer
