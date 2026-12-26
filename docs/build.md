@@ -57,6 +57,16 @@ Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCr
 
 Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地でサインインすると復旧受付を終了します。「復旧の許可」では、RDP の有効状態、ネットワークレベル認証、既定ポート、サービスの稼働状態を確認します。起動時の受付登録や接続先の証明書の検証は含みません。
 
+### Windows の標準 RDP で管理者操作を行う
+
+Windows にサインインした状態で、通知領域から Sandwich を終了し、同じ実行ファイルを `--rdp-session` 付きで起動します。事前に標準 RDP とネットワークレベル認証 (NLA) を用意し、「復旧の許可」で操作端末を選んでください。
+
+```powershell
+.\sandwich.exe --rdp-session
+```
+
+ウィンドウのタイトルに「標準 RDP 受付」と表示されます。操作端末の Sandwich で Windows の端末 ID に接続し、標準 RDP にサインインします。UAC が有効な場合、昇格の確認はその RDP セッション内で Windows が行います。通常の受付に戻すには、通知領域から終了し、引数を付けずに起動します。
+
 ### Windows への復旧接続
 
 OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。

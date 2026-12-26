@@ -12,6 +12,15 @@ import (
 
 // Dial は証明書の照合名と接続済みの標準RDPを返す。照合名は接続先の解決に使わない。
 func Dial(ctx context.Context) (net.Conn, string, error) {
+	return dial(ctx, true)
+}
+
+// DialSession は現地から明示的に開始した標準RDP受付に対して接続する。
+func DialSession(ctx context.Context) (net.Conn, string, error) {
+	return dial(ctx, false)
+}
+
+func dial(ctx context.Context, preLogin bool) (net.Conn, string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, "", err
 	}
@@ -20,8 +29,10 @@ func Dial(ctx context.Context) (net.Conn, string, error) {
 		return nil, "", err
 	}
 
-	if err := Console(); err != nil {
-		return nil, "", err
+	if preLogin {
+		if err := Console(); err != nil {
+			return nil, "", err
+		}
 	}
 
 	host, err := computerName()

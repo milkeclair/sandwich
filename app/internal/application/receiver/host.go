@@ -24,13 +24,14 @@ type Host struct {
 type Config struct {
 	File, Origin    string
 	Status, Sharing func(string)
+	RDPSession      bool
 }
 
 // Configure は接続先を変えても保存に失敗した停止指示を維持する。
 func (h *Host) Configure(config Config) {
 	h.Close()
 	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
-	devices := wailsapi.NewHostDevices(config.Origin, h.marker)
+	devices := config.devices(h.marker)
 	signals := signaling.WithVault(config.Origin, devices)
 	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
 	current := &host.Session{
@@ -43,23 +44,48 @@ func (h *Host) Configure(config Config) {
 			return err == nil && signals.SendOffer(local, signaling.Offer{SDP: sdp, Signature: signature})
 		},
 	}
-	if runtime.GOOS != "android" {
-		current.Sharing = config.Sharing
-		signals.StartupStatus = config.Status
-		signals.CanApprove = input.CanApprove
-		signals.CanShare = input.CanApprove
-		signals.Start = func(local string, reply func(string)) {
-			current.Begin(local, host.Callbacks{Start: devices.StartHost, Reply: reply})
-		}
+	config.bind(signals, binding{devices, current})
+	signals.SetPaused(h.Stopped())
+	h.Devices, h.Signals, h.Session = devices, signals, current
+}
+
+func (config Config) devices(marker string) *wailsapi.Devices {
+	if config.RDPSession && runtime.GOOS == "windows" {
+		return wailsapi.NewRDPHostDevices(config.Origin, marker)
 	}
 
-	signals.CancelPending = current.CancelPending
-	signals.Answer = current.Answer
+	return wailsapi.NewHostDevices(config.Origin, marker)
+}
+
+type binding struct {
+	devices *wailsapi.Devices
+	session *host.Session
+}
+
+func (config Config) bind(signals *signaling.Client, bound binding) {
+	devices, current := bound.devices, bound.session
 	bindDevices(signals, devices)
-	signals.SetPaused(h.Stopped())
+	signals.CancelPending = current.CancelPending
 	signals.Registration = current.Renew
 	signals.ViewerRevoked = current.ViewerRevoked
-	h.Devices, h.Signals, h.Session = devices, signals, current
+	signals.Answer = current.Answer
+	if runtime.GOOS == "android" {
+		return
+	}
+
+	current.Sharing = config.Sharing
+	signals.StartupStatus = config.Status
+	if config.RDPSession && runtime.GOOS == "windows" {
+		bindRDPSession(signals, devices)
+
+		return
+	}
+
+	signals.CanApprove = input.CanApprove
+	signals.CanShare = input.CanApprove
+	signals.Start = func(local string, reply func(string)) {
+		current.Begin(local, host.Callbacks{Start: devices.StartHost, Reply: reply})
+	}
 }
 
 func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {

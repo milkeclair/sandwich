@@ -12,7 +12,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
-// Recovery は登録済み端末による起動時の受付専用。通常共有と同時に設定しない。
+// Recovery は復旧を許可した端末をOS標準サービスにつなぐ。通常共有と同時に設定しない。
 type Recovery struct {
 	Offer func(context.Context, string) (*peer.Link, authentication.Description, error)
 	Serve func(context.Context, *peer.Link)

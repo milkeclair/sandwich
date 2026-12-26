@@ -95,3 +95,10 @@ func TestLoginArgs(t *testing.T) {
 		t.Fatal("引数で仲介先を指定できました")
 	}
 }
+
+func TestRDPSessionRejectsOtherArguments(t *testing.T) {
+	var desktop runtimeState
+	if desktop.launch([]string{"sandwich", "--rdp-session", "--on-login"}, target) || desktop.origin != "" || desktop.rdpSession {
+		t.Fatal("標準 RDP 受付を別の起動モードと組み合わせました")
+	}
+}
