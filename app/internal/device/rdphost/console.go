@@ -22,6 +22,7 @@ func Console() error {
 
 	check := consoleIDs{before: sessionID, after: windows.WTSGetActiveConsoleSessionId(), user: consoleUser}
 	err := console(check, unsafe.Slice(sessions, count))
+
 	if sessionID != windows.WTSGetActiveConsoleSessionId() {
 		return ErrUnavailable
 	}
