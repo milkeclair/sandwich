@@ -160,7 +160,7 @@ export function bindRecovery(
 	} = form;
 	scope.textContent =
 		platform === "linux"
-			? "復旧にはWayVNCとSandwichの復旧受付の設定が必要です。接続時にWayVNCで認証します。"
+			? "ログイン画面と端末登録の所有者が異なる場合は復旧できません。対応する構成では接続時にWayVNCで認証します。"
 			: "復旧にはWindows起動時の受付設定が別途必要です。接続時にWindowsで認証します。";
 
 	open.hidden = false;

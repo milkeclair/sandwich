@@ -45,11 +45,17 @@ CI のログに `native cache built:` または `native cache hit:` が出ます
 
 Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCrash)$' ./internal/wailsapi` を実行すると、同じユーザーの別プロセスで DPAPI から端末鍵を復元し、受信再開の署名を検証できます。受信処理が異常終了した場合も検査します。
 
-### Windows の復旧受付
+### ログイン前の復旧受付
 
-`Sandwich.exe --standby` は登録済みユーザーの通常権限でバッチ実行する入口です。保存済みの仲介先を使い、追加の引数や対話実行は拒否します。自動起動の登録は別途必要です。
+「復旧の許可」は対象端末の選択だけを保存します。OS 起動時の受信設定は別途必要です。
 
-対象端末に復旧を許可して受信を再開し、Windows 標準のリモートデスクトップとネットワークレベル認証を有効にしておく必要があります。現地でサインインすると復旧受付は正常終了します。
+| 受信する端末 | 現在の対応状況 |
+| --- | --- |
+| Windows | 標準 RDP の設定を確認する処理と、登録済みユーザーの通常権限で動く復旧受付を実装済み。再起動からサインインまでの実機検証は未完了です。 |
+| Omarchy | ログイン画面と端末登録の所有者が異なるため、両者の受け渡しは未対応です。[ログイン後の受付](#omarchy-でログイン後に受信を再開する)は利用できます。 |
+| macOS・Android | ログイン前の受信には対応していません。 |
+
+Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地でサインインすると復旧受付を終了します。「復旧の許可」では、RDP の有効状態、ネットワークレベル認証、既定ポート、サービスの稼働状態を確認します。起動時の受付登録や接続先の証明書の検証は含みません。
 
 ### Windows への復旧接続
 
@@ -68,13 +74,11 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 - 操作側は WebCodecs と `Uint8Array.fromBase64` を備えた WebKitGTK、GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
 - 端末鍵は Secret Service に保存します。ホストにはロック状態を通知する systemd-logind、Wayland、XDG Desktop Portal の ScreenCast と PipeWire が必要です。Hyprland は仮想キーボードとポインター、ほかの環境は RemoteDesktop を使います。ポータルで選択したモニターを共有します。
 
-ログイン前の `--standby` は開発中です。通常版と復旧サービスは同じ非 root ユーザー、同じ `XDG_CONFIG_HOME`（サービスの `StateDirectory`、権限 0700）を使います。登録 DB を複製すると許可の撤回や受信停止がもう一方に届きません。ログイン画面は別のユーザーで動かします。
+復旧受付の `--standby` は、受付プロセスと同じ所有者の WayVNC ソケットだけを使います。ログイン画面が前面を離れたら受付を終了します。`SO_PEERPIDFD` で接続相手のプロセスを監視できない場合は接続を拒否します。
 
-WayVNC の復旧接続には、接続相手のプロセスを識別できる Linux の `SO_PEERPIDFD` が必要です。監視できない場合は接続を拒否し、元のプロセスが終了したら中継を閉じます。
+通常の受付と復旧受付は、許可の撤回や受信停止を共有するために同じ登録 DB を参照します。ログイン画面のユーザーに鍵や DB を複製しないでください。
 
-systemd の資格情報を使う復旧受付では、`sandwich-receiver.service` の主プロセスであることを `GetUnitByPIDFD` で確認します。別のサービスや子プロセスは登録を開けません。
-
-復旧側は `LoadCredentialEncrypted` の `sandwich-recovery-<接続先の登録ディレクトリ名>` から署名用の保管鍵だけを読みます。旧形式の `sandwich-recovery` は使えません。初回の鍵の設定とサービス導入は未実装です。
+systemd の資格情報を使う場合は `GetUnitByPIDFD` で `sandwich-receiver.service` の主プロセスを照合します。初回の鍵設定とサービス導入は未実装です。
 
 統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域を使い、別プロセスで受信登録を復元し、再開要求の署名を登録時の公開鍵で検証します。
 
