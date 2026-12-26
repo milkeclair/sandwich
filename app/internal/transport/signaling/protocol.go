@@ -16,6 +16,7 @@ const (
 	reasonEnded       = "ended"
 	reasonFailed      = "failed"
 	reasonInvalid     = "invalid"
+	reasonUnsupported = "unsupported"
 	reasonLimited     = "limited"
 	reasonLogin       = "login"
 	reasonMismatch    = "mismatch"

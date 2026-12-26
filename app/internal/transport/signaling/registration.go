@@ -64,7 +64,7 @@ func (wire transport) challenge(wait context.Context) (challenge, string) {
 	}
 
 	if !msg.Lease {
-		return challenge{}, "unsupported"
+		return challenge{}, reasonUnsupported
 	}
 
 	return msg, ""
