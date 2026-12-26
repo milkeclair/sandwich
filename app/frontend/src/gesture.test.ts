@@ -79,7 +79,12 @@ function drag() {
 	bindInput({ current }, { video, finish: vi.fn() });
 	function pointer(type: string, { clientX, buttons }: PointerEventInit) {
 		video.dispatchEvent(
-			new PointerEvent(type, { clientX, buttons, pointerId: 1 }),
+			new PointerEvent(type, {
+				clientX,
+				buttons,
+				pointerId: 1,
+				pointerType: "touch",
+			}),
 		);
 	}
 
@@ -135,4 +140,45 @@ describe("画面座標", () => {
 		const hidden = { ...video, getBoundingClientRect: () => new DOMRect() };
 		expect(position(hidden, { clientX: 0, clientY: 0 })).toBeUndefined();
 	});
+});
+
+it("別の指のキャンセル後も元の指でドラッグを終えられる", () => {
+	const { video, send, pointer } = drag();
+	try {
+		pointer("pointerdown", { clientX: 0, buttons: 1 });
+		video.dispatchEvent(
+			new PointerEvent("pointerdown", {
+				pointerType: "touch",
+				pointerId: 2,
+				buttons: 1,
+				clientX: 50,
+			}),
+		);
+		video.dispatchEvent(
+			new PointerEvent("pointercancel", { pointerType: "touch", pointerId: 2 }),
+		);
+		pointer("pointerup", { clientX: 100, buttons: 0 });
+		expect(JSON.parse(send.mock.calls.at(-1)?.[0])).toMatchObject({
+			kind: "button",
+			down: false,
+			x: 65535,
+		});
+	} finally {
+		video.remove();
+	}
+});
+
+it("操作中の指がキャンセルされたら入力を一度だけ解除する", () => {
+	const { video, send, pointer } = drag();
+	try {
+		pointer("pointerdown", { clientX: 0, buttons: 1 });
+		send.mockClear();
+		pointer("pointercancel", { buttons: 0 });
+		pointer("lostpointercapture", { buttons: 0 });
+		expect(send.mock.calls.map(([raw]) => JSON.parse(raw))).toEqual([
+			{ kind: "reset", generation: 1 },
+		]);
+	} finally {
+		video.remove();
+	}
 });
