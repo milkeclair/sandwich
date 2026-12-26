@@ -34,6 +34,7 @@ type encodings struct {
 }
 
 type video struct {
+	preview preview
 	refreshRate
 	encodings
 	rate bitrate

@@ -65,11 +65,35 @@ func (s *Session) ReadFrame(ctx context.Context, display capture.Display) *image
 	if !s.Active() || !s.selectStream(ctx, display) {
 		return nil
 	}
-	video := s.video
+	return s.video.read()
+}
+
+// Preview は選択中のストリームを閉じずに、共有を許可された別のノードを一度だけ読み取る。
+func (s *Session) Preview(ctx context.Context, display capture.Display) *image.RGBA {
+	isolated := Session{desktop: s.desktop, handle: s.handle, projection: projection{layout: s.layout}}
+	if !isolated.selectStream(ctx, display) {
+		return nil
+	}
+
+	defer isolated.video.close()
+	if ctx.Err() != nil {
+		return nil
+	}
+
+	const waitMs = 100
+
+	return isolated.video.receive(waitMs)
+}
+
+func (video *stream) read() *image.RGBA {
 	var wait C.int
 	if !video.ready {
 		wait = 1500
 	}
+	return video.receive(wait)
+}
+
+func (video *stream) receive(wait C.int) *image.RGBA {
 	switch C.readFrame(video.pipe, (*C.uchar)(&video.frame.Pix[0]), video.width, video.height, wait) {
 	case 1:
 		video.ready = true

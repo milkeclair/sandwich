@@ -10,8 +10,8 @@ import (
 )
 
 type videoOptions struct {
-	Enabled    bool
-	FPS, Limit int
+	Enabled               bool
+	FPS, Limit, PreviewID int
 }
 
 type coordinates struct {
@@ -162,6 +162,7 @@ func (f *output) selectScreen(change screenChange, target controls) string {
 		return end
 	}
 
+	f.video.preview.discard()
 	f.sender.load = pressure{}
 	f.size = resolution{limit: change.limit}
 	f.last = nil
