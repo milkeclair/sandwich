@@ -2,8 +2,11 @@
 
 package standby
 
-import "errors"
+import (
+	"context"
+	"errors"
+)
 
-func prepareListener() (listener, func(), error) {
+func prepareListener(_ context.CancelFunc) (listener, func(), error) {
 	return listener{}, nil, errors.ErrUnsupported
 }

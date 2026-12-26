@@ -20,7 +20,10 @@ type listener struct {
 
 // Run はOSの受付条件を確認してから、登録済みの端末向けに受付を開始する。
 func Run(ctx context.Context, file, origin string) error {
-	config, closeSocket, err := prepareListener()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	config, closeSocket, err := prepareListener(cancel)
 	if err != nil {
 		return err
 	}

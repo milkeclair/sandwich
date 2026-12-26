@@ -14,7 +14,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func prepareListener() (listener, func(), error) {
+func prepareListener(_ context.CancelFunc) (listener, func(), error) {
 	if !batch() {
 		return listener{}, nil, os.ErrPermission
 	}
