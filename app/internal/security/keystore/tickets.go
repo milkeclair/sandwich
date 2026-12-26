@@ -28,6 +28,16 @@ func storageBox(root ed25519.PrivateKey, info string) (cipher.AEAD, error) {
 }
 
 func storageBlock(root ed25519.PrivateKey, info string) (cipher.Block, error) {
+	key, err := storageKey(root, info)
+	if err != nil {
+		return nil, err
+	}
+	defer clear(key)
+
+	return aes.NewCipher(key)
+}
+
+func storageKey(root ed25519.PrivateKey, info string) ([]byte, error) {
 	if len(root) != ed25519.PrivateKeySize {
 		return nil, ErrLocked
 	}
@@ -35,13 +45,7 @@ func storageBlock(root ed25519.PrivateKey, info string) (cipher.Block, error) {
 	seed := root.Seed()
 	defer clear(seed)
 
-	key, err := hkdf.Key(sha256.New, seed, nil, info, sha256.Size)
-	if err != nil {
-		return nil, err
-	}
-	defer clear(key)
-
-	return aes.NewCipher(key)
+	return hkdf.Key(sha256.New, seed, nil, info, sha256.Size)
 }
 
 func openBox(block cipher.Block) (cipher.AEAD, error) {

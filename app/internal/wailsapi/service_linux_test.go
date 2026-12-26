@@ -66,7 +66,11 @@ func TestServiceReopen(t *testing.T) {
 
 	expected := authentication.Identity(first.profile.key)
 	first.Close()
-	unlock := signingKey(t, identitySource{dir: filepath.Dir(path), root: root})
+	signing := keystore.Signing{Dir: filepath.Dir(path), Root: root}
+	unlock, err := signing.ServiceCredential()
+	if err != nil {
+		t.Fatal(err)
+	}
 	clear(root)
 
 	devices, err := openRegistration(t.Context(), registration{origin: firstOrigin, path: path, unlock: unlock})
