@@ -67,13 +67,13 @@ Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地で�
 .\app\build\windows-recovery.ps1 -Executable 'C:\Apps\Sandwich.exe' -Account 'PC\user'
 ```
 
-資格情報の画面では、このアカウントの Windows パスワードを入力します。タスク スケジューラが起動時に通常権限で `--standby` を実行します。Windows のパスワードを変更した場合や実行ファイルを移動した場合は再登録します。標準 RDP のサインインは接続時に行います。
+資格情報の画面では、このアカウントの Windows パスワードを入力します。タスク スケジューラが起動時に通常権限で `--standby` を実行し、指定したユーザーがサインインしたあとに `--on-login` で Sandwich を起動します。Windows のパスワードを変更した場合や実行ファイルを移動した場合は再登録します。標準 RDP のサインインは接続時に行います。
 
 ```powershell
 .\app\build\windows-recovery.ps1 -Disable -Account 'PC\user'
 ```
 
-このコマンドで実行中のタスクを止め、次回からの起動登録を解除します。
+このコマンドで起動時とサインイン時のタスクを停止して、登録を解除します。
 
 ### Windows への復旧接続
 

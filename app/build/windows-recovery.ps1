@@ -17,12 +17,15 @@ $identity = [System.Security.Principal.NTAccount]::new($Account)
 $sid = $identity.Translate([System.Security.Principal.SecurityIdentifier])
 $accountName = $sid.Translate([System.Security.Principal.NTAccount]).Value
 $taskName = "Sandwich Recovery $($sid.Value)"
+$desktopTask = "Sandwich Desktop $($sid.Value)"
 
 if ($Disable) {
-    if (Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue) {
-        if ($PSCmdlet.ShouldProcess($taskName, 'Stop and remove the startup task')) {
-            Stop-ScheduledTask -TaskName $taskName -TaskPath '\'
-            Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false
+    foreach ($name in $desktopTask, $taskName) {
+        if (Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue) {
+            if ($PSCmdlet.ShouldProcess($name, 'Stop and remove the task')) {
+                Stop-ScheduledTask -TaskName $name -TaskPath '\'
+                Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false
+            }
         }
     }
     return
@@ -34,7 +37,7 @@ if ($app -isnot [System.IO.FileInfo] -or $app.Extension -ne '.exe' -or
     throw 'Select the installed Sandwich executable on a local fixed drive.'
 }
 
-if (!$PSCmdlet.ShouldProcess($taskName, 'Register the startup task')) {
+if (!$PSCmdlet.ShouldProcess($accountName, 'Register the Sandwich startup and sign-in tasks')) {
     return
 }
 
@@ -54,8 +57,29 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 
-# Password ログオンでサインイン前からユーザーの DPAPI とネットワークを使う。
-# 資格情報の保存とバッチログオンは Windows タスク スケジューラが扱う。
-Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $trigger -Settings $settings `
-    -RunLevel Limited -User $accountName -Password ($credential.GetNetworkCredential().Password) -Force |
-    Out-Null
+$desktopAction = New-ScheduledTaskAction -Execute $app.FullName -Argument '--on-login' -WorkingDirectory $app.DirectoryName
+$desktopTrigger = New-ScheduledTaskTrigger -AtLogOn -User $accountName
+$desktopPrincipal = New-ScheduledTaskPrincipal -UserId $accountName -LogonType Interactive -RunLevel Limited
+$desktopSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+$previousDesktop = $null
+if (Get-ScheduledTask -TaskName $desktopTask -TaskPath '\' -ErrorAction SilentlyContinue) {
+    $previousDesktop = Export-ScheduledTask -TaskName $desktopTask -TaskPath '\'
+}
+
+Register-ScheduledTask -TaskName $desktopTask -TaskPath '\' -Action $desktopAction -Trigger $desktopTrigger `
+    -Principal $desktopPrincipal -Settings $desktopSettings -Force | Out-Null
+
+try {
+    # 起動時のバッチログオンだけに Windows の資格情報を使う。
+    Register-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $action -Trigger $trigger -Settings $settings `
+        -RunLevel Limited -User $accountName -Password ($credential.GetNetworkCredential().Password) -Force |
+        Out-Null
+} catch {
+    if ($null -eq $previousDesktop) {
+        Unregister-ScheduledTask -TaskName $desktopTask -TaskPath '\' -Confirm:$false
+    } else {
+        Register-ScheduledTask -TaskName $desktopTask -TaskPath '\' -Xml $previousDesktop -Force | Out-Null
+    }
+    throw
+}
