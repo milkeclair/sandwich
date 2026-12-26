@@ -74,7 +74,7 @@ func TestOtherSource(t *testing.T) {
 	frame := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
 	call := exchange(t, frame)
 	current := call.frames[1].Load()
-	call.frames[1].Store(&frameCounts{ssrc: current.ssrc + 1})
+	call.frames[1].Store(&videoTrack{ssrc: current.ssrc + 1})
 
 	for _, entry := range call.reports() {
 		report, ok := entry.(map[string]any)

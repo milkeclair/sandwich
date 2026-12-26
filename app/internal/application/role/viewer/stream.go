@@ -21,7 +21,7 @@ type shutdown struct {
 }
 
 type playback struct {
-	frames  [maxScreens]atomic.Pointer[frameCounts]
+	frames  [maxScreens]atomic.Pointer[videoTrack]
 	sound   atomic.Bool
 	channel atomic.Pointer[webrtc.DataChannel]
 	queued  chan struct{}
@@ -124,6 +124,10 @@ func (v *Session) dispatch(cmd event) {
 			call.end()
 		} else if cmd.Value == `{"kind":"stop"}` || cmd.Value == `{"kind":"stop","expired":true}` {
 			call.stopping = true
+		}
+	case "refresh":
+		if !call.refresh(cmd.Screen) {
+			call.end()
 		}
 	case "painted":
 		select {
