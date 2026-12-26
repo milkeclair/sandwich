@@ -1,11 +1,14 @@
 import { strict as assert } from "node:assert";
-
 import { once } from "node:events";
+import type WebSocket from "ws";
 
 const prefixLength = 42;
 const signatureLength = 86;
 
-export async function exchangeKeys(host, viewer) {
+export async function exchangeKeys(
+	host: { ws: WebSocket },
+	viewer: { ws: WebSocket },
+) {
 	const first = once(viewer.ws, "message");
 	host.ws.send(
 		JSON.stringify({

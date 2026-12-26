@@ -1,11 +1,11 @@
 import { strict as assert } from "node:assert";
-
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { exchangeKeys } from "./exchange.js";
-import { manage } from "./manage.js";
-import { register } from "./register.js";
+import { URL } from "node:url";
+import { exchangeKeys } from "./exchange.ts";
+import { manage } from "./manage.ts";
+import { register } from "./register.ts";
 
 const ok = 200;
 

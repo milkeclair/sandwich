@@ -1,8 +1,7 @@
 {
 	"typescript": {
 		"engines": ["biome", "compiler"],
-		"entries": ["deploy/run.mjs", "deploy/verify.mjs"],
 		"publicEntries": ["src/index.ts"],
-		"testEntries": ["vitest.config.ts", "deploy/tests.mjs", "tests/*.mjs"]
+		"testEntries": ["vitest.config.ts", "tests/*.test.ts"]
 	}
 }

@@ -40,7 +40,7 @@ jobs:
           pid=$!
           trap 'kill "$pid"' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$PORT/"
-          node --test --test-concurrency=1 tests/*.mjs
+          node --test --test-concurrency=1 tests/*.test.ts
   ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
