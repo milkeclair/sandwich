@@ -92,9 +92,7 @@ func (w desktopWindow) display(ctx context.Context, session panelSession) error 
 
 	end.classify(err)
 
-	if !desktop.holdHandoffEnd(w.id, func() { w.send(end) }) {
-		w.send(end)
-	}
+	session.finishRecovery(w, end)
 
 	return err
 }
@@ -111,7 +109,9 @@ func (w desktopWindow) show(ctx context.Context, panel *viewer.Panel, session pa
 	return panel.Run(ctx, link, viewer.PanelView{Prompt: prompt, Draw: func(pic viewer.Picture) {
 		prepare.Do(func() {
 			if target, ok := link.RDPTarget(w.id); ok {
-				session.desktop.beginHandoffViewer(w.id, target)
+				session.desktop.beginHandoffViewer(handoffTarget{local: w.id, device: target, source: authentication.RDP})
+			} else if target, ok := link.VNCTarget(w.id); ok {
+				session.desktop.beginHandoffViewer(handoffTarget{local: w.id, device: target, source: authentication.VNC})
 			}
 		})
 		w.send(desktopEvent{Kind: "picture", Picture: &pic})

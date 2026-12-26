@@ -6,8 +6,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/milkeclair/sandwich/app/internal/application/receiver"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
-	"github.com/milkeclair/sandwich/app/internal/transport/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -16,11 +17,22 @@ type viewerHandoff struct {
 	viewer *runtimeState
 	local  string
 	timer  *time.Timer
-	end    func()
-	ready  bool
+	end    func(bool)
+	state  handoffState
 }
 
-func (desktop *runtimeState) beginHandoffViewer(local string, target pairing.Device) {
+type handoffState struct {
+	source          authentication.Purpose
+	ready, prepared bool
+}
+
+type handoffTarget struct {
+	local  string
+	device pairing.Device
+	source authentication.Purpose
+}
+
+func (desktop *runtimeState) beginHandoffViewer(target handoffTarget) {
 	desktop.lock.Lock()
 	defer desktop.lock.Unlock()
 
@@ -33,22 +45,23 @@ func (desktop *runtimeState) beginHandoffViewer(local string, target pairing.Dev
 	payload, err := json.Marshal(struct {
 		Device pairing.Device `json:"device"`
 		Local  string         `json:"local"`
-	}{Device: target, Local: nonce})
+		Wait   bool           `json:"wait"`
+	}{Device: target.device, Local: nonce, Wait: target.source == authentication.VNC})
 	if err != nil {
 		return
 	}
 
 	viewer := &runtimeState{}
 	viewer.origin, viewer.file, viewer.token = desktop.origin, desktop.file, uuid.NewString()
-	viewer.host.ConfigureHandoffViewer(desktop.file, desktop.origin)
+	viewer.host.ConfigureHandoffViewer(receiver.ViewerConfig{File: desktop.file, Origin: desktop.origin, Source: target.source})
 
-	if !viewer.host.Devices.ExpectDesktop(target, nonce) {
+	if !viewer.host.Devices.ExpectDesktop(target.device, nonce) {
 		viewer.host.Close()
 
 		return
 	}
 
-	handoff := &viewerHandoff{viewer: viewer, local: local}
+	handoff := &viewerHandoff{viewer: viewer, local: target.local, state: handoffState{source: target.source}}
 	desktop.handoffViewer = handoff
 
 	application.InvokeAsync(func() { desktop.openHandoffWindow(handoff, string(payload)) })
@@ -67,7 +80,11 @@ func (desktop *runtimeState) openHandoffWindow(handoff *viewerHandoff, payload s
 	win := desktop.app.Window.NewWithOptions(options)
 	handoff.viewer.app = desktop.app
 	handoff.viewer.window = win
-	handoff.timer = time.AfterFunc(session.LoginTimeout, func() { desktop.endHandoffViewer(handoff) })
+
+	if handoff.state.source == authentication.RDP {
+		desktop.limitHandoffViewer(handoff)
+	}
+
 	win.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
 		go desktop.endHandoffViewer(handoff)
 	})
@@ -77,7 +94,7 @@ func (desktop *runtimeState) receiveWindow(win application.Window, input webMess
 	desktop.lock.Lock()
 	handoff := desktop.handoffViewer
 	secondary := handoff != nil && handoff.viewer.window == win
-	primary := handoff != nil && !handoff.ready && desktop.window == win
+	primary := handoff != nil && !handoff.state.ready && desktop.window == win
 	desktop.lock.Unlock()
 
 	if !secondary {
@@ -90,27 +107,33 @@ func (desktop *runtimeState) receiveWindow(win application.Window, input webMess
 		return
 	}
 
+	desktop.receiveHandoffWindow(handoff, input)
+}
+
+func (desktop *runtimeState) receiveHandoffWindow(handoff *viewerHandoff, input webMessage) {
 	viewer := handoff.viewer
 	if !allowed(input, sender{platform: runtime.GOOS, token: viewer.token}) {
 		return
 	}
 
 	switch input.text {
+	case "sandwich:" + viewer.token + ":handoff:prepared":
+		desktop.confirmHandoffPrepared(handoff)
 	case "sandwich:" + viewer.token + ":handoff:ready":
 		desktop.showHandoffViewer(handoff)
 	case "sandwich:" + viewer.token + ":handoff:ended":
 		go desktop.endHandoffViewer(handoff)
 	default:
-		viewer.receive(win, input)
+		viewer.receive(viewer.window, input)
 	}
 }
 
-func (desktop *runtimeState) holdHandoffEnd(local string, end func()) bool {
+func (desktop *runtimeState) holdHandoffEnd(local string, end func(bool)) bool {
 	desktop.lock.Lock()
 	defer desktop.lock.Unlock()
 
 	handoff := desktop.handoffViewer
-	if handoff == nil || handoff.local != local || handoff.ready {
+	if handoff == nil || handoff.local != local || handoff.state.ready {
 		return false
 	}
 
@@ -122,13 +145,13 @@ func (desktop *runtimeState) holdHandoffEnd(local string, end func()) bool {
 func (desktop *runtimeState) showHandoffViewer(handoff *viewerHandoff) {
 	desktop.lock.Lock()
 
-	if desktop.handoffViewer != handoff || handoff.ready {
+	if desktop.handoffViewer != handoff || handoff.state.ready || handoff.timer == nil {
 		desktop.lock.Unlock()
 
 		return
 	}
 
-	handoff.ready = true
+	handoff.state.ready = true
 	handoff.timer.Stop()
 	desktop.closePanel()
 	original, next := desktop.window, handoff.viewer.window
@@ -139,48 +162,6 @@ func (desktop *runtimeState) showHandoffViewer(handoff *viewerHandoff) {
 	original.Hide()
 
 	if end != nil {
-		end()
-	}
-}
-
-func (desktop *runtimeState) endHandoffViewer(handoff *viewerHandoff) {
-	desktop.lock.Lock()
-	if desktop.handoffViewer != handoff {
-		desktop.lock.Unlock()
-
-		return
-	}
-
-	original, restore := desktop.window, handoff.ready
-	end := handoff.end
-	desktop.closeHandoffViewer()
-	desktop.lock.Unlock()
-
-	if end != nil {
-		end()
-	}
-
-	if restore && original != nil {
-		application.InvokeAsync(func() { showWindow(original) })
-	}
-}
-
-// closeHandoffViewer は呼び出し側で desktop.lock を保持する。
-func (desktop *runtimeState) closeHandoffViewer() {
-	handoff := desktop.handoffViewer
-	if handoff == nil {
-		return
-	}
-
-	desktop.handoffViewer = nil
-
-	if handoff.timer != nil {
-		handoff.timer.Stop()
-	}
-
-	handoff.viewer.shutdown()
-
-	if win := handoff.viewer.window; win != nil {
-		application.InvokeAsync(win.Close)
+		end(true)
 	}
 }

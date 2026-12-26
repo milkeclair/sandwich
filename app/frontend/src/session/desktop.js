@@ -6,7 +6,7 @@ import { query } from "./query";
 import { showPartner } from "./showPartner";
 import { statusText } from "./status";
 
-function end(session, { msg, retry, finish }) {
+function end(session, { msg, retry, finish, video }) {
 	if (session.channel?.readyState !== "open") {
 		return;
 	}
@@ -20,6 +20,8 @@ function end(session, { msg, retry, finish }) {
 	}
 
 	switch (msg.reason) {
+		case "switching":
+			return switching(session, video);
 		case "certificate_name":
 			return finish(
 				"接続先の名前と証明書が一致しません。Windows側のRDP証明書を確認してください。",
@@ -154,9 +156,19 @@ export function bindDesktop(connection, options) {
 		} else if (msg.kind === "picture") {
 			void session.desktop?.receive(msg.picture);
 		} else if (msg.kind === "end" && session.desktop) {
-			return end(session, { msg, retry, finish });
+			return end(session, { msg, retry, finish, video: options.video });
 		}
 	};
+}
+
+function switching(session, video) {
+	session.enabled = false;
+	session.desktop.close();
+	cancelMove(session);
+	session.keys?.clear();
+	session.drag = session.wheel = undefined;
+	video.hidden = query("#tools").hidden = true;
+	statusText("通常の画面共有に切り替えています…");
 }
 
 function canLogin(session) {

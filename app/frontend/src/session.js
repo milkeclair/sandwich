@@ -3,6 +3,7 @@ import { bindRecovery } from "./bindRecovery";
 import { devices } from "./devices";
 import { bindDevices } from "./session/devices";
 import { ending } from "./session/finish";
+import { prepareHandoff } from "./session/handoff";
 import { bindHome } from "./session/home";
 import { bindHost } from "./session/host";
 import { bindMedia } from "./session/media";
@@ -152,7 +153,7 @@ export function startApp(token, platform) {
 
 	if (handoff) {
 		connection.sound = playback(query("#sound"));
-		void connect("viewer", { id: handoff.device.id, resume: handoff });
+		void prepareHandoff(handoff, { bridge, connect, request });
 	} else {
 		bindUpdates(connection, { token, home, bridge, finish, connect });
 	}

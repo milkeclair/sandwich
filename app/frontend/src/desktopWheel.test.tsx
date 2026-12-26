@@ -38,3 +38,25 @@ it("MacからWayVNCに1段未満の移動量を送らない", async () => {
 	);
 	expect(events.at(-1)).toMatchObject({ kind: "move" });
 });
+
+it("WayVNC の終了から通常共有に切り替わるまでは入力を送らない", async () => {
+	const {
+		receive,
+		show,
+		events,
+		inputs: { video },
+	} = open(id, "darwin");
+	receive({ id, kind: "start", protocol: "vnc" });
+	await show(2);
+	receive({ id, kind: "end", reason: "switching" });
+
+	const sent = events.length;
+	video.dispatchEvent(
+		new WheelEvent("wheel", { clientX: 50, clientY: 50, deltaY: 100 }),
+	);
+	expect(events).toHaveLength(sent);
+	expect(video.hidden).toBe(true);
+	expect(document.querySelector("#status")?.textContent).toContain(
+		"切り替えています",
+	);
+});

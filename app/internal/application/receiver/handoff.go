@@ -5,16 +5,28 @@ import (
 	"path/filepath"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
+type ViewerConfig struct {
+	File, Origin string
+	Source       authentication.Purpose
+}
+
 // ConfigureHandoffViewer は操作側に引き継ぎ専用の発信を用意する。
-func (h *Host) ConfigureHandoffViewer(file, origin string) {
+func (h *Host) ConfigureHandoffViewer(config ViewerConfig) {
 	h.Close()
-	h.marker = filepath.Join(filepath.Dir(file), "receiving-stopped")
-	devices := wailsapi.NewHostDevices(origin, h.marker)
-	signals := signaling.WithHandoff(origin, devices)
+	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
+	devices := wailsapi.NewHostDevices(config.Origin, h.marker)
+
+	connect := signaling.WithVault
+	if config.Source == authentication.RDP {
+		connect = signaling.WithHandoff
+	}
+
+	signals := connect(config.Origin, devices)
 	bindDevices(signals, devices)
 	signals.SetPaused(h.Stopped())
 	h.Devices, h.Signals, h.Session = devices, signals, &host.Session{}
