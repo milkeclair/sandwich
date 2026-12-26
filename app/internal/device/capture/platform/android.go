@@ -13,4 +13,4 @@ var Projection projection.Stream
 
 func Screens() capture.Layout { return Projection.Screens() }
 
-func Frame(d capture.Display) *image.RGBA { return Projection.Frame(d) }
+func NewReader() func(capture.Display) *image.RGBA { return Projection.Frame }

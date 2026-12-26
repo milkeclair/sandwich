@@ -11,7 +11,7 @@ import (
 
 // Snapshot は送信用画像と符号化時間を返します。
 func Snapshot(screen capture.Display) ([]byte, time.Duration) {
-	frame := Frame(screen)
+	frame := NewReader()(screen)
 	start := time.Now()
 	encoded := codec.Encode(frame)
 

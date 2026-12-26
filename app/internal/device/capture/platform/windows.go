@@ -66,11 +66,15 @@ func Screens() capture.Layout {
 
 const copyLayered = 0x40CC0020
 
-func Frame(d capture.Display) *image.RGBA {
+func (r *reader) frame(d capture.Display) *image.RGBA {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	bounds := d.Bounds
 	width, height := uintptr(bounds.Dx()), uintptr(bounds.Dy())
+
+	if bounds.Empty() || width > math.MaxInt32 || height > math.MaxInt32 {
+		return nil
+	}
 
 	src, _, _ := acquire.Call(0)
 	if src == 0 {
@@ -93,32 +97,27 @@ func Frame(d capture.Display) *image.RGBA {
 
 	defer func() { _, _, _ = remove.Call(bmp) }()
 
-	return surface{dst: dst, bmp: bmp}.copy(src, bounds)
+	return surface{dst: dst, bmp: bmp}.copy(src, bounds.Min, r.destination(d))
 }
 
 type surface struct{ dst, bmp uintptr }
 
-func (target surface) copy(src uintptr, bounds image.Rectangle) *image.RGBA {
+func (target surface) copy(src uintptr, origin image.Point, frame *image.RGBA) *image.RGBA {
 	dst, bmp := target.dst, target.bmp
-	width, height := uintptr(bounds.Dx()), uintptr(bounds.Dy())
+	width, height := uintptr(frame.Rect.Dx()), uintptr(frame.Rect.Dy())
 
 	old, _, _ := selectObject.Call(dst, bmp)
 	if old == 0 {
 		return nil
 	}
 
-	ok, _, _ := blit.Call(dst, 0, 0, width, height, src, uintptr(bounds.Min.X), uintptr(bounds.Min.Y), copyLayered)
+	ok, _, _ := blit.Call(dst, 0, 0, width, height, src, uintptr(origin.X), uintptr(origin.Y), copyLayered)
 	_, _, _ = selectObject.Call(dst, old)
 
 	if ok == 0 {
 		return nil
 	}
 
-	if width == 0 || height == 0 || width > math.MaxInt32 || height > math.MaxInt32 {
-		return nil
-	}
-
-	frame := image.NewRGBA(image.Rect(0, 0, int(width), int(height)))
 	info := [11]uint32{40, uint32(width), 0 - uint32(height), 1 | 32<<16}
 
 	n, _, _ := pixels.Call(dst, bmp, 0, height, uintptr(unsafe.Pointer(&frame.Pix[0])), uintptr(unsafe.Pointer(&info)), 0)
