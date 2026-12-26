@@ -20,6 +20,11 @@ function resumeInput(event) {
 		return false;
 	}
 
+	// 前の画面で始まった長押しやタブ移動のキー解放でフォーカスを奪わない。
+	if (event.type === "keyup" || event.repeat) {
+		return false;
+	}
+
 	const active = document.activeElement;
 
 	if (active === document.body) {
