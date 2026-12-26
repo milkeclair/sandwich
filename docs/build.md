@@ -65,7 +65,7 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 ### Linux
 
 - libvpx・libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11、GdkPixbuf と開発用パッケージを用意します。
-- 操作側は WebCodecs と GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
+- 操作側は WebCodecs と `Uint8Array.fromBase64` を備えた WebKitGTK、GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
 - 端末鍵は Secret Service に保存します。ホストにはロック状態を通知する systemd-logind、Wayland、XDG Desktop Portal の ScreenCast と PipeWire が必要です。Hyprland は仮想キーボードとポインター、ほかの環境は RemoteDesktop を使います。ポータルで選択したモニターを共有します。
 
 ログイン前の `--standby` は開発中です。通常版と復旧サービスは同じ非 root ユーザー、同じ `XDG_CONFIG_HOME`（サービスの `StateDirectory`、権限 0700）を使います。登録 DB を複製すると許可の撤回や受信停止がもう一方に届きません。ログイン画面は別のユーザーで動かします。

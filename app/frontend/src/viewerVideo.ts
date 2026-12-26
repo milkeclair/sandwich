@@ -1,3 +1,4 @@
+/// <reference lib="es2026.typedarrays" />
 import { timeline } from "./frames.mjs";
 import { headers } from "./viewerHeader";
 import type { Media } from "./viewerTypes";
@@ -5,7 +6,7 @@ import type { Media } from "./viewerTypes";
 const microseconds = 1000;
 const profileMask = 0xfc;
 const profileZero = 0x80;
-const syncCode = "\x49\x83\x42";
+const syncCode = Array.from("\x49\x83\x42", (byte) => byte.charCodeAt(0));
 const payload = "data" satisfies keyof EncodedVideoChunkInit;
 
 type Queue = {
@@ -25,13 +26,13 @@ type Output = {
 type Packet = { screen: number; codec: string; value: string };
 
 function chunk(
-	raw: string,
+	bytes: Uint8Array<ArrayBuffer>,
 	{ key, timestamp }: { key: boolean; timestamp: number },
 ) {
 	return new EncodedVideoChunk({
 		type: key ? "key" : "delta",
 		timestamp,
-		[payload]: Uint8Array.from(raw, (byte) => byte.charCodeAt(0)),
+		[payload]: bytes,
 	});
 }
 
@@ -164,11 +165,11 @@ export function video({ draw, decoded, notify, painted, failed }: Output) {
 			return;
 		}
 
-		const raw = atob(value);
+		const bytes = Uint8Array.fromBase64(value);
 		// Profile 0 で既存フレームの再表示を除き、同期コードまで確認する。
 		const key =
-			(raw.charCodeAt(0) & profileMask) === profileZero &&
-			raw.startsWith(syncCode, 1);
+			(bytes[0] & profileMask) === profileZero &&
+			syncCode.every((byte, index) => bytes[index + 1] === byte);
 
 		if (!queue.decoder && !key) {
 			return;
@@ -177,7 +178,7 @@ export function video({ draw, decoded, notify, painted, failed }: Output) {
 		const decoder =
 			queue.decoder ?? start(queue, { show, failed, acknowledge });
 		decoder.decode(
-			chunk(raw, { key, timestamp: queue.frames.receive(performance.now()) }),
+			chunk(bytes, { key, timestamp: queue.frames.receive(performance.now()) }),
 		);
 	}
 

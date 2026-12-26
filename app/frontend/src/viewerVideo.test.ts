@@ -90,3 +90,34 @@ it("画面の切り替えで前の描画待ち枚数を引き継がない", () =
 	stream.reset();
 	expect(decoded.mock.lastCall?.[0].replaced).toBe(false);
 });
+
+it("同期コードが途中で切れた映像から復号を始めない", () => {
+	const { stream, decoded } = player();
+	stream.receive({ ...frame, value: btoa("\x82\x49\x83") });
+	vi.advanceTimersByTime(period);
+	stream.reset();
+	expect(decoded).not.toHaveBeenCalled();
+});
+
+it("キーフレームの末尾まで元のバイト列を復号器へ渡す", () => {
+	const { stream } = player();
+	const received = vi.fn();
+	const payload = "data" satisfies keyof EncodedVideoChunkInit;
+	vi.stubGlobal(
+		"EncodedVideoChunk",
+		function chunk(options: EncodedVideoChunkInit) {
+			received(options);
+
+			return { timestamp: options.timestamp };
+		},
+	);
+	const raw = "\x82\x49\x83\x42\x00\xff\x80\x00";
+	stream.receive({ ...frame, value: btoa(raw) });
+	stream.reset();
+	expect(received).toHaveBeenCalledWith(
+		expect.objectContaining({
+			type: "key",
+			[payload]: Uint8Array.from(raw, (byte) => byte.charCodeAt(0)),
+		}),
+	);
+});
