@@ -62,9 +62,12 @@ async function display(session: object) {
 	document.body.innerHTML = '<button id="stats"></button><p id="metrics"></p>';
 	const current = Object.assign(session, {
 		enabled: true,
-		peer: { getStats: async () => new Map() },
+		peer: { close: vi.fn(), getStats: async () => new Map() },
 	});
-	const updateStats = bindStats({ current }, { video: {}, transmit: vi.fn() });
+	const updateStats = bindStats(
+		{ current },
+		{ video: document.createElement("canvas"), transmit: vi.fn() },
+	);
 	updateStats(current);
 	const intervalMs = 1000;
 	await vi.advanceTimersByTimeAsync(intervalMs);

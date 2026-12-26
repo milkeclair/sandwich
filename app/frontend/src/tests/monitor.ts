@@ -2,6 +2,7 @@ import { cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { bindControls } from "../session/controls";
 import { bindInput } from "../session/input";
+import { query } from "../session/query";
 import { viewer } from "./display";
 
 const width = 320;
@@ -12,12 +13,12 @@ export function setup() {
 	vi.useFakeTimers();
 	const { connection, video, draw, events } = viewer();
 	const transmit = bindInput(connection, { video, finish: vi.fn() });
-	const monitor = document.querySelector("#monitor");
+	const monitor = query("#monitor");
 	bindControls(connection, {
 		video,
 		monitor,
-		fps: document.querySelector("#fps"),
-		zoom: document.querySelector("#zoom"),
+		fps: query("#fps"),
+		zoom: query("#zoom"),
 		transmit,
 		request: vi.fn().mockResolvedValue({}),
 		finish: vi.fn(),

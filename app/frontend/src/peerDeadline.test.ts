@@ -11,9 +11,13 @@ function setup() {
 	vi.stubGlobal("RTCPeerConnection", vi.fn());
 	document.body.innerHTML = '<div id="status"></div>';
 	const session: {
-		resume?: { local: string };
-		channel?: { readyState: string };
-	} = { resume: { local: "original" } };
+		resume?: { local: string; device: { id: string; key: string } };
+		channel?: {
+			readyState: string;
+			bufferedAmount: number;
+			send: (raw: string) => void;
+		};
+	} = { resume: { local: "original", device: { id: "peer", key: "test" } } };
 	const connection: { current: typeof session | null } = { current: session };
 	const retry = vi.fn();
 	const finish = vi.fn();
@@ -21,6 +25,11 @@ function setup() {
 		retry,
 		finish,
 		bridge: { postMessage: vi.fn() },
+		describe: vi.fn(),
+		receive: vi.fn(),
+		watch: vi.fn(),
+		video: document.createElement("canvas"),
+		activate: vi.fn(),
 	});
 
 	return { viewer, session, retry, finish, connection };
@@ -58,7 +67,7 @@ it("初回の通信開始が時間切れになっても自動で再送しない"
 it("操作経路が開いた後の映像待ちでは表示できないことを伝える", () => {
 	const { viewer, session, finish } = setup();
 	viewer.prepare(session);
-	session.channel = { readyState: "open" };
+	session.channel = { send: vi.fn(), bufferedAmount: 0, readyState: "open" };
 	vi.advanceTimersByTime(deadlineMs);
 	expect(finish).toHaveBeenCalledOnce();
 });
@@ -73,7 +82,11 @@ it("取り消した再接続のタイマーが動いても再送しない", () =
 
 it("操作経路の準備中に時間切れになったら通信失敗として扱う", () => {
 	const { viewer, session, retry } = setup();
-	session.channel = { readyState: "connecting" };
+	session.channel = {
+		send: vi.fn(),
+		bufferedAmount: 0,
+		readyState: "connecting",
+	};
 	viewer.prepare(session);
 	vi.advanceTimersByTime(deadlineMs);
 	expect(retry).toHaveBeenCalledWith(session, "failed");

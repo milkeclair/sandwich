@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "../App";
 import { replies } from "../replies";
-import { startApp } from "../session.js";
+import { startApp } from "../session";
 import { device } from "./device";
 import { self } from "./self";
 
@@ -57,7 +57,10 @@ export function setup(platform = "windows") {
 		vi.stubGlobal("chrome", { webview: { postMessage } });
 	}
 
-	vi.spyOn(window, "setInterval").mockReturnValue(1);
+	vi.stubGlobal(
+		"setInterval",
+		vi.fn(() => 1),
+	);
 	const { container } = render(<App />);
 	const viewport = container.querySelector("canvas")?.parentElement;
 

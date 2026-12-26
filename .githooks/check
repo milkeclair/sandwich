@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export GOMAXPROCS=2 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
+export RAYON_NUM_THREADS=1 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
 source app/build/serial.sh
 actionlint .github/workflows/*.yml
 GH_ACTIONS_LOCK_REPO_ROOT="$PWD" gh actions-lock --verify-local --fail-on-warning
 for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
-test_flags=(--test)
-if [[ $build_jobs == 1 ]]; then test_flags+=(--test-concurrency=1); fi
-node "${test_flags[@]}" app/build/edition.test.mjs app/build/native-cache.test.mjs
+node --test --test-concurrency=1 app/build/edition.test.mjs app/build/native-cache.test.mjs
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
 npm --prefix app/frontend run build
@@ -18,7 +16,7 @@ npm --prefix app/frontend run build
   node build/notices.mjs --check
   node --test build/notices.test.mjs
   go test -count=1 -p 1 ./...
-  go test -count=1 -tags integration ./internal/media/vp9 ./internal/application/update
+  go test -count=1 -p 1 -tags integration ./internal/media/vp9 ./internal/application/update
 )
 (
   cd signaling

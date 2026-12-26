@@ -1,14 +1,16 @@
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "../App";
-import { display } from "../session/display.js";
+import { display } from "../session/display";
+import { query } from "../session/query";
+import { track } from "./track";
 
 const width = 320;
 const height = 240;
 
 function playback(video: HTMLCanvasElement, events: string[]) {
 	const frame: { callback?: VideoFrameRequestCallback } = {};
-	vi.stubGlobal("MediaStream", function MediaStream() {});
+
 	vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
 	vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(
 		width,
@@ -64,9 +66,13 @@ export function viewer() {
 		generation: 2,
 		screen: 1,
 		header: { generation: 2, screen: 1, count: 2 },
-		channel: { readyState: "open", send: (raw: string) => events.push(raw) },
+		channel: {
+			bufferedAmount: 0,
+			readyState: "open",
+			send: (raw: string) => events.push(raw),
+		},
 		registered: true,
-		device: { id: "ABCD-EFGH-JKMN" },
+		device: { id: "ABCD-EFGH-JKMN", key: "test" },
 		players: new Map(),
 		readers: new Map(),
 	};
@@ -77,8 +83,8 @@ export function viewer() {
 	const connection = { current: session };
 	const screen = display(connection, {
 		video,
-		monitor: container.querySelector("#monitor"),
-		fps: container.querySelector("#fps"),
+		monitor: query("#monitor"),
+		fps: query("#fps"),
 		tray: vi.fn(),
 		request,
 		finish,
@@ -86,10 +92,7 @@ export function viewer() {
 		restore,
 	});
 	const draw = playback(video, events);
-	screen.watch(session, {
-		track: { kind: "video" },
-		streams: [{ id: "desktop-1" }],
-	});
+	screen.watch(session, track(1));
 
 	return {
 		video,

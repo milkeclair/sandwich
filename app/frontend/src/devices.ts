@@ -41,7 +41,7 @@ type DeviceOptions = {
 	device?: Device | { self: Device; selected: Device[] };
 	challenge?: string;
 	description?: Description;
-	exchange?: { local: string; reason?: string };
+	exchange?: { local?: string; reason?: string };
 	video?: { resolution: string; fps: number };
 };
 type Pending = Map<number, (reply: DeviceReply) => void>;

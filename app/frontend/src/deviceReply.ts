@@ -17,7 +17,7 @@ type Envelope = {
 };
 type Directory = {
 	owned?: (Device & {
-		name: string;
+		name?: string;
 		seen: number;
 		generation?: string;
 		receiver?: boolean;
@@ -26,5 +26,6 @@ type Directory = {
 type DeviceName = { nickname: string };
 type Trust = { automatic: boolean; known: boolean };
 type Recovery = { notice?: string };
-export type DeviceReply = Envelope &
-	(DeviceName | Proof | Retry | Directory | Trust | Recovery);
+export type DeviceReply = Readonly<
+	Envelope & Partial<Proof & Retry & Directory & Trust & Recovery & DeviceName>
+>;

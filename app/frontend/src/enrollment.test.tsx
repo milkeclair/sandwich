@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { replies } from "./replies";
-import { bindDevices } from "./session/devices.js";
+import { bindDevices } from "./session/devices";
+import { query } from "./session/query";
 import { trustedClick } from "./tests/trustedClick";
 
 afterEach(() => {
@@ -17,7 +18,7 @@ afterEach(() => {
 it("スクリプトが生成したクリックでは端末登録を依頼しない", async () => {
 	const request = vi.fn();
 	render(<App />);
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	bindDevices(
 		{ enrollment: "host" },
 		{ home, request, bridge: null, connect: vi.fn(), finish: vi.fn() },
@@ -27,12 +28,17 @@ it("スクリプトが生成したクリックでは端末登録を依頼しな�
 	fireEvent.click(button);
 	expect(request).not.toHaveBeenCalled();
 });
-const enrolled = async () => ({ self: { id: "ABCD-EFGH-JKMN" } });
+const enrolled = async () => ({
+	seq: 1,
+	failed: false,
+	devices: [],
+	self: { id: "ABCD-EFGH-JKMN", key: "test" },
+});
 
 function setup(role: "host" | "viewer", request = enrolled) {
 	render(<App />);
 	const connect = vi.fn();
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	bindDevices(
 		{ enrollment: role },
 		{ home, request, bridge: null, connect, finish: vi.fn() },
@@ -97,10 +103,13 @@ it("操作側の登録では受信用の署名を依頼しない", async () => {
 
 it("自分の端末では受信用に登録した端末を識別できる", async () => {
 	render(<App />);
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	const self = { id: "ABCD-EFGH-JKMN", key: "key" };
 	const request = async () => ({
 		self,
+		seq: 1,
+		failed: false,
+		devices: [],
 		owned: [{ ...self, name: "PC", seen: 0, receiver: true }],
 	});
 	bindDevices(
@@ -121,9 +130,12 @@ const local = {
 
 async function directory(device = local) {
 	render(<App />);
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	const request = vi.fn(async () => ({
 		self: local,
+		seq: 1,
+		failed: false,
+		devices: [],
 		owned: [{ ...device, seen: 0 }],
 	}));
 	bindDevices(

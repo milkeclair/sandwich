@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "../App";
 import { replies } from "../replies";
-import { startApp } from "../session.js";
+import { startApp } from "../session";
 
 type Peer = { id: string; key: string; binding: string };
 function transport(device: Peer) {

@@ -38,7 +38,7 @@ function controls() {
 type Controls = NonNullable<ReturnType<typeof controls>>;
 type Selection = {
 	request: Request;
-	reply: DeviceReply;
+	reply: Pick<DeviceReply, "self" | "devices">;
 	isCurrent: () => boolean;
 };
 function select(
