@@ -67,9 +67,9 @@ func VerifyService(ctx context.Context, conn *net.UnixConn) error {
 	return err
 }
 
-// VerifyGreeter は指定の所有者と現在のログイン画面の両方を確認する。
+// verifyGreeter は指定の所有者と現在のログイン画面の両方を確認する。
 // 同一グループの別ユーザーや、同じ所有者の別セッションは対象外。
-func VerifyGreeter(ctx context.Context, conn *net.UnixConn, uid int) (net.Conn, error) {
+func verifyGreeter(ctx context.Context, conn *net.UnixConn, uid int) (net.Conn, error) {
 	if conn == nil || uid <= 0 || os.Geteuid() == 0 || uid == os.Geteuid() {
 		return nil, os.ErrPermission
 	}

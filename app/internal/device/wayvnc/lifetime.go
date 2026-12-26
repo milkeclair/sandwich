@@ -1,0 +1,47 @@
+//go:build linux && !android
+
+package wayvnc
+
+import (
+	"context"
+	"net"
+	"os"
+	"time"
+)
+
+// Greeter はOSから受け取った接続と、ログイン画面に指定されたユーザー。
+type Greeter struct {
+	Conn *net.UnixConn
+	UID  int
+}
+
+// Watch は前面セッションか相手が終了した時点で復旧受付を取り消す。
+// 照合専用の通信路なので、応答後に余分なデータが届いた場合も終了する。
+func (g Greeter) Watch(ctx context.Context, stop context.CancelFunc) error {
+	if stop == nil {
+		return os.ErrInvalid
+	}
+
+	const limit = 10 * time.Second
+	check, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+
+	conn, err := verifyGreeter(check, g.Conn, g.UID)
+	if err != nil {
+		return err
+	}
+
+	go watchOwner(ctx, conn, stop)
+
+	return nil
+}
+
+func watchOwner(ctx context.Context, conn net.Conn, stop context.CancelFunc) {
+	defer stop()
+	defer func() { _ = conn.Close() }()
+	closeOnStop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer closeOnStop()
+
+	var extra [1]byte
+	_, _ = conn.Read(extra[:])
+}

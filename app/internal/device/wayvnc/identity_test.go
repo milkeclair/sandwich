@@ -57,7 +57,7 @@ func TestCancelledService(t *testing.T) {
 func TestSameOwner(t *testing.T) {
 	_, server := responsePair(t)
 
-	if _, err := VerifyGreeter(t.Context(), server, os.Geteuid()); !errors.Is(err, os.ErrPermission) {
+	if _, err := verifyGreeter(t.Context(), server, os.Geteuid()); !errors.Is(err, os.ErrPermission) {
 		t.Fatal("分離されていない所有者を受け付けました", err)
 	}
 }
