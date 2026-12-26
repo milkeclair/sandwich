@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source build/serial.sh
 # Linux はディストリビューションの静的ライブラリを使用する。
 target=${1:-$(go env GOOS)}
 bash build/opus.sh "$target"
@@ -43,7 +44,7 @@ elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libyuv.a" ]]; then
       *) echo "対象外のビルド環境 $target-$arch" >&2;exit 1 ;;
     esac
     src/configure --target="$build" --prefix="$tmp/out" --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-realtime-only --disable-vp8 --enable-vp9 --enable-pic
-    make -j4 install
+    make -j"$build_jobs" install
     # libvpx が同梱する libyuv から画面の色変換に必要な処理をリンクする。
     mkdir yuv
     cd yuv

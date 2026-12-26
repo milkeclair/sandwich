@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source build/serial.sh
 root=$(mktemp -d)
 cleanup() {
   for pid in "${reader:-}" "${source_pid:-}" "${daemon:-}"; do
