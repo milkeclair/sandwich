@@ -47,7 +47,7 @@ func (c *Client) dial(ctx context.Context, target dialTarget) (*websocket.Conn, 
 	if !c.acceptSocket(response) {
 		_ = socket.CloseNow()
 
-		return nil, "unsupported"
+		return nil, reasonUnsupported
 	}
 
 	return socket, ""
