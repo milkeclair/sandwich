@@ -2,28 +2,9 @@ package wailsapi
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
-
-// RecoveryActive は同じ登録先のログイン前受付が動いているかを確認する。
-func RecoveryActive(origin string) bool {
-	path, err := devicePath(origin)
-	if err != nil {
-		return false
-	}
-
-	dir, err := os.OpenRoot(filepath.Dir(path))
-	if err != nil {
-		return false
-	}
-
-	defer func() { _ = dir.Close() }()
-
-	return recovering(dir)
-}
 
 // NewHandoffHost は復旧受付を占有したまま、新しい通常接続だけを準備する。
 func NewHandoffHost(origin, marker string) *Devices {

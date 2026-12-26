@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
@@ -154,44 +153,6 @@ func listen(path controlPath, cancel context.CancelCauseFunc) channelsIn {
 	return channelsIn{
 		opened: opened, incoming: commands.queue, stopped: stopped,
 		enable: func() { commands.enabled.Store(true) },
-	}
-}
-
-type incomingControl struct {
-	queue   chan command
-	stop    func()
-	cancel  context.CancelCauseFunc
-	enabled atomic.Bool
-}
-
-func (commands *incomingControl) receive(msg webrtc.DataChannelMessage) {
-	var cmd command
-	if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
-		commands.cancel(nil)
-
-		return
-	}
-
-	if cmd.Kind == "stop" {
-		commands.stop()
-
-		if cmd.Expired {
-			commands.cancel(errLease)
-		} else {
-			commands.cancel(nil)
-		}
-
-		return
-	}
-
-	if !commands.enabled.Load() {
-		return
-	}
-
-	select {
-	case commands.queue <- cmd:
-	default:
-		commands.cancel(nil)
 	}
 }
 
