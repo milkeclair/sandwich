@@ -131,13 +131,7 @@ func confirmGreeter(ctx context.Context, conn *net.UnixConn) error {
 		return err
 	}
 
-	if err := verifyWriter(conn); err != nil {
-		return err
-	}
-
-	_, err := conn.Write([]byte{verified})
-
-	return err
+	return verifyWriter(conn)
 }
 
 // 接続後に別のプロセスがソケットを引き継いでも、最初の接続元として扱わない。

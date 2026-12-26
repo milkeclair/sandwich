@@ -11,14 +11,15 @@ import (
 
 // Greeter はOSから受け取った接続と、ログイン画面に指定されたユーザー。
 type Greeter struct {
-	Conn *net.UnixConn
-	UID  int
+	Conn    *net.UnixConn
+	UID     int
+	Allowed func(context.Context) error
 }
 
 // Watch は前面セッションか相手が終了した時点で復旧受付を取り消す。
 // 照合専用の通信路なので、応答後に余分なデータが届いた場合も終了する。
 func (g Greeter) Watch(ctx context.Context, stop context.CancelFunc) error {
-	if stop == nil {
+	if stop == nil || g.Allowed == nil {
 		return os.ErrInvalid
 	}
 
@@ -28,6 +29,19 @@ func (g Greeter) Watch(ctx context.Context, stop context.CancelFunc) error {
 
 	conn, err := verifyGreeter(check, g.Conn, g.UID)
 	if err != nil {
+		return err
+	}
+
+	// 最終応答を先に送ると、権限を撤回済みでも画面側に成功が表示される。
+	if err := g.Allowed(check); err != nil {
+		_ = conn.Close()
+
+		return err
+	}
+
+	if _, err := conn.Write([]byte{verified}); err != nil {
+		_ = conn.Close()
+
 		return err
 	}
 
