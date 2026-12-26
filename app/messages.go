@@ -27,11 +27,7 @@ func (desktop *runtimeState) windowMessage(win application.Window, msg string) b
 		return true
 	}
 
-	if msg == "sandwich:releases" {
-		if err := desktop.app.Browser.OpenURL(releases); err != nil {
-			win.ExecJS("document.getElementById('status').textContent='標準ブラウザを開けません。'")
-		}
-
+	if desktop.releaseMessage(win, msg) {
 		return true
 	}
 
