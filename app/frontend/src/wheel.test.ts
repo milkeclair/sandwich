@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { bindInput } from "./session/input.js";
+import { bindInput } from "./session/input";
 
 const step = 120;
 const line = 40;

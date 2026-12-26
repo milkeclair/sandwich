@@ -4,10 +4,9 @@
 		"module": "ESNext",
 		"moduleResolution": "bundler",
 		"jsx": "react-jsx",
-		"allowJs": true,
 		"types": ["node"],
 		"strict": true,
 		"noEmit": true
 	},
-	"include": ["src", "build.mjs", "licenses.test.mjs"]
+	"include": ["src", "build.ts", "licenses.test.ts"]
 }

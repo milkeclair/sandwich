@@ -161,7 +161,20 @@ it("通信経路から届く静止画では通常映像のヘッダーを上書�
 	const { current, events } = ready();
 	const wire = Object.assign(current.channel, { onmessage: vi.fn() });
 	const finish = vi.fn();
-	const receive = channel({ current }, { finish });
+	const receive = channel(
+		{ current },
+		{
+			finish,
+			platform: "darwin",
+			token: "",
+			retry: vi.fn(),
+			activate: vi.fn(),
+			adapt: vi.fn(),
+			play: vi.fn(),
+			fps: document.createElement("select"),
+			video: document.createElement("canvas"),
+		},
+	);
 	receive(current, wire);
 	Object.assign(current, { generation: 2, screen: 1 });
 	const tab = hover();

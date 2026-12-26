@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { replies } from "./replies";
-import { startApp } from "./session.js";
+import { startApp } from "./session";
 
 afterEach(() => {
 	cleanup();

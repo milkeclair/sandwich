@@ -10,8 +10,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { replies } from "./replies";
-import { bindHost } from "./session/host.js";
-import { startApp } from "./session.js";
+import { startApp } from "./session";
+import { bindHost } from "./session/host";
 import { device } from "./tests/device";
 import { introduce } from "./tests/introduce";
 import { self } from "./tests/self";

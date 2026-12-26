@@ -16,7 +16,7 @@ afterEach(() => {
 });
 function incoming(isResuming: boolean, viewer: object = {}) {
 	vi.useFakeTimers();
-	const device = { id: "ABCD-EFGH-JKMN" };
+	const device = { id: "ABCD-EFGH-JKMN", key: "test" };
 	const current = {
 		role: "viewer",
 		device,
@@ -31,12 +31,15 @@ function incoming(isResuming: boolean, viewer: object = {}) {
 
 	const activate = vi.fn();
 	const play = vi.fn();
-	const video = { getContext: () => ({ drawImage: vi.fn() }) };
+	const video = document.createElement("canvas");
+	Object.defineProperty(video, "getContext", {
+		value: () => ({ drawImage: vi.fn() }),
+	});
 	const receive = channel(connection, {
 		platform: "windows",
 		token: "",
 		video,
-		fps: {},
+		fps: document.createElement("select"),
 		activate,
 		adapt: vi.fn(),
 		play,
@@ -44,10 +47,11 @@ function incoming(isResuming: boolean, viewer: object = {}) {
 		finish,
 	});
 	const wire = {
+		bufferedAmount: 0,
 		readyState: "open",
 		send: vi.fn(),
 		onclose: () => {},
-		onmessage: (_event: MessageEvent) => {},
+		onmessage: vi.fn(),
 	};
 	receive(current, wire);
 

@@ -1,5 +1,5 @@
 export function cancelMove(session: {
-	generation: number;
+	generation?: number;
 	frame?: number;
 	motion?: PointerEvent;
 }) {

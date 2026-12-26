@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import { bindHome } from "./session/home";
+import { query } from "./session/query";
 import { device } from "./tests/device";
 import { listening } from "./tests/listener";
 
@@ -47,7 +49,7 @@ it("操作側が別端末に再接続する間は受信の停止で発信を取�
 	bindHome(connection, {
 		token: "test",
 		bridge: { postMessage: vi.fn() },
-		updates: document.querySelector("#updates"),
+		updates: query("#updates"),
 		transmit: vi.fn(),
 		tray: vi.fn(),
 		connect: vi.fn(),

@@ -41,7 +41,15 @@ it("通常画面への引き継ぎでは同じ登録先を指定し接続方式�
 		known: true,
 		retry: { seconds: 1, attempt: 1, limit: 3, desktopOnly: true },
 	});
-	const retry = recovery(connection, { request, connect, finish });
+	const retry = recovery(connection, {
+		request,
+		connect: (role, target) => {
+			if (target?.id) {
+				connect(role, { ...target, id: target.id });
+			}
+		},
+		finish,
+	});
 	try {
 		await retry(current);
 		vi.advanceTimersByTime(retryDelayMs);
@@ -111,7 +119,10 @@ it("通常の再接続でGoから再試行の指示がなければ再送しな�
 	document.body.innerHTML = '<div id="home"></div><div id="end"></div>';
 	const current = {
 		role: "viewer",
-		resume: { device: { id: "ABCD-EFGH-JKMN" }, local: "original" },
+		resume: {
+			device: { id: "ABCD-EFGH-JKMN", key: "test" },
+			local: "original",
+		},
 	};
 	const connect = vi.fn();
 	const retry = recovery(
@@ -143,7 +154,7 @@ it("引き継ぎの上限に達したら通信断と区別して画面の確認�
 	const current = {
 		role: "viewer",
 		resume: {
-			device: { id: "ABCD-EFGH-JKMN" },
+			device: { id: "ABCD-EFGH-JKMN", key: "test" },
 			local: "original",
 		},
 	};

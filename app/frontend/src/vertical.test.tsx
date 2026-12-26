@@ -27,7 +27,7 @@ function canvas() {
 	return video;
 }
 
-function crossing(side: string, { isTrusted = true } = {}) {
+function crossing(side: "top" | "bottom", { isTrusted = true } = {}) {
 	vi.useFakeTimers();
 	const video = canvas();
 	const listeners = vi.spyOn(video, "addEventListener");
@@ -38,7 +38,7 @@ function crossing(side: string, { isTrusted = true } = {}) {
 		screen: 0,
 		generation: 1,
 		count: 2,
-		channel: { send },
+		channel: { send, readyState: "open", bufferedAmount: 0 },
 		edges: [{ side, screen: 1, span: width, offset: 0, length: width }],
 	};
 	const bridge = { postMessage: vi.fn() };

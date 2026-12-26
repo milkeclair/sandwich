@@ -4,9 +4,9 @@ const maxBuffered = 4096;
 
 // 映像トラックだけが停止しても、操作経路は接続済みのままになり得る。
 // 映像情報の受信を契機に、選択中のトラックの復旧を要求する。
-type Display = { screen: number; generation: number };
+type Display = { screen?: number; generation?: number };
 type Watch = Display & {
-	enabled: boolean;
+	enabled?: boolean;
 	channel?: {
 		readyState: string;
 		bufferedAmount: number;
@@ -34,6 +34,8 @@ export function recoverVideo(
 
 	if (
 		!visible ||
+		screen === undefined ||
+		generation === undefined ||
 		!session.enabled ||
 		header?.codec !== "VP9" ||
 		header.screen !== screen ||
