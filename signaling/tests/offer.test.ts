@@ -1,11 +1,12 @@
 import { strict as assert } from "node:assert";
-
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import type { TestContext } from "node:test";
 import { test } from "node:test";
+import { URL } from "node:url";
 import WebSocket from "ws";
-import { exchangeKeys } from "./exchange.js";
-import { register } from "./register.js";
+import { exchangeKeys } from "./exchange.ts";
+import { register } from "./register.ts";
 
 const keyLength = 43;
 const conflict = 409;
@@ -89,7 +90,7 @@ test("オファーに先行した操作側の応答を拒否する", {
 	assert.equal(reason.toString(), "invalid");
 });
 
-async function sendInvalid(context, file) {
+async function sendInvalid(context: TestContext, file: string) {
 	const payload = await readFile(
 		new URL(`../../protocol/fixtures/${file}`, import.meta.url),
 		"utf8",

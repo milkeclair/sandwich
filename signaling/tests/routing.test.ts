@@ -25,7 +25,9 @@ test("別のオリジンからのWebSocket接続を受け付けない", {
 			"Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
 		},
 	});
-	context.after(() => request.destroy());
+	context.after(() => {
+		request.destroy();
+	});
 	request.on("upgrade", (_response, socket) => {
 		socket.destroy();
 		request.destroy(Error("別のオリジンで接続が成立"));

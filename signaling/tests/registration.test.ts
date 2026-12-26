@@ -1,17 +1,19 @@
 import { strict as assert } from "node:assert";
 import { sign } from "node:crypto";
 import { once } from "node:events";
+import type { TestContext } from "node:test";
 import { test } from "node:test";
 import WebSocket from "ws";
-import { device } from "./device.js";
-import { manage } from "./manage.js";
+import { device } from "./device.ts";
+import { devices } from "./devices.ts";
+import { manage } from "./manage.ts";
 
 const ok = 200;
 const notFound = 404;
 const forbidden = 403;
 
 const origin = `http://127.0.0.1:${Number(process.env.PORT)}`;
-async function connect(context, owner) {
+async function connect(context: TestContext, owner: ReturnType<typeof device>) {
 	const ws = new WebSocket(
 		`${origin.replace("http:", "ws:")}/v2/host/${owner.id}`,
 		{ origin },
@@ -76,7 +78,13 @@ test("端末名の制御文字を拒否する", async (context) => {
 	assert.equal(reason.toString(), "invalid");
 });
 
-async function register(context, { owner, purpose = "enroll" }) {
+async function register(
+	context: TestContext,
+	{
+		owner,
+		purpose = "enroll",
+	}: { owner: ReturnType<typeof device>; purpose?: string },
+) {
 	assert.equal((await manage(owner, purpose)).status, ok);
 	const { ws, proof } = await connect(context, owner);
 	ws.send(proof);
@@ -92,7 +100,7 @@ test("同じ所有者が失効させた端末の受付を閉じて自動再登�
 	await register(context, { owner: admin });
 	const lost = device();
 	const ws = await register(context, { owner: lost, purpose: "enroll-host" });
-	const list = await (await manage(admin, "list")).json();
+	const list = devices.parse(await (await manage(admin, "list")).json());
 	assert.ok(
 		list.devices.find((item) => item.key === lost.key)?.receiver === true,
 	);
@@ -104,11 +112,12 @@ test("同じ所有者が失効させた端末の受付を閉じて自動再登�
 	assert.equal((await once(retry.ws, "close"))[1].toString(), "unregistered");
 	await register(context, { owner: lost });
 	const old = list.devices.find((item) => item.key === lost.key);
+	assert.ok(old);
 	assert.equal(
 		(await manage(admin, `${lost.key}.${old.generation}`)).status,
 		forbidden,
 	);
-	const current = await (await manage(lost, "list")).json();
+	const current = devices.parse(await (await manage(lost, "list")).json());
 	assert.ok(
 		current.devices.find((item) => item.key === lost.key)?.receiver === false,
 	);

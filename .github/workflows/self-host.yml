@@ -42,4 +42,4 @@ jobs:
           SANDWICH_DOMAIN: ${{ vars.SANDWICH_DOMAIN }}
           SANDWICH_EMAILS: ${{ secrets.SANDWICH_EMAILS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node deploy/run.mjs "$MODE"
+        run: go run -p 1 ./deploy "$MODE"

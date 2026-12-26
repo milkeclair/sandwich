@@ -29,7 +29,7 @@ npm --prefix app/frontend run build
   for ((i=0;i<60;i++)); do
     PORT=$(sed -n 's@.*Ready on http://127\.0\.0\.1:\([0-9]*\).*@\1@p' worker.log | head -1)
     if [[ -n "$PORT" ]]; then
-      PORT="$PORT" node --test --test-concurrency=1 tests/*.mjs
+      PORT="$PORT" node --test --test-concurrency=1 tests/*.test.ts
       exit 0
     fi
     kill -0 "$pid" 2>/dev/null || break

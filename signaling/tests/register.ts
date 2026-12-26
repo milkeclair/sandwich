@@ -1,17 +1,25 @@
 import { strict as assert } from "node:assert";
 import { sign } from "node:crypto";
 import { once } from "node:events";
+import type { TestContext } from "node:test";
 
 import WebSocket from "ws";
-import { device } from "./device.js";
-import { manage } from "./manage.js";
+import { device } from "./device.ts";
+import { manage } from "./manage.ts";
 
 const keyLength = 43;
 const ok = 200;
 
 const origin = `http://127.0.0.1:${Number(process.env.PORT)}`;
 
-export async function register(context, { role, target, viewerRevocation }) {
+export async function register(
+	context: TestContext,
+	{
+		role,
+		target,
+		viewerRevocation,
+	}: { role: "host" | "viewer"; target?: string; viewerRevocation?: boolean },
+) {
 	const { key, privateKey, id } = device();
 	assert.equal((await manage({ key, privateKey }, "enroll")).status, ok);
 	const route = `${role}/${target ?? id}`;
