@@ -20,7 +20,7 @@ func TestHandoffLimit(t *testing.T) {
 		t.Fatal(p)
 	}
 
-	if p := retry.Next(Failure{Peer: device, Local: "local", Reason: "unavailable"}); p == nil || !p.DesktopOnly || p.Seconds != 4 {
+	if p := retry.Next(Failure{Peer: device, Local: "local", Reason: "failed"}); p == nil || !p.DesktopOnly || p.Seconds != 4 {
 		t.Fatal(p)
 	}
 

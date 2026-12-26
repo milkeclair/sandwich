@@ -63,7 +63,7 @@ func (c *Client) Resume() bool {
 	}
 
 	// ログイン時は画面から待機を取り消せない。受付自体には準備の期限を引き継がない。
-	return c.listen(ctx, start, time.Minute)
+	return c.listen(ctx, start, session.LoginTimeout)
 }
 
 func (c *Client) reserve(parent context.Context) (context.Context, *startup) {
