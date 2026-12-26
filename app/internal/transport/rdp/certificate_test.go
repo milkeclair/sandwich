@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"testing"
 	"time"
@@ -23,12 +24,17 @@ func certificate(t *testing.T) ([]byte, *x509.CertPool) {
 func testPair(t *testing.T) (tls.Certificate, *x509.CertPool) {
 	t.Helper()
 
+	return pairAt(t, time.Now())
+}
+
+func pairAt(t *testing.T, now time.Time) (tls.Certificate, *x509.CertPool) {
+	t.Helper()
+
 	public, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	now := time.Now()
 	spec := &x509.Certificate{
 		SerialNumber: big.NewInt(1), DNSNames: []string{"pc.example"},
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
@@ -53,28 +59,28 @@ func testPair(t *testing.T) (tls.Certificate, *x509.CertPool) {
 
 func TestTrusted(t *testing.T) {
 	cert, roots := certificate(t)
-	if !trusted("pc.example", cert, roots) {
+	if verifyHost("pc.example", cert, roots) != nil {
 		t.Fatal("信頼済みの証明書を拒否しました")
 	}
 }
 
 func TestDifferentHost(t *testing.T) {
 	cert, roots := certificate(t)
-	if trusted("other.example", cert, roots) {
+	if verifyHost("other.example", cert, roots) == nil {
 		t.Fatal("別の接続先の証明書を受理しました")
 	}
 }
 
 func TestUnknownRoot(t *testing.T) {
 	cert, _ := certificate(t)
-	if trusted("pc.example", cert, x509.NewCertPool()) {
+	if verifyHost("pc.example", cert, x509.NewCertPool()) == nil {
 		t.Fatal("未登録の証明書を受理しました")
 	}
 }
 
 func TestMissingHost(t *testing.T) {
 	cert, roots := certificate(t)
-	if trusted("", cert, roots) {
+	if verifyHost("", cert, roots) == nil {
 		t.Fatal("名前を照合せず証明書を受理しました")
 	}
 }
@@ -83,7 +89,25 @@ func TestBrokenLeaf(t *testing.T) {
 	cert, roots := certificate(t)
 
 	chain := append([]byte("-----BEGIN CERTIFICATE-----\ninvalid\n-----END CERTIFICATE-----\n"), cert...)
-	if trusted("pc.example", chain, roots) {
+	if verifyHost("pc.example", chain, roots) == nil {
 		t.Fatal("先頭の証明書が不正な場合に後続の証明書を受理しました")
+	}
+}
+
+func TestExpiredPrompt(t *testing.T) {
+	pair, roots := pairAt(t, time.Now().Add(-2*time.Hour))
+	client := newClient(t)
+	client.roots = roots
+
+	if err := client.handshake(t, pair); !errors.Is(err, ErrValidity) {
+		t.Fatal(err)
+	}
+}
+
+func TestCertificateDetails(t *testing.T) {
+	err := certificateError(x509.HostnameError{Host: "private.example"})
+
+	if !errors.Is(err, ErrCertificate) || err.Error() != ErrHostname.Error() {
+		t.Fatal("接続先の値を含まない固定エラーに変換できません")
 	}
 }
