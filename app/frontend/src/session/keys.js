@@ -21,11 +21,6 @@ function accepted(session, { event, code }) {
 export function bindKeys(connection, { video, stale, controlling, transmit }) {
 	video.onblur = () => transmit("reset");
 	window.addEventListener("blur", () => transmit("reset"));
-	window.addEventListener("focus", () => {
-		if (connection.current?.enabled && connection.current.role === "viewer") {
-			video.focus();
-		}
-	});
 	document.addEventListener("keydown", keyboard);
 	document.addEventListener("keyup", keyboard);
 	function keyboard(event) {

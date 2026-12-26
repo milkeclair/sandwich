@@ -127,3 +127,57 @@ it("前の画面から続くキーリピートでタブからフォーカスを�
 	fireEvent.keyDown(tab, { key: "a", code: "KeyA", repeat: true });
 	expect(document.activeElement).toBe(tab);
 });
+
+it("別ウィンドウから戻った後も矢印キーでタブを選べる", () => {
+	const { events } = selected();
+	const other = screen.getByRole("tab", { selected: false });
+	other.focus();
+	fireEvent.blur(window);
+	fireEvent.focus(window);
+	events.length = 0;
+	fireEvent.keyDown(document.activeElement ?? document.body, {
+		key: "ArrowRight",
+		code: "ArrowRight",
+	});
+	expect(document.activeElement).toBe(
+		screen.getByRole("tab", { selected: true }),
+	);
+	expect(events).toEqual([]);
+});
+
+it("別ウィンドウから戻ってFPSを選ぶキーを相手に送らない", () => {
+	const { events } = selected();
+	const tools = document.querySelector<HTMLDetailsElement>("#tools");
+	const rate = document.querySelector<HTMLElement>("#rate");
+
+	if (!tools || !rate) {
+		throw Error("操作メニューがありません");
+	}
+
+	tools.open = true;
+	rate.hidden = false;
+	screen.getByRole("combobox", { name: "フレームレート" }).focus();
+	fireEvent.blur(window);
+	fireEvent.focus(window);
+	events.length = 0;
+	fireEvent.keyDown(document.activeElement ?? document.body, {
+		key: "ArrowDown",
+		code: "ArrowDown",
+	});
+	expect(events).toEqual([]);
+});
+
+it("映像を操作中に別ウィンドウから戻ると最初のキーが届く", () => {
+	const { video, events } = selected();
+	video.focus();
+	fireEvent.blur(window);
+	fireEvent.focus(window);
+	events.length = 0;
+	fireEvent.keyDown(document.activeElement ?? document.body, {
+		key: "a",
+		code: "KeyA",
+	});
+	expect(events.map((raw) => JSON.parse(raw))).toEqual([
+		{ kind: "key", generation: 2, code: "KeyA", down: true },
+	]);
+});
