@@ -1,3 +1,4 @@
+import { cancelPreview } from "../monitor/cancelPreview";
 import { cancelMove } from "../pointer/cancelMove.mjs";
 import { query } from "./query";
 import { statusText } from "./status";
@@ -14,6 +15,7 @@ function release(session) {
 }
 
 function close(session, { host, reconnecting }) {
+	cancelPreview(session, { shouldNotify: false });
 	cancelMove(session);
 	clearInterval(session.pulse);
 	delete window.sandwichPulse;

@@ -1,3 +1,4 @@
+import { receivePreview } from "../monitor/receivePreview";
 import { recoverVideo } from "../monitor/recoverVideo.mjs";
 import { closeMessage } from "./closeMessage";
 import { pictures } from "./pictures";
@@ -90,7 +91,13 @@ function messages(connection, { session, pulse, options }) {
 
 		try {
 			if (typeof event.data === "string") {
-				return handle(JSON.parse(event.data));
+				const header = JSON.parse(event.data);
+
+				if (header?.previewId !== undefined) {
+					return receivePreview(session, { header, length: event.data.length });
+				}
+
+				return handle(header);
 			}
 
 			await append(event.data);
