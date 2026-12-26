@@ -14,6 +14,7 @@ import (
 
 type guarded struct {
 	net.Conn
+	socket  *Socket
 	bus     *dbus.Conn
 	process *os.File
 }
@@ -94,8 +95,15 @@ func (conn *guarded) Close() error {
 func (conn *guarded) monitor(changes <-chan *dbus.Signal) {
 	defer func() { _ = conn.Close() }()
 
+	conn.socket.observeChanges(changes)
+}
+
+func (s *Socket) observeChanges(changes <-chan *dbus.Signal) {
+	// 通常の切断でもバスを閉じる。画面交代の通知があるときだけ受付を終了する。
 	for signal := range changes {
 		if changed(signal) {
+			s.retired.Store(true)
+
 			return
 		}
 	}

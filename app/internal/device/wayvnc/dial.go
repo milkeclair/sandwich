@@ -8,15 +8,15 @@ import (
 	"errors"
 	"net"
 	"os"
-	"path/filepath"
-	"strconv"
+	"sync/atomic"
 
 	"golang.org/x/sys/unix"
 )
 
 // Socket は一度の復旧受付で共有するWayVNCの接続先。
 type Socket struct {
-	file *os.File
+	file    *os.File
+	retired atomic.Bool
 }
 
 // Open は受付中に同じパスが次の画面に使われても元のソケットを識別できるようにする。
@@ -46,6 +46,11 @@ func (s *Socket) Close() { _ = s.file.Close() }
 
 // Check は受付中の画面が終了した場合もエラーを返す。
 func (s *Socket) Check() error {
+	// 前面を離れた後も同じWayVNCプロセスが待ち受け続けることがある。
+	if s.retired.Load() {
+		return os.ErrPermission
+	}
+
 	path, err := socketPath()
 	if err != nil {
 		return err
@@ -88,39 +93,6 @@ func (s *Socket) probe() error {
 	}
 
 	return err
-}
-
-func (s *Socket) address() string {
-	return "/proc/self/fd/" + strconv.FormatUint(uint64(s.file.Fd()), 10)
-}
-
-func socketPath() (string, error) {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-
-	uid := os.Geteuid()
-	if uid == 0 || !filepath.IsAbs(dir) {
-		return "", os.ErrPermission
-	}
-
-	var stat unix.Stat_t
-	if err := unix.Lstat(dir, &stat); err != nil {
-		return "", err
-	}
-
-	if stat.Mode&unix.S_IFMT != unix.S_IFDIR || stat.Mode&0o777 != 0o700 || int64(stat.Uid) != int64(uid) {
-		return "", os.ErrPermission
-	}
-
-	path := filepath.Join(dir, "sandwich-wayvnc.sock")
-	if err := unix.Lstat(path, &stat); err != nil {
-		return "", err
-	}
-
-	if stat.Mode&unix.S_IFMT != unix.S_IFSOCK || int64(stat.Uid) != int64(uid) {
-		return "", os.ErrPermission
-	}
-
-	return path, nil
 }
 
 // Dial はパスの再解決で別の画面に接続しないよう、保持した記述子を使う。

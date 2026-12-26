@@ -74,7 +74,9 @@ func exited(fd uintptr) bool {
 func (conn *guarded) watchExit() {
 	defer func() { _ = conn.Close() }()
 
-	_ = waitExit(conn.process)
+	if waitExit(conn.process) == nil {
+		conn.socket.retired.Store(true)
+	}
 }
 
 func waitExit(process *os.File) error {
