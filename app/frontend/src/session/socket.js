@@ -85,7 +85,6 @@ export function socket(
 				name: role === "host" ? query("#nickname").value.trim() : "",
 				expected: resume?.device,
 				local: nonce,
-				isDesktopOnly: resume?.desktopOnly,
 			},
 		});
 		const session = { ws, role, resume, nonce };

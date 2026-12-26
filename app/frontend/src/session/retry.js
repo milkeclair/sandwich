@@ -28,7 +28,6 @@ function schedule(connection, { pending, device, local, retry, connect }) {
 			resume: {
 				device,
 				local,
-				desktopOnly,
 			},
 		});
 	}, seconds * msPerSecond);

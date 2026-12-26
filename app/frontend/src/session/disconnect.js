@@ -93,8 +93,7 @@ function interrupted(session, { reason, finish, retry, waitOnline, restart }) {
 
 	if (
 		resume &&
-		(["unavailable", "failed", "busy"].includes(reason) ||
-			(resume.desktopOnly && reason === "screen_unavailable"))
+		["unavailable", "failed", "busy", "screen_unavailable"].includes(reason)
 	) {
 		return retry(session, reason);
 	}

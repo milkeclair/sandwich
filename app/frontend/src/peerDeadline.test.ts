@@ -11,9 +11,9 @@ function setup() {
 	vi.stubGlobal("RTCPeerConnection", vi.fn());
 	document.body.innerHTML = '<div id="status"></div>';
 	const session: {
-		resume?: { desktopOnly: boolean };
+		resume?: { local: string };
 		channel?: { readyState: string };
-	} = { resume: { desktopOnly: true } };
+	} = { resume: { local: "original" } };
 	const connection: { current: typeof session | null } = { current: session };
 	const retry = vi.fn();
 	const finish = vi.fn();
@@ -71,9 +71,9 @@ it("取り消した再接続のタイマーが動いても再送しない", () =
 	expect(retry).not.toHaveBeenCalled();
 });
 
-it("通常の通信断からの再接続でも時間切れを通信失敗として扱う", () => {
+it("操作経路の準備中に時間切れになったら通信失敗として扱う", () => {
 	const { viewer, session, retry } = setup();
-	session.resume = { desktopOnly: false };
+	session.channel = { readyState: "connecting" };
 	viewer.prepare(session);
 	vi.advanceTimersByTime(deadlineMs);
 	expect(retry).toHaveBeenCalledWith(session, "failed");
