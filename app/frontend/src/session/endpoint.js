@@ -1,7 +1,8 @@
+import { bindNickname } from "./bindNickname";
 import { query } from "./query";
 import { statusText } from "./status";
 
-function reply(connection, { home, endpoint, form, clear }) {
+function reply(connection, { home, endpoint, form, clear, reload }) {
 	return (url, saved) => {
 		if (saved === null) {
 			if (!form.isSaving) {
@@ -25,6 +26,7 @@ function reply(connection, { home, endpoint, form, clear }) {
 		}
 
 		clear();
+		void reload();
 
 		connection.cancelled = undefined;
 		query("#enroll").hidden = true;
@@ -37,7 +39,13 @@ function reply(connection, { home, endpoint, form, clear }) {
 	};
 }
 
-export function bindEndpoint(connection, { home, bridge, clear }) {
+export function bindEndpoint(connection, { home, bridge, clear, request }) {
+	const reload = bindNickname(request);
+
+	if (bridge) {
+		void reload();
+	}
+
 	const settings = query("#settings");
 	const endpoint = query("#endpoint");
 	const form = { isSaving: false };
@@ -63,5 +71,11 @@ export function bindEndpoint(connection, { home, bridge, clear }) {
 		bridge.postMessage(`sandwich:endpoint:${endpoint.value.trim()}`);
 	};
 
-	window.endpointReply = reply(connection, { home, endpoint, form, clear });
+	window.endpointReply = reply(connection, {
+		home,
+		endpoint,
+		form,
+		clear,
+		reload,
+	});
 }

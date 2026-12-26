@@ -82,7 +82,6 @@ export function socket(
 			},
 			shouldVerify,
 			target: {
-				name: role === "host" ? query("#nickname").value.trim() : "",
 				expected: resume?.device,
 				local: nonce,
 			},

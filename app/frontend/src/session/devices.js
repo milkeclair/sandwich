@@ -139,7 +139,7 @@ export function bindDevices(
 
 	bindDirectory(connection, { home, request, clear });
 	bindRegistered(connection, { clear, request, connect, change });
-	bindEndpoint(connection, { home, bridge, clear });
+	bindEndpoint(connection, { home, bridge, clear, request });
 	enrollment(connection, { home, change, connect, clear });
 	logout(connection, { clear, bridge, finish });
 	revocation(connection, { change, finish });

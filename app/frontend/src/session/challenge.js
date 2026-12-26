@@ -1,4 +1,3 @@
-import { query } from "./query";
 export async function challenge(
 	session,
 	{ connection, options, msg, payload, id, ws },
@@ -50,7 +49,7 @@ export async function challenge(
 				viewerRevocation: false,
 				commitment,
 				nonce,
-				name: query("#nickname").value.trim(),
+				name: signed.nickname ?? "",
 				key: signed.self.key,
 				signature: signed.signature,
 			}),

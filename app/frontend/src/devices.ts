@@ -4,6 +4,7 @@ import { replies } from "./replies";
 type Device = DeviceReply["self"];
 type Bridge = { postMessage: (raw: string) => void };
 type Action =
+	| "nickname"
 	| "recovery-list"
 	| "recovery-save"
 	| "enroll"
@@ -35,7 +36,8 @@ type Description = {
 	sdp: string;
 	signature?: string;
 };
-type Options = {
+type Options = { nickname: string } | DeviceOptions;
+type DeviceOptions = {
 	device?: Device | { self: Device; selected: Device[] };
 	challenge?: string;
 	description?: Description;
@@ -83,6 +85,16 @@ function deliver(
 				resolve(reply);
 			}
 		});
+
+		if ("nickname" in options) {
+			bridge.postMessage(
+				prefix(action) +
+					JSON.stringify({ action, seq, nickname: options.nickname }),
+			);
+
+			return;
+		}
+
 		const { device, challenge, description, exchange, video } = options;
 		bridge.postMessage(
 			prefix(action) +
@@ -114,7 +126,12 @@ export function devices(bridge: Bridge) {
 		const send = () =>
 			deliver({ bridge, pending }, { action, seq: ++queue.sequence, options });
 
-		if (action === "sign" || action === "seal" || action === "verify") {
+		if (
+			action === "nickname" ||
+			action === "sign" ||
+			action === "seal" ||
+			action === "verify"
+		) {
 			return send();
 		}
 
