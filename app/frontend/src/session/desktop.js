@@ -146,6 +146,7 @@ export function bindDesktop(connection, options) {
 
 		if (canStart(session, msg)) {
 			session.protocol = msg.protocol;
+			session.fineWheel = msg.protocol === "rdp";
 			session.system = msg.protocol === "vnc" ? "WayVNC" : "Windows";
 			attach(session, { connection, options });
 		} else if (msg.kind === "login" && canLogin(session)) {
