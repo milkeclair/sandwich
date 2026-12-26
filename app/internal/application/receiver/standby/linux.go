@@ -11,12 +11,12 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/recovery"
 	"github.com/milkeclair/sandwich/app/internal/device/wayvnc"
-	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
 func prepareListener(stop context.CancelFunc) (listener, func(), error) {
+	var screen recovery.Screen
 	var socket *wayvnc.Socket
 	closeSocket := func() {
 		if socket != nil {
@@ -27,7 +27,13 @@ func prepareListener(stop context.CancelFunc) (listener, func(), error) {
 	check := func() error {
 		// 最初の画面を確定した後は、同じパスに現れた別の画面へ接続しない。
 		if socket != nil {
-			return socket.Check()
+			err := socket.Check()
+			// 定期確認が画面交代の通知より先に終了を検出することもある。
+			if err != nil {
+				screen.Retire()
+			}
+
+			return err
 		}
 
 		var err error
@@ -42,15 +48,18 @@ func prepareListener(stop context.CancelFunc) (listener, func(), error) {
 	}
 
 	return listener{check: check, configure: func(ctx context.Context, devices *wailsapi.Devices) (*signaling.Recovery, error) {
-		if err := socket.Watch(ctx, stop); err != nil {
+		screen.Dial = socket.DialGreeter
+
+		if err := socket.Watch(ctx, func() {
+			screen.Retire()
+			stop()
+		}); err != nil {
 			return nil, err
 		}
 
 		return &signaling.Recovery{
 			Offer: devices.OfferVNC,
-			Serve: func(run context.Context, link *peer.Link) {
-				recovery.WayVNC(run, link, socket.DialGreeter)
-			},
+			Serve: screen.Serve,
 		}, nil
 	}}, closeSocket, nil
 }
