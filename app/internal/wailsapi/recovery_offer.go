@@ -66,6 +66,12 @@ func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authe
 		return empty, nil, pairing.ErrKey
 	}
 
+	// 照合後、画面の中継を開始する前にも最新の許可と受信停止を確認する。
+	enabled, err := d.profile.store.Recovery(ctx, d.profile.sealed, check.side.device)
+	if err != nil || !enabled || d.ownership.stopped() {
+		return empty, nil, pairing.ErrKey
+	}
+
 	// 通信候補の収集中に、同じ許可で通常共有を並行して開始させない。
 	d.connection.comparison = comparison{}
 	store, sealed := d.profile.store, slices.Clone(d.profile.sealed)

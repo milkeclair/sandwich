@@ -31,7 +31,7 @@ func recoveryHost(t *testing.T) (*Client, *connection) {
 
 func TestRecoveryStartup(t *testing.T) {
 	client, link := recoveryHost(t)
-	if !client.canRecover(link) {
+	if !client.canRecover(link, client.Recovery) {
 		t.Fatal("端末登録による受付で復旧できません")
 	}
 }
@@ -40,7 +40,7 @@ func TestRecoveryLogin(t *testing.T) {
 	client, link := recoveryHost(t)
 
 	link.receiver = nil
-	if client.canRecover(link) {
+	if client.canRecover(link, client.Recovery) {
 		t.Fatal("通常の本人認証で復旧を許可しました")
 	}
 }
@@ -49,7 +49,7 @@ func TestRecoverySharing(t *testing.T) {
 	client, link := recoveryHost(t)
 
 	client.Start = func(string, func(string)) {}
-	if client.canRecover(link) {
+	if client.canRecover(link, client.Recovery) {
 		t.Fatal("通常の画面共有と混在しています")
 	}
 }
@@ -65,7 +65,7 @@ func TestRecoveryStopped(t *testing.T) {
 	client, link := recoveryHost(t)
 	client.SetPaused(true)
 
-	if client.canRecover(link) {
+	if client.canRecover(link, client.Recovery) {
 		t.Fatal("受信停止後も復旧できます")
 	}
 }

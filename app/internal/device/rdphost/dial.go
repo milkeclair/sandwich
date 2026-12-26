@@ -15,7 +15,7 @@ func Dial(ctx context.Context) (net.Conn, string, error) {
 	return dial(ctx, true)
 }
 
-// DialSession は現地から明示的に開始した標準RDP受付に対して接続する。
+// DialSession は端末の復旧許可で照合済みの接続を標準RDPへ渡す。
 func DialSession(ctx context.Context) (net.Conn, string, error) {
 	return dial(ctx, false)
 }

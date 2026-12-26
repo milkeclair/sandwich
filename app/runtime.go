@@ -35,7 +35,6 @@ type services struct {
 
 type configuration struct {
 	token, file, setup, origin string
-	rdpSession                 bool
 }
 
 type runtimeState struct {

@@ -2,7 +2,6 @@ package main
 
 const (
 	osAndroid   = "android"
-	osWindows   = "windows"
 	osDarwin    = "darwin"
 	osLinux     = "linux"
 	appName     = "sandwich"

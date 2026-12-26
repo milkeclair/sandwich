@@ -25,7 +25,11 @@ const viewerKey = z.object({
 	signature,
 	known: z.boolean(),
 });
-const checked = z.object({ type: z.literal("checked"), signature });
+const checked = z.object({
+	type: z.literal("checked"),
+	signature,
+	rdp: z.boolean().optional(),
+});
 const description = z.object({
 	type: z.enum(["offer", "answer"]),
 	sdp: z.string().min(1).max(sdpLimit),

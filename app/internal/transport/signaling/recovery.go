@@ -12,18 +12,41 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 )
 
-// Recovery は復旧を許可した端末をOS標準サービスにつなぐ。通常共有と同時に設定しない。
+// Recovery は復旧を許可した端末をOS標準サービスにつなぐ。
 type Recovery struct {
-	Offer func(context.Context, string) (*peer.Link, authentication.Description, error)
-	Serve func(context.Context, *peer.Link)
+	Offer    func(context.Context, string) (*peer.Link, authentication.Description, error)
+	Serve    func(context.Context, *peer.Link)
+	Eligible func(context.Context, string) bool
 }
 
-func (c *Client) canRecover(link *connection) bool {
+func (c *Client) canRecover(link *connection, recovery *Recovery) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return link.host && link.receiver != nil && link.startup != nil && c.startup == link.startup &&
-		c.active == link && !c.paused && c.Start == nil && c.Recovery.Offer != nil && c.Recovery.Serve != nil
+	standby := c.Start == nil && recovery == c.Recovery
+	automatic := c.Start != nil && recovery == c.AutomaticRDP
+
+	return recovery != nil && recovery.Offer != nil && recovery.Serve != nil && (standby || automatic) &&
+		link.host && link.receiver != nil && link.startup != nil && c.startup == link.startup &&
+		c.active == link && !c.paused
+}
+
+func (c *Client) recoveryFor(ctx context.Context, request packet) *Recovery {
+	if c.Recovery != nil {
+		return c.Recovery
+	}
+
+	rdp := c.AutomaticRDP
+	if !c.canRecover(request.link, rdp) || rdp.Eligible == nil {
+		return nil
+	}
+
+	var checked confirmation
+	if json.Unmarshal(request.payload, &checked) != nil || !checked.RDP || !rdp.Eligible(ctx, request.link.nonce) {
+		return nil
+	}
+
+	return rdp
 }
 
 type leaseStream struct {

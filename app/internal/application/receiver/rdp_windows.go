@@ -12,12 +12,11 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func bindRDPSession(signals *signaling.Client, devices *wailsapi.Devices) {
-	signals.Receiver = devices.Standby
-	signals.Inspect = devices.InspectRecovery
-	signals.Answer = nil
-	signals.CanShare = func() bool { return rdphost.Check() == nil }
-	signals.Recovery = &signaling.Recovery{
+func bindWindowsRDP(signals *signaling.Client, devices *wailsapi.Devices) {
+	signals.AutomaticRDP = &signaling.Recovery{
+		Eligible: func(ctx context.Context, local string) bool {
+			return devices.AllowsRDP(ctx, local) && rdphost.Check() == nil
+		},
 		Offer: devices.OfferRDP,
 		Serve: func(ctx context.Context, link *peer.Link) {
 			_ = recovery.ServeRDP(ctx, link, rdphost.DialSession)

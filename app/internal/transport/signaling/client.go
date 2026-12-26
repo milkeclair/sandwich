@@ -50,11 +50,11 @@ type sharingHooks struct {
 }
 
 type recoveryHooks struct {
-	Recovery  *Recovery
-	AnswerRDP func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
-	ViewRDP   func(string, *peer.Link)
-	AnswerVNC func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
-	ViewVNC   func(string, *peer.Link)
+	Recovery, AutomaticRDP *Recovery
+	AnswerRDP              func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
+	ViewRDP                func(string, *peer.Link)
+	AnswerVNC              func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
+	ViewVNC                func(string, *peer.Link)
 }
 
 // Client は仲介先単位で接続と本人確認を扱います。
@@ -142,7 +142,7 @@ func (c *Client) dispatch(cmd command) {
 	}
 
 	if cmd.Action == "send" {
-		link.submit(cmd.Data)
+		link.submit(c.advertiseRDP(link, cmd.Data))
 	}
 }
 

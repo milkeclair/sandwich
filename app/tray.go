@@ -18,12 +18,7 @@ func showWindow(win application.Window) {
 }
 
 func (desktop *runtimeState) openWindow() {
-	options := windowOptions(desktop.token)
-	if desktop.rdpSession {
-		options.Title = appName + " — 標準 RDP 受付"
-	}
-
-	win := desktop.app.Window.NewWithOptions(options)
+	win := desktop.app.Window.NewWithOptions(windowOptions(desktop.token))
 
 	desktop.window = win
 	if runtime.GOOS != osAndroid {

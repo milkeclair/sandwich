@@ -61,17 +61,24 @@ func (c *Client) incoming(ctx context.Context, packet packet) (string, string) {
 		return "", reasonInvalid
 	}
 
-	if reason := c.unavailable(msg.Type, availability{automatic: result.Automatic, ready: result.Ready}); reason != "" {
+	check := inspection{message: msg, proof: proof, result: result}
+	if msg.Type == checkedType && result.Ready {
+		check.recovery = c.recoveryFor(ctx, packet)
+	}
+
+	access := availability{automatic: result.Automatic, ready: result.Ready, rdp: check.recovery == c.AutomaticRDP && check.recovery != nil}
+	if reason := c.unavailable(msg.Type, access); reason != "" {
 		return "", packet.reject(ctx, reason)
 	}
 
-	return c.deliver(ctx, packet, inspection{message: msg, proof: proof, result: result})
+	return c.deliver(ctx, packet, check)
 }
 
 type inspection struct {
-	message Incoming
-	proof   authentication.Proof
-	result  Decision
+	message  Incoming
+	proof    authentication.Proof
+	result   Decision
+	recovery *Recovery
 }
 
 func (c *Client) deliver(ctx context.Context, packet packet, check inspection) (string, string) {
@@ -97,17 +104,18 @@ func (c *Client) deliver(ctx context.Context, packet packet, check inspection) (
 
 	check.result.Type = msg.Type
 
-	return c.decision(ctx, packet.transport, check.result)
+	return c.decision(ctx, packet.transport, check)
 }
 
-func (c *Client) decision(ctx context.Context, wire transport, result Decision) (string, string) {
-	link := wire.link
-	if result.Type == checkedType && c.Recovery != nil {
-		if !result.Ready || !c.canRecover(link) {
+func (c *Client) decision(ctx context.Context, wire transport, check inspection) (string, string) {
+	link, result, recovery := wire.link, check.result, check.recovery
+
+	if result.Type == checkedType && recovery != nil {
+		if !result.Ready || !c.canRecover(link, recovery) {
 			return "", reasonInvalid
 		}
 
-		return "", c.Recovery.receive(ctx, recoveryRequest{local: link.nonce, socket: wire.socket, flow: wire.flow})
+		return "", recovery.receive(ctx, recoveryRequest{local: link.nonce, socket: wire.socket, flow: wire.flow})
 	}
 
 	if result.Type == checkedType && result.Ready && c.Start != nil {
@@ -124,7 +132,7 @@ func (c *Client) decision(ctx context.Context, wire transport, result Decision) 
 	return string(payload), ""
 }
 
-type availability struct{ automatic, ready bool }
+type availability struct{ automatic, ready, rdp bool }
 
 func (c *Client) unavailable(kind string, access availability) string {
 	if kind == "viewerKey" && !access.automatic && (c.Recovery != nil || (c.CanApprove != nil && !c.CanApprove())) {
@@ -137,7 +145,7 @@ func (c *Client) unavailable(kind string, access availability) string {
 	}
 
 	// 照合中にロックや利用者切り替えが起きる場合がある。
-	if kind == checkedType && access.ready && c.CanShare != nil && !c.CanShare() {
+	if kind == checkedType && access.ready && !access.rdp && c.CanShare != nil && !c.CanShare() {
 		return "screen_unavailable"
 	}
 

@@ -52,7 +52,7 @@ func (desktop *runtimeState) windowMessage(win application.Window, msg string) b
 
 func (desktop *runtimeState) deviceMessage(win application.Window, msg string) bool {
 	if raw, ok := strings.CutPrefix(msg, "sandwich:recovery:"); ok {
-		if (runtime.GOOS == osWindows || runtime.GOOS == osLinux) && desktop.window != nil && desktop.window == win {
+		if (runtime.GOOS == "windows" || runtime.GOOS == osLinux) && desktop.window != nil && desktop.window == win {
 			local := desktop.host.Stopped() && !desktop.host.Busy() && input.CanGrant()
 			payload := desktop.host.Devices.Grants(raw, local)
 			win.ExecJS("window.deviceReply?.(" + payload + ")")

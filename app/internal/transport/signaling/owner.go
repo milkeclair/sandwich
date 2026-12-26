@@ -73,7 +73,9 @@ func (o *Owner) reveal(ctx context.Context, request proposal) (string, string) {
 		return "", reason
 	}
 
+	client.mu.Lock()
 	link.desktopOnly = decision.DesktopOnly
+	client.mu.Unlock()
 	decision.Type = msg.Type
 
 	result, err := json.Marshal(struct {

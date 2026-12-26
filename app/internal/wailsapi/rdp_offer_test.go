@@ -166,3 +166,20 @@ func TestOfferRegistration(t *testing.T) {
 		t.Fatal("受信登録を解除しても復旧できます", err)
 	}
 }
+
+func TestGrantWithdrawal(t *testing.T) {
+	host, req := checkedHost(t)
+	ctx := t.Context()
+	change := pairing.Grants{Sealed: host.profile.sealed, Previous: []pairing.Device{req.Device}}
+
+	if err := host.profile.store.SetRecovery(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+
+	_, key, err := host.claimIncoming(ctx, sampleNonce, authentication.RDP)
+	defer clear(key)
+
+	if !errors.Is(err, pairing.ErrKey) || key != nil {
+		t.Fatal("照合後に復旧許可を撤回しても RDP の接続情報を発行できました", err)
+	}
+}

@@ -7,4 +7,4 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func bindRDPSession(_ *signaling.Client, _ *wailsapi.Devices) {}
+func bindWindowsRDP(_ *signaling.Client, _ *wailsapi.Devices) {}

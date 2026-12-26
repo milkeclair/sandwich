@@ -26,14 +26,6 @@ func NewHostDevices(origin, marker string) *Devices {
 	return devices
 }
 
-// NewRDPHost は通常のOS保管鍵を使い、既存の復旧許可と停止設定を適用する。
-func NewRDPHost(origin, marker string) *Devices {
-	devices := NewHostDevices(origin, marker)
-	devices.ownership.standby = true
-
-	return devices
-}
-
 // 呼び出し元が d.mu を保持する。受信停止後も別プロセスが勝手に受付を
 // 再開しないよう、仲介接続の寿命ではなく端末登録を閉じるまで保持する。
 func (d *Devices) reserve(ctx context.Context) error {
