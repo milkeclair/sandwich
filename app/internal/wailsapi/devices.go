@@ -89,6 +89,14 @@ func (d *Devices) Handle(raw string, busy bool) (string, string) {
 		return nullReply, ""
 	}
 
+	if req.Action == actionNickname {
+		return d.nameReply(req.Seq, req.Nickname), ""
+	}
+
+	return d.handleDevice(req, busy)
+}
+
+func (d *Devices) handleDevice(req request, busy bool) (string, string) {
 	reply := result{Seq: req.Seq}
 	err := d.open()
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)

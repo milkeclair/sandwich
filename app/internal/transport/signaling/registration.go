@@ -80,10 +80,18 @@ func (c *Client) registerHost(wait context.Context, wire transport, request regi
 		return "", reason
 	}
 
+	var name string
+	if c.Nickname != nil {
+		name, err = c.Nickname(wait)
+		if err != nil {
+			return "", reasonStorage
+		}
+	}
+
 	local := uuid.NewString()
 
 	proof, err := json.Marshal(map[string]any{
-		typeField: "proof", nonceField: local, "name": wire.link.name, "lease": true,
+		typeField: "proof", nonceField: local, "name": name, "lease": true,
 		"key": key, signatureField: signature, "viewerRevocation": true,
 	})
 	if err != nil || !wire.flow.Send(string(proof)) {
