@@ -50,15 +50,16 @@ type schedule struct {
 }
 
 type transmission struct {
-	start          time.Time
-	metrics        *measurements
-	encode, waited time.Duration
-	size           int
+	start, captured time.Time
+	metrics         *measurements
+	encode, waited  time.Duration
+	size            int
 }
 
 type pacer struct {
 	schedule
 	transmission
+	load    pressure
 	packets []*rtp.Packet
 	stream  *videoTrack
 }
@@ -79,6 +80,7 @@ type videoFrame struct {
 
 func (p *pacer) send(ctx context.Context, frame videoFrame) error {
 	p.start = time.Now()
+	p.captured = frame.captured
 	p.waited = 0
 	p.metrics, p.encode, p.size = frame.metrics, frame.elapsed, len(frame.encoded)
 	p.stream = frame.stream
@@ -119,11 +121,21 @@ func (p *pacer) flush(ctx context.Context) error {
 		p.packets = p.packets[1:]
 	}
 
+	p.complete()
+
+	return nil
+}
+
+func (p *pacer) complete() {
 	p.packets = nil
+
+	// 送出中に画面やFPSが変わると、次のヘッダーを送るまで集計区間がない。
+	if !p.load.start.IsZero() {
+		p.load.record(time.Since(p.captured))
+	}
+
 	if p.metrics != nil {
 		p.metrics.record(p.metrics.frame, sample{elapsed: p.encode, write: time.Since(p.start), wait: p.waited, size: p.size})
 		p.metrics = nil
 	}
-
-	return nil
 }

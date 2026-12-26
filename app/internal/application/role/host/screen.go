@@ -162,7 +162,7 @@ func (f *output) selectScreen(change screenChange, target controls) string {
 		return end
 	}
 
-	f.load = pressure{}
+	f.sender.load = pressure{}
 	f.size = resolution{limit: change.limit}
 	f.last = nil
 	f.metrics = nil
