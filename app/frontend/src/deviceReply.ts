@@ -24,4 +24,6 @@ type Directory = {
 	})[];
 };
 type Trust = { automatic: boolean; known: boolean };
-export type DeviceReply = Envelope & (Proof | Retry | Directory | Trust);
+type Recovery = { notice?: string };
+export type DeviceReply = Envelope &
+	(Proof | Retry | Directory | Trust | Recovery);
