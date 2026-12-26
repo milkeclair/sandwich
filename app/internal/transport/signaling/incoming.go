@@ -131,6 +131,11 @@ func (c *Client) unavailable(kind string, access availability) string {
 		return reasonApproval
 	}
 
+	// 通常の共有は現地の承認を待てるが、復旧受付ではこの要求を終了する。
+	if kind == checkedType && c.Recovery != nil && !access.ready {
+		return reasonApproval
+	}
+
 	// 照合中にロックや利用者切り替えが起きる場合がある。
 	if kind == checkedType && access.ready && c.CanShare != nil && !c.CanShare() {
 		return "screen_unavailable"
