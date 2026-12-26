@@ -1,5 +1,7 @@
 package rdphost
 
+import "errors"
+
 const (
 	defaultPort = 3389
 	server      = `SYSTEM\CurrentControlSet\Control\Terminal Server`
@@ -32,6 +34,10 @@ func Validate(read lookup, running func() (bool, error)) error {
 	}
 
 	active, err := running()
+	if progress, ok := errors.AsType[*Starting](err); ok {
+		return progress
+	}
+
 	if err != nil {
 		return ErrUnavailable
 	}

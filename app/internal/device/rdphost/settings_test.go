@@ -105,3 +105,12 @@ func TestServiceFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPending(t *testing.T) {
+	progress := &Starting{Checkpoint: 2}
+	pending := func() (bool, error) { return false, progress }
+
+	if err := Validate(ready().read, pending); !errors.Is(err, progress) {
+		t.Fatal("起動中の進捗を取得できません", err)
+	}
+}
