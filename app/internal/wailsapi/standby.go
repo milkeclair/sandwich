@@ -38,7 +38,8 @@ func (d *Devices) InspectRecovery(ctx context.Context, local string, msg signali
 	}
 
 	proof, decision, err := d.inspect(ctx, local, msg)
-	if err != nil || msg.Type != "viewerKey" || !decision.Automatic {
+	// 最初の端末照合から確認応答が届くまでに、復旧許可だけが撤回されることがある。
+	if err != nil || (!decision.Automatic && !decision.Ready) {
 		return proof, decision, err
 	}
 
@@ -46,6 +47,7 @@ func (d *Devices) InspectRecovery(ctx context.Context, local string, msg signali
 	if err != nil || !enabled {
 		d.connection.comparison = comparison{}
 		decision.Automatic = false
+		decision.Ready = false
 	}
 
 	return proof, decision, err

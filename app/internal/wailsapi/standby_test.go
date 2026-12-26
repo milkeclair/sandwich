@@ -81,3 +81,36 @@ func TestRecoverySelected(t *testing.T) {
 		t.Fatal("導入時に確認した端末を許可できません", err)
 	}
 }
+
+func TestWithdrawBeforeCheck(t *testing.T) {
+	ctx := t.Context()
+	host, viewer := registeredHost(ctx, hostSetup{test: t, automatic: true})
+	device := authentication.Identity(viewer)
+	device.Binding = testBinding
+	store := host.profile.store
+
+	if err := store.SetReceiver(ctx, pairing.Reception{Sealed: host.profile.sealed, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	selected := []pairing.Device{device}
+	if err := store.SetRecovery(ctx, pairing.Grants{Sealed: host.profile.sealed, Selected: selected}); err != nil {
+		t.Fatal(err)
+	}
+
+	invitation := incomingWith(ctx, invitationCase{test: t, host: host, viewer: viewer, local: sampleNonce, known: true, inspect: host.InspectRecovery})
+	if !invitation.decision.Automatic {
+		t.Fatal("撤回前の復旧許可を確認できません")
+	}
+
+	if err := store.SetRecovery(ctx, pairing.Grants{Sealed: host.profile.sealed, Previous: selected}); err != nil {
+		t.Fatal(err)
+	}
+
+	checked := signaling.Incoming{Type: "checked", Proof: invitation.req.Exchange.Proof}
+
+	_, decision, err := host.InspectRecovery(ctx, sampleNonce, checked)
+	if err != nil || decision.Ready {
+		t.Fatal("確認中に復旧許可を取り消した端末が準備完了になりました", err)
+	}
+}
