@@ -28,6 +28,15 @@ func (r *Recovery) Handoff(peer pairing.Device, local string) {
 	*r = Recovery{peer: peer, local: local, desktopOnly: true}
 }
 
+// DesktopTarget はログイン画面からの引き継ぎ中だけ、その画面で照合した登録先を返す。
+func (r Recovery) DesktopTarget() (pairing.Device, bool) {
+	if !r.desktopOnly {
+		return pairing.Device{}, false
+	}
+
+	return r.peer, true
+}
+
 type Failure struct {
 	Peer          pairing.Device
 	Local, Reason string

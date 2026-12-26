@@ -55,7 +55,6 @@ type (
 	destination struct {
 		Name, Local string
 		Expected    *pairing.Device
-		DesktopOnly bool
 	}
 	command struct {
 		ID, Action, Path, Data string

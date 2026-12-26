@@ -19,6 +19,13 @@ type inviteFixture struct {
 
 func invitation(t *testing.T) inviteFixture {
 	t.Helper()
+	const known = true
+
+	return ownerInvitation(t, known)
+}
+
+func ownerInvitation(t *testing.T, known bool) inviteFixture {
+	t.Helper()
 	viewer, key := registeredHost(t.Context(), hostSetup{test: t, automatic: false})
 	host := authentication.Identity(key)
 	host.Binding = testBinding
@@ -33,7 +40,7 @@ func invitation(t *testing.T) inviteFixture {
 	self := authentication.Identity(viewer.profile.key)
 	self.Binding = testBinding
 
-	reply, proof, err := authentication.Accept(authentication.Acceptance{Origin: viewer.profile.origin, Host: key, Viewer: self, Local: owner.Nonce, Remote: sampleNonce, Commit: invite.Commitment, Known: true})
+	reply, proof, err := authentication.Accept(authentication.Acceptance{Origin: viewer.profile.origin, Host: key, Viewer: self, Local: owner.Nonce, Remote: sampleNonce, Commit: invite.Commitment, Known: known})
 	if err != nil {
 		t.Fatal(err)
 	}

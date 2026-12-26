@@ -13,11 +13,10 @@ func (d *Devices) Reveal(ctx context.Context, request signaling.Verification) (a
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var empty authentication.Proof
-	var result signaling.Decision
 
 	check := &d.connection.comparison
 	if d.closed || ctx.Err() != nil || !check.side.viewer || check.proof.invite == nil || check.side.local != request.Local {
-		return empty, result, pairing.ErrKey
+		return empty, signaling.Decision{}, pairing.ErrKey
 	}
 
 	invite := check.proof.invite
@@ -25,61 +24,64 @@ func (d *Devices) Reveal(ctx context.Context, request signaling.Verification) (a
 
 	owner, proof := request.Owner, request.Proof
 
-	known, err := d.knownOwner(ctx, request)
+	result, err := d.knownOwner(ctx, request)
 	if err != nil {
-		return empty, result, err
+		return empty, signaling.Decision{}, err
 	}
 
-	reply, code, err := invite.Reveal(authentication.Disclosure{Viewer: d.profile.key, Host: owner.Device, Remote: owner.Nonce, Proof: proof, Known: known})
+	reply, code, err := invite.Reveal(authentication.Disclosure{Viewer: d.profile.key, Host: owner.Device, Remote: owner.Nonce, Proof: proof, Known: result.Known})
 	if err != nil {
-		return empty, result, err
+		return empty, signaling.Decision{}, err
 	}
 
 	if err = ctx.Err(); err != nil {
-		return empty, result, err
+		return empty, signaling.Decision{}, err
 	}
 
-	return check.disclosed(ctx, disclosure{owner: owner, known: known, mutual: proof.Known, reply: reply, code: code})
+	check.disclosed(ctx, disclosure{owner: owner, mutual: proof.Known, reply: reply, code: code}, &result)
+
+	return reply, result, nil
 }
 
 type disclosure struct {
-	owner         signaling.Owner
-	known, mutual bool
-	reply         authentication.Proof
-	code          string
+	owner  signaling.Owner
+	mutual bool
+	reply  authentication.Proof
+	code   string
 }
 
-func (check *comparison) disclosed(ctx context.Context, verified disclosure) (authentication.Proof, signaling.Decision, error) {
-	owner, known, reply := verified.owner, verified.known, verified.reply
-	var result signaling.Decision
+func (check *comparison) disclosed(ctx context.Context, verified disclosure, result *signaling.Decision) {
+	owner, known, reply := verified.owner, result.Known, verified.reply
 	check.side.remote, check.side.device = owner.Nonce, owner.Device
 	check.consent.known, check.proof.receipt = known, reply.Signature
 	check.side.done = ctx.Done()
-	result.Known = known
 	result.Compare = !known || !verified.mutual
 
 	check.consent.mutual = !result.Compare
 	if result.Compare {
 		result.Code = verified.code
 	}
-
-	return reply, result, nil
 }
 
-func (d *Devices) knownOwner(ctx context.Context, request signaling.Verification) (bool, error) {
+func (d *Devices) knownOwner(ctx context.Context, request signaling.Verification) (signaling.Decision, error) {
 	owner := request.Owner
 	if !owner.Device.Bound() || !receiverNonce.MatchString(owner.Nonce) {
-		return false, pairing.ErrKey
+		return signaling.Decision{}, pairing.ErrKey
+	}
+
+	target, handoff := d.connection.recovery.DesktopTarget()
+	if handoff && (!request.Resume || target != owner.Device || !request.Proof.Known) {
+		return signaling.Decision{}, signaling.ErrRegistration
 	}
 
 	known, err := d.profile.store.Known(ctx, owner.Device)
 	if err != nil {
-		return false, err
+		return signaling.Decision{}, err
 	}
 
 	if request.Resume && !known {
-		return false, signaling.ErrRegistration
+		return signaling.Decision{}, signaling.ErrRegistration
 	}
 
-	return known, nil
+	return signaling.Decision{Known: known, DesktopOnly: handoff}, nil
 }
