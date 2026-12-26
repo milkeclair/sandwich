@@ -2,6 +2,7 @@ package recovery
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"sync"
@@ -11,6 +12,19 @@ import (
 type sender interface {
 	io.ReadWriteCloser
 	CloseWrite() error
+}
+
+type screenReader struct{ io.Reader }
+
+// 画面監視が先にソケットを閉じるとWayVNC側からのEOFは届かない。
+// 書き込み先の通信エラーと区別するため、ローカルの読み取りだけで判定する。
+func (screen screenReader) Read(buf []byte) (int, error) {
+	n, err := screen.Reader.Read(buf)
+	if errors.Is(err, net.ErrClosed) {
+		return n, io.EOF
+	}
+
+	return n, err
 }
 
 func relay(ctx context.Context, remote sender, local net.Conn) {
@@ -25,7 +39,7 @@ func relay(ctx context.Context, remote sender, local net.Conn) {
 	finished.Go(func() {
 		defer cancel()
 
-		if _, err := io.Copy(remote, local); err != nil {
+		if _, err := io.Copy(remote, screenReader{local}); err != nil || ctx.Err() != nil {
 			return
 		}
 
