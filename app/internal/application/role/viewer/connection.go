@@ -79,7 +79,10 @@ func (call *stream) listen(ctx context.Context) {
 }
 
 func (call *stream) message(msg webrtc.DataChannelMessage, stop func()) {
-	if !msg.IsString || len(msg.Data) > maxControl {
+	// 最大64画面の隣接情報と計測値が映像ヘッダーに含まれる。
+	const maxHeader = 16 * 1024
+
+	if !msg.IsString || len(msg.Data) > maxHeader {
 		call.end()
 
 		return

@@ -117,7 +117,7 @@ func (target frameTarget) sendFrame(ctx context.Context, frame picture) bool {
 	channel, s := target.channel, target.view
 	encoded, elapsed := frame.encoded, frame.elapsed
 
-	header, _ := json.Marshal(map[string]int{"generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(encoded), "encode": int(elapsed.Microseconds())})
+	header, _ := json.Marshal(map[string]any{"edges": s.edges(), "generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(encoded), "encode": int(elapsed.Microseconds())})
 	if channel.SendText(string(header)) != nil {
 		return false
 	}
@@ -139,7 +139,7 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 	encoded, elapsed, captured := frame.encoded, frame.elapsed, frame.captured
 
 	if f.last == nil || time.Since(f.sent) >= time.Second {
-		header := map[string]any{"codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
+		header := map[string]any{"edges": view.edges(), "codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
 		header["limit"] = f.size.limit
 
