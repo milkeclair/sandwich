@@ -52,7 +52,7 @@ Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCr
 | 受信する端末 | 現在の対応状況 |
 | --- | --- |
 | Windows | [タスク スケジューラに登録](#windows-で起動時に復旧を受け付ける)できます。再起動からサインインまでの実機検証は未完了です。 |
-| Omarchy | ログイン画面と端末登録の所有者が異なるため、両者の受け渡しは未対応です。[ログイン後の受付](#omarchy-でログイン後に受信を再開する)は利用できます。 |
+| Omarchy | [greetd と systemd に復旧受付を導入](#omarchy-でログイン前に復旧を受け付ける)できます。実機での再起動と画面の引き継ぎは未確認です。 |
 | macOS・Android | ログイン前の受信には対応していません。 |
 
 Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地でサインインすると復旧受付を終了します。「復旧の許可」では、RDP の有効状態、ネットワークレベル認証、既定ポート、サービスの稼働状態を確認します。操作側では初回接続時に接続先の証明書を確認します。
@@ -96,7 +96,7 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 
 通常の受付と復旧受付は、許可の撤回や受信停止を共有するために同じ登録 DB を参照します。ログイン画面のユーザーに鍵や DB を複製しないでください。
 
-systemd の資格情報を使う場合は `GetUnitByPIDFD` で `sandwich-receiver.service` の主プロセスを照合します。初回の鍵設定とサービス導入は未実装です。
+別ユーザーのログイン画面を使う場合は、`--recovery-seat` で `GetUnitByPIDFD` による登録サービスの照合と、logind による前面の greeter の照合を行います。
 
 統合テストは `app/` で実行します。端末鍵の検査には `gnome-keyring-daemon`、`dbus-run-session`、`gdbus` が必要です。一時的な鍵保管領域を使い、別プロセスで受信登録を復元し、再開要求の署名を登録時の公開鍵で検証します。
 
@@ -105,6 +105,54 @@ bash build/pipewire.sh
 go test -p 1 -tags integration ./internal/media/vp9
 bash build/keyring.sh
 ```
+
+#### Omarchy でログイン前に復旧を受け付ける
+
+greetd のログイン画面を使う端末に、WayVNC 0.10 以降、PIDFD を照合できる Linux と systemd、Sandwich の Linux 実行ファイルを用意します。登録済みの通常ユーザーで「復旧の許可」を設定し、[ログイン後の受付](#omarchy-でログイン後に受信を再開する)も登録します。
+
+1. root が管理する `/usr/local/bin/sandwich` に実行ファイルを配置します。配布 AppImage を使う場合は `--appimage-extract` で展開した `squashfs-root/AppRun` が実行ファイルです。次の操作は普段 Sandwich を使う通常ユーザーのログインセッションで実行します。資格情報には端末登録の署名専用の鍵を使い、平文のファイルを作らず systemd へ渡します。
+
+   ```bash
+   set -o pipefail
+   app=/usr/local/bin/sandwich
+   name=$("$app" --recovery-seat credential-name)
+   sudo -v
+   sudo install -d -m 0700 /etc/credstore.encrypted
+   (
+     # 暗号化が成功した場合だけ、既存の資格情報を置き換える。
+     sealed=$(mktemp)
+     trap 'rm -f -- "$sealed"' EXIT
+     "$app" --recovery-seat credential |
+       sudo systemd-creds encrypt --with-key=host --name="$name" - - > "$sealed" &&
+       sudo install -m 0600 "$sealed" "/etc/credstore.encrypted/$name"
+   )
+   ```
+
+   端末登録の署名鍵が旧形式の場合は、通常画面で端末を再登録して復旧を許可してから鍵を設定します。
+
+2. [socket と service の設定](../app/build/omarchy/)を `/etc/systemd/system/` に配置します。service の `RECOVERY_USER` は登録した通常ユーザー、両方の `RECOVERY_CONFIG_HOME` はそのユーザーの設定ディレクトリの絶対パス（通常は `~/.config` の展開後）、`RECOVERY_CREDENTIAL` は上で取得した `$name`、`GREETER_UID` は `id -u greeter` の結果に置き換えます。socket のグループは greeter 専用にします。テンプレートは `greeter` グループを使います。
+
+3. `/etc/sandwich/wayvnc.conf` を root 所有とし、greeter に読み取りだけを許可します。認証を有効にし、WayVNC 専用のユーザー名とパスワード、受信機のホスト名に対して操作側が信頼できる TLS 証明書と秘密鍵を設定します。秘密鍵も greeter だけが読み取れるようにします。[WayVNC の設定項目](https://man.archlinux.org/man/wayvnc.1#CONFIGURATION)
+
+   ```ini
+   enable_auth=true
+   username=recovery
+   password=<WayVNC 専用のパスワード>
+   certificate_file=/etc/sandwich/wayvnc.crt
+   private_key_file=/etc/sandwich/wayvnc.key
+   ```
+
+4. [画面側のスクリプト](../app/build/omarchy/greeter-recovery.sh)を root 所有で `/usr/local/libexec/sandwich-greeter-recovery` に置き、実行権限を付けます。Omarchy の greetd が使う Hyprland のログイン画面設定に起動フックを追加します。現行の Lua 設定では `/usr/share/omarchy/default/splash/greeter.lua` の末尾です。Omarchy が設定を更新した場合はフックが残っていることを確認します。
+
+   ```lua
+   hl.on("hyprland.start", function()
+     hl.exec_cmd("/usr/local/libexec/sandwich-greeter-recovery")
+   end)
+   ```
+
+5. `sudo systemctl enable --now sandwich-receiver.socket` で復旧受付を有効にします。次の起動で greeter が画面側のプロセスを起動します。WayVNC の認証後に表示されるログイン画面で、Omarchy の OS 認証を行います。通常画面に切り替わると、既存の端末登録を確認して通常受付へ再接続します。
+
+無効にするには `sudo systemctl disable --now sandwich-receiver.socket` と `sudo systemctl stop sandwich-receiver.service` を実行し、greeter の起動フックと暗号化済みの資格情報を取り除きます。
 
 #### Omarchy でログイン後に受信を再開する
 
