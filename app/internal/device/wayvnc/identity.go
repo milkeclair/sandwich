@@ -10,7 +10,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const identityVersion byte = 1
+const (
+	identityVersion byte = 1
+	verified        byte = 2
+)
 
 func identifyWriter(conn *net.UnixConn) error {
 	raw, err := conn.SyscallConn()
@@ -53,18 +56,29 @@ func VerifyService(ctx context.Context, conn *net.UnixConn) error {
 		return err
 	}
 
+	if err := expectService(ctx, conn, identityVersion); err != nil {
+		return err
+	}
+
+	if _, err := conn.Write([]byte{identityVersion}); err != nil {
+		return err
+	}
+
+	// 登録側も応答の送信元を確認するまで、相互照合を完了と扱わない。
+	return expectService(ctx, conn, verified)
+}
+
+func expectService(ctx context.Context, conn *net.UnixConn, expected byte) error {
 	reply, err := readService(ctx, conn)
 	if err != nil {
 		return err
 	}
 
-	if reply != identityVersion {
+	if reply != expected {
 		return os.ErrPermission
 	}
 
-	_, err = conn.Write([]byte{identityVersion})
-
-	return err
+	return ctx.Err()
 }
 
 // verifyGreeter は指定の所有者と現在のログイン画面の両方を確認する。
@@ -117,7 +131,13 @@ func confirmGreeter(ctx context.Context, conn *net.UnixConn) error {
 		return err
 	}
 
-	return verifyWriter(conn)
+	if err := verifyWriter(conn); err != nil {
+		return err
+	}
+
+	_, err := conn.Write([]byte{verified})
+
+	return err
 }
 
 // 接続後に別のプロセスがソケットを引き継いでも、最初の接続元として扱わない。
