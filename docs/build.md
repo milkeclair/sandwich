@@ -145,10 +145,10 @@ bash android/build.sh
 署名環境に同じ `UPDATE_PUBLIC_KEY`、`UPDATE_BUILD` と `UPDATE_SIGNING_FILE`（秘密鍵の PEM ファイルへのパス）を設定します。鍵はリポジトリや配布物に含めません。
 
 ```sh
-node app/build/publish.mjs windows-amd64 dist/sandwich.exe dist/updates
-node app/build/publish.mjs darwin-arm64 dist/sandwich.zip dist/updates
-node app/build/publish.mjs linux-amd64 dist/sandwich.AppImage dist/updates
-node app/build/publish.mjs android-arm64 dist/sandwich.apk dist/updates
+go -C app run ./build publish windows-amd64 ../dist/sandwich.exe ../dist/updates
+go -C app run ./build publish darwin-arm64 ../dist/sandwich.zip ../dist/updates
+go -C app run ./build publish linux-amd64 ../dist/sandwich.AppImage ../dist/updates
+go -C app run ./build publish android-arm64 ../dist/sandwich.apk ../dist/updates
 ```
 
 OS・CPU ごとに本体（`.bin`）、署名済み情報（`.txt`）の順で同名ファイルを上書きし、両方に `Cache-Control: no-store` を指定します。署名やハッシュが一致しなければ更新を見送ります。

@@ -44,7 +44,7 @@ func newPublisher(t *testing.T) publisher {
 
 func (p publisher) publish(t *testing.T, version string) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), "node", "../../../build/publish.mjs", target(), p.file, p.out)
+	cmd := exec.CommandContext(t.Context(), "go", "run", "-p", "1", "../../../build", "publish", target(), p.file, p.out)
 
 	cmd.Env = append(os.Environ(), "UPDATE_BUILD="+version, "UPDATE_SIGNING_FILE="+p.keyFile, "UPDATE_PUBLIC_KEY="+p.public)
 	if log, err := cmd.CombinedOutput(); err != nil {

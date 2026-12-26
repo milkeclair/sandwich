@@ -67,7 +67,7 @@ elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libyuv.a" ]]; then
     )
 fi
 if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
-    node build/native-cache.mjs verify "$cache"
+    native_tool verify "$cache"
     for required_file in "${required[@]}"; do [[ -s "$cache/$required_file" ]]; done
 fi
 mkdir -p "$dest"

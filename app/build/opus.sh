@@ -35,7 +35,11 @@ elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libopus.a" ]]; then
     (
         cd "$tmp"
         curl --proto '=https' -fsSL --retry 2 "https://downloads.xiph.org/releases/opus/opus-$version.tar.gz" -o opus.tar.gz
-        node -e 'const hash = require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync("opus.tar.gz")); if(hash.digest("hex") !== process.argv[1]) process.exit(1)' "$sha"
+        if [[ $target == windows ]]; then
+            echo "$sha  opus.tar.gz" | sha256sum -c -
+        else
+            echo "$sha  opus.tar.gz" | shasum -a 256 -c -
+        fi
         tar xzf opus.tar.gz
         cd "opus-$version"
         ./configure --prefix="$tmp/out" --disable-shared --enable-static --with-pic --disable-doc --disable-extra-programs "$@"
@@ -55,7 +59,7 @@ elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libopus.a" ]]; then
     )
 fi
 if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
-    node build/native-cache.mjs verify "$cache"
+    native_tool verify "$cache"
     for required_file in "${required[@]}"; do [[ -s "$cache/$required_file" ]]; done
 fi
 mkdir -p "$dest"
