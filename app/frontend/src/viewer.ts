@@ -62,11 +62,15 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
 	const id = identifier();
 	function post(
 		kind: string,
-		{ value = "", request }: { value?: string; request?: number } = {},
+		{
+			value = "",
+			request,
+			screen,
+		}: { value?: string; request?: number; screen?: number } = {},
 	) {
 		if (channel.readyState !== "closed") {
 			receiver.post(
-				`sandwich:viewer:${JSON.stringify({ id, kind, value, request })}`,
+				`sandwich:viewer:${JSON.stringify({ id, kind, value, request, screen })}`,
 			);
 		}
 	}
@@ -76,16 +80,19 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
 		send: (value) => post("input", { value }),
 	};
 	const stats = statistics((request) => post("stats", { request }));
-	const display = video({
-		draw: receiver.media.draw,
-		decoded: receiver.media.decoded,
-		notify: (raw) => channel.onmessage?.({ [payload]: raw }),
-		painted: () => post("painted"),
-		failed: () =>
-			receiver.end(
-				"Linuxで映像を復号できません。GStreamerのvp9parseとvp9decを確認してください。",
-			),
-	});
+	const display = video(
+		{
+			draw: receiver.media.draw,
+			decoded: receiver.media.decoded,
+			notify: (raw) => channel.onmessage?.({ [payload]: raw }),
+			painted: () => post("painted"),
+			failed: () =>
+				receiver.end(
+					"Linuxで映像を復号できません。GStreamerのvp9parseとvp9decを確認してください。",
+				),
+		},
+		(screen) => post("refresh", { screen }),
+	);
 	const receive: NonNullable<typeof replies.viewerReply> = (msg) => {
 		if (msg.id !== id || channel.readyState === "closed") {
 			return;

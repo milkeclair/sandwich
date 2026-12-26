@@ -26,12 +26,15 @@ function monitor() {
 		{ current: session },
 		{ session, video: canvas, activate: vi.fn() },
 	);
-	const stream = video({
-		...media,
-		notify: vi.fn(),
-		painted: vi.fn(),
-		failed: vi.fn(),
-	});
+	const stream = video(
+		{
+			...media,
+			notify: vi.fn(),
+			painted: vi.fn(),
+			failed: vi.fn(),
+		},
+		vi.fn(),
+	);
 	stream.header(
 		JSON.stringify({
 			video: 1,
