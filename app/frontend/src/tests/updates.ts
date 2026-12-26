@@ -4,7 +4,7 @@ import { replies } from "../replies";
 
 declare global {
 	interface Window {
-		startListening?: () => void;
+		startListening?: (mode?: "attach" | "verify") => void;
 	}
 }
 export const updates: Window & {

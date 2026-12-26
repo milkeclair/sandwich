@@ -3,7 +3,13 @@ package main
 import "github.com/wailsapp/wails/v3/pkg/application"
 
 func (desktop *runtimeState) attachReceiver(win application.Window) {
-	desktop.host.Signals.AfterLookup(func() { win.ExecJS("window.startListening?.()") })
+	desktop.host.Signals.AfterLookup(func(attach bool) {
+		if attach {
+			win.ExecJS(`window.startListening?.("attach")`)
+		} else {
+			win.ExecJS("window.startListening?.()")
+		}
+	})
 }
 
 func (desktop *runtimeState) listeningMessage(msg string, win application.Window) bool {
@@ -20,7 +26,7 @@ func (desktop *runtimeState) listeningMessage(msg string, win application.Window
 		if desktop.host.SetPaused(false) != nil {
 			win.ExecJS("window.listeningError?.(false)")
 		} else if msg == "sandwich:verifyListening" {
-			win.ExecJS("window.startListening?.(true)")
+			win.ExecJS(`window.startListening?.("verify")`)
 		} else {
 			desktop.host.Listen()
 			desktop.attachReceiver(win)
