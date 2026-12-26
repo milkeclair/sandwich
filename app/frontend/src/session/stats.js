@@ -5,6 +5,35 @@ import { query } from "./query";
 
 const intervalMs = 1000;
 
+function switching(session) {
+	const stats = session.preloads;
+
+	if (!stats) {
+		return {};
+	}
+
+	return {
+		previewRequests: stats.requests,
+		previewHits: stats.hits,
+		previewBytes: stats.bytes,
+		previewMs: stats.previewMs,
+		switchMs: stats.inputMs,
+	};
+}
+
+function summary(session) {
+	const stats = session.preloads;
+
+	if (!stats) {
+		return "";
+	}
+
+	const elapsed =
+		stats.inputMs === undefined ? "—" : `${Math.round(stats.inputMs)}ms`;
+
+	return `\n先読み ${stats.hits}/${stats.requests} 回使用 · ${stats.bytes} B受信 · 入力再開 ${elapsed}`;
+}
+
 function start({ session, connection, video, output }) {
 	const metrics = createMetrics(session.header?.codec ?? "JPEG");
 	const poll = { isReading: false };
@@ -31,11 +60,14 @@ function start({ session, connection, video, output }) {
 		}
 
 		if (!output.hidden) {
-			output.textContent = text;
+			output.textContent = text + summary(session);
 		}
 
 		if (journal.isEnabled && metrics.sample) {
-			addSample({ ...metrics.sample, width, height, targetFps }, timeMs);
+			addSample(
+				{ ...metrics.sample, ...switching(session), width, height, targetFps },
+				timeMs,
+			);
 		}
 	}, intervalMs);
 }
