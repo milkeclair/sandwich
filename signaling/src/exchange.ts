@@ -7,6 +7,8 @@ import { send } from "./send";
 import { verify } from "./verify";
 
 const messageLimit = 60000;
+const permissionMs = 120000;
+const negotiationMs = 60000;
 export function exchange(channel: Channel) {
 	const check = verify(channel);
 	const forward = relay(channel);
@@ -56,7 +58,7 @@ function relay({ get, end, valid, ctx }: Channel) {
 			msg,
 		);
 
-		if (next === "offered" || next === "active") {
+		if (next === "permissions" || next === "offered" || next === "active") {
 			const revoked = await revokedSocket(valid, {
 				ws,
 				sender: session.auth,
@@ -71,19 +73,7 @@ function relay({ get, end, valid, ctx }: Channel) {
 			assertOpen({ ws, other }, session.phase.stage);
 		}
 
-		session.phase.stage = peer.phase.stage = next;
-
-		if (next === "active") {
-			session.phase.expires = peer.phase.expires = 0;
-		}
-
-		saveSession(ws, session);
-		saveSession(other, peer);
-		send(other, signal);
-
-		if (next === "active") {
-			await ctx.storage.setAlarm(Date.now() + renewalMs);
-		}
+		await deliver({ session, peer, ws, other }, { ctx, next, signal });
 	};
 }
 
@@ -112,7 +102,8 @@ function partner(get: Channel["get"], session: State) {
 function rejection(session: State, msg: { type?: string; reason?: string }) {
 	if (
 		session.endpoint.role === "host" &&
-		(session.phase.stage === "pending" ||
+		(session.phase.stage === "permissions" ||
+			session.phase.stage === "pending" ||
 			session.phase.stage === "comparing") &&
 		msg.type === "reject"
 	) {
@@ -159,8 +150,49 @@ function assertOpen(
 	if (
 		ws.readyState !== 1 ||
 		other.readyState !== 1 ||
-		readSession(ws).phase.stage !== stage
+		readSession(ws).phase.stage !== stage ||
+		readSession(ws).phase.expires <= Date.now()
 	) {
 		throw Error();
+	}
+}
+
+async function deliver(
+	{
+		session,
+		peer,
+		ws,
+		other,
+	}: { session: State; peer: State; ws: WebSocket; other: WebSocket },
+	{
+		ctx,
+		next,
+		signal,
+	}: { ctx: Channel["ctx"]; next: State["phase"]["stage"]; signal: object },
+) {
+	const waiting = session.phase.stage === "permissions";
+	session.phase.stage = peer.phase.stage = next;
+
+	if (next === "active") {
+		session.phase.expires = peer.phase.expires = 0;
+	} else if (next === "permissions" || waiting) {
+		session.phase.expires = peer.phase.expires =
+			Date.now() + (waiting ? negotiationMs : permissionMs);
+	}
+
+	saveSession(ws, session);
+	saveSession(other, peer);
+
+	if (next === "permissions" || waiting) {
+		await ctx.storage.setAlarm(session.phase.expires);
+	}
+
+	// 操作側の既存クライアントはofferを待っている。権限待ちの通知は仲介内に留める。
+	if (next !== "permissions") {
+		send(other, signal);
+	}
+
+	if (next === "active") {
+		await ctx.storage.setAlarm(Date.now() + renewalMs);
 	}
 }
