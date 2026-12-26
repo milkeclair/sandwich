@@ -19,7 +19,9 @@ func TestRDPSelection(t *testing.T) {
 }
 
 func TestRDPRevocation(t *testing.T) {
-	host, req := rdpCandidate(t, true)
+	const hasGrant = true
+
+	host, req := rdpCandidate(t, hasGrant)
 	change := pairing.Grants{Sealed: host.profile.sealed, Previous: []pairing.Device{req.Device}}
 
 	if err := host.profile.store.SetRecovery(t.Context(), change); err != nil {
