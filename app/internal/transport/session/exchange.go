@@ -22,6 +22,7 @@ const (
 	disclosed
 	comparing
 	pending
+	permissions
 	offered
 	answered
 	rejected
@@ -103,9 +104,11 @@ func (x *Exchange) Send(payload string) bool {
 	case "checked":
 		return !x.host && x.advance(comparing, pending)
 	case "reject":
-		return x.host && (x.advance(comparing, rejected) || x.advance(pending, rejected))
+		return x.host && (x.advance(comparing, rejected) || x.advance(pending, rejected) || x.advance(permissions, rejected))
+	case "permissions":
+		return x.host && x.advance(pending, permissions)
 	case "offer":
-		return x.host && x.advance(pending, offered)
+		return x.host && (x.advance(pending, offered) || x.advance(permissions, offered))
 	case answerType:
 		return !x.host && x.advance(offered, answered)
 	}

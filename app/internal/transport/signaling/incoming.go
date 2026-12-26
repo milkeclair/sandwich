@@ -110,10 +110,12 @@ func (c *Client) decision(ctx context.Context, wire transport, result Decision) 
 		return "", c.Recovery.receive(ctx, recoveryRequest{local: link.nonce, socket: wire.socket, flow: wire.flow})
 	}
 
-	if result.Type == checkedType && result.Ready && c.Start != nil {
+	if result.Type == checkedType && result.Ready {
 		c.begin(link.nonce, result.Ready)
 
-		return "", ""
+		if c.Start != nil {
+			return "", ""
+		}
 	}
 
 	payload, err := json.Marshal(result)

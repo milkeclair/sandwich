@@ -108,6 +108,9 @@ export function bindHost(connection, { bridge, tray, request, finish, retry }) {
 
 		if (window.sandwichAndroid) {
 			native(session, "allow");
+			statusText("Androidの共有許可を待っています…");
+
+			return;
 		}
 
 		statusText("端末間の通信を確立しています…");

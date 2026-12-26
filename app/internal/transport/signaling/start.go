@@ -16,7 +16,14 @@ func (c *Client) begin(local string, available bool) {
 	c.mu.Lock()
 
 	link := c.active
-	if c.Start == nil || c.paused || link == nil || !link.host || local == "" || link.nonce != local || link.notify == nil {
+	if c.paused || link == nil || !link.host || local == "" || link.nonce != local || link.notify == nil {
+		c.mu.Unlock()
+
+		return
+	}
+
+	if c.Start == nil {
+		link.waitPermissions(available)
 		c.mu.Unlock()
 
 		return
@@ -83,4 +90,19 @@ func (c *Client) complete(link *connection, payload string) bool {
 	link.startup.restart()
 
 	return true
+}
+
+// 旧版の仲介先には未知の通知を送らない。呼び出し側が通信のロックを保持する。
+func (link *connection) waitPermissions(available bool) {
+	if !link.permissions || !available {
+		return
+	}
+
+	link.permissions = false
+
+	select {
+	case link.out <- `{"type":"permissions"}`:
+	default:
+		link.cancel()
+	}
 }

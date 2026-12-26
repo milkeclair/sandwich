@@ -2,6 +2,7 @@ import styles from "./App.module.css";
 import { Diagnostics } from "./Diagnostics";
 import { Header } from "./Header";
 import { Login } from "./Login";
+import { Reception } from "./Reception";
 import { Recovery } from "./Recovery";
 import { Resolution } from "./Resolution";
 import viewer from "./Viewer.module.css";
@@ -24,14 +25,7 @@ export function App() {
 				<button type="button" hidden id="verifyHost">
 					本人確認して受信を開始
 				</button>
-				<article hidden id="receive">
-					<div>
-						<h2>この端末への接続</h2>
-					</div>
-					<button type="button" id="host">
-						受信を開始
-					</button>
-				</article>
+				<Reception />
 				<article>
 					<div>
 						<label htmlFor="code">
