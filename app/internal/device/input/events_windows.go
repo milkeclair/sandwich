@@ -2,6 +2,8 @@
 
 package input
 
+import "math"
+
 func (k *keyboard) apply(event Event) bool {
 	switch event.Kind {
 	case "focus":
@@ -17,12 +19,12 @@ func (k *keyboard) apply(event Event) bool {
 
 		return ok != 0
 	case "wheel":
-		switch event.Y {
-		case wheelStep:
-			return mouse(mouseWheel, wheelStep)
-		case -wheelStep:
-			return mouse(mouseWheel, ^uint32(wheelStep-1))
+		if !event.validWheel() {
+			return false
 		}
+
+		// Win32 は負方向も含む符号付きの移動量を DWORD で受け取る。
+		return mouse(mouseWheel, uint32(event.Y&math.MaxUint32))
 	}
 
 	return false

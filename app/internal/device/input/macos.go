@@ -40,8 +40,8 @@ static uint32_t focusedDisplay(void) {
  CFRelease(system);
  return result;
 }
-static CGEventRef scroll(int amount){
- return CGEventCreateScrollWheelEvent(NULL,kCGScrollEventUnitLine,1,amount);
+static CGEventRef scroll(int amount, int pixels){
+ return CGEventCreateScrollWheelEvent(NULL,pixels ? kCGScrollEventUnitPixel : kCGScrollEventUnitLine,1,amount);
 }
 */
 import "C"
@@ -54,8 +54,7 @@ type keyboard struct {
 }
 
 const (
-	stopKey   = 111
-	wheelStep = 120
+	stopKey = 111
 )
 
 func newDevice() device {
@@ -95,10 +94,14 @@ func (k *keyboard) apply(msg Event) bool {
 	case buttonEvent:
 		return k.button(msg)
 	case "wheel":
-		if msg.Y != 120 && msg.Y != -120 {
+		if !msg.validWheel() {
 			return false
 		}
-		event = C.scroll(C.int(msg.Y / wheelStep))
+		if msg.Code == "pixel" {
+			event = C.scroll(C.int(msg.Y), 1)
+		} else {
+			event = C.scroll(C.int(msg.Y/wheelStep), 0)
+		}
 	default:
 		return false
 	}
