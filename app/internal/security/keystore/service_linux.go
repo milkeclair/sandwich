@@ -53,6 +53,11 @@ func ServiceKey(dir, scope string) ([]byte, error) {
 	return key, nil
 }
 
+// ServiceCredential は systemd と共有する署名専用の資格情報を導出する。
+func (s Signing) ServiceCredential() ([]byte, error) {
+	return storageKey(s.Root, s.scope())
+}
+
 // OpenService は端末鍵だけを復元する。個人の保管鍵を引き継ぐ旧形式は対象外。
 func OpenService(key, sealed []byte) (ed25519.PrivateKey, error) {
 	if len(key) != sha256.Size || sealed == nil {

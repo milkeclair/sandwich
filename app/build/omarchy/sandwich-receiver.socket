@@ -1,0 +1,13 @@
+[Unit]
+Description=Sandwich login screen connection
+
+[Socket]
+ListenStream=/run/sandwich-receiver.sock
+SocketUser=root
+SocketGroup=greeter
+SocketMode=0660
+FlushPending=yes
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

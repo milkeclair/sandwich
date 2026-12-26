@@ -1,0 +1,14 @@
+[Unit]
+Description=Sandwich pre-login recovery
+Requires=sandwich-receiver.socket
+After=sandwich-receiver.socket
+
+[Service]
+Type=exec
+User=RECOVERY_USER
+Environment="XDG_CONFIG_HOME=RECOVERY_CONFIG_HOME" "STATE_DIRECTORY=RECOVERY_CONFIG_HOME"
+LoadCredentialEncrypted=RECOVERY_CREDENTIAL
+ExecStart=/usr/local/bin/sandwich --recovery-seat receiver GREETER_UID
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full

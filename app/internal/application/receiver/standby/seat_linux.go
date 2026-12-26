@@ -36,30 +36,33 @@ func CheckSeat(ctx context.Context, args []string) error {
 		return os.ErrInvalid
 	}
 
-	uid, err := strconv.Atoi(args[1])
-	if err != nil || uid <= 0 || uid == os.Geteuid() || strconv.Itoa(uid) != args[1] {
-		return os.ErrInvalid
+	uid, err := seatUID(args[1])
+	if err != nil {
+		return err
 	}
 
 	return checkScreen(ctx, uid)
 }
 
+func seatUID(text string) (int, error) {
+	uid, err := strconv.Atoi(text)
+	if err != nil || uid <= 0 || uid == os.Geteuid() || strconv.Itoa(uid) != text {
+		return 0, os.ErrInvalid
+	}
+
+	return uid, nil
+}
+
 func checkService(ctx context.Context) error {
 	check, cancel := context.WithTimeout(ctx, seatTimeout)
 	defer cancel()
-	var dialer net.Dialer
 
-	raw, err := dialer.DialContext(check, "unix", seatPath)
+	conn, err := openSeat(check)
 	if err != nil {
 		return err
 	}
 
-	defer func() { _ = raw.Close() }()
-
-	conn, ok := raw.(*net.UnixConn)
-	if !ok {
-		return os.ErrInvalid
-	}
+	defer func() { _ = conn.Close() }()
 
 	if err := wayvnc.VerifyService(check, conn); err != nil {
 		return err
@@ -110,12 +113,7 @@ func watchGrants(ctx context.Context, screen wayvnc.Greeter, stop context.Cancel
 	}
 
 	defer func() { _ = access.Close() }()
-	screen.Allowed = func(run context.Context) error {
-		target := endpoint
-		target.check = func() error { return access.Check(run) }
-
-		return guard(target)()
-	}
+	screen.Allowed = allowSeat(endpoint, access.Check)
 
 	if err := screen.Watch(ctx, stop); err != nil {
 		return err
@@ -124,7 +122,26 @@ func watchGrants(ctx context.Context, screen wayvnc.Greeter, stop context.Cancel
 	return monitor(ctx, func() error { return screen.Allowed(ctx) })
 }
 
+func allowSeat(endpoint endpointGuard, check func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		target := endpoint
+		target.check = func() error { return check(ctx) }
+
+		return guard(target)()
+	}
+}
+
 func seatConnection(parent context.Context) (*net.UnixConn, error) {
+	listener, err := seatListener(parent)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = listener.Close() }()
+
+	return acceptSeat(parent, listener)
+}
+
+func seatListener(parent context.Context) (*net.UnixListener, error) {
 	ctx, cancel := context.WithTimeout(parent, seatTimeout)
 	defer cancel()
 
@@ -136,10 +153,6 @@ func seatConnection(parent context.Context) (*net.UnixConn, error) {
 		return nil, err
 	}
 
-	return acceptSeat(ctx)
-}
-
-func acceptSeat(ctx context.Context) (*net.UnixConn, error) {
 	const firstFD = 3
 
 	file := os.NewFile(firstFD, seatPath)
@@ -154,11 +167,23 @@ func acceptSeat(ctx context.Context) (*net.UnixConn, error) {
 		return nil, err
 	}
 
-	defer func() { _ = raw.Close() }()
-
 	listener, ok := raw.(*net.UnixListener)
 	if !ok || listener.Addr().String() != seatPath {
+		_ = raw.Close()
+
 		return nil, os.ErrPermission
+	}
+
+	return listener, nil
+}
+
+func acceptSeat(parent context.Context, listener *net.UnixListener) (*net.UnixConn, error) {
+	ctx, cancel := context.WithTimeout(parent, seatTimeout)
+	defer cancel()
+
+	deadline, _ := ctx.Deadline()
+	if err := listener.SetDeadline(deadline); err != nil {
+		return nil, err
 	}
 
 	stop := context.AfterFunc(ctx, func() { _ = listener.Close() })
