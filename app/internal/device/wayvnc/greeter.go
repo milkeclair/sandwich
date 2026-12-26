@@ -63,7 +63,9 @@ func (s *Socket) protect(ctx context.Context, conn net.Conn) (net.Conn, error) {
 
 	login := loginBus{bus}
 
-	changes, err := login.observe(ctx, cred)
+	changes, err := login.observe(ctx, func(run context.Context) (greeter, error) {
+		return login.foreground(run, cred)
+	})
 	if err != nil {
 		_ = bus.Close()
 
@@ -96,6 +98,10 @@ func (bus loginBus) foreground(ctx context.Context, cred *unix.Ucred) (greeter, 
 		return greeter{}, err
 	}
 
+	return bus.screen(ctx, path, cred.Uid)
+}
+
+func (bus loginBus) screen(ctx context.Context, path dbus.ObjectPath, uid uint32) (greeter, error) {
 	if !path.IsValid() || path == "/" {
 		return greeter{}, os.ErrPermission
 	}
@@ -107,7 +113,7 @@ func (bus loginBus) foreground(ctx context.Context, cred *unix.Ucred) (greeter, 
 		return greeter{}, err
 	}
 
-	screen, ok := properties(values).identify(path, cred.Uid)
+	screen, ok := properties(values).identify(path, uid)
 	if !ok {
 		return greeter{}, os.ErrPermission
 	}

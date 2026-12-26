@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"github.com/godbus/dbus/v5"
-	"golang.org/x/sys/unix"
 )
 
 type guarded struct {
@@ -19,8 +18,8 @@ type guarded struct {
 	process *os.File
 }
 
-func (bus loginBus) observe(ctx context.Context, cred *unix.Ucred) (chan *dbus.Signal, error) {
-	screen, err := bus.foreground(ctx, cred)
+func (bus loginBus) observe(ctx context.Context, lookup func(context.Context) (greeter, error)) (chan *dbus.Signal, error) {
+	screen, err := lookup(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +34,7 @@ func (bus loginBus) observe(ctx context.Context, cred *unix.Ucred) (chan *dbus.S
 	}
 
 	// 購読開始までに画面が切り替わる場合があるため、接続相手を再照合する。
-	verified, err := bus.foreground(ctx, cred)
+	verified, err := lookup(ctx)
 	if err != nil || verified != screen {
 		return nil, os.ErrPermission
 	}
