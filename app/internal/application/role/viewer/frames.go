@@ -45,8 +45,6 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	builder := newBuilder(track.SSRC())
 	call.frames[index].Store(builder.counts)
 
-	var requested time.Time
-
 	for {
 		pkt, _, err := track.ReadRTP()
 		if err != nil {
@@ -61,20 +59,25 @@ func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 			return
 		}
 
-		if builder.needsRefresh(pkt, requested) {
-			requested = time.Now()
+		if builder.needsRefresh(pkt) && !call.refresh(index) {
+			call.end()
 
-			if !call.refresh(track.SSRC()) {
-				call.end()
-
-				return
-			}
+			return
 		}
 	}
 }
 
-func (call *stream) refresh(ssrc webrtc.SSRC) bool {
-	loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(ssrc)}
+func (call *stream) refresh(index int) bool {
+	if index < 0 || index >= len(call.frames) {
+		return true
+	}
+
+	track := call.frames[index].Load()
+	if track == nil || !track.reserveRefresh(time.Now()) {
+		return true
+	}
+
+	loss := &rtcp.PictureLossIndication{MediaSSRC: uint32(track.ssrc)}
 
 	return call.peer.WriteRTCP([]rtcp.Packet{loss}) == nil
 }
@@ -96,7 +99,7 @@ func (call *stream) frame(ctx context.Context, index int, encoded []byte) bool {
 // 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
 func newBuilder(ssrc webrtc.SSRC) *assembler {
 	return &assembler{
-		counts:        &frameCounts{ssrc: ssrc},
+		counts:        &videoTrack{ssrc: ssrc},
 		SampleBuilder: samplebuilder.New(maxLate, &codecs.VP9Packet{}, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
 	}
 }
@@ -115,7 +118,7 @@ type arrival struct {
 }
 
 type assembler struct {
-	counts *frameCounts
+	counts *videoTrack
 	delivery
 	arrival
 	*samplebuilder.SampleBuilder
@@ -186,8 +189,8 @@ func (call *stream) drain(ctx context.Context, index int, builder *assembler) bo
 	return true
 }
 
-func (a *assembler) needsRefresh(pkt *rtp.Packet, requested time.Time) bool {
+func (a *assembler) needsRefresh(pkt *rtp.Packet) bool {
 	// Pionは差分画像の全パケットにVP9のPビットを立てる。復旧用の画像は
 	// 受信だけで再要求間隔を超えることがあるため、差分が届くまで待つ。
-	return a.lost && len(pkt.Payload) > 0 && pkt.Payload[0]&predicted != 0 && time.Since(requested) >= refreshInterval
+	return a.lost && len(pkt.Payload) > 0 && pkt.Payload[0]&predicted != 0
 }

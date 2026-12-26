@@ -8,6 +8,7 @@ import (
 
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
+	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 func TestPictureLoss(t *testing.T) {
@@ -126,4 +127,48 @@ func TestInitialLoss(t *testing.T) {
 	}
 
 	expectLoss(t, sender)
+}
+
+func TestDecoderRefresh(t *testing.T) {
+	left := loop(t)
+
+	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: videoClock}, "screen-1", "desktop-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sender, err := left.AddTrack(track)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	trial := playLocal(ctx, t, left)
+	answer := <-trial.events
+
+	if err := left.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer.Value}); err != nil {
+		t.Fatal(err)
+	}
+
+	key := []byte{0x82, 0x49, 0x83, 0x42, 0, 0x27, 0xf0, 0x16, 0x70, 0}
+
+	for {
+		select {
+		case <-ctx.Done():
+			t.Fatal("テスト用の先頭画像が届きません")
+		case msg := <-trial.events:
+			if msg.Kind == "frame" {
+				viewer := Session{active: trial.call}
+				viewer.dispatch(event{Kind: "refresh", Screen: msg.Screen})
+				expectLoss(t, sender)
+
+				return
+			}
+		case <-time.After(20 * time.Millisecond):
+			if err := track.WriteSample(media.Sample{Data: key, Duration: time.Second / 30}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }

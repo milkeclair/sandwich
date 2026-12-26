@@ -3,7 +3,6 @@ package viewer
 import (
 	"encoding/json"
 	"strconv"
-	"sync"
 
 	"github.com/pion/webrtc/v4"
 )
@@ -15,30 +14,6 @@ func (call *stream) stats(request uint64) {
 	}
 
 	call.emit(event{Kind: "stats", Request: request, Value: string(raw)})
-}
-
-type frameCounts struct {
-	ssrc     webrtc.SSRC
-	mu       sync.Mutex
-	received uint64
-	dropped  uint64
-}
-
-func (c *frameCounts) record(drop bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	c.received++
-	if drop {
-		c.dropped++
-	}
-}
-
-func (c *frameCounts) totals() (uint64, uint64) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	return c.received, c.dropped
 }
 
 func screenIndexes(conn *webrtc.PeerConnection) map[webrtc.SSRC]int {
