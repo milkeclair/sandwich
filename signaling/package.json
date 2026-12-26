@@ -7,7 +7,7 @@
 		"verify": "node deploy/verify.mjs",
 		"check": "forme check typescript && node --check deploy/run.mjs",
 		"build": "wrangler deploy --dry-run",
-		"test": "vitest run && node --test deploy/tests.mjs"
+		"test": "vitest run --maxWorkers=1 --no-file-parallelism && node --test --test-concurrency=1 deploy/tests.mjs"
 	},
 	"dependencies": {
 		"zod": "4.6.7"

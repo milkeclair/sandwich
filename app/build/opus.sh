@@ -38,7 +38,7 @@ elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libopus.a" ]]; then
         tar xzf opus.tar.gz
         cd "opus-$version"
         ./configure --prefix="$tmp/out" --disable-shared --enable-static --with-pic --disable-doc --disable-extra-programs "$@"
-        make -j4 install
+        make -j1 install
         if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
             stage=$(mktemp -d "$(dirname "$cache")/.build.XXXXXXXX")
             trap 'rm -rf -- "$stage"' EXIT

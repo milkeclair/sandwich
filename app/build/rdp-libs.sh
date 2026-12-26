@@ -50,7 +50,7 @@ if [[ -z ${SANDWICH_NATIVE_CACHE:-} ]] || ! native_cache_hit "$rdp" "${required[
         if [[ $ssl_target == android-arm64 ]]; then set -- "$@" -D__ANDROID_API__=29; fi
         if [[ $ssl_target == mingw64 ]]; then set -- "$@" no-asm; fi
         ./Configure "$@" no-shared no-tests no-module no-autoload-config --prefix="$prefix" --libdir=lib
-        make -j4 build_libs
+        make -j1 build_libs
         make install_dev
     )
 
@@ -70,7 +70,7 @@ if [[ -z ${SANDWICH_NATIVE_CACHE:-} ]] || ! native_cache_hit "$rdp" "${required[
         -DWITH_CCACHE=OFF -DWITH_CLANG_FORMAT=OFF -DWITH_MANPAGES=OFF -DWITH_KRB5=OFF \
         -DWITH_MACAUDIO=OFF -DWITH_SMARTCARD=OFF -DWITH_CUPS=OFF -DWITH_PCSC=OFF \
         -DWITH_X11=OFF -DWITH_WAYLAND=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF
-    cmake --build "$root/static" --target freerdp -j4
+    cmake --build "$root/static" --target freerdp -j1
 
     if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
         stage=$(mktemp -d "$(dirname "$rdp")/.build.XXXXXXXX")
