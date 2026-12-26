@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/milkeclair/sandwich/app/internal/application/receiver"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -41,7 +40,7 @@ func (desktop *runtimeState) beginHandoffViewer(local string, target pairing.Dev
 
 	viewer := &runtimeState{}
 	viewer.origin, viewer.file, viewer.token = desktop.origin, desktop.file, uuid.NewString()
-	viewer.host.ConfigureHandoffViewer(receiver.Config{Origin: desktop.origin, File: desktop.file})
+	viewer.host.ConfigureHandoffViewer(desktop.file, desktop.origin)
 
 	if !viewer.host.Devices.ExpectDesktop(target, nonce) {
 		viewer.host.Close()

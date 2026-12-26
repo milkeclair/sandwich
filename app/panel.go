@@ -99,7 +99,6 @@ func (w desktopWindow) display(ctx context.Context, session panelSession) error 
 	return err
 }
 
-//nolint:contextcheck // 通常共有を準備する受付は RDP 側の終了後も必要になる。
 func (w desktopWindow) show(ctx context.Context, panel *viewer.Panel, session panelSession) error {
 	link := session.link
 	w.send(desktopEvent{Kind: "start", Protocol: link.Purpose()})
