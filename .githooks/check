@@ -4,7 +4,7 @@ export GOMAXPROCS=1 MAKEFLAGS=-j1 CMAKE_BUILD_PARALLEL_LEVEL=1 RAYON_NUM_THREADS
 actionlint .github/workflows/*.yml
 GH_ACTIONS_LOCK_REPO_ROOT="$PWD" gh actions-lock --verify-local --fail-on-warning
 for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
-node --test --test-concurrency=1 app/build/edition.test.mjs app/build/native-cache.test.mjs
+go -C app test -p 1 -count=1 ./build
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
 npm --prefix app/frontend run build
@@ -12,8 +12,8 @@ npm --prefix app/frontend run build
   cd app
   bash build/vp9.sh
   go mod verify
-  node build/notices.mjs --check
-  node --test build/notices.test.mjs
+  go run -p 1 ./build notices --check
+  go test -p 1 -tags integration -count=1 ./build
   go test -count=1 -p 1 ./...
   go test -count=1 -p 1 -tags integration ./internal/media/vp9 ./internal/application/update
 )
