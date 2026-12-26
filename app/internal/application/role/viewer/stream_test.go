@@ -144,7 +144,10 @@ func (trial videoTrial) handle(t *testing.T, msg event) {
 			t.Fatal(err)
 		}
 	case "open":
-		trial.sendFrames(t)
+		// 最初の画面が変化しなければ、入力の開始まで次の画像は届かない。
+		if err := trial.track.WriteSample(media.Sample{Data: trial.frame, Duration: 50 * time.Millisecond}); err != nil {
+			t.Fatal(err)
+		}
 	case "frame":
 		if msg.Screen != 1 || msg.Codec != webrtc.MimeTypeVP9 || msg.Value != base64.StdEncoding.EncodeToString(trial.frame) {
 			t.Fatal("モニター別のRTP復元に失敗")
@@ -155,15 +158,5 @@ func (trial videoTrial) handle(t *testing.T, msg event) {
 		}
 	case "end":
 		t.Fatal(msg.Value)
-	}
-}
-
-func (trial videoTrial) sendFrames(t *testing.T) {
-	t.Helper()
-
-	for range 2 {
-		if err := trial.track.WriteSample(media.Sample{Data: trial.frame, Duration: 50 * time.Millisecond}); err != nil {
-			t.Fatal(err)
-		}
 	}
 }

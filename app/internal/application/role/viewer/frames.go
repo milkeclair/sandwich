@@ -23,6 +23,8 @@ const (
 	maxFrame        = 1 << 24
 	maxPending      = 8
 	refreshInterval = 500 * time.Millisecond
+	predicted       = 0x40
+	beginning       = 0x08
 )
 
 func screenIndex(track *webrtc.TrackRemote) (int, bool) {
@@ -123,8 +125,9 @@ func (a *assembler) Push(pkt *rtp.Packet) {
 	a.SampleBuilder.Push(pkt)
 	// 途中からの受信や欠落がある間は、遅着パケットを待つ余地を残す。
 	if !a.started || pkt.SequenceNumber != a.next {
+		// 最初から独立画像の先頭を受け取った場合は、次の画像を待つ必要がない。
+		a.waiting = a.started || len(pkt.Payload) == 0 || pkt.Payload[0]&(beginning|predicted) != beginning
 		a.started = true
-		a.waiting = true
 		a.gap = pkt.Timestamp
 	}
 
@@ -186,7 +189,5 @@ func (call *stream) drain(ctx context.Context, index int, builder *assembler) bo
 func (a *assembler) needsRefresh(pkt *rtp.Packet, requested time.Time) bool {
 	// Pionは差分画像の全パケットにVP9のPビットを立てる。復旧用の画像は
 	// 受信だけで再要求間隔を超えることがあるため、差分が届くまで待つ。
-	const predicted = 0x40
-
 	return a.lost && len(pkt.Payload) > 0 && pkt.Payload[0]&predicted != 0 && time.Since(requested) >= refreshInterval
 }
