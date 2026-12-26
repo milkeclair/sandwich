@@ -133,7 +133,6 @@ func lookup(code string) uint16 {
 
 const (
 	released          = false
-	wheelStep         = 120
 	leftDown   uint32 = 2
 	rightDown  uint32 = 8
 	upFactor          = 2
