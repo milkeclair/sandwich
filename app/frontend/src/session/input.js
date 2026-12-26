@@ -4,6 +4,35 @@ import { bindPointer } from "./pointer";
 
 const maxBuffered = 65536;
 
+const tabKeys = new Set([
+	"ArrowLeft",
+	"ArrowRight",
+	"Home",
+	"End",
+	"Enter",
+	" ",
+	"Tab",
+	"Escape",
+]);
+
+function resumeInput(event) {
+	if (!event || !document.hasFocus() || document.hidden) {
+		return false;
+	}
+
+	const active = document.activeElement;
+
+	if (active === document.body) {
+		return true;
+	}
+
+	if (!active?.matches('#monitor [aria-selected="true"]')) {
+		return false;
+	}
+
+	return event.type !== "keydown" || !tabKeys.has(event.key);
+}
+
 export function bindInput(connection, { video, finish }) {
 	function stale(event) {
 		return event.timeStamp <= connection.current?.inputSince;
@@ -39,12 +68,17 @@ export function bindInput(connection, { video, finish }) {
 		);
 	}
 
-	function controlling() {
-		return (
-			connection.current?.enabled &&
-			connection.current.role === "viewer" &&
-			document.activeElement === video
-		);
+	function controlling(event) {
+		if (!connection.current?.enabled || connection.current.role !== "viewer") {
+			return false;
+		}
+
+		// WebViewが描画後にモニター選択へフォーカスを戻すことがある。
+		if (document.activeElement !== video && resumeInput(event)) {
+			video.focus({ preventScroll: true });
+		}
+
+		return document.activeElement === video;
 	}
 	const controls = { video, stale, controlling, transmit };
 	bindKeys(connection, controls);
