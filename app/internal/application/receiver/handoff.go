@@ -8,11 +8,11 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/wailsapi"
 )
 
-func (config Config) connect(marker string) (*wailsapi.Devices, *signaling.Client) {
+func (config Config) connect(marker string, handoffViewer bool) (*wailsapi.Devices, *signaling.Client) {
 	if config.Handoff == nil {
 		devices := wailsapi.NewHostDevices(config.Origin, marker)
 
-		if config.HandoffViewer {
+		if handoffViewer {
 			return devices, signaling.WithHandoff(config.Origin, devices)
 		}
 

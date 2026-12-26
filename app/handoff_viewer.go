@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,14 +34,14 @@ func (desktop *runtimeState) beginHandoffViewer(local string, target pairing.Dev
 		Device pairing.Device `json:"device"`
 		Local  string         `json:"local"`
 	}{Device: target, Local: nonce})
+
 	if err != nil {
 		return
 	}
 
-	viewer := &runtimeState{configuration: configuration{
-		origin: desktop.origin, file: desktop.file, token: uuid.NewString(),
-	}}
-	viewer.host.Configure(receiver.Config{Origin: desktop.origin, File: desktop.file, HandoffViewer: true})
+	viewer := &runtimeState{}
+	viewer.origin, viewer.file, viewer.token = desktop.origin, desktop.file, uuid.NewString()
+	viewer.host.ConfigureHandoffViewer(receiver.Config{Origin: desktop.origin, File: desktop.file})
 
 	if !viewer.host.Devices.ExpectDesktop(target, nonce) {
 		viewer.host.Close()
@@ -93,9 +92,7 @@ func (desktop *runtimeState) receiveWindow(win application.Window, input webMess
 	}
 
 	viewer := handoff.viewer
-	source := sender{platform: runtime.GOOS, token: viewer.token}
-
-	if !allowed(input, source) {
+	if !allowed(input, sender{platform: runtime.GOOS, token: viewer.token}) {
 		return
 	}
 
@@ -107,21 +104,6 @@ func (desktop *runtimeState) receiveWindow(win application.Window, input webMess
 	default:
 		viewer.receive(win, input)
 	}
-}
-
-func (desktop *runtimeState) isHandoffCancelled(input webMessage) bool {
-	if !allowed(input, sender{platform: runtime.GOOS, token: desktop.token}) {
-		return false
-	}
-
-	raw, ok := strings.CutPrefix(input.text, "sandwich:"+desktop.token+":signal:")
-	if !ok {
-		return false
-	}
-
-	var command struct{ Action string }
-
-	return json.Unmarshal([]byte(raw), &command) == nil && command.Action == "close"
 }
 
 func (desktop *runtimeState) holdHandoffEnd(local string, end func()) bool {

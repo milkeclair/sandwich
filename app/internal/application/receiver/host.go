@@ -26,14 +26,22 @@ type Config struct {
 	File, Origin    string
 	Status, Sharing func(string)
 	Handoff         func(context.Context) error
-	HandoffViewer   bool
 }
 
 // Configure は接続先を変えても保存に失敗した停止指示を維持する。
 func (h *Host) Configure(config Config) {
+	h.configure(config, false)
+}
+
+// ConfigureHandoffViewer は引き継ぎ専用の接続枠を使う。
+func (h *Host) ConfigureHandoffViewer(config Config) {
+	h.configure(config, true)
+}
+
+func (h *Host) configure(config Config, handoffViewer bool) {
 	h.Close()
 	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
-	devices, signals := config.connect(h.marker)
+	devices, signals := config.connect(h.marker, handoffViewer)
 	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
 	current := &host.Session{
 		Restore:   devices.Restore,
