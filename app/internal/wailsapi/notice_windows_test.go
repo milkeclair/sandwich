@@ -3,7 +3,6 @@
 package wailsapi
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
@@ -11,11 +10,11 @@ import (
 
 func TestLocalNotice(t *testing.T) {
 	host, _ := grantHost(t)
-	var reply grantReply
-	raw := host.Grants(`{"seq":2,"action":"recovery-list"}`, true)
+	req := selection{Seq: 2, Action: "recovery-list"}
+	reply := grantRequest(t, grantCase{host: host, selection: req, allowed: true})
 
-	if err := json.Unmarshal([]byte(raw), &reply); err != nil || reply.Failed {
-		t.Fatal("復旧許可を取得できません", err)
+	if reply.Failed {
+		t.Fatal("復旧許可を取得できません")
 	}
 
 	want := ""

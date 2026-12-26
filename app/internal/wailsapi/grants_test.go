@@ -14,7 +14,7 @@ type grantCase struct {
 	allowed   bool
 }
 
-func grantRequest(t *testing.T, input grantCase) result {
+func grantRequest(t *testing.T, input grantCase) grantReply {
 	t.Helper()
 	host, req, allowed := input.host, input.selection, input.allowed
 
@@ -23,7 +23,7 @@ func grantRequest(t *testing.T, input grantCase) result {
 		t.Fatal(err)
 	}
 
-	var reply result
+	var reply grantReply
 	if err := json.Unmarshal([]byte(host.Grants(string(raw), allowed)), &reply); err != nil || reply.Seq != req.Seq {
 		t.Fatal("選択操作の応答を確認できません", err)
 	}
