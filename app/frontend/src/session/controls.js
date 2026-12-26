@@ -46,7 +46,7 @@ function restoration({ fps, transmit, resolution, select }) {
 
 function bindSettings(
 	connection,
-	{ video, fps, monitor, transmit, request, resolution, select },
+	{ video, fps, monitor, transmit, request, resolution, select, macCursor },
 ) {
 	function save(session) {
 		const settings = { resolution: resolution.value, fps: Number(fps.value) };
@@ -74,7 +74,7 @@ function bindSettings(
 	function choose(index) {
 		select(index, resolution.value === "auto" ? 0 : Number(resolution.value));
 	}
-	bindEdges(connection, { video, choose });
+	bindEdges(connection, { video, choose, macCursor });
 	bindPreview(connection, { monitor, video, choose });
 	resolution.onchange = () => {
 		const session = connection.current;
