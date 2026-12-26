@@ -10,8 +10,13 @@ interface Packets {
 export interface Inbound {
 	id: string;
 	track: string;
-	frames: { received: number; dropped: number; decoded: number };
-	seconds: number;
+	frames: {
+		received: number;
+		dropped: number;
+		decoded: number;
+		seconds: number;
+	};
+	buffer: { delay: number; emitted: number };
 	packets: Packets;
 }
 
@@ -32,6 +37,18 @@ function delta(current: number, previous: number) {
 	return current - previous;
 }
 
+// 累積時間は取り出したフレームだけ増える。受信枚数には待機中の映像も含まれる。
+function bufferTime(current: Inbound["buffer"], previous: Inbound["buffer"]) {
+	const frames = delta(current.emitted, previous.emitted);
+	const seconds = current.delay - previous.delay;
+
+	if (!frames || !Number.isFinite(seconds) || seconds < 0) {
+		return;
+	}
+
+	return (seconds * milliseconds) / frames;
+}
+
 function changes(current: Inbound, previous: Inbound) {
 	const received = delta(current.packets.received, previous.packets.received);
 	const missing = delta(current.packets.lost, previous.packets.lost);
@@ -40,7 +57,7 @@ function changes(current: Inbound, previous: Inbound) {
 		previous.packets.retransmitted,
 	);
 	const decoded = delta(current.frames.decoded, previous.frames.decoded);
-	const seconds = current.seconds - previous.seconds;
+	const seconds = current.frames.seconds - previous.frames.seconds;
 
 	const packetLossPct =
 		received !== undefined && missing !== undefined && received + missing > 0
@@ -49,11 +66,16 @@ function changes(current: Inbound, previous: Inbound) {
 
 	return {
 		packets: { received, missing, retransmitted, packetLossPct },
+		timing: {
+			bufferMs: bufferTime(current.buffer, previous.buffer),
+			decodeMs:
+				decoded && seconds >= 0
+					? (seconds * milliseconds) / decoded
+					: undefined,
+		},
 		framesReceived: delta(current.frames.received, previous.frames.received),
 		framesDropped: delta(current.frames.dropped, previous.frames.dropped),
 		decoded,
-		decodeMs:
-			decoded && seconds >= 0 ? (seconds * milliseconds) / decoded : undefined,
 	};
 }
 
@@ -86,8 +108,12 @@ export function inbound(
 				received: video.framesReceived,
 				dropped: video.framesDropped,
 				decoded: video.framesDecoded,
+				seconds: video.totalDecodeTime,
 			},
-			seconds: video.totalDecodeTime,
+			buffer: {
+				delay: video.jitterBufferDelay,
+				emitted: video.jitterBufferEmittedCount,
+			},
 			packets: {
 				received: video.packetsReceived,
 				lost: video.packetsLost,
