@@ -20,6 +20,7 @@ type account struct {
 	credential string
 	store      Vault
 	enrollment string
+	handoff    bool
 }
 
 type activity struct {
