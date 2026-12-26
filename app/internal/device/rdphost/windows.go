@@ -4,6 +4,7 @@ package rdphost
 
 import (
 	"errors"
+	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -59,6 +60,14 @@ func running() (bool, error) {
 	var status windows.SERVICE_STATUS
 	if err = windows.QueryServiceStatus(service, &status); err != nil {
 		return false, err
+	}
+
+	return serviceState(status)
+}
+
+func serviceState(status windows.SERVICE_STATUS) (bool, error) {
+	if status.CurrentState == windows.SERVICE_START_PENDING {
+		return false, &Starting{Checkpoint: status.CheckPoint, WaitHint: time.Duration(status.WaitHint) * time.Millisecond}
 	}
 
 	return status.CurrentState == windows.SERVICE_RUNNING, nil

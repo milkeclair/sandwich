@@ -10,7 +10,7 @@ var querySession = windows.NewLazySystemDLL("wtsapi32.dll").NewProc("WTSQuerySes
 
 // WTSConnected はユーザーが存在しないことを保証しない。
 // 名前を文字列にコピーせず、OSが返したバッファの中で空かどうかだけを見る。
-func consoleUser(id uint32) error {
+func consoleUser(sessionID uint32) error {
 	const userName = 5 // WTSUserName
 
 	var (
@@ -18,7 +18,7 @@ func consoleUser(id uint32) error {
 		size uint32
 	)
 
-	ok, _, _ := querySession.Call(0, uintptr(id), userName, uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&size)))
+	ok, _, _ := querySession.Call(0, uintptr(sessionID), userName, uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&size)))
 	if ok == 0 || name == nil {
 		return ErrUnavailable
 	}
