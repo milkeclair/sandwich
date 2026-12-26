@@ -6,17 +6,34 @@ function controls() {
 	const open = document.querySelector<HTMLButtonElement>("#grants");
 	const dialog = document.querySelector<HTMLDialogElement>("#recovery");
 	const scope = document.querySelector("#recoveryScope");
+	const notice = document.querySelector<HTMLElement>("#recoveryNotice");
+
 	const list = document.querySelector("#candidates");
 	const status = document.querySelector("#grantStatus");
 
 	const cancel = document.querySelector<HTMLButtonElement>("#dismiss");
 	const save = document.querySelector<HTMLButtonElement>("#saveGrants");
 
-	if (!open || !scope || !dialog || !list || !status || !cancel || !save) {
+	if (
+		!open ||
+		!scope ||
+		!notice ||
+		!dialog ||
+		!list ||
+		!status ||
+		!cancel ||
+		!save
+	) {
 		return;
 	}
 
-	return { scope, dialog, list, status, buttons: { open, cancel, save } };
+	return {
+		details: { scope, notice },
+		dialog,
+		list,
+		status,
+		buttons: { open, cancel, save },
+	};
 }
 type Controls = NonNullable<ReturnType<typeof controls>>;
 type Selection = {
@@ -65,11 +82,27 @@ function select(
 	};
 }
 
+function prepare({
+	details: { notice },
+	list,
+	buttons: { save },
+	status,
+	dialog,
+}: Controls) {
+	notice.hidden = true;
+	notice.textContent = "";
+	list.replaceChildren();
+	save.disabled = true;
+	save.onclick = null;
+	status.textContent = "登録を確認しています…";
+	dialog.showModal();
+}
+
 function bindList(form: Controls, request: Request) {
 	const {
-		buttons: { open, save },
+		buttons: { open },
 		dialog,
-		list,
+		details: { notice },
 		status,
 	} = form;
 	const revision = { current: 0 };
@@ -80,16 +113,17 @@ function bindList(form: Controls, request: Request) {
 
 		const current = ++revision.current;
 		const isCurrent = () => dialog.open && revision.current === current;
-		list.replaceChildren();
-		save.disabled = true;
-		save.onclick = null;
-		status.textContent = "登録を確認しています…";
-		dialog.showModal();
+		prepare(form);
 		try {
 			const reply = await request("recovery-list");
 
 			if (!isCurrent()) {
 				return;
+			}
+
+			if ("notice" in reply && reply.notice) {
+				notice.textContent = reply.notice;
+				notice.hidden = false;
 			}
 
 			if (!reply.devices?.length) {
@@ -120,14 +154,14 @@ export function bindRecovery(
 	}
 
 	const {
-		scope,
+		details: { scope },
 		buttons: { open, cancel },
 		dialog,
 	} = form;
 	scope.textContent =
 		platform === "linux"
 			? "復旧にはWayVNCとSandwichの復旧受付の設定が必要です。接続時にWayVNCで認証します。"
-			: "サインイン前の復旧にはリモートデスクトップと起動時の受付の設定が必要です。接続時にWindowsで認証します。";
+			: "復旧にはWindows起動時の受付設定が別途必要です。接続時にWindowsで認証します。";
 
 	open.hidden = false;
 	cancel.onclick = () => dialog.close();

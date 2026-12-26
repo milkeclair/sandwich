@@ -13,6 +13,7 @@ export function Recovery() {
 			>
 				<h2 id="recoveryTitle">復旧を許可する端末</h2>
 				<p id="recoveryScope" />
+				<p id="recoveryNotice" aria-live="polite" hidden />
 				<p>
 					保存すると、選んだ端末から復旧受付中に接続する際、このPCでの承認を省略します。
 				</p>

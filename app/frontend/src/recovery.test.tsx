@@ -16,7 +16,7 @@ afterEach(() => {
 	delete replies.deviceReply;
 });
 
-type Reply = { isAllowed?: boolean; hasFailed?: boolean };
+type Reply = { notice?: string; isAllowed?: boolean; hasFailed?: boolean };
 function setup(platform: "windows" | "linux" = "windows") {
 	const sent: string[] = [];
 	const { container } = render(<Recovery />);
@@ -48,10 +48,11 @@ function setup(platform: "windows" | "linux" = "windows") {
 
 	function reply(
 		seq: number,
-		{ isAllowed = false, hasFailed = false }: Reply = {},
+		{ notice, isAllowed = false, hasFailed = false }: Reply = {},
 	) {
 		replies.deviceReply?.({
 			seq,
+			notice,
 			failed: hasFailed,
 			self,
 			known: false,
@@ -129,4 +130,30 @@ it("LinuxでWayVNCの復旧許可をすべて解除できる", async () => {
 	reply(2);
 	await save;
 	expect(sent[1]).toContain('"selected":[]');
+});
+
+it("受付を始められない理由があっても復旧の許可を解除できる", async () => {
+	const { open, sent, click, reply } = setup();
+	const notice = "Windowsのリモートデスクトップが無効です。";
+	await open({ notice, isAllowed: true });
+	expect(screen.getByText(notice)).toBeTruthy();
+	fireEvent.click(screen.getByLabelText(peer.id));
+	const saving = click("保存");
+	await Promise.resolve();
+	reply(2);
+	await saving;
+	expect(sent[1]).toContain('"selected":[]');
+});
+
+it("設定を開き直したら前回のWindowsの判定を残さない", async () => {
+	const { open, click, reply } = setup();
+	const notice = "リモートデスクトップサービスが停止しています。";
+	await open({ notice });
+	expect(screen.getByText(notice)).toBeTruthy();
+	fireEvent.click(screen.getByText("キャンセル"));
+	const again = click("復旧の許可");
+	await Promise.resolve();
+	reply(2);
+	await again;
+	expect(screen.queryByText(notice)).toBeNull();
 });
