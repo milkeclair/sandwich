@@ -29,7 +29,7 @@ function screens(
 	{ view, request, finish, tray, bridge, platform },
 ) {
 	const { video } = view;
-	const transmit = bindInput(connection, { video, finish });
+	const transmit = bindInput(connection, { video, finish, platform });
 	const { scale, updateStats, adapt, restore } = bindControls(connection, {
 		...view,
 		transmit,

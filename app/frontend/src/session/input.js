@@ -33,7 +33,7 @@ function resumeInput(event) {
 	return event.type !== "keydown" || !tabKeys.has(event.key);
 }
 
-export function bindInput(connection, { video, finish }) {
+export function bindInput(connection, { video, finish, platform = "" }) {
 	function stale(event) {
 		return event.timeStamp <= connection.current?.inputSince;
 	}
@@ -82,7 +82,7 @@ export function bindInput(connection, { video, finish }) {
 	}
 	const controls = { video, stale, controlling, transmit };
 	bindKeys(connection, controls);
-	bindPointer(connection, controls);
+	bindPointer(connection, { ...controls, platform });
 
 	return transmit;
 }
