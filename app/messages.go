@@ -11,6 +11,12 @@ import (
 )
 
 func (desktop *runtimeState) windowMessage(win application.Window, msg string) bool {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:cursor:"); ok {
+		desktop.alignCursor(win, raw)
+
+		return true
+	}
+
 	if msg == "sandwich:logout" {
 		desktop.closePanel()
 		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
