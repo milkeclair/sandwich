@@ -6,8 +6,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"syscall"
 
-	"github.com/milkeclair/sandwich/app/internal/application/receiver/standby"
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
 )
 
@@ -39,13 +39,13 @@ func runStandby(start startup, run func(context.Context, string, string) error) 
 	return err
 }
 
-func checkSeat(args []string) error {
-	if len(args) < 3 || args[1] != "--check-seat" {
+func seatCommand(args []string, flag string, run func(context.Context, []string) error) error {
+	if len(args) < 3 || args[1] != flag {
 		return os.ErrInvalid
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	return standby.CheckSeat(ctx, args[2:])
+	return run(ctx, args[2:])
 }
