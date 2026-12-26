@@ -48,8 +48,8 @@ func Screens() capture.Layout {
 	return screens
 }
 
-// Frame はモニターの位置が変わると画像の取得を拒否します。
-func Frame(display capture.Display) *image.RGBA {
+// frame はモニターの位置が変わると画像の取得を拒否します。
+func (r *reader) frame(display capture.Display) *image.RGBA {
 	bounds := display.Bounds
 	width, height := bounds.Dx(), bounds.Dy()
 	if bounds.Empty() || width <= 0 || height <= 0 || width > 8192 || height > 8192 {
@@ -59,7 +59,7 @@ func Frame(display capture.Display) *image.RGBA {
 	if int(rect.origin.x) != bounds.Min.X || int(rect.origin.y) != bounds.Min.Y || int(rect.size.width) != width || int(rect.size.height) != height {
 		return nil
 	}
-	frame := image.NewRGBA(image.Rect(0, 0, width, height))
+	frame := r.destination(display)
 	cols, rows := C.size_t(width), C.size_t(height)
 	if C.snapshot(rect, unsafe.Pointer(&frame.Pix[0]), cols, rows) == 0 {
 		return nil

@@ -10,4 +10,6 @@ import (
 
 func Screens() capture.Layout { return nil }
 
-func Frame(capture.Display) *image.RGBA { return nil }
+func NewReader() func(capture.Display) *image.RGBA {
+	return func(capture.Display) *image.RGBA { return nil }
+}

@@ -17,7 +17,7 @@ type vp9Source struct {
 	scaler  vp9.Scaler
 }
 
-func newSource() (source, string) { return &vp9Source{frame: platform.Frame}, "VP9" }
+func newSource() (source, string) { return &vp9Source{frame: platform.NewReader()}, "VP9" }
 
 func (s *vp9Source) reset() { s.encoder.Close() }
 
