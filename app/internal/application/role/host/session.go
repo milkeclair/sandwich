@@ -32,6 +32,7 @@ type hooks struct {
 	Displayed func(string)
 	Offer     func(string, string) bool
 	Register  func(context.Context, string) error
+	Handoff   func(context.Context, string) error
 }
 
 type lifetime struct {

@@ -52,7 +52,17 @@ func (desktop *runtimeState) configure(win application.Window, msg string) {
 func (desktop *runtimeState) useEndpoint(next string) {
 	desktop.closePanel()
 	desktop.origin = next
-	desktop.host.Configure(receiver.Config{File: desktop.file, Origin: next, Status: desktop.tray.startup, Sharing: desktop.tray.share})
+	desktop.handoffGeneration++
+	config := receiver.Config{
+		File: desktop.file, Origin: next, Status: desktop.tray.startup, Sharing: desktop.tray.share,
+		Handoff: desktop.consoleHandoff,
+	}
+
+	if config.Handoff != nil {
+		config.Sharing = desktop.handoffStatus(desktop.handoffGeneration)
+	}
+
+	desktop.host.Configure(config)
 	desktop.bindDesktop()
 }
 

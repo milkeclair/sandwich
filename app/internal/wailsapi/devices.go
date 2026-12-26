@@ -34,6 +34,7 @@ type ownership struct {
 	reception
 	grants       []pairing.Device
 	reservation  *os.File
+	parallel     bool
 	recoveryLock *os.File
 	handoff      bool
 	standby      bool

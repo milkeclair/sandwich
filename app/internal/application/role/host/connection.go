@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
@@ -122,10 +123,12 @@ func (attempt handshake) await(ctx context.Context) string {
 type channelsIn struct {
 	opened, stopped <-chan struct{}
 	incoming        <-chan command
+	enable          func()
 }
 type controlPath struct {
 	conn    *webrtc.PeerConnection
 	channel *webrtc.DataChannel
+	waiting bool
 }
 
 func listen(path controlPath, cancel context.CancelCauseFunc) channelsIn {
@@ -133,7 +136,8 @@ func listen(path controlPath, cancel context.CancelCauseFunc) channelsIn {
 	opened := make(chan struct{})
 	stopped := make(chan struct{})
 	stop := sync.OnceFunc(func() { close(stopped) })
-	incoming := make(chan command, inputBuffer)
+	commands := &incomingControl{queue: make(chan command, inputBuffer), stop: stop, cancel: cancel}
+	commands.enabled.Store(!path.waiting)
 	channel.OnOpen(func() { close(opened) })
 	conn.OnConnectionStateChange(func(phase webrtc.PeerConnectionState) {
 		if phase == webrtc.PeerConnectionStateDisconnected || phase == webrtc.PeerConnectionStateFailed || phase == webrtc.PeerConnectionStateClosed {
@@ -145,34 +149,50 @@ func listen(path controlPath, cancel context.CancelCauseFunc) channelsIn {
 		stop()
 		cancel(io.ErrUnexpectedEOF)
 	})
-	channel.OnMessage(func(msg webrtc.DataChannelMessage) {
-		var cmd command
-		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
-			cancel(nil)
+	channel.OnMessage(commands.receive)
 
-			return
+	return channelsIn{
+		opened: opened, incoming: commands.queue, stopped: stopped,
+		enable: func() { commands.enabled.Store(true) },
+	}
+}
+
+type incomingControl struct {
+	queue   chan command
+	stop    func()
+	cancel  context.CancelCauseFunc
+	enabled atomic.Bool
+}
+
+func (commands *incomingControl) receive(msg webrtc.DataChannelMessage) {
+	var cmd command
+	if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
+		commands.cancel(nil)
+
+		return
+	}
+
+	if cmd.Kind == "stop" {
+		commands.stop()
+
+		if cmd.Expired {
+			commands.cancel(errLease)
+		} else {
+			commands.cancel(nil)
 		}
 
-		if cmd.Kind == "stop" {
-			stop()
+		return
+	}
 
-			if cmd.Expired {
-				cancel(errLease)
-			} else {
-				cancel(nil)
-			}
+	if !commands.enabled.Load() {
+		return
+	}
 
-			return
-		}
-
-		select {
-		case incoming <- cmd:
-		default:
-			cancel(nil)
-		}
-	})
-
-	return channelsIn{opened: opened, incoming: incoming, stopped: stopped}
+	select {
+	case commands.queue <- cmd:
+	default:
+		commands.cancel(nil)
+	}
 }
 
 // ViewerRevoked は画面側の通知を待たずに共有を止め、受信端末自身の失効と区別する。

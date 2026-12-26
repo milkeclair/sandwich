@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"runtime"
 	"strings"
 	"sync"
@@ -35,6 +36,8 @@ type services struct {
 
 type configuration struct {
 	token, file, setup, origin string
+	consoleHandoff             func(context.Context) error
+	handoffGeneration          uint64
 }
 
 type runtimeState struct {
