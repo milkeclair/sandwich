@@ -31,6 +31,12 @@ func (d *Devices) InspectRecovery(ctx context.Context, local string, msg signali
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	if d.ownership.stopped() {
+		d.connection.comparison = comparison{}
+
+		return authentication.Proof{}, signaling.Decision{}, pairing.ErrKey
+	}
+
 	proof, decision, err := d.inspect(ctx, local, msg)
 	if err != nil || msg.Type != "viewerKey" || !decision.Automatic {
 		return proof, decision, err

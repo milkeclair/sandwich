@@ -36,7 +36,7 @@ func (d *Devices) receiver(ctx context.Context, allowed func(pairing.Store, cont
 	}
 
 	// 占有を待つ間に前の受付が受信停止や登録解除を保存することがある。
-	if stopped(d.ownership.marker) {
+	if d.ownership.stopped() {
 		return nil, nil
 	}
 
@@ -64,7 +64,7 @@ func (d *Devices) resumeSigner(device pairing.Device, allowed func(pairing.Store
 		}
 
 		// 仲介先の応答を待つ間に別のプロセスが受信停止を保存することがある。
-		if !enabled || stopped(d.ownership.marker) {
+		if !enabled || d.ownership.stopped() {
 			return "", pairing.ErrKey
 		}
 
@@ -118,7 +118,7 @@ func (d *Devices) checkHost(ctx context.Context) error {
 		}
 	}
 
-	if stopped(d.ownership.marker) {
+	if d.ownership.stopped() {
 		return pairing.ErrKey
 	}
 
