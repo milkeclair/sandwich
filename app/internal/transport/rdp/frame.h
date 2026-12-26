@@ -1,6 +1,7 @@
 #pragma once
 
 #include <freerdp/freerdp.h>
+#include <freerdp/event.h>
 #include <freerdp/gdi/gdi.h>
 #include <freerdp/update.h>
 
@@ -59,17 +60,35 @@ static BOOL start_display(freerdp *client) {
     return TRUE;
 }
 
+static void display_state(void *context, const StateChangedEventArgs *event) {
+    rdpContext *ctx = context;
+    if (!ctx->gdi || event->oldState != CONNECTION_STATE_ACTIVE ||
+        event->newState != CONNECTION_STATE_CAPABILITIES_EXCHANGE_DEMAND_ACTIVE)
+        return;
+
+    // 同じ解像度に戻る場合も、更新前の画面とその入力は次の画面へ渡さない。
+    rdp_update_lock(ctx->update);
+    DisplayContext *display = (DisplayContext*)ctx;
+    display->generation++;
+    display->changed = FALSE;
+    rdp_update_unlock(ctx->update);
+}
+
 static BOOL display_context(freerdp *client) {
     client->ContextSize = sizeof(DisplayContext);
     client->PostConnect = start_display;
     client->PostDisconnect = gdi_free;
-    return freerdp_context_new(client);
+    if (!freerdp_context_new(client)) return FALSE;
+    if (PubSub_SubscribeStateChanged(client->context->pubSub, display_state) >= 0)
+        return TRUE;
+    freerdp_context_free(client);
+    return FALSE;
 }
 
 static rdpGdi *take_frame(rdpContext *ctx) {
     DisplayContext *display = (DisplayContext*)ctx;
     rdpGdi *gdi = ctx->gdi;
-    if (!display->changed || !gdi || !gdi->primary_buffer ||
+    if (!freerdp_is_active_state(ctx) || !display->changed || !gdi || !gdi->primary_buffer ||
         !valid_size(gdi->width, gdi->height) || gdi->stride < 4U * gdi->width ||
         gdi->stride > 4U * 8192)
         return NULL;

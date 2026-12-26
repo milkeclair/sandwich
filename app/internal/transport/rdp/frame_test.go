@@ -15,7 +15,8 @@ func display(t *testing.T) *Client {
 	t.Helper()
 
 	client := newClient(t)
-	if !paint.Resize(unsafe.Pointer(client.instance), 641, 480) {
+	instance := unsafe.Pointer(client.instance)
+	if !paint.Resize(instance, 641, 480) || !paint.SetActive(instance, true) {
 		t.Fatal("描画の初期化に失敗しました")
 	}
 

@@ -31,8 +31,11 @@ func (client *Client) Input(generation uint64, event input.Event) error {
 	ctx := client.instance.context
 	C.rdp_update_lock(ctx.update)
 	defer C.rdp_update_unlock(ctx.update)
-	if ctx.gdi == nil || C.freerdp_is_active_state(ctx) == 0 {
+	if ctx.gdi == nil {
 		return ErrStream
+	}
+	if C.freerdp_is_active_state(ctx) == 0 {
+		return nil
 	}
 	current, err := client.syncDisplay()
 	if err != nil {
