@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -117,6 +118,30 @@ func TestStopBeforeRelay(t *testing.T) {
 
 		if started {
 			t.Fatal("受信停止の保存後に中継を開始しました")
+		}
+	})
+}
+
+func TestIdleWithdrawal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		signals := signaling.New(origin)
+		signals.Recovery = &signaling.Recovery{}
+		var started atomic.Bool
+		signals.Receiver = func(run context.Context) (*signaling.Receiver, error) {
+			if !started.Swap(true) {
+				<-run.Done()
+
+				return nil, run.Err()
+			}
+
+			return nil, nil
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+
+		err := wait(ctx, signals, func() error { return nil })
+		if !errors.Is(err, signaling.ErrRegistration) {
+			t.Fatal("最後の許可を撤回しても復旧受付が終了しません", err)
 		}
 	})
 }

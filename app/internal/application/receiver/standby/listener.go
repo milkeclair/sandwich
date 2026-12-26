@@ -84,7 +84,7 @@ func listen(ctx context.Context, config listener) error {
 	}
 	defer devices.Close()
 
-	if err := checkRegistration(ctx, devices); err != nil {
+	if err := checkRegistration(ctx, devices.Standby); err != nil {
 		return err
 	}
 
@@ -98,8 +98,8 @@ func listen(ctx context.Context, config listener) error {
 	return wait(ctx, signals, available)
 }
 
-func checkRegistration(ctx context.Context, devices *wailsapi.Devices) error {
-	registration, err := devices.Standby(ctx)
+func checkRegistration(ctx context.Context, lookup func(context.Context) (*signaling.Receiver, error)) error {
+	registration, err := lookup(ctx)
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,15 @@ func wait(ctx context.Context, signals *signaling.Client, available func() error
 		}
 	}
 	signals.Listen(ctx)
-	err := monitor(ctx, available)
+	err := monitor(ctx, func() error {
+		err := available()
+		if err != nil && !errors.Is(err, errSwitching) {
+			return err
+		}
+
+		// 着信がない間も、最後の許可が取り消されたら受付の占有を返す。
+		return checkRegistration(ctx, signals.Receiver)
+	})
 	cancel()
 	signals.Close()
 	// 次の受付に端末の占有を渡す前に、画面の中継の終了も待つ。
