@@ -27,8 +27,8 @@ for (const page of pages) {
 }
 
 execFileSync(
-	process.execPath,
-	["build/notices.mjs", "ui/THIRD_PARTY_NOTICES.txt"],
+	"go",
+	["run", "-p", "1", "./build", "notices", "ui/THIRD_PARTY_NOTICES.txt"],
 	{ cwd: "..", stdio: "inherit" },
 );
 const text = await readFile("../ui/THIRD_PARTY_NOTICES.txt", "utf8");

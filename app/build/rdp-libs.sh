@@ -89,7 +89,7 @@ if [[ -z ${SANDWICH_NATIVE_CACHE:-} ]] || ! native_cache_hit "$rdp" "${required[
     fi
 fi
 if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
-    node build/native-cache.mjs verify "$rdp"
+    native_tool verify "$rdp"
     for required_file in "${required[@]}"; do [[ -s "$rdp/$required_file" ]]; done
 fi
 if [[ $ssl_target == mingw64 ]]; then
@@ -112,12 +112,12 @@ PC
 export PKG_CONFIG_PATH="$root"
 # Goは静的ライブラリの変更を検出しない。依存キーと参照先をCGOの入力にも含める。
 if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
-    rdp_id=$(node -e 'const {createHash} = require("node:crypto"); const {readFileSync} = require("node:fs"); console.log(createHash("sha256").update(process.argv[1]).update(readFileSync(process.argv[1] + "/manifest.json")).digest("hex"))' "$rdp")
+    rdp_id=$(native_tool rdp-id "$rdp")
     export CGO_CFLAGS="$(go env CGO_CFLAGS) -DSANDWICH_RDP_KEY=0x$rdp_id"
 else
     export GOCACHE="$root/go-cache"
 fi
-node build/notices.mjs "$root/notices.txt"
+native_tool notices "$root/notices.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$root/notices.txt"
 grep -Fxq 'FreeRDP / WinPR / OpenSSL' "$root/notices.txt"
 

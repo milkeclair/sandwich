@@ -1,7 +1,6 @@
 set -euo pipefail
 [[ $# == 0 || ( $# == 1 && $1 == --check-rdp ) ]]
-node build/edition.mjs
-source build/update.sh
+update_flags=$(go run -p 1 ./build flags)
 export GOMAXPROCS=1
 go mod download
 export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
@@ -32,7 +31,7 @@ else
 fi
 printf '%s' "${DEFAULT_SIGNALING_URL:-}" > "$dest/assets/endpoint"
 cp ui/screen.{html,css,js} "$dest/assets/"
-node build/notices.mjs "$dest/assets/THIRD_PARTY_NOTICES.txt"
+go run -p 1 ./build notices "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cp -R android/java/. "$dest/java/"
 cp -R android/res "$dest/"
