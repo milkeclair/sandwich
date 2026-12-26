@@ -12,6 +12,10 @@ func (config Config) connect(marker string) (*wailsapi.Devices, *signaling.Clien
 	if config.Handoff == nil {
 		devices := wailsapi.NewHostDevices(config.Origin, marker)
 
+		if config.HandoffViewer {
+			return devices, signaling.WithHandoff(config.Origin, devices)
+		}
+
 		return devices, signaling.WithVault(config.Origin, devices)
 	}
 

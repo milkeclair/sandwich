@@ -40,8 +40,12 @@ const (
 )
 
 func windowOptions(token string) application.WebviewWindowOptions {
+	return windowFor(token, "")
+}
+
+func windowFor(token, extra string) application.WebviewWindowOptions {
 	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
-	init := "<script>" + script + ";sandwichUI.local('" + token + "','" + runtime.GOOS + "')</script>"
+	init := "<script>" + extra + script + ";sandwichUI.local('" + token + "','" + runtime.GOOS + "')</script>"
 
 	return application.WebviewWindowOptions{Title: appName, Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
 }
@@ -128,7 +132,7 @@ func (desktop *runtimeState) run() {
 		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 		OnShutdown: desktop.shutdown,
 		RawMessageHandler: func(win application.Window, msg string, origin *application.OriginInfo) {
-			desktop.receive(win, webMessage{text: msg, origin: origin})
+			desktop.receiveWindow(win, webMessage{text: msg, origin: origin})
 		},
 	})
 

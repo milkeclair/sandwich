@@ -26,6 +26,7 @@ type Config struct {
 	File, Origin    string
 	Status, Sharing func(string)
 	Handoff         func(context.Context) error
+	HandoffViewer   bool
 }
 
 // Configure は接続先を変えても保存に失敗した停止指示を維持する。

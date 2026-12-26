@@ -1,3 +1,4 @@
+import { playback } from "./audio.mjs";
 import { bindRecovery } from "./bindRecovery";
 import { devices } from "./devices";
 import { bindDevices } from "./session/devices";
@@ -107,6 +108,9 @@ function session(connection, options) {
 }
 
 export function startApp(token, platform) {
+	const handoff = window.sandwichHandoff;
+	delete window.sandwichHandoff;
+
 	const view = {
 		video: query("canvas"),
 		monitor: query("#monitor"),
@@ -114,7 +118,8 @@ export function startApp(token, platform) {
 		zoom: query("#zoom"),
 	};
 	const bridge = nativeBridge(token);
-	const tray = bindTray(token ? bridge : undefined);
+	const notifyTray = bindTray(token ? bridge : undefined);
+	const tray = handoff ? handoffTray(bridge) : notifyTray;
 
 	const request = devices(bridge);
 
@@ -140,12 +145,29 @@ export function startApp(token, platform) {
 		request,
 		tray,
 		home,
+		handoff: Boolean(handoff),
 	});
 	bindDevices(connection, { bridge, home, request, connect, finish });
 	window.startListening = actions.startListening;
-	bindUpdates(connection, { token, home, bridge, finish, connect });
+
+	if (handoff) {
+		connection.sound = playback(query("#sound"));
+		void connect("viewer", { id: handoff.device.id, resume: handoff });
+	} else {
+		bindUpdates(connection, { token, home, bridge, finish, connect });
+	}
 
 	if (window.sandwichAndroid) {
 		bridge?.postMessage("sandwich:startup");
 	}
+}
+
+function handoffTray(bridge) {
+	return (mode) => {
+		if (mode === "viewing") {
+			bridge?.postMessage("sandwich:handoff:ready");
+		} else if (mode === "idle") {
+			bridge?.postMessage("sandwich:handoff:ended");
+		}
+	};
 }

@@ -25,7 +25,7 @@ function read(connection, { session, index, track, paint, finish }) {
 	}
 }
 
-function playback(connection, { session, index, track, paint, play }) {
+function playback(connection, { session, index, track, paint, play, handoff }) {
 	const player = document.createElement("video");
 	player.playsInline = true;
 	player.muted = true;
@@ -44,6 +44,18 @@ function playback(connection, { session, index, track, paint, play }) {
 		});
 	};
 	player.requestVideoFrameCallback(draw);
+
+	if (handoff) {
+		const preview = () => {
+			if (!session.active) {
+				paint(player, { width: player.videoWidth, height: player.videoHeight });
+			}
+		};
+
+		player.addEventListener("loadeddata", preview);
+		player.addEventListener("timeupdate", preview);
+	}
+
 	play(session);
 }
 
@@ -74,7 +86,14 @@ export function display(connection, options) {
 		if (typeof window.MediaStreamTrackProcessor === "function") {
 			read(connection, { session, index, track, paint, finish });
 		} else {
-			playback(connection, { session, index, track, paint, play });
+			playback(connection, {
+				session,
+				index,
+				track,
+				paint,
+				play,
+				handoff: options.handoff,
+			});
 		}
 	}
 
