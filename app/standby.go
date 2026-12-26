@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"path/filepath"
 
+	"github.com/milkeclair/sandwich/app/internal/application/receiver/standby"
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
 )
 
@@ -36,4 +37,15 @@ func runStandby(start startup, run func(context.Context, string, string) error) 
 	}
 
 	return err
+}
+
+func checkSeat(args []string) error {
+	if len(args) < 3 || args[1] != "--check-seat" {
+		return os.ErrInvalid
+	}
+
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer cancel()
+
+	return standby.CheckSeat(ctx, args[2:])
 }
