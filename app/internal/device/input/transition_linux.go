@@ -15,6 +15,8 @@ const (
 	loginService     = "org.freedesktop.login1"
 	sessionInterface = "org.freedesktop.login1.Session"
 	changedSignal    = "org.freedesktop.DBus.Properties.PropertiesChanged"
+	busService       = "org.freedesktop.DBus"
+	busPath          = "/org/freedesktop/DBus"
 )
 
 type sessionWatch struct {
@@ -75,7 +77,21 @@ func (bus loginBus) watchSession(ctx context.Context, path dbus.ObjectPath, sess
 	changes := make(chan *dbus.Signal, capacity)
 	bus.Signal(changes)
 
+	// ログイン管理の再起動後に同じセッションが復元されても、監視が途切れた間の入力は引き継がない。
 	err := bus.AddMatchSignalContext(ctx,
+		dbus.WithMatchSender(busService),
+		dbus.WithMatchObjectPath(busPath),
+		dbus.WithMatchInterface(busService),
+		dbus.WithMatchMember("NameOwnerChanged"),
+		dbus.WithMatchArg(0, loginService),
+	)
+	if err != nil {
+		bus.RemoveSignal(changes)
+
+		return nil
+	}
+
+	err = bus.AddMatchSignalContext(ctx,
 		dbus.WithMatchSender(loginService),
 		dbus.WithMatchObjectPath(path),
 		dbus.WithMatchInterface("org.freedesktop.DBus.Properties"),
@@ -122,6 +138,12 @@ func (w *sessionWatch) current() bool {
 }
 
 func (w *sessionWatch) ended(signal *dbus.Signal) bool {
+	if signal.Path == busPath && signal.Name == busService+".NameOwnerChanged" {
+		var name, previous, current string
+
+		return dbus.Store(signal.Body, &name, &previous, &current) != nil || name == loginService
+	}
+
 	if signal.Path == managerPath && signal.Name == managerInterface+".SessionRemoved" {
 		var id string
 		var path dbus.ObjectPath

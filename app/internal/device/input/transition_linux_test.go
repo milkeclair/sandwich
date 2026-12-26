@@ -120,3 +120,56 @@ func TestInvalidRemoval(t *testing.T) {
 		t.Fatal("終了したセッションを識別できないまま入力が有効です")
 	}
 }
+
+func TestLoginReplacement(t *testing.T) {
+	watch := watchedSession()
+	watch.changes <- &dbus.Signal{
+		Path: "/org/freedesktop/DBus",
+		Name: "org.freedesktop.DBus.NameOwnerChanged",
+		Body: []any{loginService, ":1.12", ":1.13"},
+	}
+
+	if watch.current() {
+		t.Fatal("ログイン管理の交代をまたいで古い入力が有効です")
+	}
+}
+
+func TestLoginRestart(t *testing.T) {
+	watch := watchedSession()
+	watch.changes <- &dbus.Signal{
+		Path: "/org/freedesktop/DBus",
+		Name: "org.freedesktop.DBus.NameOwnerChanged",
+		Body: []any{loginService, ":1.12", ""},
+	}
+	watch.changes <- &dbus.Signal{
+		Path: "/org/freedesktop/DBus",
+		Name: "org.freedesktop.DBus.NameOwnerChanged",
+		Body: []any{loginService, "", ":1.13"},
+	}
+
+	if watch.current() {
+		t.Fatal("同じ画面が復元されたときに古い操作を再開しました")
+	}
+}
+
+func TestOtherService(t *testing.T) {
+	watch := watchedSession()
+	watch.changes <- &dbus.Signal{
+		Path: busPath,
+		Name: busService + ".NameOwnerChanged",
+		Body: []any{"org.example.Other", ":1.12", ":1.13"},
+	}
+
+	if !watch.current() {
+		t.Fatal("別のサービスが交代して操作が止まりました")
+	}
+}
+
+func TestUnknownOwnerChange(t *testing.T) {
+	watch := watchedSession()
+	watch.changes <- &dbus.Signal{Path: busPath, Name: busService + ".NameOwnerChanged"}
+
+	if watch.current() {
+		t.Fatal("交代したサービスが不明なまま以前の操作が有効です")
+	}
+}
