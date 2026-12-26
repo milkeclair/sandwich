@@ -106,3 +106,24 @@ it("映像を待っている間に入力を開始しない", () => {
 	fireEvent.keyDown(document.body, { key: "a", code: "KeyA" });
 	expect(events).toEqual([]);
 });
+
+it("矢印で選択済みタブへ戻ってキーを離してもタブの移動を続けられる", () => {
+	const { tab } = selected();
+	const other = screen.getByRole("tab", { selected: false });
+	other.focus();
+	fireEvent.keyDown(other, { key: "ArrowRight", code: "ArrowRight" });
+	fireEvent.keyUp(tab, { key: "ArrowRight", code: "ArrowRight" });
+	expect(document.activeElement).toBe(tab);
+});
+
+it("タブに届いた前画面のキーの解放だけで映像にフォーカスを移さない", () => {
+	const { tab } = selected();
+	fireEvent.keyUp(tab, { key: "a", code: "KeyA" });
+	expect(document.activeElement).toBe(tab);
+});
+
+it("前の画面から続くキーリピートでタブからフォーカスを奪わない", () => {
+	const { tab } = selected();
+	fireEvent.keyDown(tab, { key: "a", code: "KeyA", repeat: true });
+	expect(document.activeElement).toBe(tab);
+});
