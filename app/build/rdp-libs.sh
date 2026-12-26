@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # OSごとの起動元で OpenSSL のターゲット、CMake の引数とリンク先を指定する。
 set -euo pipefail
+source build/serial.sh
 
 cache="${RDP_CACHE:-$(go env GOCACHE)/sandwich/rdp}"
 digest_tool=(shasum -a 256)
@@ -50,7 +51,7 @@ if [[ -z ${SANDWICH_NATIVE_CACHE:-} ]] || ! native_cache_hit "$rdp" "${required[
         if [[ $ssl_target == android-arm64 ]]; then set -- "$@" -D__ANDROID_API__=29; fi
         if [[ $ssl_target == mingw64 ]]; then set -- "$@" no-asm; fi
         ./Configure "$@" no-shared no-tests no-module no-autoload-config --prefix="$prefix" --libdir=lib
-        make -j4 build_libs
+        make -j"$build_jobs" build_libs
         make install_dev
     )
 
@@ -70,7 +71,7 @@ if [[ -z ${SANDWICH_NATIVE_CACHE:-} ]] || ! native_cache_hit "$rdp" "${required[
         -DWITH_CCACHE=OFF -DWITH_CLANG_FORMAT=OFF -DWITH_MANPAGES=OFF -DWITH_KRB5=OFF \
         -DWITH_MACAUDIO=OFF -DWITH_SMARTCARD=OFF -DWITH_CUPS=OFF -DWITH_PCSC=OFF \
         -DWITH_X11=OFF -DWITH_WAYLAND=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF
-    cmake --build "$root/static" --target freerdp -j4
+    cmake --build "$root/static" --target freerdp -j"$build_jobs"
 
     if [[ -n ${SANDWICH_NATIVE_CACHE:-} ]]; then
         stage=$(mktemp -d "$(dirname "$rdp")/.build.XXXXXXXX")
@@ -125,7 +126,7 @@ grep -Fxq 'FreeRDP / WinPR / OpenSSL' "$root/notices.txt"
 check_go() {
     [[ ${CHECK_RDP:-0} == 1 ]] || return 0
     local failed=0
-    GOFLAGS=-tags=integration frontend/node_modules/.bin/forme check go || failed=1
-    GOFLAGS=-tags=integration,freerdp,freerdp_static frontend/node_modules/.bin/forme check go || failed=1
+    GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go || failed=1
+    GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration,freerdp,freerdp_static" frontend/node_modules/.bin/forme check go || failed=1
     return "$failed"
 }
