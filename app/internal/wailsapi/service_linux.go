@@ -51,18 +51,7 @@ func verifyReceiver(parent context.Context) error {
 	ctx, cancel := context.WithTimeout(parent, storeTimeout)
 	defer cancel()
 
-	pid := os.Getpid()
-
-	descriptor, err := unix.PidfdOpen(pid, 0)
-	if err != nil {
-		return err
-	}
-
-	defer func() { _ = unix.Close(descriptor) }()
-
-	caller := systemd.Process{PID: pid, UID: os.Geteuid(), Descriptor: descriptor}
-
-	return caller.VerifyReceiver(ctx)
+	return systemd.VerifySelf(ctx)
 }
 
 func privateState(dir string) bool {
