@@ -68,7 +68,8 @@ func (state *controls) send(target *C.rdpInput, bounds image.Rectangle, event in
 		return state.button(target, event.Code, event.Down)
 	case "wheel":
 		const step = 120
-		if event.Y == step || event.Y == -step {
+		fine := event.Code == "pixel" && event.Y != 0 && event.Y > -step && event.Y < step
+		if fine || event.Y == step || event.Y == -step {
 			return state.mouse(target, C.PTR_FLAGS_WHEEL|uint16(event.Y&C.WheelRotationMask))
 		}
 	}
