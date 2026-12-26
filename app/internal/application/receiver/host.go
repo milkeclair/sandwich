@@ -51,7 +51,7 @@ func (h *Host) Configure(config Config) {
 
 func (config Config) devices(marker string) *wailsapi.Devices {
 	if config.RDPSession && runtime.GOOS == "windows" {
-		return wailsapi.NewRDPHostDevices(config.Origin, marker)
+		return wailsapi.NewRDPHost(config.Origin, marker)
 	}
 
 	return wailsapi.NewHostDevices(config.Origin, marker)
@@ -69,12 +69,14 @@ func (config Config) bind(signals *signaling.Client, bound binding) {
 	signals.Registration = current.Renew
 	signals.ViewerRevoked = current.ViewerRevoked
 	signals.Answer = current.Answer
+
 	if runtime.GOOS == "android" {
 		return
 	}
 
 	current.Sharing = config.Sharing
 	signals.StartupStatus = config.Status
+
 	if config.RDPSession && runtime.GOOS == "windows" {
 		bindRDPSession(signals, devices)
 

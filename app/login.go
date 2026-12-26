@@ -48,7 +48,7 @@ func (desktop *runtimeState) launch(args []string, preset string) bool {
 }
 
 func (desktop *runtimeState) launchRDP(args []string, preset string) bool {
-	if len(args) != 2 || args[1] != "--rdp-session" || runtime.GOOS != "windows" ||
+	if len(args) != 2 || args[1] != "--rdp-session" || runtime.GOOS != osWindows ||
 		os.Getenv("SANDWICH_RESTART") == "1" || !input.CanApprove() {
 		return false
 	}

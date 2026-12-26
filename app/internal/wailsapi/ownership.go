@@ -26,8 +26,8 @@ func NewHostDevices(origin, marker string) *Devices {
 	return devices
 }
 
-// NewRDPHostDevices は通常のOS保管鍵を使い、既存の復旧許可と停止設定を適用する。
-func NewRDPHostDevices(origin, marker string) *Devices {
+// NewRDPHost は通常のOS保管鍵を使い、既存の復旧許可と停止設定を適用する。
+func NewRDPHost(origin, marker string) *Devices {
 	devices := NewHostDevices(origin, marker)
 	devices.ownership.standby = true
 

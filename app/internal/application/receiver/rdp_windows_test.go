@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestRDPSessionReception(t *testing.T) {
+func TestRDPReception(t *testing.T) {
 	var host Host
 	file := filepath.Join(t.TempDir(), "endpoint")
 	host.Configure(Config{File: file, Origin: origin, RDPSession: true})
@@ -17,6 +17,7 @@ func TestRDPSessionReception(t *testing.T) {
 	if router.Recovery == nil || router.Recovery.Offer == nil || router.Recovery.Serve == nil {
 		t.Fatal("標準 RDP の受付が設定されていません")
 	}
+
 	if router.Start != nil || router.Answer != nil {
 		t.Fatal("標準 RDP 受付から通常共有を開始できます")
 	}

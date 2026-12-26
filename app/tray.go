@@ -22,6 +22,7 @@ func (desktop *runtimeState) openWindow() {
 	if desktop.rdpSession {
 		options.Title = appName + " — 標準 RDP 受付"
 	}
+
 	win := desktop.app.Window.NewWithOptions(options)
 
 	desktop.window = win

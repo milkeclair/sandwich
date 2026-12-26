@@ -96,7 +96,7 @@ func TestLoginArgs(t *testing.T) {
 	}
 }
 
-func TestRDPSessionRejectsOtherArguments(t *testing.T) {
+func TestRDPArgs(t *testing.T) {
 	var desktop runtimeState
 	if desktop.launch([]string{"sandwich", "--rdp-session", "--on-login"}, target) || desktop.origin != "" || desktop.rdpSession {
 		t.Fatal("標準 RDP 受付を別の起動モードと組み合わせました")
