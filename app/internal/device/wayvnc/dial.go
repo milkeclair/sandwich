@@ -10,13 +10,15 @@ import (
 	"os"
 	"sync/atomic"
 
+	"github.com/godbus/dbus/v5"
 	"golang.org/x/sys/unix"
 )
 
 // Socket は一度の復旧受付で共有するWayVNCの接続先。
 type Socket struct {
-	file    *os.File
-	retired atomic.Bool
+	file     *os.File
+	retired  atomic.Bool
+	observer *dbus.Conn
 }
 
 // Open は受付中に同じパスが次の画面に使われても元のソケットを識別できるようにする。
@@ -42,7 +44,13 @@ func Open() (*Socket, error) {
 }
 
 // Close は進行中の中継が終了した後に呼ぶ。
-func (s *Socket) Close() { _ = s.file.Close() }
+func (s *Socket) Close() {
+	if s.observer != nil {
+		_ = s.observer.Close()
+	}
+
+	_ = s.file.Close()
+}
 
 // Check は受付中の画面が終了した場合もエラーを返す。
 func (s *Socket) Check() error {

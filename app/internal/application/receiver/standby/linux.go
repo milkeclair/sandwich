@@ -41,12 +41,16 @@ func prepareListener() (listener, func(), error) {
 		return err
 	}
 
-	return listener{check: check, configure: func(devices *wailsapi.Devices) *signaling.Recovery {
+	return listener{check: check, configure: func(ctx context.Context, devices *wailsapi.Devices) (*signaling.Recovery, error) {
+		if err := socket.Watch(ctx); err != nil {
+			return nil, err
+		}
+
 		return &signaling.Recovery{
 			Offer: devices.OfferVNC,
 			Serve: func(run context.Context, link *peer.Link) {
 				recovery.WayVNC(run, link, socket.DialGreeter)
 			},
-		}
+		}, nil
 	}}, closeSocket, nil
 }

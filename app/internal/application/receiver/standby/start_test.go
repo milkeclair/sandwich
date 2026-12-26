@@ -116,10 +116,10 @@ func TestReadyAfterDelay(t *testing.T) {
 			}
 
 			return nil
-		}, configure: func(*wailsapi.Devices) *signaling.Recovery {
+		}, configure: func(context.Context, *wailsapi.Devices) (*signaling.Recovery, error) {
 			t.Error("未登録の端末で復旧を開始しました")
 
-			return nil
+			return nil, nil
 		}})
 		if !errors.Is(err, signaling.ErrRegistration) {
 			t.Fatal("サービス起動後に受信登録を確認できません", err)

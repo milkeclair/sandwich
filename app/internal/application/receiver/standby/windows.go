@@ -19,10 +19,10 @@ func prepareListener() (listener, func(), error) {
 		return listener{}, nil, os.ErrPermission
 	}
 
-	return listener{check: available, configure: func(devices *wailsapi.Devices) *signaling.Recovery {
+	return listener{check: available, configure: func(_ context.Context, devices *wailsapi.Devices) (*signaling.Recovery, error) {
 		return &signaling.Recovery{Offer: devices.OfferRDP, Serve: func(ctx context.Context, link *peer.Link) {
 			_ = recovery.ServeRDP(ctx, link, rdphost.Dial)
-		}}
+		}}, nil
 	}}, nil, nil
 }
 
