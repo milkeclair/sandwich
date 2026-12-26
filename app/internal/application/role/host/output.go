@@ -14,11 +14,6 @@ import (
 
 const fineWheel = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
 
-type adaptation struct {
-	load pressure
-	size resolution
-}
-
 type lastFrame struct {
 	last    []byte
 	sent    time.Time
@@ -26,8 +21,8 @@ type lastFrame struct {
 }
 
 type output struct {
-	adaptation
 	lastFrame
+	size    resolution
 	sender  pacer
 	video   *video
 	metrics *measurements
@@ -81,10 +76,7 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 
 func (f *output) publish(ctx context.Context, target frameTarget, frame picture) string {
 	if len(f.video.tracks) > 0 {
-		reason := f.sendVideo(ctx, target, frame)
-		f.load.record(time.Since(frame.captured))
-
-		return reason
+		return f.sendVideo(ctx, target, frame)
 	}
 
 	if bytes.Equal(frame.encoded, f.last) && time.Since(f.sent) < time.Second {
@@ -146,7 +138,7 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
 		header["limit"] = f.size.limit
 
-		header["suggested"] = f.load.suggest(time.Now(), quality{fps: f.video.fps, size: f.size})
+		header["suggested"] = f.sender.load.suggest(time.Now(), quality{fps: f.video.fps, size: f.size})
 		if f.metrics != nil {
 			report := f.metrics.report(time.Now())
 			report["targetBps"] = int64(f.video.rate.bps)
