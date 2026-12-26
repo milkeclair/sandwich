@@ -30,11 +30,11 @@ func (desktop *runtimeState) beginHandoffViewer(local string, target pairing.Dev
 	}
 
 	nonce := uuid.NewString()
+
 	payload, err := json.Marshal(struct {
 		Device pairing.Device `json:"device"`
 		Local  string         `json:"local"`
 	}{Device: target, Local: nonce})
-
 	if err != nil {
 		return
 	}
