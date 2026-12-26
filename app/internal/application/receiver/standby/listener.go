@@ -53,7 +53,7 @@ func guard(endpoint endpointGuard) func() error {
 
 type listener struct {
 	endpointGuard
-	configure func(*wailsapi.Devices) *signaling.Recovery
+	configure func(context.Context, *wailsapi.Devices) (*signaling.Recovery, error)
 }
 
 // Run はOSの受付条件を確認してから、登録済みの端末向けに受付を開始する。
@@ -93,7 +93,11 @@ func listen(ctx context.Context, config listener) error {
 	signals.SignHost = devices.SignHost
 	signals.Inspect = devices.InspectRecovery
 	signals.CanShare = func() bool { return available() == nil }
-	signals.Recovery = config.configure(devices)
+
+	signals.Recovery, err = config.configure(ctx, devices)
+	if err != nil {
+		return err
+	}
 
 	return wait(ctx, signals, available)
 }
