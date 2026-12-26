@@ -6,8 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"runtime"
-	"strings"
 	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
@@ -146,19 +144,4 @@ func (end *desktopEvent) classify(err error) {
 	case errors.Is(err, rdp.ErrLogin), errors.Is(err, vnc.ErrLogin):
 		end.Reason = "login"
 	}
-}
-
-func (desktop *runtimeState) isHandoffCancelled(input webMessage) bool {
-	if !allowed(input, sender{platform: runtime.GOOS, token: desktop.token}) {
-		return false
-	}
-
-	raw, ok := strings.CutPrefix(input.text, "sandwich:"+desktop.token+":signal:")
-	if !ok {
-		return false
-	}
-
-	var command struct{ Action string }
-
-	return json.Unmarshal([]byte(raw), &command) == nil && command.Action == "close"
 }
