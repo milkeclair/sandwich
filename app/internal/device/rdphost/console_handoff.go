@@ -7,7 +7,7 @@ import (
 )
 
 // ErrConsoleHandoff は同じ Windows セッションを安全にコンソールへ移せなかったことを示す。
-var ErrConsoleHandoff = errors.New("Windows のセッションを物理コンソールに引き継げませんでした")
+var ErrConsoleHandoff = errors.New("物理コンソールへのセッション引き継ぎに失敗しました")
 
 // ConsoleHandoff は準備開始時の RDP と空の物理コンソールのセッションを記録する。
 type ConsoleHandoff struct {
