@@ -87,19 +87,7 @@ func allowed(input webMessage, source sender) bool {
 }
 
 func main() {
-	if slices.Contains(os.Args, "--check-seat") {
-		if err := seatCommand(os.Args, "--check-seat", standby.CheckSeat); err != nil {
-			log.Fatal("ログイン画面と登録サービスの対応を確認できませんでした。")
-		}
-
-		return
-	}
-
-	if slices.Contains(os.Args, "--recovery-seat") {
-		if err := seatCommand(os.Args, "--recovery-seat", standby.RunSeat); err != nil {
-			log.Fatal("ログイン画面の復旧を準備または継続できませんでした。")
-		}
-
+	if launchSeat(os.Args) {
 		return
 	}
 
