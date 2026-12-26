@@ -40,7 +40,7 @@ func (s *Socket) DialGreeter(ctx context.Context) (net.Conn, error) {
 		return nil, err
 	}
 
-	watched, err := protect(ctx, conn)
+	watched, err := s.protect(ctx, conn)
 	if err != nil {
 		_ = conn.Close()
 
@@ -50,7 +50,7 @@ func (s *Socket) DialGreeter(ctx context.Context) (net.Conn, error) {
 	return watched, nil
 }
 
-func protect(ctx context.Context, conn net.Conn) (net.Conn, error) {
+func (s *Socket) protect(ctx context.Context, conn net.Conn) (net.Conn, error) {
 	cred, err := credentials(conn)
 	if err != nil {
 		return nil, err
@@ -77,7 +77,7 @@ func protect(ctx context.Context, conn net.Conn) (net.Conn, error) {
 		return nil, err
 	}
 
-	watched := &guarded{Conn: conn, bus: bus, process: process}
+	watched := &guarded{socket: s, Conn: conn, bus: bus, process: process}
 	go watched.watchExit()
 	go watched.monitor(changes)
 
