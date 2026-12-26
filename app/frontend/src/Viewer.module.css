@@ -89,8 +89,8 @@ body:has(:global(#tools):not([hidden])) {
 	:is(button, select):hover {
 	background: #386054;
 }
-.bar label {
-	margin-right: auto;
+.bar {
+	justify-content: flex-end;
 }
 .options {
 	display: grid;
@@ -133,6 +133,53 @@ body:has(:global(#tools):not([hidden])) {
 		padding: 9px 18px;
 	}
 	.overlay :where(details[open], details[open] + section) :is(button, select) {
+		min-height: 44px;
+	}
+}
+
+.overlay:has(details:not([hidden]):not([open])) {
+	display: flex;
+	align-items: center;
+	max-width: calc(100% - 16px);
+}
+.tabs:not([hidden]) {
+	flex: 0 1 auto;
+	min-width: 0;
+	display: flex;
+	gap: 3px;
+	padding: 4px;
+	overflow-x: auto;
+	border-right: 1px solid #ffffff26;
+}
+.overlay:has(details[open]) .tabs {
+	display: none;
+}
+.tabs button {
+	flex: none;
+	min-width: 32px;
+	min-height: 28px;
+	border: 0;
+	border-radius: 8px;
+	font: inherit;
+	font-weight: 600;
+	color: #cee2db;
+	background: transparent;
+	padding: 0 8px;
+}
+.tabs button:hover {
+	background: #386054;
+}
+.tabs button[aria-selected="true"] {
+	background: #bdf5d6;
+	color: #103527;
+}
+.tabs button:focus-visible {
+	outline: 2px solid white;
+	outline-offset: -2px;
+}
+@media (pointer: coarse) {
+	.tabs button {
+		min-width: 44px;
 		min-height: 44px;
 	}
 }

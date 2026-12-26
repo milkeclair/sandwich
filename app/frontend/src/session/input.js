@@ -12,6 +12,7 @@ export function bindInput(connection, { video, finish }) {
 	function transmit(kind, props = {}) {
 		if (kind === "reset" && connection.current) {
 			cancelMove(connection.current);
+			connection.current.inside = undefined;
 			connection.current.keys?.clear();
 			connection.current.drag = undefined;
 			connection.current.wheel = undefined;

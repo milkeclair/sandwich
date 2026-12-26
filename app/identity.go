@@ -7,5 +7,6 @@ const (
 	appName     = "sandwich"
 	trayIdle    = "idle"
 	traySharing = "sharing"
+	trayViewing = "viewing"
 	saveFailed  = "failed"
 )

@@ -98,7 +98,7 @@ func trayTitle(mode string) string {
 		return "sandwich · 接続要求あり"
 	case traySharing:
 		return "sandwich · 画面共有中"
-	case "viewing":
+	case trayViewing:
 		return "sandwich · 操作中"
 	case "offline":
 		return "sandwich · ネットワーク待ち"
@@ -120,7 +120,7 @@ func (desktop *runtimeState) trayMessage(win application.Window, mode string) {
 
 	if runtime.GOOS == osDarwin {
 		// 非表示のWebKitではタイマーと映像受信の両方が停止することがある。
-		if mode == "viewing" {
+		if mode == trayViewing {
 			desktop.pulse.start(func() { win.ExecJS("window.sandwichPulse?.()") })
 		} else {
 			desktop.pulse.stop()

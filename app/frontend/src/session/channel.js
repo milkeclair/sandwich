@@ -67,6 +67,8 @@ function accept(session, { finish, retry, info, begin }) {
 			throw Error();
 		}
 
+		readEdges(session, header);
+
 		if (header.video === 1) {
 			info(header);
 		} else {
@@ -136,4 +138,17 @@ export function channel(connection, options) {
 		};
 		wire.onmessage = messages(connection, { session, pulse, options });
 	};
+}
+
+function readEdges(session, header) {
+	if (
+		header.screen === session.screen &&
+		header.generation === session.generation
+	) {
+		session.count = header.count;
+		session.edges =
+			Array.isArray(header.edges) && header.edges.length < header.count
+				? header.edges
+				: [];
+	}
 }

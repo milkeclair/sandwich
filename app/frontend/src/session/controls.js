@@ -1,3 +1,4 @@
+import { bindEdges } from "../monitor/bindEdges";
 import { query } from "./query";
 import { bindStats } from "./stats";
 import { statusText } from "./status";
@@ -11,6 +12,7 @@ export function bindControls(connection, options) {
 	const resolution = query("#resolution");
 	const select = selector(connection, { ...options, updateStats, resolution });
 	const { fps, transmit } = options;
+
 	bindSettings(connection, { ...options, select, resolution });
 	const restore = restoration({ fps, transmit, resolution, select });
 
@@ -65,11 +67,29 @@ function bindSettings(
 		video.focus({ preventScroll: true });
 	};
 
-	monitor.onchange = () =>
-		select(
-			Number(monitor.value),
-			resolution.value === "auto" ? 0 : Number(resolution.value),
-		);
+	function choose(index) {
+		select(index, resolution.value === "auto" ? 0 : Number(resolution.value));
+	}
+	bindEdges(connection, { video, choose });
+	monitor.onclick = (event) => {
+		const tab = event.target.closest("button");
+
+		if (!tab || tab.disabled) {
+			return;
+		}
+
+		const index = Array.from(monitor.children).indexOf(tab);
+
+		if (index === connection.current?.screen) {
+			video.focus();
+
+			return;
+		}
+
+		if (index >= 0) {
+			choose(index);
+		}
+	};
 	resolution.onchange = () => {
 		const session = connection.current;
 
@@ -116,6 +136,18 @@ function adaptation(resolution, select) {
 	};
 }
 
+function suspend(session, { monitor, fps, resolution }) {
+	session.enabled = false;
+	session.landing = undefined;
+	session.inside = undefined;
+	query("#size").textContent = "";
+	resolution.disabled = fps.disabled = true;
+
+	for (const tab of monitor.children) {
+		tab.disabled = true;
+	}
+}
+
 function selector(
 	connection,
 	{ video, transmit, updateStats, monitor, fps, resolution, finish },
@@ -140,12 +172,8 @@ function selector(
 			return;
 		}
 
-		session.enabled = false;
+		suspend(session, { monitor, fps, resolution });
 		updateStats(session);
-		query("#size").textContent = "";
-		resolution.disabled = true;
-		monitor.disabled = true;
-		fps.disabled = true;
 		session.generation++;
 		session.screen = screen;
 		statusText(

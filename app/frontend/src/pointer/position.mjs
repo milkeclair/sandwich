@@ -1,17 +1,16 @@
+import { content } from "./content.mjs";
+
 const maximum = 65535;
 
 export function position(video, event) {
-	const rect = video.getBoundingClientRect();
-	const scale = Math.min(rect.width / video.width, rect.height / video.height);
+	const box = content(video);
 
-	if (!Number.isFinite(scale) || !scale) {
+	if (!box) {
 		return;
 	}
 
-	const width = video.width * scale,
-		height = video.height * scale;
-	const x = (event.clientX - rect.left - (rect.width - width) / 2) / width;
-	const y = (event.clientY - rect.top - (rect.height - height) / 2) / height;
+	const x = (event.clientX - box.left) / box.width;
+	const y = (event.clientY - box.top) / box.height;
 
 	if (x < 0 || x > 1 || y < 0 || y > 1) {
 		return;

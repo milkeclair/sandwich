@@ -78,7 +78,7 @@ function attach(session, { connection, options }) {
 			session.active = true;
 			enableInput(session);
 			clearTimeout(session.timer);
-			query("#monitor").parentElement.hidden = query("#stats").hidden = true;
+			query("#monitor").hidden = query("#stats").hidden = true;
 			query("#size").textContent = `${video.width} × ${video.height}`;
 			video.hidden = query("#tools").hidden = false;
 			showPartner(session);
@@ -110,7 +110,7 @@ function close(session, { channel, post }) {
 	session.closeLogin?.();
 	session.desktop.close();
 	cancelMove(session);
-	query("#monitor").parentElement.hidden = query("#stats").hidden = false;
+	query("#stats").hidden = false;
 	post({ kind: "stop" });
 }
 

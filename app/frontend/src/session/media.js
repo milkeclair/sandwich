@@ -24,7 +24,10 @@ function answer(connection, request) {
 	};
 }
 
-function screens(connection, { view, request, finish, tray }) {
+function screens(
+	connection,
+	{ view, request, finish, tray, bridge, platform },
+) {
 	const { video } = view;
 	const transmit = bindInput(connection, { video, finish });
 	const { scale, updateStats, adapt, restore } = bindControls(connection, {
@@ -35,6 +38,8 @@ function screens(connection, { view, request, finish, tray }) {
 	});
 
 	const output = display(connection, {
+		bridge:
+			platform === "darwin" || platform === "windows" ? bridge : undefined,
 		...view,
 		tray,
 		request,
