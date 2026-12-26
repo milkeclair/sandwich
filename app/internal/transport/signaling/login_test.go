@@ -87,3 +87,40 @@ func TestLoginUnavailable(t *testing.T) {
 		}
 	})
 }
+
+func TestLoginAttach(t *testing.T) {
+	client := startupClient(t).client
+	if !client.Resume() {
+		t.Fatal("受信登録を復元できません")
+	}
+
+	var attached bool
+	client.AfterLookup(func(attach bool) { attached = attach })
+
+	if !attached {
+		t.Fatal("起動時に開始した受付を画面へ引き継げません")
+	}
+}
+
+func TestLookupAttach(t *testing.T) {
+	client := startupClient(t).client
+	client.mu.Lock()
+	ctx, start := client.reserve(t.Context())
+	client.mu.Unlock()
+
+	ready := make(chan bool, 1)
+	client.AfterLookup(func(attach bool) { ready <- attach })
+
+	if !client.listen(ctx, start, 0) {
+		t.Fatal("登録済みの受付が開始できません")
+	}
+
+	select {
+	case attach := <-ready:
+		if !attach {
+			t.Fatal("登録確認前に開いた画面が再接続を始めました")
+		}
+	default:
+		t.Fatal("登録確認を待つ画面に通知がありません")
+	}
+}

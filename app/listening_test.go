@@ -116,7 +116,7 @@ func TestVerifiedListening(t *testing.T) {
 	desktop.receive(win, webMessage{text: "sandwich:test:stopListening"})
 	desktop.receive(win, webMessage{text: "sandwich:test:verifyListening"})
 
-	if len(win.calls) != 1 || win.calls[0] != "window.startListening?.(true)" {
+	if len(win.calls) != 1 || win.calls[0] != `window.startListening?.("verify")` {
 		t.Fatalf("本人確認付きの受付を明示できない: %v", win.calls)
 	}
 

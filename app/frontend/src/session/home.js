@@ -32,7 +32,7 @@ function runtime(connection, { token, bridge, updates, transmit }) {
 }
 
 function listening(connection, { home, connect, tray }) {
-	function startListening(shouldVerify = false) {
+	function startListening(mode = "start") {
 		if (
 			connection.current ||
 			connection.opening ||
@@ -42,7 +42,10 @@ function listening(connection, { home, connect, tray }) {
 			return;
 		}
 
-		if (navigator.onLine) {
+		const shouldVerify = mode === "verify";
+
+		// 既存の受付を引き継ぐときは、WebViewの回線判定でGoの通知を止めない。
+		if (mode === "attach" || navigator.onLine) {
 			return connect("host", { shouldVerify });
 		}
 

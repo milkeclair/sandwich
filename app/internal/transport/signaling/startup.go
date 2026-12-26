@@ -13,14 +13,14 @@ import (
 type startup struct {
 	cancel  context.CancelFunc
 	path    string
-	ready   func()
+	ready   func(bool)
 	restart func()
 	pendingEvents
 }
 
-// AfterLookup は画面の端末読込を受信登録の確認後に一度だけ通知する。
+// AfterLookup は受信登録の照合後、画面に引き継ぐ受付があるか一度だけ通知する。
 // 呼び出し先は画面への通知だけを行い、Client を呼び戻さない。
-func (c *Client) AfterLookup(ready func()) {
+func (c *Client) AfterLookup(ready func(bool)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -34,7 +34,7 @@ func (c *Client) AfterLookup(ready func()) {
 		return
 	}
 
-	ready()
+	ready(c.startup != nil)
 }
 
 // Listen は通常起動時に受信登録済みの端末だけで受付を先に始める。
@@ -97,7 +97,7 @@ func (c *Client) listen(ctx context.Context, start *startup, timeout time.Durati
 		return false
 	}
 
-	start.signalReady()
+	defer start.signalReady()
 
 	if lookup.Err() != nil || err != nil || !receiver.valid() {
 		c.status(start, "idle")
@@ -158,7 +158,7 @@ func (r *Receiver) valid() bool {
 
 func (s *startup) signalReady() {
 	if s.ready != nil {
-		s.ready()
+		s.ready(s.path != "")
 		s.ready = nil
 	}
 }
