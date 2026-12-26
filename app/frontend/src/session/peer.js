@@ -6,19 +6,34 @@ import { statusText } from "./status";
 const connectionTimeoutMs = 25000;
 const gatheringTimeoutMs = 5000;
 
+function deadline(connection, { session, retry, finish, message }) {
+	return setTimeout(() => {
+		if (connection.current !== session) {
+			return;
+		}
+
+		// 操作経路が開いた後は、映像固有のエラーを再接続で隠さない。
+		if (session.resume && session.channel?.readyState !== "open") {
+			return retry(session, "failed");
+		}
+
+		finish(message);
+	}, connectionTimeoutMs);
+}
+
 function linux(
 	connection,
 	{ finish, bridge, describe, receive, retry, video, activate },
 ) {
 	return function prepareLinux(session, sdp) {
 		statusText("端末間の通信を確立しています…");
-		session.timer = setTimeout(() => {
-			if (connection.current === session) {
-				finish(
-					"Linuxで映像を開始できません。通信とGStreamerの構成を確認してください。",
-				);
-			}
-		}, connectionTimeoutMs);
+		session.timer = deadline(connection, {
+			session,
+			retry,
+			finish,
+			message:
+				"Linuxで映像を開始できません。通信とGStreamerの構成を確認してください。",
+		});
 		session.peer = linuxViewer(sdp, {
 			post: (raw) => bridge.postMessage(raw),
 			sign: (answer) => describe(session, answer),
@@ -96,13 +111,13 @@ function browser(connection, { watch, receive, finish, retry }) {
 				event.channel.close();
 			}
 		};
-		session.timer = setTimeout(() => {
-			if (connection.current === session) {
-				finish(
-					"操作を開始できません。両端末のアプリと通信状態を確認してください。",
-				);
-			}
-		}, connectionTimeoutMs);
+		session.timer = deadline(connection, {
+			session,
+			retry,
+			finish,
+			message:
+				"操作を開始できません。両端末のアプリと通信状態を確認してください。",
+		});
 
 		peer.onconnectionstatechange = changes(connection, {
 			session,
