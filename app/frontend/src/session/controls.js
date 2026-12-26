@@ -162,6 +162,7 @@ function selector(
 		const isSwitching = screen !== session.screen;
 
 		if (isSwitching) {
+			session.returnEdge = undefined;
 			video.parentElement.scrollTo(0, 0);
 		}
 
