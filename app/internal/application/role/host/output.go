@@ -143,11 +143,12 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 
 	if f.last == nil || time.Since(f.sent) >= time.Second {
 		header := map[string]any{"fineWheel": fineWheel, "edges": view.edges(), "codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
+		header["route"] = f.video.rate.route
 		header["preview"] = len(view.Layout) > 1
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
 		header["limit"] = f.size.limit
 
-		header["suggested"] = f.sender.load.suggest(time.Now(), quality{fps: f.video.fps, size: f.size})
+		header["suggested"] = f.sender.load.suggest(time.Now(), quality{fps: f.video.fps, size: f.size, bps: f.video.rate.bps})
 		if f.metrics != nil {
 			report := f.metrics.report(time.Now())
 			report["targetBps"] = int64(f.video.rate.bps)
