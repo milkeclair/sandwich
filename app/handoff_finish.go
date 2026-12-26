@@ -14,13 +14,13 @@ func (desktop *runtimeState) limitHandoffViewer(handoff *viewerHandoff) {
 
 func (desktop *runtimeState) confirmHandoffPrepared(handoff *viewerHandoff) {
 	desktop.lock.Lock()
-	if desktop.handoffViewer != handoff || handoff.state.source != authentication.VNC || handoff.state.prepared {
+	if desktop.handoffViewer != handoff || handoff.transition.source != authentication.VNC || handoff.transition.prepared {
 		desktop.lock.Unlock()
 
 		return
 	}
 
-	handoff.state.prepared = true
+	handoff.transition.prepared = true
 	start := handoff.afterVNC()
 	desktop.lock.Unlock()
 
@@ -31,7 +31,7 @@ func (desktop *runtimeState) confirmHandoffPrepared(handoff *viewerHandoff) {
 
 // afterVNC は操作画面の準備と元の接続の終了の両方を待つ。
 func (handoff *viewerHandoff) afterVNC() func() {
-	if !handoff.state.prepared || handoff.end == nil {
+	if !handoff.transition.prepared || handoff.end == nil {
 		return nil
 	}
 
@@ -48,7 +48,7 @@ func (desktop *runtimeState) endHandoffViewer(handoff *viewerHandoff) {
 		return
 	}
 
-	original, restore := desktop.window, handoff.state.ready
+	original, restore := desktop.window, handoff.transition.ready
 	end := handoff.end
 	desktop.closeHandoffViewer()
 	desktop.lock.Unlock()

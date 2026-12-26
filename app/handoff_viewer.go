@@ -14,11 +14,11 @@ import (
 )
 
 type viewerHandoff struct {
-	viewer *runtimeState
-	local  string
-	timer  *time.Timer
-	end    func(bool)
-	state  handoffState
+	viewer     *runtimeState
+	local      string
+	timer      *time.Timer
+	end        func(bool)
+	transition handoffState
 }
 
 type handoffState struct {
@@ -61,7 +61,7 @@ func (desktop *runtimeState) beginHandoffViewer(target handoffTarget) {
 		return
 	}
 
-	handoff := &viewerHandoff{viewer: viewer, local: target.local, state: handoffState{source: target.source}}
+	handoff := &viewerHandoff{viewer: viewer, local: target.local, transition: handoffState{source: target.source}}
 	desktop.handoffViewer = handoff
 
 	application.InvokeAsync(func() { desktop.openHandoffWindow(handoff, string(payload)) })
@@ -81,7 +81,7 @@ func (desktop *runtimeState) openHandoffWindow(handoff *viewerHandoff, payload s
 	handoff.viewer.app = desktop.app
 	handoff.viewer.window = win
 
-	if handoff.state.source == authentication.RDP {
+	if handoff.transition.source == authentication.RDP {
 		desktop.limitHandoffViewer(handoff)
 	}
 
@@ -94,7 +94,7 @@ func (desktop *runtimeState) receiveWindow(win application.Window, input webMess
 	desktop.lock.Lock()
 	handoff := desktop.handoffViewer
 	secondary := handoff != nil && handoff.viewer.window == win
-	primary := handoff != nil && !handoff.state.ready && desktop.window == win
+	primary := handoff != nil && !handoff.transition.ready && desktop.window == win
 	desktop.lock.Unlock()
 
 	if !secondary {
@@ -133,7 +133,7 @@ func (desktop *runtimeState) holdHandoffEnd(local string, end func(bool)) bool {
 	defer desktop.lock.Unlock()
 
 	handoff := desktop.handoffViewer
-	if handoff == nil || handoff.local != local || handoff.state.ready {
+	if handoff == nil || handoff.local != local || handoff.transition.ready {
 		return false
 	}
 
@@ -145,13 +145,13 @@ func (desktop *runtimeState) holdHandoffEnd(local string, end func(bool)) bool {
 func (desktop *runtimeState) showHandoffViewer(handoff *viewerHandoff) {
 	desktop.lock.Lock()
 
-	if desktop.handoffViewer != handoff || handoff.state.ready || handoff.timer == nil {
+	if desktop.handoffViewer != handoff || handoff.transition.ready || handoff.timer == nil {
 		desktop.lock.Unlock()
 
 		return
 	}
 
-	handoff.state.ready = true
+	handoff.transition.ready = true
 	handoff.timer.Stop()
 	desktop.closePanel()
 	original, next := desktop.window, handoff.viewer.window

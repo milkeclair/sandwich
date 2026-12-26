@@ -26,7 +26,7 @@ func TestHandoffOtherScreen(t *testing.T) {
 }
 
 func TestVNCSource(t *testing.T) {
-	handoff := &viewerHandoff{viewer: &runtimeState{}, state: handoffState{prepared: true}}
+	handoff := &viewerHandoff{viewer: &runtimeState{}, transition: handoffState{prepared: true}}
 
 	if handoff.afterVNC() != nil {
 		t.Fatal("WayVNC の操作中に通常共有を開始しました")
@@ -46,7 +46,7 @@ func TestVNCPreparation(t *testing.T) {
 		t.Fatal("準備が終わる前に通常共有を開始しました")
 	}
 
-	handoff.state.prepared = true
+	handoff.transition.prepared = true
 
 	if handoff.afterVNC() == nil {
 		t.Fatal("WayVNC 終了後に準備が終わっても通常共有を開始できません")

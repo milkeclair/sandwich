@@ -4,25 +4,25 @@ package main
 
 import "github.com/milkeclair/sandwich/app/internal/security/authentication"
 
-func (session panelSession) finishRecovery(w desktopWindow, end desktopEvent) {
+func (session panelSession) finishRecovery(window desktopWindow, end desktopEvent) {
 	desktop := session.desktop
 
 	if session.link.Purpose() == authentication.VNC {
-		if w.continueVNCHandoff(desktop, end) {
+		if window.continueVNCHandoff(desktop, end) {
 			return
 		}
-	} else if desktop.holdHandoffEnd(w.id, func(bool) { w.send(end) }) {
+	} else if desktop.holdHandoffEnd(window.id, func(bool) { window.send(end) }) {
 		return
 	}
 
-	w.send(end)
+	window.send(end)
 }
 
 func (w desktopWindow) continueVNCHandoff(desktop *runtimeState, end desktopEvent) bool {
 	desktop.lock.Lock()
 	handoff := desktop.handoffViewer
 
-	if handoff == nil || handoff.local != w.id || handoff.state.source != authentication.VNC {
+	if handoff == nil || handoff.local != w.id || handoff.transition.source != authentication.VNC {
 		desktop.lock.Unlock()
 
 		return false
