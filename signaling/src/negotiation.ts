@@ -10,6 +10,7 @@ export type Stage =
 	| "disclosed"
 	| "comparing"
 	| "pending"
+	| "permissions"
 	| "offered"
 	| "active";
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
@@ -26,6 +27,8 @@ const viewerKey = z.object({
 	known: z.boolean(),
 });
 const checked = z.object({ type: z.literal("checked"), signature });
+
+const permissions = z.strictObject({ type: z.literal("permissions") });
 const description = z.object({
 	type: z.enum(["offer", "answer"]),
 	sdp: z.string().min(1).max(sdpLimit),
@@ -48,9 +51,21 @@ export function advance(
 		return ["pending", checked.parse(msg)];
 	}
 
+	if (role === "host" && stage === "pending") {
+		const wait = permissions.safeParse(msg);
+
+		if (wait.success) {
+			return ["permissions", wait.data];
+		}
+	}
+
 	const signal = description.parse(msg);
 
-	if (role === "host" && stage === "pending" && signal.type === "offer") {
+	if (
+		role === "host" &&
+		(stage === "pending" || stage === "permissions") &&
+		signal.type === "offer"
+	) {
 		return ["offered", signal];
 	}
 

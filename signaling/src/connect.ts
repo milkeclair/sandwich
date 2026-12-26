@@ -58,6 +58,7 @@ export function connect({ ctx, get }: Pick<Channel, "ctx" | "get">) {
 			nonce: session.phase.nonce,
 			version,
 			lease: true,
+			permissions: true,
 		});
 
 		return new Response(null, { status: 101, webSocket: pair[0] });
