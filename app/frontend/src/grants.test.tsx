@@ -47,3 +47,10 @@ it("WindowsではWindowsでの認証を案内する", () => {
 	launch("windows");
 	expect(screen.getByText(/Windowsで認証/)).toBeTruthy();
 });
+
+it("Linuxではログイン画面と端末登録の所有者が異なる場合の制限を伝える", () => {
+	launch("linux");
+	expect(
+		screen.getByText(/ログイン画面と端末登録の所有者が異なる/),
+	).toBeTruthy();
+});
