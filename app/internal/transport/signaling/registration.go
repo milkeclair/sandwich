@@ -3,6 +3,7 @@ package signaling
 import (
 	"context"
 	"encoding/json"
+	"runtime"
 	"strings"
 
 	"github.com/coder/websocket"
@@ -10,10 +11,11 @@ import (
 )
 
 type challenge struct {
-	Type    string
-	Nonce   string
-	Lease   bool
-	Version string
+	Permissions bool
+	Type        string
+	Nonce       string
+	Lease       bool
+	Version     string
 }
 
 // 署名は要求を受け取った通信に直接返す。再試行間で共有する送信待ち行列には入れない。
@@ -43,6 +45,7 @@ func (c *Client) register(ctx context.Context, wire transport, path string) (str
 
 	c.mu.Lock()
 	wire.link.nonce, wire.link.notify = local, wire.notify
+	wire.link.permissions = runtime.GOOS == "android" && msg.Permissions
 	c.status(wire.link.startup, "listening")
 	c.mu.Unlock()
 

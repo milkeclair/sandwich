@@ -25,10 +25,11 @@ type invitation struct {
 }
 
 type reception struct {
-	receiver *Receiver
-	startup  *startup
-	host     bool
-	verify   bool
+	permissions bool
+	receiver    *Receiver
+	startup     *startup
+	host        bool
+	verify      bool
 }
 
 type viewLease struct {
