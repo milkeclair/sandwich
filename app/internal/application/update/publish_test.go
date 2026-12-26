@@ -68,7 +68,7 @@ func TestPublishedIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	digest, err := feed.verify(string(index))
+	entry, err := feed.parse(string(index))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestPublishedIndex(t *testing.T) {
 	}
 
 	sum := sha256.Sum256(body)
-	if digest != hex.EncodeToString(sum[:]) || string(body) != string(app) {
+	if entry.digest != hex.EncodeToString(sum[:]) || string(body) != string(app) {
 		t.Fatal("配布物と署名の不一致")
 	}
 }

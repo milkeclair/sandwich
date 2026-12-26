@@ -32,48 +32,48 @@ type Feed struct {
 
 func target() string { return runtime.GOOS + "-" + runtime.GOARCH }
 
-func (f Feed) verify(index string) (string, error) {
+func (f Feed) parse(index string) (manifest, error) {
 	body, sig, ok := strings.Cut(index, "\n")
 
 	key, err := hex.DecodeString(f.Key)
 	if !ok || err != nil || len(key) != ed25519.PublicKeySize {
-		return "", errInvalid
+		return manifest{}, errInvalid
 	}
 
 	signature, err := hex.DecodeString(sig)
 	if err != nil || !ed25519.Verify(key, []byte(body), signature) {
-		return "", errInvalid
+		return manifest{}, errInvalid
 	}
 
 	parts := strings.Split(body, " ")
 	if len(parts) != 4 || parts[0] != "sandwich-v1" || parts[1] != target() {
-		return "", errInvalid
+		return manifest{}, errInvalid
 	}
 
 	return f.newer(parts)
 }
 
-func (f Feed) newer(parts []string) (string, error) {
+func (f Feed) newer(parts []string) (manifest, error) {
 	current, err := strconv.Atoi(f.Build)
 	if err != nil || current < 1 {
-		return "", errInvalid
+		return manifest{}, errInvalid
 	}
 
 	next, err := strconv.Atoi(parts[2])
 	if err != nil || next < 1 {
-		return "", errInvalid
+		return manifest{}, errInvalid
 	}
 
 	if next <= current {
-		return "", nil
+		return manifest{}, nil
 	}
 
 	digest, err := hex.DecodeString(parts[3])
 	if err != nil || len(digest) != sha256.Size {
-		return "", errInvalid
+		return manifest{}, errInvalid
 	}
 
-	return parts[3], nil
+	return manifest{number: parts[2], digest: parts[3]}, nil
 }
 
 // WithAccess は初期の仲介先を使用中のときだけ認証の読み取りを許可します。
@@ -96,7 +96,11 @@ func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
 		return req, nil
 	}
 
-	if f.read == nil || f.accessOrigin != "https://"+req.URL.Host+"/" || f.URL != f.accessOrigin+"updates/" {
+	if f.read == nil {
+		return nil, errOrigin
+	}
+
+	if f.accessOrigin != "https://"+req.URL.Host+"/" || f.URL != f.accessOrigin+"updates/" {
 		return nil, errInvalid
 	}
 
@@ -106,7 +110,7 @@ func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
 
 	value, err := f.read()
 	if err != nil || value == "" {
-		return nil, errFetch
+		return nil, errAccess
 	}
 
 	cookie := &http.Cookie{Name: "CF_Authorization", Value: value, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode}
@@ -119,16 +123,16 @@ func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
 	return req, nil
 }
 
-func (f Feed) check(ctx context.Context) (string, error) {
+func (f Feed) check(ctx context.Context) (manifest, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkLimit)
 	defer cancel()
 
 	var index strings.Builder
 	if err := f.fetch(ctx, download{name: target() + ".txt", dst: &index, limit: maxIndex}); err != nil {
-		return "", err
+		return manifest{}, err
 	}
 
-	return f.verify(index.String())
+	return f.parse(index.String())
 }
 
 // Download は新しい版がある場合だけ空の専用ディレクトリに保存します。
@@ -137,8 +141,8 @@ func (f Feed) Download(ctx context.Context, path string) (string, error) {
 		return "", nil
 	}
 
-	digest, err := f.check(ctx)
-	if err != nil || digest == "" {
+	entry, err := f.check(ctx)
+	if err != nil || entry.digest == "" {
 		return "", err
 	}
 
@@ -162,9 +166,9 @@ func (f Feed) Download(ctx context.Context, path string) (string, error) {
 		return "", closeErr
 	}
 
-	if hex.EncodeToString(hash.Sum(nil)) != digest {
+	if hex.EncodeToString(hash.Sum(nil)) != entry.digest {
 		return "", errInvalid
 	}
 
-	return digest, nil
+	return entry.digest, nil
 }

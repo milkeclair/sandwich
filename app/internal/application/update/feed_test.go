@@ -24,35 +24,35 @@ func signed(t *testing.T, version release) (Feed, string) {
 
 func TestNewer(t *testing.T) {
 	f, index := signed(t, release{platform: target(), build: "10"})
-	if got, err := f.verify(index); err != nil || got != strings.Repeat("ab", 32) {
+	if got, err := f.parse(index); err != nil || got.digest != strings.Repeat("ab", 32) {
 		t.Fatal(got, err)
 	}
 }
 
 func TestOlder(t *testing.T) {
 	f, index := signed(t, release{platform: target(), build: "2"})
-	if got, err := f.verify(index); err != nil || got != "" {
+	if got, err := f.parse(index); err != nil || got.digest != "" {
 		t.Fatal(got, err)
 	}
 }
 
 func TestSame(t *testing.T) {
 	f, index := signed(t, release{platform: target(), build: "3"})
-	if got, err := f.verify(index); err != nil || got != "" {
+	if got, err := f.parse(index); err != nil || got.digest != "" {
 		t.Fatal(got, err)
 	}
 }
 
 func TestTampered(t *testing.T) {
 	f, index := signed(t, release{platform: target(), build: "4"})
-	if _, err := f.verify(strings.Replace(index, " 4 ", " 5 ", 1)); err == nil {
+	if _, err := f.parse(strings.Replace(index, " 4 ", " 5 ", 1)); err == nil {
 		t.Fatal("改変された版番号")
 	}
 }
 
 func TestPlatform(t *testing.T) {
 	f, index := signed(t, release{platform: "other", build: "4"})
-	if _, err := f.verify(index); err == nil {
+	if _, err := f.parse(index); err == nil {
 		t.Fatal("異なるOS")
 	}
 }
@@ -61,7 +61,7 @@ func TestOtherKey(t *testing.T) {
 	f, _ := signed(t, release{platform: target(), build: "4"})
 
 	_, index := signed(t, release{platform: target(), build: "4"})
-	if _, err := f.verify(index); err == nil {
+	if _, err := f.parse(index); err == nil {
 		t.Fatal("別の署名者")
 	}
 }

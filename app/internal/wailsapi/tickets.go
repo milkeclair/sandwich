@@ -1,6 +1,22 @@
 package wailsapi
 
-import "github.com/milkeclair/sandwich/app/internal/security/keystore"
+import (
+	"context"
+
+	"github.com/milkeclair/sandwich/app/internal/security/keystore"
+)
+
+// Saved は手動の更新確認時に既存の登録だけを開く。
+func (d *Devices) Saved() (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if err := d.load(context.Background(), existingOnly); err != nil || len(d.profile.key) == 0 {
+		return "", keystore.ErrLocked
+	}
+
+	return d.profile.tickets.Read()
+}
 
 // Cached は更新確認からOSの鍵利用ダイアログを開かないよう、読み込み済みの鍵だけを使います。
 func (d *Devices) Cached() (string, error) {
