@@ -1,5 +1,8 @@
 import { bindEdges } from "../monitor/bindEdges";
+import { bindPreview } from "../monitor/bindPreview";
+import { cancelPreview } from "../monitor/cancelPreview";
 import { query } from "./query";
+import { showPreview } from "./showPreview";
 import { bindStats } from "./stats";
 import { statusText } from "./status";
 import { bindViewport } from "./viewport";
@@ -63,6 +66,7 @@ function bindSettings(
 		}
 
 		save(connection.current);
+		cancelPreview(connection.current);
 		transmit("rate", { fps: Number(fps.value) });
 		video.focus({ preventScroll: true });
 	};
@@ -71,25 +75,7 @@ function bindSettings(
 		select(index, resolution.value === "auto" ? 0 : Number(resolution.value));
 	}
 	bindEdges(connection, { video, choose });
-	monitor.onclick = (event) => {
-		const tab = event.target.closest("button");
-
-		if (!tab || tab.disabled) {
-			return;
-		}
-
-		const index = Array.from(monitor.children).indexOf(tab);
-
-		if (index === connection.current?.screen) {
-			video.focus();
-
-			return;
-		}
-
-		if (index >= 0) {
-			choose(index);
-		}
-	};
+	bindPreview(connection, { monitor, video, choose });
 	resolution.onchange = () => {
 		const session = connection.current;
 
@@ -171,6 +157,12 @@ function selector(
 
 		if (session !== connection.current) {
 			return;
+		}
+
+		if (isSwitching) {
+			showPreview(session, { screen, video });
+		} else {
+			cancelPreview(session);
 		}
 
 		suspend(session, { monitor, fps, resolution });

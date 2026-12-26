@@ -1,4 +1,5 @@
 import { arrive } from "../monitor/arrive";
+import { recordSwitch } from "../monitor/recordSwitch";
 import { showTabs } from "../monitor/showTabs";
 import { enableInput } from "./enableInput";
 import { query } from "./query";
@@ -8,6 +9,7 @@ import { statusText } from "./status";
 function showControls(session, { monitor, fps, screen, count }) {
 	session.active = true;
 	enableInput(session);
+	recordSwitch(session);
 	showTabs(monitor, { screen, count });
 	query("#resolution").disabled = false;
 	fps.disabled = false;

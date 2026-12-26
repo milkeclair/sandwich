@@ -19,7 +19,7 @@ export function setup() {
 		fps: document.querySelector("#fps"),
 		zoom: document.querySelector("#zoom"),
 		transmit,
-		request: vi.fn(),
+		request: vi.fn().mockResolvedValue({}),
 		finish: vi.fn(),
 	});
 	video.getBoundingClientRect = () => new DOMRect(0, 0, width, height);

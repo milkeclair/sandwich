@@ -1,5 +1,7 @@
 import { content } from "../pointer/content.mjs";
+import { cancelPreview } from "./cancelPreview";
 import { crossing } from "./crossing";
+import { preload } from "./preload";
 
 const dwellMs = 200;
 
@@ -60,6 +62,7 @@ export function bindEdges(connection, { video, choose }) {
 	const timer = {};
 	function cancel() {
 		clearTimeout(timer.id);
+		cancelPreview(timer.pending?.session);
 		timer.pending = undefined;
 	}
 
@@ -100,9 +103,11 @@ export function bindEdges(connection, { video, choose }) {
 		cancel();
 		const pending = { session, generation: session.generation, event, target };
 		timer.pending = pending;
+		preload(session, target.screen);
 		timer.id = setTimeout(() => {
 			timer.pending = undefined;
 			switchScreen(connection, { video, choose, pending });
+			cancelPreview(session);
 		}, dwellMs);
 	}
 
