@@ -56,8 +56,8 @@ func TestOwnerStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var data [1]byte
-	if _, err := client.Read(data[:]); !errors.Is(err, io.EOF) {
+	var reply [1]byte
+	if _, err := client.Read(reply[:]); !errors.Is(err, io.EOF) {
 		t.Fatal("受付終了後も照合用の接続が閉じません", err)
 	}
 }
