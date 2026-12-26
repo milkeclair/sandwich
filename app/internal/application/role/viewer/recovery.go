@@ -31,7 +31,7 @@ func (a *assembler) Pop() *media.Sample {
 		}
 
 		drop := a.lost && !keyframe(sample.Data)
-		a.counts.record(drop)
+		a.counts.record(drop, a.starts.take(sample.PacketTimestamp))
 
 		if drop {
 			continue

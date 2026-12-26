@@ -119,12 +119,14 @@ type arrival struct {
 
 type assembler struct {
 	counts *videoTrack
+	starts arrivals
 	delivery
 	arrival
 	*samplebuilder.SampleBuilder
 }
 
 func (a *assembler) Push(pkt *rtp.Packet) {
+	a.starts.observe(pkt.Timestamp)
 	a.SampleBuilder.Push(pkt)
 	// 途中からの受信や欠落がある間は、遅着パケットを待つ余地を残す。
 	if !a.started || pkt.SequenceNumber != a.next {
