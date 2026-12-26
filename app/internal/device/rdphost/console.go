@@ -20,10 +20,19 @@ func Console() error {
 
 	defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(sessions)))
 
-	return console(consoleIDs{before: sessionID, after: windows.WTSGetActiveConsoleSessionId()}, unsafe.Slice(sessions, count))
+	check := consoleIDs{before: sessionID, after: windows.WTSGetActiveConsoleSessionId(), user: consoleUser}
+	err := console(check, unsafe.Slice(sessions, count))
+	if sessionID != windows.WTSGetActiveConsoleSessionId() {
+		return ErrUnavailable
+	}
+
+	return err
 }
 
-type consoleIDs struct{ before, after uint32 }
+type consoleIDs struct {
+	before, after uint32
+	user          func(uint32) error
+}
 
 func console(ids consoleIDs, sessions []windows.WTS_SESSION_INFO) error {
 	before, after := ids.before, ids.after
@@ -41,7 +50,11 @@ func console(ids consoleIDs, sessions []windows.WTS_SESSION_INFO) error {
 		case windows.WTSActive:
 			return ErrSignedIn
 		case windows.WTSConnected:
-			return nil
+			if ids.user == nil {
+				return ErrUnavailable
+			}
+
+			return ids.user(before)
 		default:
 			return ErrUnavailable
 		}
