@@ -27,8 +27,9 @@ func (screen screenReader) Read(buf []byte) (int, error) {
 	return n, err
 }
 
+const drainTimeout = 3 * time.Second
+
 func relay(ctx context.Context, remote sender, local net.Conn) {
-	const drainTimeout = 3 * time.Second
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var finished sync.WaitGroup
