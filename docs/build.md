@@ -47,15 +47,33 @@ Windows では `app/` で `go test -count=1 -run '^Test(ProcessResume|ReceiverCr
 
 ### ログイン前の復旧受付
 
-「復旧の許可」は対象端末の選択だけを保存します。OS 起動時の受信設定は別途必要です。
+「復旧の許可」で端末を選んだ後、受信する OS で起動時の復旧受付を設定します。
 
 | 受信する端末 | 現在の対応状況 |
 | --- | --- |
-| Windows | 標準 RDP の設定を確認する処理と、登録済みユーザーの通常権限で動く復旧受付を実装済み。再起動からサインインまでの実機検証は未完了です。 |
+| Windows | [タスク スケジューラに登録](#windows-で起動時に復旧を受け付ける)できます。再起動からサインインまでの実機検証は未完了です。 |
 | Omarchy | ログイン画面と端末登録の所有者が異なるため、両者の受け渡しは未対応です。[ログイン後の受付](#omarchy-でログイン後に受信を再開する)は利用できます。 |
 | macOS・Android | ログイン前の受信には対応していません。 |
 
-Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地でサインインすると復旧受付を終了します。「復旧の許可」では、RDP の有効状態、ネットワークレベル認証、既定ポート、サービスの稼働状態を確認します。起動時の受付登録や接続先の証明書の検証は含みません。
+Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地でサインインすると復旧受付を終了します。「復旧の許可」では、RDP の有効状態、ネットワークレベル認証、既定ポート、サービスの稼働状態を確認します。操作側では初回接続時に接続先の証明書を確認します。
+
+### Windows で起動時に復旧を受け付ける
+
+標準 RDP とネットワークレベル認証 (NLA) を有効にし、Sandwich の「復旧の許可」で利用する端末を選びます。更新後も同じ絶対パスで実行できる場所に Sandwich を置きます。
+
+管理者として Windows PowerShell を開き、[登録スクリプト](../app/build/windows-recovery.ps1)を実行します。`-Account` には普段 Sandwich を使う Windows アカウントを指定します。省略時は PowerShell を実行しているアカウントが対象です。
+
+```powershell
+.\app\build\windows-recovery.ps1 -Executable 'C:\Apps\Sandwich.exe' -Account 'PC\user'
+```
+
+資格情報の画面では、このアカウントの Windows パスワードを入力します。タスク スケジューラが起動時に通常権限で `--standby` を実行します。Windows のパスワードを変更した場合や実行ファイルを移動した場合は再登録します。標準 RDP のサインインは接続時に行います。
+
+```powershell
+.\app\build\windows-recovery.ps1 -Disable -Account 'PC\user'
+```
+
+このコマンドで実行中のタスクを止め、次回からの起動登録を解除します。
 
 ### Windows への復旧接続
 
