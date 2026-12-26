@@ -25,8 +25,9 @@ type Incoming struct {
 }
 
 type approval struct {
-	Known     bool `json:"known"`
-	Automatic bool `json:"automatic"`
+	Known       bool `json:"known"`
+	Automatic   bool `json:"automatic"`
+	DesktopOnly bool `json:"-"`
 }
 
 // Decision は画面に表示する照合結果。相手の署名は画面を経由させない。

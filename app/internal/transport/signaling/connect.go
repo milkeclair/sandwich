@@ -45,7 +45,7 @@ func (c *Client) replace(cmd command, window Window) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &connection{nonce: cmd.Local, expected: cmd.Expected, desktopOnly: cmd.DesktopOnly, name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
+	s := &connection{nonce: cmd.Local, expected: cmd.Expected, name: cmd.Name, host: host, verify: host && cmd.Data == "verify", id: cmd.ID, cancel: cancel, out: make(chan string, queueSize)}
 	c.enrollment = ""
 	c.active = s
 	go c.run(ctx, opening{link: s, path: cmd.Path, Window: window})
