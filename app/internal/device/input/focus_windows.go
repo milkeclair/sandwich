@@ -4,6 +4,7 @@ package input
 
 import (
 	"math"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -54,10 +55,31 @@ func selectWindow(window, target uintptr) uintptr {
 		return 1
 	}
 
-	_, _, _ = activateWindow.Call(window)
+	accepted, _, _ := activateWindow.Call(window)
+	if accepted != 0 {
+		waitFocus(func() bool {
+			current, _, _ := foregroundWindow.Call()
+
+			return current == window
+		})
+	}
 
 	return 0
 }
 
 // 端末間で共有するモニターIDは、列挙時と同じ下位32ビットを使う。
 func monitorID(handle uintptr) uint32 { return uint32(handle & math.MaxUint32) }
+
+// 別プロセスのウィンドウは、前面化の要求が成功しても切り替えが後から反映される。
+// ここで待つ間は入力の順序を保ち、待機後もキーを送る直前のモニター照合を行う。
+func waitFocus(ready func() bool) {
+	const (
+		limit    = 40 * time.Millisecond
+		interval = 2 * time.Millisecond
+	)
+
+	deadline := time.Now().Add(limit)
+	for !ready() && time.Now().Before(deadline) {
+		time.Sleep(interval)
+	}
+}
