@@ -35,7 +35,7 @@ function canvas() {
 	return { video, drawImage };
 }
 
-export function open(id: string) {
+export function open(id: string, platform = "") {
 	const { video, drawImage } = canvas();
 	const events: unknown[] = [];
 	const bridge = {
@@ -52,7 +52,7 @@ export function open(id: string) {
 	const connection = { current };
 
 	const finish = vi.fn(() => current.peer?.close());
-	bindInput(connection, { video, finish });
+	bindInput(connection, { video, finish, platform });
 	const retry = vi.fn();
 	const receive = bindDesktop(connection, {
 		video,
