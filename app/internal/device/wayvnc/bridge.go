@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	streamRequest byte = 3
-	bridgeTimeout      = 10 * time.Second
+	streamRequest      byte = 3
+	bridgeTimeout           = 10 * time.Second
+	streamDrainTimeout      = 3 * time.Second
 )
 
 // RequestStream は照合済みの画面プロセスに、今回の着信用の接続を要求する。
@@ -139,11 +140,23 @@ func relayStream(ctx context.Context, stream *net.UnixConn, local net.Conn) {
 	go func() {
 		defer close(done)
 
-		_, _ = io.Copy(local, stream)
-		_ = local.Close()
+		_, err := io.Copy(local, stream)
+		writer, halfClose := local.(interface{ CloseWrite() error })
+		if err != nil || !halfClose || writer.CloseWrite() != nil {
+			_ = local.Close()
+		}
 	}()
 
-	_, _ = io.Copy(stream, local)
+	// OS認証の応答がまだ残っている間は、片側の書き込み終了だけを相手に伝える。
+	if _, err := io.Copy(stream, local); err == nil && stream.CloseWrite() == nil {
+		select {
+		case <-done:
+		case <-ctx.Done():
+		case <-time.After(streamDrainTimeout):
+		}
+	}
+
 	_ = stream.Close()
+	_ = local.Close()
 	<-done
 }

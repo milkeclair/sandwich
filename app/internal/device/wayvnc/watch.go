@@ -83,6 +83,15 @@ func (bus loginBus) subscribe(ctx context.Context, screen greeter) error {
 	)
 }
 
+func (conn *guarded) CloseWrite() error {
+	socket, ok := conn.Conn.(*net.UnixConn)
+	if !ok {
+		return os.ErrInvalid
+	}
+
+	return socket.CloseWrite()
+}
+
 func (conn *guarded) Close() error {
 	err := conn.Conn.Close()
 	_ = conn.process.Close()

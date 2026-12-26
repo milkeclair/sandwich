@@ -82,3 +82,43 @@ func assertForward(t *testing.T, from, to net.Conn, value string) {
 		t.Fatal("画面への入出力が中継されませんでした", actual, err)
 	}
 }
+
+func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
+	viewer, stream := responsePair(t)
+	local, screen := responsePair(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+
+	for _, conn := range []*net.UnixConn{viewer, screen} {
+		if err := conn.SetDeadline(time.Now().Add(time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		relayStream(ctx, stream, local)
+	}()
+
+	assertForward(t, viewer, screen, "input")
+	if err := viewer.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+
+	var next [1]byte
+	if _, err := screen.Read(next[:]); !errors.Is(err, io.EOF) {
+		t.Fatal("映像側に入力の終端が届きませんでした", err)
+	}
+
+	assertForward(t, screen, viewer, "reply")
+	if err := screen.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatal("双方の書き込み終了後に中継が残りました")
+	}
+}
