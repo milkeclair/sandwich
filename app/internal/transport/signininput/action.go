@@ -49,7 +49,10 @@ func (action Action) Valid() bool {
 	return false
 }
 
-const signInInputLimit = 512
+const (
+	signInInputLimit  = 512
+	signInInputHeader = 2
+)
 
 // Write は照合済みの通信路に、検査済みの操作を1件書き込む。
 func Write(dst io.Writer, action Action) error {
@@ -58,13 +61,19 @@ func Write(dst io.Writer, action Action) error {
 	}
 
 	buf, err := json.Marshal(action)
-	if err != nil || len(buf) > signInInputLimit {
+	if err != nil {
 		return os.ErrInvalid
 	}
 
-	packet := binary.BigEndian.AppendUint16(make([]byte, 0, 2+len(buf)), uint16(len(buf)))
-	packet = append(packet, buf...)
 	defer clear(buf)
+
+	length := len(buf)
+	if length > signInInputLimit {
+		return os.ErrInvalid
+	}
+
+	packet := binary.BigEndian.AppendUint16(make([]byte, 0, signInInputHeader+length), uint16(length))
+	packet = append(packet, buf...)
 	defer clear(packet)
 
 	count, err := dst.Write(packet)
@@ -81,7 +90,7 @@ func Write(dst io.Writer, action Action) error {
 
 // Read はサイズと操作の範囲を確認して、操作を1件取り出す。
 func Read(src io.Reader) (Action, error) {
-	var header [2]byte
+	var header [signInInputHeader]byte
 	if _, err := io.ReadFull(src, header[:]); err != nil {
 		return Action{}, err
 	}
