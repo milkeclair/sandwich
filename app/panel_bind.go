@@ -26,4 +26,5 @@ func (desktop *runtimeState) bindDesktop() {
 		_ = view.run(context.Background(), panelSession{desktop: desktop, signals: signals, link: link})
 	}
 	signals.ViewVNC = signals.ViewRDP
+	signals.ViewPhysicalSignIn = signals.ViewRDP
 }

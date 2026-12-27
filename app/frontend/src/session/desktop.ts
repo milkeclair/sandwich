@@ -31,6 +31,7 @@ function attach(
 		| "channel"
 		| "timer"
 		| "system"
+		| "protocol"
 	>,
 	{
 		connection,
@@ -44,6 +45,7 @@ function attach(
 	const { channel, post } = transport(session, bridge);
 	session.channel = channel;
 	session.desktop = desktop(video, {
+		protocol: session.protocol,
 		next() {
 			if (session === connection.current) {
 				post({ kind: "next" });
@@ -60,14 +62,20 @@ function attach(
 			session.generation = generation;
 			post({ kind: "shown", generation });
 			session.active = true;
-			enableInput(session);
+			if (session.protocol !== "physical-signin") {
+				enableInput(session);
+			}
 			clearTimeout(session.timer);
 			query("#monitor").hidden = query("#stats").hidden = true;
 			query("#size").textContent = `${video.width} × ${video.height}`;
 			video.hidden = query("#tools").hidden = false;
 			showPartner(session);
 			tray("viewing");
-			statusText(`${session.system}を操作中`);
+			statusText(
+				session.protocol === "physical-signin"
+					? "Windows のサインイン画面を表示中"
+					: `${session.system}を操作中`,
+			);
 			video.focus();
 		},
 		failed() {
@@ -180,12 +188,14 @@ function canLogin(
 		| "frame"
 		| "generation"
 		| "motion"
+		| "protocol"
 	>,
 ) {
 	return (
 		session.desktop &&
 		!session.active &&
 		!session.closeLogin &&
+		session.protocol !== "physical-signin" &&
 		session.channel?.readyState === "open"
 	);
 }
