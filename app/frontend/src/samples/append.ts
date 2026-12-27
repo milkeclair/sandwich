@@ -20,6 +20,7 @@ const fields = [
 	"intervalMs",
 	"fps",
 	"drawn",
+	"efficientDecoder",
 	"framesReceived",
 	"framesDropped",
 	"decoded",

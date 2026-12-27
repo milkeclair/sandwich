@@ -47,3 +47,11 @@ it("新しい報告がなければ前の区間の待機を記録しない", asyn
 	await metrics.read(peer);
 	expect(metrics.sample?.paceUsMax).toBeUndefined();
 });
+
+it("先行取得と送信側のエンコーダーをログに含める", async () => {
+	const metrics = createMetrics("AV1");
+	metrics.source.host = { hostFrames: 30, hostOverlaps: 4, av1Encoder: 1 };
+	await metrics.read(peer);
+	append(metrics.sample ?? {});
+	expect(JSON.parse(text())).toMatchObject({ hostOverlaps: 4, av1Encoder: 1 });
+});

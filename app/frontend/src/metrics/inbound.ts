@@ -80,6 +80,7 @@ function changes(current: Inbound, previous: Inbound) {
 }
 
 interface Reception {
+	efficient?: number;
 	current?: Inbound;
 	interval?: ReturnType<typeof changes>;
 	jitterMs?: number;
@@ -121,6 +122,10 @@ export function inbound(
 			},
 		};
 		result.current = current;
+
+		if (typeof video.powerEfficientDecoder === "boolean") {
+			result.efficient = Number(video.powerEfficientDecoder);
+		}
 
 		if (previous && previous.id === current.id && previous.track === track) {
 			result.interval = changes(current, previous);
