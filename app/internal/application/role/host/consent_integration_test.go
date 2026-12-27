@@ -14,7 +14,7 @@ import (
 
 func TestConsentViewportOverWebRTC(t *testing.T) {
 	link := connectBoards(t)
-	publisher := consentPublisher{channel: link.local}
+	publisher := consentPublisher{channel: link.local, control: consentControl{id: "test-prompt"}}
 	defer publisher.clear()
 	bounds := image.Rect(-8, 8, 0, 16)
 	if err := publisher.read(consentFrame(t, capture.Display{Bounds: bounds})); err != nil {
@@ -25,9 +25,12 @@ func TestConsentViewportOverWebRTC(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var header struct{ Consent, Size, Width, Height int }
+	var header struct {
+		Consent, Size, Width, Height, ConsentFrame int
+		ConsentID                                  string
+	}
 	raw := waitValue(t, link.received)
-	if json.Unmarshal([]byte(raw), &header) != nil || header.Consent != 1 || header.Width != bounds.Dx() || header.Height != bounds.Dy() || header.Size <= 0 {
+	if json.Unmarshal([]byte(raw), &header) != nil || header.Consent != 1 || header.ConsentFrame != 1 || header.ConsentID != "test-prompt" || header.Width != bounds.Dx() || header.Height != bounds.Dy() || header.Size <= 0 {
 		t.Fatal("確認ウィンドウのヘッダーが異なる", raw)
 	}
 
