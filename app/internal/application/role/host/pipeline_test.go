@@ -1,0 +1,48 @@
+package host
+
+import (
+	"image"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func TestShortTail(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := pacedOutput()
+		defer f.sender.stop()
+		f.send(t, 4*mtu)
+		if !f.tick() {
+			t.Fatal("短い待機で次の取得を止めた")
+		}
+		if err := f.sender.drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+func TestLongTail(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := pacedOutput()
+		defer f.sender.stop()
+		f.send(t, 20*mtu)
+		if f.tick() {
+			t.Fatal("送出待ちの長い映像を蓄積した")
+		}
+	})
+}
+func TestSevereLoad(t *testing.T) {
+	now := time.Now()
+	p := pressure{start: now, slow: 1, frames: 28}
+	q := quality{fps: 60, size: resolution{original: 1080, pixels: image.Pt(1920, 1080)}}
+	if p.suggest(now.Add(time.Second), q) != 900 {
+		t.Fatal("半分以下のFPSでも解像度を維持した")
+	}
+}
+func TestRestoreOriginal(t *testing.T) {
+	now := time.Now()
+	p := pressure{start: now, fast: 5, frames: 55, busy: time.Second / 2}
+	q := quality{fps: 60, size: resolution{original: 1080, limit: 900, pixels: image.Pt(1600, 900)}}
+	if p.suggest(now.Add(time.Second), q) != 0 {
+		t.Fatal("余裕が戻っても原寸に復帰しない")
+	}
+}

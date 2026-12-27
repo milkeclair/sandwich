@@ -16,9 +16,9 @@ type samples struct {
 
 type measurements struct {
 	samples
-	frame               timings
-	start               time.Time
-	coalesced, buffered int
+	frame                         timings
+	start                         time.Time
+	coalesced, buffered, overlaps int
 }
 
 type sample struct {
@@ -55,6 +55,7 @@ func (report summary) summarize(name string, values []int64) {
 func (m *measurements) report(now time.Time) map[string]int64 {
 	out := summary{
 		"hostIntervalUs":   now.Sub(m.start).Microseconds(),
+		"hostOverlaps":     int64(m.overlaps),
 		"hostFrames":       int64(len(m.writes)),
 		"hostBuffered":     int64(m.coalesced + m.buffered),
 		"hostCoalesced":    int64(m.coalesced),
@@ -70,7 +71,7 @@ func (m *measurements) report(now time.Time) map[string]int64 {
 	}
 
 	m.start = now
-	m.coalesced, m.buffered = 0, 0
+	m.coalesced, m.buffered, m.overlaps = 0, 0, 0
 	m.captures = m.captures[:0]
 	m.conversions = m.conversions[:0]
 	m.encodes = m.encodes[:0]
