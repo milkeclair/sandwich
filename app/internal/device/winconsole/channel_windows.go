@@ -43,6 +43,10 @@ func (pipe *ConsolePipe) SetDeadline(deadline time.Time) error {
 	return pipe.file.SetDeadline(deadline)
 }
 
+func (pipe *ConsolePipe) SetWriteDeadline(deadline time.Time) error {
+	return pipe.file.SetWriteDeadline(deadline)
+}
+
 func (pipe *ConsolePipe) Read(data []byte) (int, error) {
 	if err := pipe.verify(); err != nil {
 		return 0, err

@@ -17,16 +17,22 @@ import (
 // WritePhysicalSignInFrames は認証済みのローカル通信路に限り、画面の生データを渡す。
 func WritePhysicalSignInFrames(ctx context.Context, local interface {
 	io.WriteCloser
-	SetDeadline(time.Time) error
-}) error {
+	SetWriteDeadline(time.Time) error
+}, delivered func(capture.Display)) error {
 	defer local.Close()
 	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
 	defer stop()
 	err := StreamPhysicalSignIn(ctx, func(display capture.Display, frame *image.RGBA) error {
-		if err := local.SetDeadline(time.Now().Add(time.Second)); err != nil {
+		if err := local.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 			return err
 		}
-		return capture.WriteLocalFrame(local, display, frame)
+		if err := capture.WriteLocalFrame(local, display, frame); err != nil {
+			return err
+		}
+		if delivered != nil {
+			delivered(display)
+		}
+		return nil
 	})
 	if ctx.Err() != nil {
 		return ctx.Err()
