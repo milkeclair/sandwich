@@ -95,6 +95,29 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 
 通常デスクトップの管理操作を検証するには、同じ発行元の Authenticode 署名付き `Sandwich.exe` と `SandwichConsoleInput.exe`、および信頼できる配布元から照合した発行元証明書の SHA-256 フィンガープリントが必要です。
 
+本体は上の Windows x64 の手順で `dist/` にビルドします。同じチェックアウトの `app/` で、補助もビルドします。
+
+```bash
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 bash build/serial.sh \
+    go build -p 1 -trimpath -ldflags '-s -w -H windowsgui' \
+    -o ../dist/SandwichConsoleInput.exe ./cmd/sandwich-console-input
+```
+
+署名担当者は、Windows SDK の [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) で両方に埋め込み署名を付けます。Windows の現在のユーザーの `My` 証明書ストアを使う場合、署名環境の PowerShell で `dist/` を開き、発行元証明書と RFC 3161 のタイムスタンプ先を指定します。
+
+```powershell
+$publisherThumbprint = '<証明書ストアで署名証明書を選ぶための拇印>'
+$timestampUrl = '<署名環境で承認済みのRFC 3161 URL>'
+foreach ($image in @('Sandwich.exe', 'SandwichConsoleInput.exe')) {
+    signtool sign /s My /sha1 $publisherThumbprint /fd SHA256 /tr $timestampUrl /td SHA256 $image
+    if ($LASTEXITCODE -ne 0) { throw "Signing failed for $image" }
+    signtool verify /pa /v $image
+    if ($LASTEXITCODE -ne 0) { throw "Signature verification failed for $image" }
+}
+```
+
+`/sha1` の値は証明書ストア内で署名証明書を特定するための拇印です。導入用の値には、発行元が別途提供する公開証明書の DER バイト列の SHA-256 を使います。
+
 管理者として 64 ビットの PowerShell を開き、[導入スクリプト](../app/build/install-windows-console-input.ps1)を実行します。
 
 ```powershell
