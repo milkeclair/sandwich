@@ -26,6 +26,9 @@ func Capture(ctx context.Context, args []string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if len(args) != 0 && args[0] == "--consent" {
+		return captureConsent(ctx, args[1:])
+	}
 	if !winconsole.OnPhysicalSignInDesktop() {
 		return os.ErrPermission
 	}
@@ -33,15 +36,11 @@ func Capture(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	image, err := winconsole.OpenPhysicalSignInCaptureImage()
+	image, err := checkCaptureImage()
 	if err != nil {
 		return err
 	}
 	defer image.Close()
-	if !image.MatchesProcess(windows.CurrentProcess()) {
-		return os.ErrPermission
-	}
-
 	service, err := winconsole.OpenLauncher(launch)
 	if err != nil {
 		return err
@@ -54,27 +53,50 @@ func Capture(ctx context.Context, args []string) error {
 	return captureAndInput(ctx, pipe)
 }
 
-func captureAndInput(ctx context.Context, pipe *winconsole.PhysicalSignInPipe) error {
+func checkCaptureImage() (*winconsole.ConsoleImage, error) {
+	image, err := winconsole.OpenPhysicalSignInCaptureImage()
+	if err != nil {
+		return nil, err
+	}
+	if !image.MatchesProcess(windows.CurrentProcess()) {
+		_ = image.Close()
+		return nil, os.ErrPermission
+	}
+	return image, nil
+}
+
+func captureAndInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe) error {
+	ready := make(chan capture.Display, 1)
+	var first sync.Once
+	return runDesktopWorker(ctx, pipe, func(run context.Context) error {
+		return platform.WritePhysicalSignInFrames(run, pipe, func(display capture.Display) {
+			first.Do(func() { ready <- display })
+		})
+	}, func(run context.Context) error {
+		select {
+		case display := <-ready:
+			return readSignInInput(run, pipe, display)
+		case <-run.Done():
+			return run.Err()
+		}
+	})
+}
+
+func runDesktopWorker(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, video, input func(context.Context) error) error {
 	parent := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ready := make(chan capture.Display, 1)
+	stop := context.AfterFunc(ctx, func() { _ = pipe.Close() })
+	defer stop()
 	inputDone := make(chan error, 1)
 	go func() {
 		defer cancel()
-		select {
-		case display := <-ready:
-			inputDone <- readSignInInput(ctx, pipe, display)
-		case <-ctx.Done():
-			inputDone <- ctx.Err()
-		}
+		inputDone <- input(ctx)
 	}()
 
-	var first sync.Once
-	videoErr := platform.WritePhysicalSignInFrames(ctx, pipe, func(display capture.Display) {
-		first.Do(func() { ready <- display })
-	})
+	videoErr := video(ctx)
 	cancel()
+	_ = pipe.Close()
 	inputErr := <-inputDone
 	if parent.Err() != nil {
 		return parent.Err()
@@ -85,7 +107,7 @@ func captureAndInput(ctx context.Context, pipe *winconsole.PhysicalSignInPipe) e
 	return inputErr
 }
 
-func readSignInInput(ctx context.Context, pipe *winconsole.PhysicalSignInPipe, display capture.Display) error {
+func readSignInInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, display capture.Display) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	for ctx.Err() == nil {
