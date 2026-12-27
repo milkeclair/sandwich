@@ -6,6 +6,8 @@ import { Partner } from "./Partner";
 import { Reception } from "./Reception";
 import { Recovery } from "./Recovery";
 import { Resolution } from "./Resolution";
+import { TouchCursor } from "./touch/TouchCursor";
+import { TouchMode } from "./touch/TouchMode";
 import viewer from "./Viewer.module.css";
 export function App() {
 	return (
@@ -152,6 +154,7 @@ export function App() {
 						</section>
 						<section className={viewer.options}>
 							<Resolution />
+							<TouchMode />
 							<label id="rate" hidden>
 								フレームレート
 								<select id="fps">
@@ -188,6 +191,7 @@ export function App() {
 						style={{ objectFit: "contain", touchAction: "none" }}
 						hidden
 					></canvas>
+					<TouchCursor />
 				</div>
 			</div>
 			<Diagnostics className={styles.panel} />
