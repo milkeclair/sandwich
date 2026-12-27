@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+func TestPhysicalLogonGrantDoesNotSurviveSessionReuse(t *testing.T) {
+	granted := PhysicalLogon{Session: 3, Started: 100}
+	if !granted.Matches(PhysicalLogon{Session: 3, Started: 100}, true) {
+		t.Fatal("the approved logon was not recognised")
+	}
+	if granted.Matches(PhysicalLogon{Session: 3, Started: 200}, true) ||
+		granted.Matches(PhysicalLogon{Session: 4, Started: 100}, true) || granted.Matches(granted, false) {
+		t.Fatal("approval continued after the physical logon changed")
+	}
+}
+
 func TestUnlockedLogonRequiresActiveMatchingSession(t *testing.T) {
 	const session = 7
 	const started = 123456

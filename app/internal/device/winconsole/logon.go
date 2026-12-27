@@ -8,6 +8,10 @@ type PhysicalLogon struct {
 	Started uint64
 }
 
+func (logon PhysicalLogon) Matches(current PhysicalLogon, known bool) bool {
+	return known && attachedConsole(logon.Session) && logon.Started != 0 && logon == current
+}
+
 func unlockedLogon(data []byte, active uint32) (PhysicalLogon, bool) {
 	// WTSINFOEXW level 1 on Windows x64. The SDK aligns the Data union and
 	// the first LARGE_INTEGER, LogonTime, to eight-byte boundaries.

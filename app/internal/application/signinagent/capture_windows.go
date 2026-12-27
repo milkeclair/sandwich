@@ -26,7 +26,7 @@ func Capture(ctx context.Context, args []string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if len(args) != 0 && args[0] == "--consent" {
+	if len(args) != 0 && args[0] == winconsole.PhysicalConsentFlag {
 		return captureConsent(ctx, args[1:])
 	}
 	if !winconsole.OnPhysicalSignInDesktop() {

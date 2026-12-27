@@ -5,6 +5,8 @@ import (
 	"strconv"
 )
 
+const PhysicalConsentFlag = "--consent"
+
 // PipeLaunch は起動元のプロセスと、起動元が用意したローカルパイプを渡す。
 type PipeLaunch struct {
 	PID     uint32
