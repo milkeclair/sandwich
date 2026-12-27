@@ -5,6 +5,7 @@ package platform
 import (
 	"context"
 	"image"
+	"io"
 	"os"
 	"runtime"
 	"time"
@@ -12,6 +13,26 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 )
+
+// WritePhysicalSignInFrames は認証済みのローカル通信路に限り、画面の生データを渡す。
+func WritePhysicalSignInFrames(ctx context.Context, local interface {
+	io.WriteCloser
+	SetDeadline(time.Time) error
+}) error {
+	defer local.Close()
+	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
+	defer stop()
+	err := StreamPhysicalSignIn(ctx, func(display capture.Display, frame *image.RGBA) error {
+		if err := local.SetDeadline(time.Now().Add(time.Second)); err != nil {
+			return err
+		}
+		return capture.WriteLocalFrame(local, display, frame)
+	})
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
+}
 
 // StreamPhysicalSignIn はサインイン待ちの物理コンソールだけを取得する。
 // フレームはエンコード前の BGRA。受け取り側は呼び出しが終わるまでに処理する。
@@ -42,7 +63,7 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 		}
 	}()
 
-	const interval = 100 * time.Millisecond
+	const interval = time.Second / capture.PhysicalSignInFPS
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
