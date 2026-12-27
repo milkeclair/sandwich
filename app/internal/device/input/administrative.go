@@ -60,8 +60,19 @@ func (g *Gate) disarmAdministrative() {
 	}
 }
 
+func (g *Gate) administrativeTarget(event Event) *managerTarget {
+	if g.admin == nil {
+		return nil
+	}
+	switch event.Kind {
+	case keyEvent, buttonEvent, "move", "wheel":
+		return g.admin.target(event)
+	}
+	return nil
+}
+
 // relay が操作を受け取った後は、送出に失敗しても同じ操作を通常入力に戻さない。
-func (g *Gate) relay(event Event) bool {
+func (g *Gate) relay(event Event, target *managerTarget) bool {
 	if g.admin == nil {
 		return false
 	}
@@ -72,9 +83,7 @@ func (g *Gate) relay(event Event) bool {
 		return true
 	}
 
-	var target *managerTarget
 	if event.Kind != "alive" {
-		target = g.admin.target(event)
 		if target == nil {
 			return false
 		}
