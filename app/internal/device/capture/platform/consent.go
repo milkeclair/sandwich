@@ -3,25 +3,25 @@ package platform
 import (
 	"image"
 	"image/draw"
+	"math"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
 func cropConsentFrame(bounds image.Rectangle, screens capture.Layout, read func(int, capture.Display) *image.RGBA) *image.RGBA {
-	const limit = 8192
-	if bounds.Empty() || bounds.Dx() > limit || bounds.Dy() > limit {
+	if !validConsentSpan(bounds.Min.X, bounds.Max.X) || !validConsentSpan(bounds.Min.Y, bounds.Max.Y) {
 		return nil
 	}
 
 	var viewport *image.RGBA
 
-	for i, screen := range screens {
+	for index, screen := range screens {
 		visible := screen.Bounds.Intersect(bounds)
 		if visible.Empty() {
 			continue
 		}
 
-		frame := read(i, screen)
+		frame := read(index, screen)
 		if frame == nil || frame.Rect.Size() != screen.Bounds.Size() {
 			if viewport != nil {
 				clear(viewport.Pix)
@@ -39,4 +39,14 @@ func cropConsentFrame(bounds image.Rectangle, screens capture.Layout, read func(
 	}
 
 	return viewport
+}
+
+func validConsentSpan(minimum, maximum int) bool {
+	if minimum < math.MinInt32 || maximum > math.MaxInt32 || maximum <= minimum {
+		return false
+	}
+
+	const limit = 8192
+
+	return int64(maximum)-int64(minimum) <= limit
 }
