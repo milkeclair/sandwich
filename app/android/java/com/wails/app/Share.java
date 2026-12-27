@@ -18,7 +18,7 @@ public final class Share extends Service {
     private static native boolean prepare(int w, int h);
     private static native boolean started();
     private static native boolean frame(ByteBuffer data, int stride);
-    private static native String poll();
+    private static native String poll(boolean busy);
     private static native void halt();
     private static Share current;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -41,6 +41,7 @@ public final class Share extends Service {
         running = false;
         if (playback != null) playback.stop();
         halt();
+        Gestures.release();
         main.removeCallbacksAndMessages(null);
         if (display != null) display.release();
         if (projection != null) projection.stop();
@@ -96,6 +97,14 @@ public final class Share extends Service {
         return START_NOT_STICKY;
     }
 
+    private final Runnable heartbeat = this::tick;
+    static void inputReady() {
+        Share share = current;
+        if (share == null || !share.running) return;
+        share.main.removeCallbacks(share.heartbeat);
+        share.main.post(share.heartbeat);
+    }
+
     private void tick() {
         if (!running) return;
         if (!Gestures.enabled() || getSystemService(KeyguardManager.class).isKeyguardLocked()
@@ -108,9 +117,9 @@ public final class Share extends Service {
             try { startVideo(); }
             catch (RuntimeException error) { finish(); return; }
         }
-        String event = poll();
+        String event = poll(Gestures.busy());
         if (!event.isEmpty() && !Gestures.dispatch(event,width,height)) { finish(); return; }
-        main.postDelayed(this::tick,8);
+        main.postDelayed(heartbeat, Gestures.busy() ? 32 : 8);
     }
 
     private synchronized void startVideo() {

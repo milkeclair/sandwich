@@ -35,27 +35,96 @@ public final class Gestures extends AccessibilityService {
         super.onDestroy();
     }
     static boolean enabled() { return service != null; }
+    private GestureDescription.StrokeDescription previous;
+    private int lastX, lastY;
+    private boolean pending, stopping;
+
+    static boolean busy() { return service != null && service.pending; }
+
+    static void release() {
+        if (service == null) return;
+        if (service.pending) service.stopping = true;
+        else service.lift();
+    }
+
+    private void lift() {
+        if (previous == null) return;
+        Path path = new Path();
+        path.moveTo(lastX, lastY);
+        submit(path, lastX, lastY, false, 1);
+    }
+
     static boolean dispatch(String message, int width, int height) {
         if (service == null) return false;
         try {
             JSONObject action = new JSONObject(message);
-            JSONObject key = action.optJSONObject("Key");
-            if (key != null) {
-                if (android.os.Build.VERSION.SDK_INT >= 33) Keyboard.send(service,key);
+            String kind = action.getString("Kind");
+            if ("reset".equals(kind)) {
+                release();
+                return true;
+            }
+            if ("key".equals(kind)) {
+                if (android.os.Build.VERSION.SDK_INT >= 33)
+                    Keyboard.send(service, action.getJSONObject("Key"));
                 return true;
             }
             int x = action.getInt("X"), y = action.getInt("Y");
-            int toX = action.getInt("ToX"), toY = action.getInt("ToY");
-            if (Math.min(x,toX) < 0 || Math.max(x,toX) >= width ||
-                Math.min(y,toY) < 0 || Math.max(y,toY) >= height) return false;
-            Path path = new Path();
-            path.moveTo(x, y);
-            boolean swipe = x != toX || y != toY;
-            if (swipe) path.lineTo(toX, toY);
-            GestureDescription.StrokeDescription stroke =
-                new GestureDescription.StrokeDescription(path,0,swipe ? 250 : 65);
-            return service.dispatchGesture(new GestureDescription.Builder()
-                .addStroke(stroke).build(),null,null);
+            if (x < 0 || x >= width || y < 0 || y >= height) return false;
+            if ("wheel".equals(kind)) return service.scroll(x, y, action.getInt("Delta"), height);
+            return service.touch(kind, x, y);
         } catch (Exception e) { return false; }
+    }
+
+    private boolean touch(String kind, int x, int y) {
+        Path path = new Path();
+        if ("down".equals(kind)) {
+            if (previous != null) return false;
+            path.moveTo(x, y);
+        } else {
+            if (!"move".equals(kind) && !"up".equals(kind)) return false;
+            // 端末側の操作で中断された指を移動イベントだけで再開しない。
+            if (previous == null) return true;
+            path.moveTo(lastX, lastY);
+            if (x != lastX || y != lastY) path.lineTo(x, y);
+        }
+        return submit(path, x, y, !"up".equals(kind), 8);
+    }
+
+    private boolean scroll(int x, int y, int delta, int height) {
+        if (previous != null || delta == 0 || height < 4) return true;
+        int distance = Math.max(1, Math.abs(delta) * height / 1200);
+        int dy = Integer.signum(delta) * Math.min(distance, height / 3);
+        int from = Math.max(1 - Math.min(0, dy), Math.min(y, height - 2 - Math.max(0, dy)));
+        Path path = new Path();
+        path.moveTo(x, from);
+        path.lineTo(x, from + dy);
+        return submit(path, x, from + dy, false, 80);
+    }
+
+    private boolean submit(Path path, int x, int y, boolean hold, int duration) {
+        GestureDescription.StrokeDescription stroke = previous == null
+            ? new GestureDescription.StrokeDescription(path, 0, duration, hold)
+            : previous.continueStroke(path, 0, duration, hold);
+        previous = null;
+        lastX = x;
+        lastY = y;
+        GestureDescription gesture = new GestureDescription.Builder().addStroke(stroke).build();
+        pending = dispatchGesture(gesture, new GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription result) {
+                previous = hold ? stroke : null;
+                ready();
+            }
+            @Override public void onCancelled(GestureDescription result) { ready(); }
+        }, null);
+        return pending;
+    }
+
+    private void ready() {
+        pending = false;
+        if (stopping) {
+            stopping = false;
+            lift();
+        }
+        if (service == this) Share.inputReady();
     }
 }

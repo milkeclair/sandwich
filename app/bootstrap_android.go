@@ -136,9 +136,9 @@ func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, data C.jobject,
 }
 
 //export Java_com_wails_app_Share_poll
-func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass) C.jstring {
+func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass, busy C.jboolean) C.jstring {
 	// NewStringUTF は呼び出し中にコピーするので、入力待ちのたびにCで領域を確保する必要はない。
-	value := []byte(input.Poll() + "\x00")
+	value := []byte(input.Poll(busy != 0) + "\x00")
 
 	return C.text(env, (*C.char)(unsafe.Pointer(&value[0])))
 }
