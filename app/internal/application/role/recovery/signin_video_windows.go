@@ -4,6 +4,7 @@ package recovery
 
 import (
 	"context"
+	"errors"
 	"os"
 	"sync/atomic"
 	"time"
@@ -48,7 +49,7 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 
 		return nil
 	})
-	if ctx.Err() != nil || !winconsole.IsPhysicalConsoleUserSignedIn(session) {
+	if ctx.Err() != nil || errors.Is(err, capture.ErrLocalStop) || !winconsole.IsPhysicalConsoleUserSignedIn(session) {
 		return err
 	}
 

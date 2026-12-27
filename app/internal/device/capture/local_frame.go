@@ -2,6 +2,7 @@ package capture
 
 import (
 	"encoding/binary"
+	"errors"
 	"image"
 	"io"
 	"math"
@@ -11,7 +12,19 @@ import (
 const (
 	localFrameHeader  = 24
 	localFrameVersion = 1
+	localStopVersion  = 2
 )
+
+// ErrLocalStop は物理コンソールの利用者が共有を停止したことを示す。
+var ErrLocalStop = errors.New("物理コンソールで共有を停止しました")
+
+// WriteLocalStop sends a stop record on the authenticated local capture pipe.
+func WriteLocalStop(dst io.Writer) error {
+	var header [localFrameHeader]byte
+	binary.LittleEndian.PutUint32(header[:], localStopVersion)
+
+	return writeFrameBytes(dst, header[:])
+}
 
 type localFramePoint struct {
 	X, Y int32
@@ -73,7 +86,15 @@ func ReadLocalFrame(src io.Reader, frame *image.RGBA) (Display, error) {
 	}
 
 	var fields localFrameFields
-	if _, err := binary.Decode(header[:], binary.LittleEndian, &fields); err != nil || fields.Version != localFrameVersion {
+	if _, err := binary.Decode(header[:], binary.LittleEndian, &fields); err != nil {
+		return Display{}, err
+	}
+
+	if fields == (localFrameFields{Version: localStopVersion}) {
+		return Display{}, ErrLocalStop
+	}
+
+	if fields.Version != localFrameVersion {
 		return Display{}, os.ErrInvalid
 	}
 

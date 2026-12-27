@@ -4,7 +4,6 @@ package signinagent
 
 import (
 	"context"
-	"errors"
 	"os"
 	"runtime"
 	"slices"
@@ -91,34 +90,6 @@ func captureAndInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe) 
 			return run.Err()
 		}
 	})
-}
-
-func runDesktopWorker(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, video, input func(context.Context) error) error {
-	parent := ctx
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	stop := context.AfterFunc(ctx, func() { _ = pipe.Close() })
-	defer stop()
-	inputDone := make(chan error, 1)
-	go func() {
-		defer cancel()
-		inputDone <- input(ctx)
-	}()
-
-	videoErr := video(ctx)
-	cancel()
-	_ = pipe.Close()
-	inputErr := <-inputDone
-
-	if parent.Err() != nil {
-		return parent.Err()
-	}
-
-	if videoErr != nil && !errors.Is(videoErr, context.Canceled) {
-		return videoErr
-	}
-
-	return inputErr
 }
 
 func readSignInInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, display capture.Display) error {
