@@ -61,6 +61,9 @@ func (t *touch) apply(event Event) bool {
 	defer queue.Unlock()
 	switch event.Kind {
 	case keyEvent:
+		if value, ok := punctuation(event.Code); ok {
+			return !event.Down || queue.pointer.Key(&mobile.Stroke{Code: string(value)})
+		}
 		return queue.pointer.Key(t.keys.Press(mobile.Key{Code: event.Code, Down: event.Down}))
 	case "move":
 		return queue.pointer.Move(image.Pt(event.X, event.Y))

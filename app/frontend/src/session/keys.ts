@@ -50,6 +50,15 @@ export function bindKeys(
 		event.preventDefault();
 		const code = keyCode(event);
 
+		if (code === "At" || code.startsWith("Symbol:")) {
+			if (event.type === "keydown") {
+				transmit("key", { code, down: true });
+				transmit("key", { code, down: false });
+			}
+
+			return;
+		}
+
 		if (
 			code &&
 			connection.current &&

@@ -115,6 +115,15 @@ func (d *wayland) click(event Event) bool {
 }
 
 func (d *wayland) stroke(code string, down bool) bool {
+	if value, ok := punctuation(code); ok {
+		if !down {
+			return true
+		}
+		if d.native == nil {
+			return d.key(value, 1) && d.key(value, 0)
+		}
+		return d.typeSymbol(value)
+	}
 	sym := symbol(code)
 	if sym > math.MaxInt32 {
 		return false

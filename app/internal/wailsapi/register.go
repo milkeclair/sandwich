@@ -65,6 +65,11 @@ func (d *Devices) record(ctx context.Context) error {
 		check.consent.known = true
 	}
 
+	if name := check.side.name; name != nil {
+		// 相手が申告した表示名は認証や自動許可の条件に含めない。
+		_ = d.profile.store.SavePeerName(ctx, pairing.Label{Device: check.side.device, Name: *name})
+	}
+
 	// 操作側からの登録要求は、最初の映像を描画した後に届く。
 	if check.side.viewer {
 		d.connection.recovery.Reset(check.side.device, check.side.local)

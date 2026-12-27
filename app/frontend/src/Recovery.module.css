@@ -1,12 +1,16 @@
 .dialog {
-	width: min(92vw, 440px);
+	position: static;
+	margin: 8px 0;
+	flex-basis: 100%;
+	width: 100%;
+	background: white;
 	padding: 24px;
 	color: inherit;
 	border: 1px solid #dbe1dd;
 	border-radius: 16px;
 }
-.dialog::backdrop {
-	background: #102b2466;
+.dialog[open] {
+	display: block;
 }
 .dialog p {
 	margin: 10px 0;

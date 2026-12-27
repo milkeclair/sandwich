@@ -11,6 +11,7 @@ type Action =
 	| "enroll-host"
 	| "enable-host"
 	| "disable-host"
+	| "names"
 	| "owned"
 	| "disable"
 	| "matched"
@@ -48,6 +49,7 @@ type Pending = Map<number, (reply: DeviceReply) => void>;
 const loginTimeout = 180000;
 const timeout = 20000;
 const directory = new Set<Action>([
+	"names",
 	"owned",
 	"disable",
 	"enable-host",
@@ -127,6 +129,7 @@ export function devices(bridge: Bridge) {
 			deliver({ bridge, pending }, { action, seq: ++queue.sequence, options });
 
 		if (
+			action === "names" ||
 			action === "nickname" ||
 			action === "sign" ||
 			action === "seal" ||

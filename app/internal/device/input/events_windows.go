@@ -4,6 +4,8 @@ package input
 
 import "math"
 
+// 通常のデスクトップでも、権限の異なるウィンドウへの入力は拒否される。
+// 拒否された操作を別の画面で再送せず、共有停止の条件だけを確認する。
 func (k *keyboard) apply(event Event) bool {
 	switch event.Kind {
 	case "focus":
@@ -11,20 +13,20 @@ func (k *keyboard) apply(event Event) bool {
 
 		return true
 	case keyEvent:
-		return k.stroke(event.Code, event.Down)
+		return k.stroke(event.Code, event.Down) || k.safe()
 	case buttonEvent:
-		return k.click(event.Code, event.Down)
+		return k.click(event.Code, event.Down) || k.safe()
 	case "move":
 		ok, _, _ := cursor.Call(uintptr(event.X), uintptr(event.Y))
 
-		return ok != 0
+		return ok != 0 || k.safe()
 	case "wheel":
 		if !event.validWheel() {
 			return false
 		}
 
 		// Win32 は負方向も含む符号付きの移動量を DWORD で受け取る。
-		return mouse(mouseWheel, uint32(event.Y&math.MaxUint32))
+		return mouse(mouseWheel, uint32(event.Y&math.MaxUint32)) || k.safe()
 	}
 
 	return false
@@ -85,6 +87,9 @@ func (k *keyboard) click(code string, down bool) bool {
 }
 
 func (k *keyboard) stroke(name string, down bool) bool {
+	if value, ok := punctuation(name); ok {
+		return !down || typeSymbol(value)
+	}
 	code := lookup(name)
 	if code == 0 || (!down && !k.keys[code]) {
 		return true

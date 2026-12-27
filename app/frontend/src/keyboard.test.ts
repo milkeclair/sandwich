@@ -26,8 +26,8 @@ test("IME処理中のProcessを変換しない", () => {
 	assert.equal(keyCode({ code: "", key: "Process" }), "");
 });
 
-test("記号を変換しない", () => {
-	assert.equal(keyCode({ code: "", key: "!" }), "");
+test("物理コードが空でも確定した記号を使う", () => {
+	assert.equal(keyCode({ code: "", key: "!" }), "Symbol:!");
 });
 
 test("全角文字を変換しない", () => {
@@ -56,5 +56,37 @@ test("Metaとのショートカットは英数字への変換前に除外する"
 	assert.equal(
 		keyCode({ type: "keydown", code: "", key: "s", metaKey: true }),
 		"",
+	);
+});
+
+test("JIS配列の@を文字として送る", () => {
+	assert.equal(keyCode({ code: "BracketLeft", key: "@" }), "At");
+});
+
+test("Shift+2の@も同じキーになる", () => {
+	assert.equal(keyCode({ code: "Digit2", key: "@" }), "At");
+});
+
+test("物理コードなしの@を送る", () => {
+	assert.equal(keyCode({ code: "", key: "@" }), "At");
+});
+
+test("JISのShift+2は二重引用符", () => {
+	assert.equal(keyCode({ code: "Digit2", key: '"' }), 'Symbol:"');
+});
+
+test("JISからUSに切り替えた直後の同じ物理キーを再判定する", () => {
+	assert.equal(keyCode({ code: "BracketLeft", key: "@" }), "At");
+	assert.equal(keyCode({ code: "BracketLeft", key: "[" }), "Symbol:[");
+});
+
+test("JISの円記号を区別する", () => {
+	assert.equal(keyCode({ code: "IntlYen", key: "¥" }), "Symbol:¥");
+});
+
+test("Ctrl付きの記号は物理コードを維持する", () => {
+	assert.equal(
+		keyCode({ code: "BracketLeft", key: "@", ctrlKey: true }),
+		"BracketLeft",
 	);
 });

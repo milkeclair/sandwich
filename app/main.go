@@ -125,7 +125,7 @@ func main() {
 func (desktop *runtimeState) run() {
 	app := application.New(application.Options{
 		Name:       appName,
-		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
+		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyRegular},
 		OnShutdown: desktop.shutdown,
 		RawMessageHandler: func(win application.Window, msg string, origin *application.OriginInfo) {
 			desktop.receive(win, webMessage{text: msg, origin: origin})

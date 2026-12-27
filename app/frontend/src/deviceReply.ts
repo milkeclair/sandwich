@@ -13,7 +13,11 @@ type Envelope = {
 	seq: number;
 	failed: boolean;
 	self: Device;
-	devices: (Device & { automatic: boolean; recovery?: boolean })[];
+	devices: (Device & {
+		name?: string;
+		automatic: boolean;
+		recovery?: boolean;
+	})[];
 };
 type Directory = {
 	owned?: (Device & {
