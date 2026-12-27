@@ -80,22 +80,9 @@ func ReadLocalFrame(src io.Reader, frame *image.RGBA) (Display, error) {
 		return Display{}, os.ErrInvalid
 	}
 
-	var header [localFrameHeader]byte
-	if _, err := io.ReadFull(src, header[:]); err != nil {
+	fields, err := readFrameFields(src)
+	if err != nil {
 		return Display{}, err
-	}
-
-	var fields localFrameFields
-	if _, err := binary.Decode(header[:], binary.LittleEndian, &fields); err != nil {
-		return Display{}, err
-	}
-
-	if fields == (localFrameFields{Version: localStopVersion}) {
-		return Display{}, ErrLocalStop
-	}
-
-	if fields.Version != localFrameVersion {
-		return Display{}, os.ErrInvalid
 	}
 
 	display := Display{ID: fields.ID, Bounds: image.Rectangle{
@@ -124,6 +111,28 @@ func ReadLocalFrame(src io.Reader, frame *image.RGBA) (Display, error) {
 	frame.Rect, frame.Stride = image.Rectangle{Max: display.Bounds.Size()}, stride
 
 	return display, nil
+}
+
+func readFrameFields(src io.Reader) (localFrameFields, error) {
+	var header [localFrameHeader]byte
+	if _, err := io.ReadFull(src, header[:]); err != nil {
+		return localFrameFields{}, err
+	}
+
+	var fields localFrameFields
+	if _, err := binary.Decode(header[:], binary.LittleEndian, &fields); err != nil {
+		return localFrameFields{}, err
+	}
+
+	if fields == (localFrameFields{Version: localStopVersion}) {
+		return localFrameFields{}, ErrLocalStop
+	}
+
+	if fields.Version != localFrameVersion {
+		return localFrameFields{}, os.ErrInvalid
+	}
+
+	return fields, nil
 }
 
 func (fields localFrameFields) size() (stride, length int) {
