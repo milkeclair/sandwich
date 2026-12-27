@@ -177,7 +177,7 @@ jobs:
         if: runner.os == 'Windows' && github.ref_name == 'test/windows-console-current-probe' && github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark'
         run: |
           go test -p 1 -parallel 1 -count=1 -timeout=2m -tags integration -v \
-            -run '^(TestLocalPipePeer|TestConsolePipeStopsAfterPeerClosure|TestConsoleListenerCancelsPendingAccept|TestAdministrativeWindowOwnsOnlyItsDialogGroup|TestPhysicalConsentInputRequiresApproval|TestConsentLaunchWithoutExplicitApprovalFails|TestLaunchCaptureChecksCanceledRequestFirst|TestCaptureJobEndsWhenSupervisorHandleCloses|TestDesktopWorkerSendsLocalStopBeforeClosing)$' \
+            -run '^(TestLocalPipePeer|TestConsolePipeStopsAfterPeerClosure|TestConsoleListenerCancelsPendingAccept|TestAdministrativeWindowOwnsOnlyItsDialogGroup|TestPhysicalConsentInputRequiresApproval|TestConsentLaunchWithoutExplicitApprovalFails|TestLaunchCaptureChecksCanceledRequestFirst|TestCaptureJobEndsWhenSupervisorHandleCloses|TestClosingCaptureJobTerminatesAssignedProcess|TestDesktopWorkerSendsLocalStopBeforeClosing)$' \
             ./internal/device/winconsole ./internal/device/input ./internal/application/signinagent
           go test -p 1 -parallel 1 -count=1 -timeout=2m -v \
             -run '^TestSessionQueryUsesTheWindowsFieldWidth$' ./internal/device/rdphost
