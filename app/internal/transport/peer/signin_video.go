@@ -12,9 +12,13 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-const signInTrackID = "screen-0"
-const signInStreamID = "desktop-0"
-const signInProfile = "profile-id=0"
+const (
+	signInTrackID  = "screen-0"
+	signInStreamID = "desktop-0"
+	signInProfile  = "profile-id=0"
+)
+
+const signInVideoClock = 90000
 
 type signInVideo struct {
 	sender    *webrtc.TrackLocalStaticSample
@@ -31,7 +35,7 @@ func (link *Link) offerSignInVideo() error {
 	}
 
 	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{
-		MimeType: webrtc.MimeTypeVP9, ClockRate: 90000, SDPFmtpLine: signInProfile,
+		MimeType: webrtc.MimeTypeVP9, ClockRate: signInVideoClock, SDPFmtpLine: signInProfile,
 	}, signInTrackID, signInStreamID)
 	if err != nil {
 		return err
