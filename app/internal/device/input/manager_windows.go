@@ -26,7 +26,7 @@ type administrativeWindow struct {
 	process windows.Handle
 }
 
-// ServeAdministrativeWindow は承認済みのローカル経路を、現在前面にある管理者ウィンドウに限定する。
+// ServeAdministrativeWindow は共有開始後の最初の操作で、前面の管理者ウィンドウを固定する。
 // approved は通信路の照合とは別に、監督側で確認した操作の許可を返す。
 func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool) error {
 	if pipe == nil {
@@ -38,18 +38,48 @@ func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe
 		return os.ErrPermission
 	}
 
-	target, err := currentAdministrativeWindow()
-	if err != nil {
-		_ = pipe.Close()
-
-		return err
-	}
-	defer windows.CloseHandle(target.process)
+	window := &managedWindow{}
+	defer window.close()
 
 	return serveManager(ctx, pipe, managerSession{
-		approved: func() bool { return approved() && target.active() },
-		apply:    target.apply,
+		approved: func() bool { return approved() && window.active() },
+		apply:    window.apply,
 	})
+}
+
+type managedWindow struct {
+	target administrativeWindow
+}
+
+func (window *managedWindow) close() {
+	if window.target.process != 0 {
+		_ = windows.CloseHandle(window.target.process)
+	}
+}
+
+func (window *managedWindow) active() bool {
+	if window.target.process == 0 {
+		return managerDesktopSafe()
+	}
+
+	return window.target.active()
+}
+
+func (window *managedWindow) apply(action managerAction) bool {
+	if action.Kind == "keepalive" {
+		return window.active()
+	}
+
+	if window.target.process == 0 {
+		target, err := currentAdministrativeWindow()
+		if err != nil {
+			return false
+		}
+
+		window.target = target
+	}
+
+	return window.target.apply(action)
 }
 
 func currentAdministrativeWindow() (administrativeWindow, error) {
@@ -95,7 +125,7 @@ func processForWindow(hwnd uintptr) uint32 {
 }
 
 func (target administrativeWindow) active() bool {
-	if stop, _, _ := keyState.Call(windows.VK_F12); stop&0x8000 != 0 || !CanApprove() {
+	if !managerDesktopSafe() {
 		return false
 	}
 
@@ -104,12 +134,14 @@ func (target administrativeWindow) active() bool {
 	return hwnd == target.hwnd && processForWindow(hwnd) == target.pid && err == nil && status == uint32(windows.WAIT_TIMEOUT)
 }
 
+func managerDesktopSafe() bool {
+	stop, _, _ := keyState.Call(windows.VK_F12)
+	return stop&0x8000 == 0 && CanApprove()
+}
+
 func (target administrativeWindow) apply(action managerAction) bool {
 	if !target.active() {
 		return false
-	}
-	if action.Kind == "keepalive" {
-		return true
 	}
 	if !managerModifiersReleased() {
 		return false
