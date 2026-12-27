@@ -110,6 +110,8 @@ CGO_ENABLED=0 bash build/serial.sh go build -p 1 -trimpath -ldflags '-s -w -H wi
     -o ../dist/SandwichSignInService.exe ./cmd/sandwich-signin-service
 ```
 
+Windows x64 のパッケージビルドは `sandwich.exe` に加え、同じビルドの本体・管理入力ヘルパー・監督サービス・画面取得バイナリと導入スクリプトを `sandwich-windows-console-unsigned.zip` にまとめます。Windows CI の手動実行では Windows 成果物から取得できます。署名環境で展開し、4つの実行ファイルに署名してから導入します。
+
 初回導入では、`Sandwich.exe`、`SandwichConsoleInput.exe`、`SandwichSignInService.exe`、`SandwichSignInCapture.exe` の4つに同じ発行元証明書で埋め込み署名を付けます。管理者として 64 ビットの PowerShell を開き、保護された配置先にまとめて導入します。
 
 ```powershell

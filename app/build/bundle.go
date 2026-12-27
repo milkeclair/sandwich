@@ -131,7 +131,7 @@ func execute(name string, args ...string) error {
 func pack(output layout, intermediate bool) error {
 	dest, flags := output.dest, output.flags
 	if runtime.GOOS == "windows" {
-		return shell("rdp-windows", filepath.Join(dest, "sandwich.exe"), flags+" -H windowsgui")
+		return packWindows(output)
 	}
 
 	root, err := os.MkdirTemp("", "sandwich-")
