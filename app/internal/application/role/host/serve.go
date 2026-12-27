@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/pion/webrtc/v4"
@@ -88,7 +89,10 @@ type streaming struct {
 func (s *Session) serve(ctx context.Context, call sharing, stream streaming) string {
 	gate := stream.desk.gate
 	defer gate.Stop()
-	apply := call.inputHandler(gate)
+	normal, stopNormal := context.WithCancel(ctx)
+	defer stopNormal()
+	switcher := consentSwitch{pause: stopNormal}
+	apply := call.inputHandler(gate, switcher.desktopLost)
 	apply(input.Event{Kind: "allow"})
 
 	if ctx.Err() != nil {
@@ -106,23 +110,40 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 		return reason
 	}
 
+	var consent *consoleagent.ShareConsent
 	if s.Administrative != nil {
-		if consent := s.Administrative(ctx, call.local, gate); consent != nil {
-			defer consent.Close()
-		}
+		consent = s.Administrative(ctx, call.local, gate)
 	}
 
 	if s.Sharing != nil {
 		defer s.Sharing("")
 	}
 
-	return s.show(ctx, stream, showing{apply: apply, local: call.local, notify: call.notify})
+	screen := showing{apply: apply, local: call.local, notify: call.notify}
+	if consent == nil {
+		return s.show(normal, stream, screen)
+	}
+
+	defer consent.Close()
+	screen.enableConsent = func() { switcher.ready.Store(true) }
+	reason := s.show(normal, stream, screen)
+	// 映像取得が入力監視より先にデスクトップの切り替えを検出する場合がある。
+	if ctx.Err() == nil && switcher.ready.Load() && gate.CheckDesktop(call.local) {
+		switcher.desktopLost()
+	}
+
+	if !switcher.lost.Load() || ctx.Err() != nil {
+		return reason
+	}
+
+	return showConsent(ctx, consent, stream)
 }
 
 type showing struct {
-	apply  func(input.Event)
-	local  string
-	notify func(string, string)
+	apply         func(input.Event)
+	local         string
+	notify        func(string, string)
+	enableConsent func()
 }
 
 func (s *Session) show(ctx context.Context, stream streaming, screen showing) string {
@@ -141,7 +162,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	defer frames.video.preview.close()
 
 	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
-	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker})
+	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker, enableConsent: screen.enableConsent})
 
 	for {
 		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}); reason != "" {
@@ -154,7 +175,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	}
 }
 
-func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
+func (call sharing) inputHandler(gate *input.Gate, desktopLost func() bool) func(input.Event) {
 	seq := 0
 
 	return func(e input.Event) {
@@ -162,8 +183,13 @@ func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
 		seq++
 		raw, _ := json.Marshal(e)
 		gate.Receive(string(raw), func(reply string) {
-			var result struct{ Enabled bool }
-			if json.Unmarshal([]byte(reply), &result) != nil || !result.Enabled {
+			var result struct{ Enabled, DesktopLost bool }
+			if json.Unmarshal([]byte(reply), &result) != nil {
+				call.cancel()
+				return
+			}
+
+			if !result.Enabled && !(result.DesktopLost && desktopLost()) {
 				call.cancel()
 			}
 		})
@@ -171,14 +197,22 @@ func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
 }
 
 type frameOptions struct {
-	channel *webrtc.DataChannel
-	ticker  *time.Ticker
+	channel       *webrtc.DataChannel
+	ticker        *time.Ticker
+	enableConsent func()
 }
 
 func (frames *output) handle(ctx context.Context, target controls, params frameOptions) func(command) string {
 	return func(cmd command) string {
 		if ctx.Err() != nil {
 			return end
+		}
+
+		if cmd.Kind == "consent-ready" {
+			if params.enableConsent != nil {
+				params.enableConsent()
+			}
+			return ""
 		}
 
 		if cmd.Kind == "preview" || cmd.Kind == "discard" {
