@@ -14,8 +14,6 @@ import (
 	"golang.org/x/sys/windows/svc"
 )
 
-const serviceName = "SandwichSignIn"
-
 // RunService は SCM に登録した受信アカウントにだけ、物理サインインの画面取得を提供する。
 func RunService(args []string) error {
 	if len(args) != 1 || !winconsole.InPhysicalSignInServiceSession() {
@@ -31,7 +29,7 @@ func RunService(args []string) error {
 	if _, _, kind, err := owner.LookupAccount(""); err != nil || kind != windows.SidTypeUser {
 		return os.ErrInvalid
 	}
-	return svc.Run(serviceName, &signInService{owner: owner})
+	return svc.Run(winconsole.PhysicalSignInServiceName, &signInService{owner: owner})
 }
 
 type signInService struct{ owner *windows.SID }

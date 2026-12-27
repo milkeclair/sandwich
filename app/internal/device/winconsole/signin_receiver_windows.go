@@ -14,6 +14,82 @@ import (
 const signInReceiverPath = `\\.\pipe\sandwich-signin-receiver`
 const signInReceiverAccess = windows.FILE_READ_DATA | windows.FILE_READ_ATTRIBUTES | windows.READ_CONTROL | windows.SYNCHRONIZE
 
+// PhysicalSignInServiceName は SCM が監督サービスのプロセスを照合するための名前。
+const PhysicalSignInServiceName = "SandwichSignIn"
+
+// DialPhysicalSignInReceiver は通常権限で動くバッチ版 Sandwich から、映像専用パイプを開く。
+func DialPhysicalSignInReceiver() (*ConsolePipe, error) {
+	if !inReceiverSession() || !IsReceiverBatchToken(windows.GetCurrentProcessToken()) {
+		return nil, os.ErrPermission
+	}
+	image, err := OpenConsoleHost()
+	if err != nil {
+		return nil, err
+	}
+	defer image.Close()
+	if !image.MatchesProcess(windows.CurrentProcess()) {
+		return nil, os.ErrPermission
+	}
+	registered, err := runningSignInServicePID()
+	if err != nil {
+		return nil, err
+	}
+	handle, err := dialLocalPipe(signInReceiverPath, signInReceiverAccess)
+	if err != nil {
+		return nil, err
+	}
+	if !systemOwnsPipe(handle) {
+		_ = windows.CloseHandle(handle)
+		return nil, os.ErrPermission
+	}
+	return bindScopedPipe(handle, func(pipe windows.Handle) bool {
+		var pid, session uint32
+		if windows.GetNamedPipeServerProcessId(pipe, &pid) != nil {
+			return false
+		}
+		ok, _, _ := namedPipeServerScope.Call(uintptr(pipe), uintptr(unsafe.Pointer(&session)))
+		return ok != 0 && matchesRegisteredService(pid, registered, session)
+	}, inReceiverSession)
+}
+
+func runningSignInServicePID() (uint32, error) {
+	manager, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return 0, err
+	}
+	defer windows.CloseServiceHandle(manager)
+	name := windows.StringToUTF16Ptr(PhysicalSignInServiceName)
+	service, err := windows.OpenService(manager, name, windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return 0, err
+	}
+	defer windows.CloseServiceHandle(service)
+	var status windows.SERVICE_STATUS_PROCESS
+	var size uint32
+	if err := windows.QueryServiceStatusEx(service, windows.SC_STATUS_PROCESS_INFO,
+		(*byte)(unsafe.Pointer(&status)), uint32(unsafe.Sizeof(status)), &size); err != nil {
+		return 0, err
+	}
+	if status.CurrentState != windows.SERVICE_RUNNING || status.ProcessId == 0 {
+		return 0, os.ErrNotExist
+	}
+	return status.ProcessId, nil
+}
+
+func systemOwnsPipe(pipe windows.Handle) bool {
+	descriptor, err := windows.GetSecurityInfo(pipe, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil || descriptor == nil {
+		return false
+	}
+	owner, _, err := descriptor.Owner()
+	return err == nil && owner != nil && owner.IsWellKnown(windows.WinLocalSystemSid)
+}
+
+func inReceiverSession() bool {
+	var id uint32
+	return windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &id) == nil && id == 0
+}
+
 // AcceptSignInReceiver は管理者が指定した受信アカウントのバッチプロセスに映像を渡す。
 func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalSignInPipe, error) {
 	if !InPhysicalSignInServiceSession() || owner == nil || !owner.IsValid() {
@@ -70,19 +146,5 @@ func isSignInReceiver(process windows.Handle, owner *windows.SID) bool {
 		return false
 	}
 
-	var elevated, size uint32
-	const length = uint32(unsafe.Sizeof(elevated))
-	if windows.GetTokenInformation(token, windows.TokenElevation, (*byte)(unsafe.Pointer(&elevated)), length, &size) != nil || size != length || elevated != 0 {
-		return false
-	}
-	groups, err := token.GetTokenGroups()
-	if err != nil || groups == nil {
-		return false
-	}
-	for _, group := range groups.AllGroups() {
-		if group.Sid != nil && group.Attributes&windows.SE_GROUP_ENABLED != 0 && group.Sid.IsWellKnown(windows.WinBatchSid) {
-			return true
-		}
-	}
-	return false
+	return IsReceiverBatchToken(token)
 }

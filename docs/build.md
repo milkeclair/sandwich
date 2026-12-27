@@ -103,7 +103,7 @@ CGO_LDFLAGS="$(go env CGO_LDFLAGS) -static" bash build/serial.sh \
     -o ../dist/SandwichSignInCapture.exe ./cmd/sandwich-signin-capture
 ```
 
-監督サービスのバイナリは同じ環境の `app/` でビルドします。サービス名は `SandwichSignIn` です。サービスは、管理者が登録時に指定した受信アカウントの SID を設定に使います。接続できるのは、そのアカウントで通常権限のバッチとして動く署名済み `Sandwich.exe` です。
+監督サービスのバイナリは同じ環境の `app/` でビルドします。サービス名は `SandwichSignIn` です。サービスは、管理者が登録時に指定した受信アカウントの SID を設定に使います。接続できるのは、そのアカウントで通常権限のバッチとして動く署名済み `Sandwich.exe` です。受信側は、パイプが LocalSystem に所有され、セッション 0 で動く登録済みサービスのプロセスに接続していることを確認します。
 
 ```bash
 CGO_ENABLED=0 bash build/serial.sh go build -p 1 -trimpath -ldflags '-s -w -H windowsgui' \
