@@ -27,7 +27,7 @@ func TestOwnedRequest(t *testing.T) {
 	const nonce = "12345678-1234-4234-9234-123456789012"
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v2/devices/challenge", func(writer http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Cookie") != "CF_Authorization=sample" {
+		if request.Header.Get("Authorization") != "Bearer sample" {
 			t.Error("認証がありません")
 		}
 
@@ -71,7 +71,7 @@ func TestEnroll(t *testing.T) {
 	const nonce = "12345678-1234-4234-9234-123456789012"
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v2/devices/enrollment", func(writer http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Cookie") != "CF_Authorization=sample" {
+		if request.Header.Get("Authorization") != "Bearer sample" {
 			http.Error(writer, "", http.StatusForbidden)
 
 			return
@@ -131,7 +131,7 @@ func TestEnrollHost(t *testing.T) {
 	const nonce = "12345678-1234-4234-9234-123456789012"
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v2/devices/enrollment", func(writer http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Cookie") != "CF_Authorization=sample" {
+		if request.Header.Get("Authorization") != "Bearer sample" {
 			t.Error("本人確認がない")
 		}
 

@@ -52,7 +52,7 @@ func (req management) manage(devices *Devices, reply *result) error {
 		return err
 	}
 
-	ticket, err := devices.profile.tickets.Read()
+	ticket, err := signaling.Stored(devices.profile.origin, devices.profile.tickets)
 	if err != nil {
 		return err
 	}

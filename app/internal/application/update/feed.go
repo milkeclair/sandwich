@@ -113,12 +113,11 @@ func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
 		return nil, errAccess
 	}
 
-	cookie := &http.Cookie{Name: "CF_Authorization", Value: value, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode}
-	if cookie.Valid() != nil {
+	if strings.ContainsAny(value, " \r\n\t") {
 		return nil, errInvalid
 	}
 
-	req.AddCookie(cookie)
+	req.Header.Set("Authorization", "Bearer "+value)
 
 	return req, nil
 }

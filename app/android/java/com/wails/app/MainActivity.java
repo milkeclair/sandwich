@@ -83,7 +83,11 @@ public final class MainActivity extends Activity {
         }
         if (body.startsWith("login:")) {
             String address = body.substring(6);
-            if (address.startsWith(endpoint + "cdn-cgi/access/cli?")) {
+            android.net.Uri login = android.net.Uri.parse(address);
+            String host = login.getHost();
+            if ("https".equals(login.getScheme()) && login.getUserInfo() == null && host != null
+                    && (address.startsWith(endpoint) || (host.endsWith(".cloudflareaccess.com") && login.getPort() == -1))
+                    && "S256".equals(login.getQueryParameter("code_challenge_method"))) {
                 Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(address));
                 try { startActivity(browser); }
                 catch (android.content.ActivityNotFoundException unavailable) {

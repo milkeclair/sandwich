@@ -1,8 +1,8 @@
 package signaling
 
 import (
+	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -10,142 +10,122 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cloudflare/cloudflared/token"
+	"golang.org/x/oauth2"
 )
-
-var client = &http.Client{Timeout: pollTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 const (
-	pollTimeout   = 60 * time.Second
-	loginTimeout  = 3 * time.Minute
+	accessTimeout = 15 * time.Second
 	transferLimit = 65536
+	loginTimeout  = 3 * time.Minute
+	resourceName  = "resource"
 )
 
-func authorize(ctx context.Context, origin string, open func(string) error) (string, error) {
-	target, err := url.Parse(origin)
-	if err != nil || target.Scheme != httpsScheme || target.Hostname() == "" || target.Path != "/" || target.User != nil || target.RawQuery != "" || target.Fragment != "" {
-		return "", ErrAccess
-	}
+var client = &http.Client{Timeout: accessTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-	info, err := token.GetAppInfo(target)
-	if err != nil || info.AppAUD == "" || ctx.Err() != nil {
-		return "", ErrAccess
-	}
-
-	box, err := token.NewEncrypter()
-	if err != nil {
-		return "", ErrAccess
-	}
-
-	key := box.PublicKey()
-	loginURL(target, url.Values{"token": {key}, "aud": {info.AppAUD}})
-
-	if ctx.Err() != nil || open(target.String()) != nil {
-		return "", ErrAccess
-	}
-
-	return awaitLogin(ctx, box)
+type metadata struct {
+	Issuer   string `json:"issuer"`
+	Login    string `json:"authorization_endpoint"`
+	Exchange string `json:"token_endpoint"`
+	Register string `json:"registration_endpoint"`
 }
 
-func awaitLogin(ctx context.Context, box *token.Encrypter) (string, error) {
-	key := box.PublicKey()
+type loginResult struct{ token, record string }
+
+func allowed(origin, endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != httpsScheme || u.User != nil || u.Hostname() == "" || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery {
+		return false
+	}
+
+	return "https://"+u.Host+"/" == origin || (u.Port() == "" && strings.HasSuffix(u.Hostname(), ".cloudflareaccess.com"))
+}
+
+func discover(ctx context.Context, origin string) (metadata, error) {
+	var info metadata
+	if origin == "" || Address(origin) != origin {
+		return info, ErrAccess
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+".well-known/oauth-authorization-server", nil)
+	if err != nil || readJSON(req, &info) != nil {
+		return info, ErrAccess
+	}
+
+	for _, endpoint := range []string{info.Issuer, info.Login, info.Exchange, info.Register} {
+		if !allowed(origin, endpoint) {
+			return metadata{}, ErrAccess
+		}
+	}
+
+	return info, nil
+}
+
+func readJSON(req *http.Request, result any) error {
+	response, err := client.Do(req)
+	if err != nil {
+		return ErrAccess
+	}
+
+	defer func() { _ = response.Body.Close() }()
+
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusCreated {
+		return ErrAccess
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(response.Body, transferLimit+1))
+	if err != nil || len(raw) > transferLimit || json.Unmarshal(raw, result) != nil {
+		return ErrAccess
+	}
+
+	return nil
+}
+
+func (info metadata) register(ctx context.Context, callback string) (oauth2.Config, error) {
+	body, err := json.Marshal(map[string]any{
+		"client_name": "Sandwich", "redirect_uris": []string{callback},
+		"grant_types":    []string{"authorization_code", "refresh_token"},
+		"response_types": []string{"code"}, "token_endpoint_auth_method": "none",
+	})
+	if err != nil {
+		return oauth2.Config{}, ErrAccess
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, info.Register, bytes.NewReader(body))
+	if err != nil {
+		return oauth2.Config{}, ErrAccess
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	var registration struct {
+		Client string `json:"client_id"`
+		Method string `json:"token_endpoint_auth_method"`
+	}
+	if readJSON(req, &registration) != nil || registration.Client == "" || (registration.Method != "" && registration.Method != "none") {
+		return oauth2.Config{}, ErrAccess
+	}
+
+	return oauth2.Config{ClientID: registration.Client, RedirectURL: callback, Endpoint: oauth2.Endpoint{AuthURL: info.Login, TokenURL: info.Exchange, AuthStyle: oauth2.AuthStyleInParams}}, nil
+}
+
+func authorize(ctx context.Context, origin string, open func(string) error) (loginResult, error) {
+	if open == nil {
+		return loginResult{}, ErrAccess
+	}
+
 	wait, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
 
-	for wait.Err() == nil {
-		payload, server, err := poll(wait, key)
-		if err != nil {
-			return "", ErrAccess
-		}
-
-		if len(payload) == 0 {
-			select {
-			case <-wait.Done():
-				return "", ErrAccess
-			case <-time.After(time.Second):
-			}
-
-			continue
-		}
-
-		return openLogin(box, transfer{payload: payload, server: server})
-	}
-
-	return "", ErrAccess
-}
-
-type transfer struct {
-	payload []byte
-	server  string
-}
-
-func openLogin(box *token.Encrypter, message transfer) (string, error) {
-	sealed, err := base64.StdEncoding.DecodeString(string(message.payload))
+	info, err := discover(wait, origin)
 	if err != nil {
-		return "", ErrAccess
+		return loginResult{}, err
 	}
 
-	plain, err := box.Decrypt(sealed, message.server)
-	if err != nil {
-		return "", ErrAccess
-	}
-	defer clear(plain)
-
-	var result struct {
-		App string `json:"app_token"`
-	}
-	if json.Unmarshal(plain, &result) != nil || result.App == "" || strings.ContainsAny(result.App, "\r\n; ") {
-		return "", ErrAccess
-	}
-
-	return result.App, nil
-}
-
-func poll(ctx context.Context, key string) ([]byte, string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://login.cloudflareaccess.org/transfer/"+key, nil)
-	if err != nil {
-		return nil, "", ErrAccess
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, "", ErrAccess
-	}
-
-	defer func() { _ = resp.Body.Close() }()
-
-	switch resp.StatusCode {
-	case http.StatusAccepted, http.StatusNoContent, http.StatusNotFound:
-		return nil, "", nil
-	case http.StatusOK:
-		payload, err := io.ReadAll(io.LimitReader(resp.Body, transferLimit))
-
-		return payload, resp.Header.Get("service-public-key"), err
-	default:
-		return nil, "", ErrAccess
-	}
-}
-
-func loginURL(target *url.URL, query url.Values) {
-	target.RawQuery = query.Encode()
-	query.Set("redirect_url", target.String())
-	query.Set("send_org_token", "true")
-	query.Set("edge_token_transfer", "true")
-	query.Set("close_interstitial", "true")
-	target.Path = "/cdn-cgi/access/cli"
-	target.RawQuery = query.Encode()
+	return info.browser(wait, prompt{origin: origin, open: open})
 }
 
 func loginRequired(response *http.Response) bool {
-	if response.StatusCode != http.StatusFound || response.Request == nil || response.Request.URL == nil {
-		return false
-	}
+	scheme, _, _ := strings.Cut(response.Header.Get("WWW-Authenticate"), " ")
 
-	dest, err := url.Parse(response.Header.Get("Location"))
-	if err != nil || dest.Scheme != httpsScheme || dest.User != nil || dest.Port() != "" {
-		return false
-	}
-
-	return strings.HasSuffix(strings.ToLower(dest.Hostname()), ".cloudflareaccess.com") &&
-		dest.Path == token.AccessLoginWorkerPath+"/"+response.Request.URL.Hostname()
+	return response.StatusCode == http.StatusUnauthorized && strings.EqualFold(scheme, "Bearer")
 }

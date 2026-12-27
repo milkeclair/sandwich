@@ -8,6 +8,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
 )
 
+const savedGrant = `{"Origin":"https://desk.example.org/","Client":"local","Endpoint":"https://desk.example.org/token","Token":{"access_token":"sample","expiry":"2099-01-01T00:00:00Z"}}`
+
 func TestUnopened(t *testing.T) {
 	d := NewDevices("https://desk.example.org/")
 	if _, err := d.Cached(); !errors.Is(err, keystore.ErrLocked) {
@@ -21,10 +23,10 @@ func TestCached(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	devices := Devices{profile: profile{tickets: keystore.Tickets{Dir: t.TempDir(), Key: key}, key: key}}
+	devices := Devices{profile: profile{origin: "https://desk.example.org/", tickets: keystore.Tickets{Dir: t.TempDir(), Key: key}, key: key}}
 	defer devices.Close()
 
-	if err := devices.profile.tickets.Write("sample"); err != nil {
+	if err := devices.profile.tickets.Write(savedGrant); err != nil {
 		t.Fatal(err)
 	}
 

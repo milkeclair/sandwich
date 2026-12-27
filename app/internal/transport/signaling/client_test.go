@@ -30,7 +30,9 @@ func connect(t *testing.T, h http.HandlerFunc) <-chan event {
 	t.Cleanup(client.Close)
 	client.SignHost = testSignature
 	client.transport = srv.Client().Transport
-	client.login = func(context.Context, string, func(string) error) (string, error) { return "mock-secret", nil }
+	client.login = func(context.Context, string, func(string) error) (loginResult, error) {
+		return loginResult{token: "mock-secret", record: "mock-secret"}, nil
+	}
 	events := make(chan event, 8)
 	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, Window{Reply: func(raw string) {
 		var e event
@@ -59,7 +61,7 @@ func next(t *testing.T, events <-chan event) event {
 
 func TestAccess(t *testing.T) {
 	events := connect(t, func(writer http.ResponseWriter, req *http.Request) {
-		if req.Header.Get("Cookie") != "CF_Authorization=mock-secret" || req.Header.Get("Origin") != "https://"+req.Host {
+		if req.Header.Get("Authorization") != "Bearer mock-secret" || req.Header.Get("Origin") != "https://"+req.Host {
 			writer.WriteHeader(http.StatusForbidden)
 
 			return
@@ -112,8 +114,8 @@ func TestOfflineReuse(t *testing.T) {
 	client := New(srv.URL + "/")
 	t.Cleanup(client.Close)
 	client.transport = srv.Client().Transport
-	client.login = func(context.Context, string, func(string) error) (string, error) {
-		return "mock", nil
+	client.login = func(context.Context, string, func(string) error) (loginResult, error) {
+		return loginResult{token: "mock", record: "mock"}, nil
 	}
 	events := make(chan event, 8)
 	reply := func(raw string) {

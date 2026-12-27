@@ -27,7 +27,7 @@ func openIdentity(t *testing.T, identity identitySource) *Devices {
 		t.Fatal(err)
 	}
 
-	devices := NewDevices("invalid")
+	devices := NewDevices("https://desk.example.org/")
 	t.Cleanup(devices.Close)
 
 	if err := devices.restore(t.Context(), pairing.Store{DB: conn}, keystore.Tickets{Dir: dir, Key: bytes.Clone(root)}); err != nil {
@@ -74,7 +74,7 @@ func TestKeepLogin(t *testing.T) {
 	dir := t.TempDir()
 
 	devices := openIdentity(t, identitySource{dir: dir, root: root})
-	if err := devices.Write("sample"); err != nil {
+	if err := devices.Write(savedGrant); err != nil {
 		t.Fatal(err)
 	}
 
@@ -96,7 +96,7 @@ func TestStaleEnrollment(t *testing.T) {
 	}
 
 	devices := openIdentity(t, identitySource{dir: t.TempDir(), root: root})
-	if err := devices.Write("sample"); err != nil {
+	if err := devices.Write(savedGrant); err != nil {
 		t.Fatal(err)
 	}
 
