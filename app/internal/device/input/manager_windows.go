@@ -75,11 +75,19 @@ func (window *managedWindow) apply(action managerAction) bool {
 		if err != nil {
 			return false
 		}
+		if !target.matches(action.Target) {
+			_ = windows.CloseHandle(target.process)
+			return false
+		}
 
 		window.target = target
 	}
 
-	return window.target.apply(action)
+	return window.target.matches(action.Target) && window.target.apply(action)
+}
+
+func (target administrativeWindow) matches(expected *managerTarget) bool {
+	return expected != nil && expected.Window == uint64(target.hwnd) && expected.PID == target.pid
 }
 
 func currentAdministrativeWindow() (administrativeWindow, error) {
@@ -141,26 +149,29 @@ func managerDesktopSafe() bool {
 
 // administrativeTarget は通常入力の時点で昇格済みウィンドウが対象か判断する。
 // 実行側では別途、前面ウィンドウを固定して毎回照合する。
-func (*keyboard) administrativeTarget(event Event) bool {
+func (*keyboard) administrativeTarget(event Event) *managerTarget {
 	target, err := currentAdministrativeWindow()
 	if err != nil {
-		return false
+		return nil
 	}
 	defer windows.CloseHandle(target.process)
 
 	switch event.Kind {
 	case "move", buttonEvent:
-		if event.X < math.MinInt32 || event.X > math.MaxInt32 || event.Y < math.MinInt32 || event.Y > math.MaxInt32 {
-			return false
+		if event.X < math.MinInt32 || event.X > math.MaxInt32 || event.Y < math.MinInt32 || event.Y > math.MaxInt32 ||
+			!target.contains(int32(event.X), int32(event.Y)) {
+			return nil
 		}
-		return target.contains(int32(event.X), int32(event.Y))
 	case "wheel":
-		return target.cursorScoped()
+		if !target.cursorScoped() {
+			return nil
+		}
 	case keyEvent:
-		return true
+	default:
+		return nil
 	}
 
-	return false
+	return &managerTarget{Window: uint64(target.hwnd), PID: target.pid}
 }
 
 func (target administrativeWindow) apply(action managerAction) bool {

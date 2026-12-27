@@ -36,7 +36,7 @@ func (channel *recordingAdministrativeChannel) SetDeadline(deadline time.Time) e
 }
 
 func TestAdministrativeInputUsesOnlyTheAuthorizedChannel(t *testing.T) {
-	normal := &recorder{}
+	normal := &administrativeTargetRecorder{elevated: true}
 	gate := active(normal)
 	relay := &recordingAdministrativeChannel{}
 	if gate.ArmAdministrative("other", relay, func() bool { return true }) {
@@ -69,7 +69,7 @@ func TestAdministrativeInputUsesOnlyTheAuthorizedChannel(t *testing.T) {
 }
 
 func TestFailedAdministrativeInputDoesNotReplayQueuedEvents(t *testing.T) {
-	normal := &recorder{}
+	normal := &administrativeTargetRecorder{elevated: true}
 	gate := active(normal)
 	relay := &recordingAdministrativeChannel{}
 	if !gate.ArmAdministrative(sample, relay, func() bool { return true }) {
@@ -90,7 +90,7 @@ func TestFailedAdministrativeInputDoesNotReplayQueuedEvents(t *testing.T) {
 }
 
 func TestAdministrativeInputStopsWhenApprovalIsRevoked(t *testing.T) {
-	normal := &recorder{}
+	normal := &administrativeTargetRecorder{elevated: true}
 	gate := active(normal)
 	relay := &recordingAdministrativeChannel{}
 	approved := true
@@ -107,7 +107,7 @@ func TestAdministrativeInputStopsWhenApprovalIsRevoked(t *testing.T) {
 }
 
 func TestAdministrativeWheelUsesTheCurrentCursor(t *testing.T) {
-	action, ok := administrativeAction(Event{Kind: "wheel", action: action{Y: -44, Code: "pixel"}})
+	action, ok := administrativeAction(Event{Kind: "wheel", action: action{Y: -44, Code: "pixel"}}, &managerTarget{Window: 42, PID: 9})
 	if !ok || action.Point != nil || action.Scroll != -44 {
 		t.Fatalf("スクロール量をポインター座標として転送した: %+v", action)
 	}
@@ -118,8 +118,11 @@ type administrativeTargetRecorder struct {
 	elevated bool
 }
 
-func (driver *administrativeTargetRecorder) administrativeTarget(Event) bool {
-	return driver.elevated
+func (driver *administrativeTargetRecorder) administrativeTarget(Event) *managerTarget {
+	if !driver.elevated {
+		return nil
+	}
+	return &managerTarget{Window: 42, PID: 9}
 }
 
 func TestAdministrativeRelayPreservesNormalWindowInput(t *testing.T) {
@@ -141,5 +144,14 @@ func TestAdministrativeRelayPreservesNormalWindowInput(t *testing.T) {
 	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":2,"monitor":1,"code":"KeyB","down":true}`, ignore)
 	if len(normal.events) != 1 || channel.Len() == 0 || normal.releases != 2 {
 		t.Fatal("昇格済みアプリへの切替時に通常入力を解放し、管理操作へ転送できなかった")
+	}
+	var action struct {
+		Target struct {
+			Window uint64
+			PID    uint32
+		}
+	}
+	if json.NewDecoder(channel).Decode(&action) != nil || action.Target.Window != 42 || action.Target.PID != 9 {
+		t.Fatal("管理操作の送出時に確認した対象ウィンドウが補助プロセスに伝わらない")
 	}
 }

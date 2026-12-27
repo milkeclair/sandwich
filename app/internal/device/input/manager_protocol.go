@@ -17,6 +17,11 @@ import (
 
 type managerPoint struct{ X, Y *int32 }
 
+type managerTarget struct {
+	Window uint64
+	PID    uint32
+}
+
 const managerWheelStep = 120
 const administrativeArmTimeout = 30 * time.Second
 
@@ -27,6 +32,7 @@ type managerAction struct {
 	Code   string
 	Text   string
 	Scroll int
+	Target *managerTarget `json:",omitempty"`
 }
 
 type managerChannel interface {
@@ -110,9 +116,15 @@ func (action managerAction) valid() bool {
 	if action.Kind == "begin" {
 		share, err := uuid.Parse(action.Share)
 		return err == nil && share != uuid.Nil && share.String() == action.Share &&
-			action.Point == nil && action.Code == "" && action.Text == "" && action.Scroll == 0
+			action.Point == nil && action.Code == "" && action.Text == "" && action.Scroll == 0 && action.Target == nil
 	}
 	if action.Share != "" {
+		return false
+	}
+	if action.Kind == "keepalive" {
+		return action.Point == nil && action.Code == "" && action.Text == "" && action.Scroll == 0 && action.Target == nil
+	}
+	if action.Target == nil || action.Target.Window == 0 || action.Target.PID == 0 {
 		return false
 	}
 
@@ -125,8 +137,6 @@ func (action managerAction) valid() bool {
 
 	hasPoint := action.Point != nil && action.Point.X != nil && action.Point.Y != nil
 	switch action.Kind {
-	case "keepalive":
-		return action.Point == nil && action.Code == "" && action.Scroll == 0
 	case "move":
 		return hasPoint && action.Code == "" && action.Scroll == 0
 	case "click":
