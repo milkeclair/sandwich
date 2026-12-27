@@ -22,7 +22,8 @@ func (control *consentControl) accept(cmd command) bool {
 
 	if cmd.Kind == "consent-shown" && cmd.ConsentFrame > control.shown && cmd.ConsentFrame <= control.sent {
 		control.shown = cmd.ConsentFrame
-		control.shownUntil = time.Now().Add(4 * time.Second)
+		const shownTimeout = 4 * time.Second
+		control.shownUntil = time.Now().Add(shownTimeout)
 
 		return false
 	}

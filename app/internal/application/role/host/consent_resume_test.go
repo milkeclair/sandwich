@@ -25,8 +25,8 @@ func TestConsentReturnRequiresOriginalLogon(t *testing.T) {
 func TestConsentReturnRejectsPriorCommands(t *testing.T) {
 	next := coordinates{Screen: 1, Generation: 3}
 	queue := make(chan command, 3)
-	queue <- command{Kind: "consent-resumed", coordinates: coordinates{Screen: 1, Generation: 2}}
-	queue <- command{Kind: "consent-resumed", coordinates: coordinates{Screen: 0, Generation: 3}}
+	queue <- command{Kind: "consent-resumed", Screen: 1, Generation: 2}
+	queue <- command{Kind: "consent-resumed", Screen: 0, Generation: 3}
 	queue <- command{Kind: "consent-resumed", coordinates: next}
 
 	if !waitResumeFrame(t.Context(), queue, next) || len(queue) != 0 {
@@ -40,8 +40,8 @@ func TestConsentReturnRejectsPriorCommands(t *testing.T) {
 		return ""
 	})
 
-	handle(command{Kind: "key", coordinates: coordinates{Generation: 2}})
-	handle(command{Kind: "select", coordinates: coordinates{Generation: 2}})
+	handle(command{Kind: "key", Generation: 2})
+	handle(command{Kind: "select", Generation: 2})
 	handle(command{Kind: "key", coordinates: next})
 
 	if calls != 1 {
