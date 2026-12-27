@@ -23,22 +23,29 @@ func OnDefaultDesktop() bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	return onConsoleDesktop("Default")
+	return consoleDesktop("Default") != 0
 }
 
-// OnPhysicalWinlogonDesktop はローカルシステムが前面の Winlogon と同じデスクトップで
-// 動作していることだけを確認する。サインインや UAC の状態は別に照合する。
+// OnPhysicalSignInDesktop はログオン済みユーザーのいない物理コンソールで、
+// ローカルシステムのスレッドが前面の Winlogon に所属することを確認する。
 // 呼び出し側は検査と保護画面の処理を同じ OS スレッドで行う。
-func OnPhysicalWinlogonDesktop() bool {
+func OnPhysicalSignInDesktop() bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
-	return err == nil && user != nil && user.User.Sid != nil && user.User.Sid.IsWellKnown(windows.WinLocalSystemSid) &&
-		onConsoleDesktop("Winlogon")
+	if err != nil || user == nil || user.User.Sid == nil || !user.User.Sid.IsWellKnown(windows.WinLocalSystemSid) {
+		return false
+	}
+	active := consoleDesktop("Winlogon")
+	if active == 0 {
+		return false
+	}
+	present, known := SessionHasUser(active)
+	return known && !present && consoleDesktop("Winlogon") == active
 }
 
-func onConsoleDesktop(name string) bool {
+func consoleDesktop(name string) uint32 {
 	active := windows.WTSGetActiveConsoleSessionId()
 	station, _, _ := windowStation.Call()
 	current, _, _ := threadDesktop.Call(uintptr(windows.GetCurrentThreadId()))
@@ -46,22 +53,22 @@ func onConsoleDesktop(name string) bool {
 	const desktopReadObjects = 1
 	handle, _, _ := openInputDesktop.Call(0, 0, desktopReadObjects)
 	if handle == 0 {
-		return false
+		return 0
 	}
 	defer func() { _, _, _ = closeDesktop.Call(handle) }()
 
 	scope := desktopScope{station: objectName(station), thread: objectName(current), input: objectName(handle)}
 	if !scope.onDesktop(name) {
-		return false
+		return 0
 	}
 
 	// 切断されたセッションでも OpenInputDesktop は復帰先を返すことがある。
 	var session uint32
-	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil {
-		return false
+	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil ||
+		!sameConsole(session, active) || active != windows.WTSGetActiveConsoleSessionId() {
+		return 0
 	}
-
-	return sameConsole(session, active) && active == windows.WTSGetActiveConsoleSessionId()
+	return active
 }
 
 func objectName(handle uintptr) string {

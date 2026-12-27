@@ -10,7 +10,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var connectSession = windows.NewLazySystemDLL("wtsapi32.dll").NewProc("WTSConnectSessionW")
+var (
+	wtsAPI         = windows.NewLazySystemDLL("wtsapi32.dll")
+	connectSession = wtsAPI.NewProc("WTSConnectSessionW")
+	querySession   = wtsAPI.NewProc("WTSQuerySessionInformationW")
+)
 
 const (
 	wtsConnectState       = 8
