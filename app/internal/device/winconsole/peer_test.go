@@ -2,6 +2,19 @@ package winconsole
 
 import "testing"
 
+func TestPhysicalSignInPipePeerRoles(t *testing.T) {
+	service := pipePeer{pid: 8, session: 0, logon: "S-1-5-18"}
+	worker := pipePeer{pid: 9, session: 3, logon: "S-1-5-18"}
+	if !service.matchesService(service, 3) || !worker.matches(worker, 3) {
+		t.Fatal("監督サービスと物理コンソールの取得プロセスを照合できない")
+	}
+	if worker.matchesService(worker, 3) || service.matches(service, 3) ||
+		service.matchesService(worker, 3) || worker.matches(worker, 4) ||
+		service.matchesService(service, 0xffffffff) {
+		t.Fatal("役割違いか、物理コンソールが変わった接続を許可した")
+	}
+}
+
 func TestMatchingPipePeer(t *testing.T) {
 	granted := pipePeer{pid: 42, session: 3, logon: "test-logon"}
 	if !granted.matches(granted, 3) {

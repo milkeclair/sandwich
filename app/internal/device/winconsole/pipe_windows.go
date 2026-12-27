@@ -31,10 +31,14 @@ func ListenConsolePipe(peer *ConsolePeer) (*ConsoleListener, error) {
 }
 
 func NewConsolePipePath() string {
+	return newPipePath(pipePrefix)
+}
+
+func newPipePath(prefix string) string {
 	var nonce [pipeNonceSize]byte
 	rand.Read(nonce[:])
 
-	return pipePrefix + hex.EncodeToString(nonce[:])
+	return prefix + hex.EncodeToString(nonce[:])
 }
 
 func ListenConsolePipeAt(path string, peer *ConsolePeer) (*ConsoleListener, error) {
@@ -58,6 +62,10 @@ func ListenConsolePipeAt(path string, peer *ConsolePeer) (*ConsoleListener, erro
 func createLocalPipe(path, logon string) (windows.Handle, error) {
 	// クライアントには FILE_CREATE_PIPE_INSTANCE を含む GENERIC_WRITE を与えない。
 	dacl := fmt.Sprintf("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;%#x;;;%s)", pipeClientAccess, logon)
+	return createProtectedPipe(path, dacl, windows.PIPE_ACCESS_DUPLEX)
+}
+
+func createProtectedPipe(path, dacl string, direction uint32) (windows.Handle, error) {
 	descriptor, err := windows.SecurityDescriptorFromString(dacl)
 	if err != nil {
 		return 0, err
@@ -71,7 +79,7 @@ func createLocalPipe(path, logon string) (windows.Handle, error) {
 	attributes := windows.SecurityAttributes{SecurityDescriptor: descriptor}
 	attributes.Length = uint32(unsafe.Sizeof(attributes))
 	const mode = windows.PIPE_TYPE_BYTE | windows.PIPE_READMODE_BYTE | windows.PIPE_REJECT_REMOTE_CLIENTS
-	const access = windows.PIPE_ACCESS_DUPLEX | windows.FILE_FLAG_FIRST_PIPE_INSTANCE | windows.FILE_FLAG_OVERLAPPED
+	access := direction | windows.FILE_FLAG_FIRST_PIPE_INSTANCE | windows.FILE_FLAG_OVERLAPPED
 	return windows.CreateNamedPipe(name, access, mode, 1, 4096, 4096, 0, &attributes)
 }
 
@@ -162,16 +170,20 @@ func DialConsolePipe(path string, peer *ConsolePeer) (*ConsolePipe, error) {
 	if peer == nil || !IsLocalConsolePipePath(path) || !OnDefaultDesktop() {
 		return nil, os.ErrPermission
 	}
-	name, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return nil, err
-	}
-
-	const flags = windows.FILE_FLAG_OVERLAPPED | windows.SECURITY_SQOS_PRESENT | windows.SECURITY_IDENTIFICATION
-	handle, err := windows.CreateFile(name, pipeClientAccess, 0, nil, windows.OPEN_EXISTING, flags, 0)
+	handle, err := dialLocalPipe(path, pipeClientAccess)
 	if err != nil {
 		return nil, err
 	}
 
 	return bindConsolePipe(handle, peer.CheckServer)
+}
+
+func dialLocalPipe(path string, access uint32) (windows.Handle, error) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+
+	const flags = windows.FILE_FLAG_OVERLAPPED | windows.SECURITY_SQOS_PRESENT | windows.SECURITY_IDENTIFICATION
+	return windows.CreateFile(name, access, 0, nil, windows.OPEN_EXISTING, flags, 0)
 }
