@@ -134,7 +134,7 @@ type DesktopMessage = {
 	host?: string;
 	token?: string;
 	protocol?: string;
-	picture?: { generation: number; image: string };
+	picture?: { generation: number; image: string; codec?: string };
 };
 export type DesktopEvent = Readonly<DesktopMessage>;
 type VideoHeader = {

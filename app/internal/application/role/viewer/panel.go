@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp"
 )
@@ -75,6 +76,26 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error 
 
 	p.cancel = cancel
 	p.mu.Unlock()
+	if link.Purpose() == authentication.PhysicalSignIn {
+		defer p.Close()
+		defer link.Close()
+		return registration(link.Recheck).watch(ctx, func(run context.Context) error {
+			return readPhysicalSignIn(run, link, p.request, func(frame []byte) {
+				const generation = 1
+				p.mu.Lock()
+				closed := p.closed
+				if !closed {
+					p.sent = generation
+				}
+				p.mu.Unlock()
+
+				if !closed {
+					view.Draw(Picture{Image: frame, Generation: generation, Codec: "VP9"})
+				}
+			})
+		})
+	}
+
 	desk := NewDesktop()
 	done := make(chan struct{})
 	go func() {

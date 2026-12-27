@@ -13,6 +13,7 @@ import (
 type Picture struct {
 	Image      []byte `json:"image"`
 	Generation uint64 `json:"generation"`
+	Codec      string `json:"codec,omitempty"`
 }
 
 // Next は描画側から要求された画像だけを変換する。通信処理は描画を待たない。
