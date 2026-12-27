@@ -149,16 +149,7 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 
 		header["suggested"] = f.sender.load.suggest(time.Now(), quality{fps: f.video.fps, size: f.size, bps: f.video.rate.bps})
 		if f.metrics != nil {
-			report := f.metrics.report(time.Now())
-			report["targetBps"] = int64(f.video.rate.bps)
-			report["estimatedBps"] = int64(f.video.rate.estimate.Target())
-			report["videoLimit"] = int64(f.size.limit)
-			if f.video.codec == "AV1" {
-				report["av1Encoder"] = 1
-			} else {
-				report["av1Encoder"] = 0
-			}
-			header["metrics"] = report
+			header["metrics"] = f.report()
 		}
 
 		meta, _ := json.Marshal(header)
@@ -172,9 +163,25 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 	if f.video.rate.bps > 0 {
 		f.sender.bps = int64(f.video.rate.bps)
 	}
+
 	if err := f.sender.send(ctx, videoFrame{stream: f.video.tracks[view.Index], encoded: encoded, captured: captured, elapsed: elapsed, metrics: f.metrics}); err != nil {
 		return end
 	}
 
 	return ""
+}
+
+func (f *output) report() map[string]int64 {
+	report := f.metrics.report(time.Now())
+	report["targetBps"] = int64(f.video.rate.bps)
+	report["estimatedBps"] = int64(f.video.rate.estimate.Target())
+
+	report["videoLimit"] = int64(f.size.limit)
+	if f.video.codec == "AV1" {
+		report["av1Encoder"] = 1
+	} else {
+		report["av1Encoder"] = 0
+	}
+
+	return report
 }

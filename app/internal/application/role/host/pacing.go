@@ -82,10 +82,12 @@ type videoFrame struct {
 func (p *pacer) send(ctx context.Context, frame videoFrame) error {
 	p.start = time.Now()
 	p.captured = frame.captured
+
 	p.waited = 0
 	if frame.metrics != nil {
 		p.timing = frame.metrics.frame
 	}
+
 	p.metrics, p.encode, p.size = frame.metrics, frame.elapsed, len(frame.encoded)
 	p.stream = frame.stream
 	p.packets = frame.stream.split(frame.encoded, frame.captured)

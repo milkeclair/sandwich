@@ -64,26 +64,11 @@ func (e *Encoder) compress(options compression) []byte {
 }
 
 func (e *Encoder) encode(size layout, options compression) []byte {
-	var length, keyframe, bgra C.int
-	if options.bgra {
-		bgra = 1
-	}
-	pixels := (*C.uchar)(unsafe.Pointer(&options.frame.Pix[0]))
-	if conversion := options.conversion; conversion != nil || options.output.X != 0 {
-		start := time.Now()
-		if options.output.X != 0 {
-			if !e.gpu.convert(e, options) {
-				e.Close()
-				return nil
-			}
-		} else if C.convert(e.codec, pixels, size.stride, bgra) != 0 {
-			e.Close()
-			return nil
-		}
-		if conversion != nil {
-			*conversion = time.Since(start)
-		}
-		pixels = nil
+	var length, keyframe C.int
+	pixels, bgra, ok := e.prepare(size, options)
+	if !ok {
+		e.Close()
+		return nil
 	}
 	data := C.encode(e.codec, pixels, size.stride, bgra, e.force, &length, &keyframe)
 	if data == nil {
@@ -123,4 +108,26 @@ func (e *Encoder) configure(size layout, rate rates) bool {
 	e.kbps = kbps
 
 	return true
+}
+
+func (e *Encoder) prepare(size layout, options compression) (*C.uchar, C.int, bool) {
+	var bgra C.int
+	if options.bgra {
+		bgra = 1
+	}
+	pixels := (*C.uchar)(unsafe.Pointer(&options.frame.Pix[0]))
+	if options.conversion == nil && options.output.X == 0 {
+		return pixels, bgra, true
+	}
+	start := time.Now()
+	var converted bool
+	if options.output.X != 0 {
+		converted = e.gpu.convert(e, options)
+	} else {
+		converted = C.convert(e.codec, pixels, size.stride, bgra) == 0
+	}
+	if options.conversion != nil {
+		*options.conversion = time.Since(start)
+	}
+	return nil, bgra, converted
 }

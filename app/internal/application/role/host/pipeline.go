@@ -9,11 +9,14 @@ import (
 // 長い送出待ちでは直前の入力を反映した画像を取得できる方を優先する。
 func (p *pacer) nearEnd() bool {
 	const maxLead = 4 * time.Millisecond
+
 	if p.wait == nil || p.bps <= 0 || len(p.packets) == 0 {
 		return false
 	}
+
 	const bits = 8
 	const multiplier = 5
+
 	quota := p.bps * multiplier * int64(maxLead) / (2 * bits * int64(time.Second))
 	for _, packet := range p.packets {
 		quota -= int64(packet.MarshalSize())
@@ -21,6 +24,7 @@ func (p *pacer) nearEnd() bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -35,6 +39,7 @@ func (p *pacer) drain(ctx context.Context) error {
 			}
 		}
 	}
+
 	return nil
 }
 
@@ -42,12 +47,15 @@ func (f *output) nextPicture(ctx context.Context, view selection) (picture, erro
 	if f.sender.wait == nil {
 		return f.capture(view), nil
 	}
+
 	done := make(chan error, 1)
 	go func() { done <- f.sender.drain(ctx) }()
 	frame := f.capture(view)
 	err := <-done
+
 	if f.metrics != nil {
 		f.metrics.overlaps++
 	}
+
 	return frame, err
 }

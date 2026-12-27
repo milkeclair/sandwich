@@ -46,8 +46,14 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 
 	p.start, p.frames, p.busy = now, 0, 0
 
+	return p.choose(setting, ratio)
+}
+
+func (p *pressure) choose(setting quality, ratio float64) int {
+	size := setting.size
 	// 目標の半分しか送れないときは、短い揺らぎを除いた2区間で下げる。
 	const severe = 0.55
+
 	const lowerAfter, raiseAfter = 3, 6
 	if p.slow >= lowerAfter || (p.slow >= 2 && ratio < severe) {
 		p.slow = 0
