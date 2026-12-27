@@ -1,6 +1,7 @@
 package host
 
 import (
+	"image"
 	"testing"
 	"time"
 )
@@ -56,5 +57,37 @@ func TestRouteReset(t *testing.T) {
 
 	if rate.bps != targetBPS {
 		t.Fatal("切り替え前の高い送信量を引き継いだ", rate.bps)
+	}
+}
+
+func TestLinkRecovery(t *testing.T) {
+	now := time.Now()
+	var b bitrate
+	b.update(now, 500000)
+	b.update(now.Add(250*time.Millisecond), targetBPS)
+
+	if b.bps != 550000 {
+		t.Fatal("帯域の回復を反映していません", b.bps)
+	}
+}
+
+func TestNarrowLink(t *testing.T) {
+	now := time.Now()
+	var b bitrate
+	b.update(now, 500000)
+	b.update(now.Add(250*time.Millisecond), 600000)
+
+	if b.bps != 500000 {
+		t.Fatal("余裕がない回線で早期に増加", b.bps)
+	}
+}
+
+func TestIdleRate(t *testing.T) {
+	now := time.Now()
+	load := pressure{start: now, frames: 3, idle: 27, slow: 2}
+
+	setting := quality{fps: 30, size: resolution{original: 1080, pixels: image.Pt(1920, 1080)}}
+	if load.suggest(now.Add(time.Second), setting) != 0 {
+		t.Fatal("静止画で解像度を下げた")
 	}
 }
