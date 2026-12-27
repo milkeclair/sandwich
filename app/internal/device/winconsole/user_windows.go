@@ -15,13 +15,13 @@ func SessionHasUser(session uint32) (present, known bool) {
 	var name *uint16
 	var size uint32
 
-	ok, _, _ := querySessionUser.Call(0, uintptr(session), userName, uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&size)))
+	result, _, _ := querySessionUser.Call(0, uintptr(session), userName, uintptr(unsafe.Pointer(&name)), uintptr(unsafe.Pointer(&size)))
 	if name != nil {
 		defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(name)))
 	}
 
 	const unit = uint32(unsafe.Sizeof(*name))
-	if ok == 0 || name == nil || size < unit || size%unit != 0 {
+	if result == 0 || name == nil || size < unit || size%unit != 0 {
 		return false, false
 	}
 

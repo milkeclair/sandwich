@@ -23,19 +23,7 @@ func TestLocalPipePeer(t *testing.T) {
 		t.Skip("物理コンソールのユーザーセッションが必要")
 	}
 
-	server, name := testLocalPipe(t, peer.expected.logon)
-
-	client, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil,
-		windows.OPEN_EXISTING, windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IDENTIFICATION, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { _ = windows.CloseHandle(client) })
-
-	if err := windows.ConnectNamedPipe(server, nil); err != nil && !errors.Is(err, windows.ERROR_PIPE_CONNECTED) {
-		t.Fatal(err)
-	}
+	server, client := connectTestPipe(t, peer.expected.logon)
 
 	if !peer.CheckClient(server) || !peer.CheckServer(client) {
 		t.Fatal("同じコンソールの起動済みプロセスを照合できなかった")
@@ -55,6 +43,26 @@ func TestLocalPipePeer(t *testing.T) {
 	if peer.CheckClient(server) || peer.CheckServer(client) {
 		t.Fatal("監視ハンドルを閉じた後も接続元を許可した")
 	}
+}
+
+func connectTestPipe(t *testing.T, logon string) (windows.Handle, windows.Handle) {
+	t.Helper()
+
+	server, name := testLocalPipe(t, logon)
+
+	client, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil,
+		windows.OPEN_EXISTING, windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IDENTIFICATION, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = windows.CloseHandle(client) })
+
+	if err := windows.ConnectNamedPipe(server, nil); err != nil && !errors.Is(err, windows.ERROR_PIPE_CONNECTED) {
+		t.Fatal(err)
+	}
+
+	return server, client
 }
 
 func testLocalPipe(t *testing.T, logon string) (windows.Handle, *uint16) {

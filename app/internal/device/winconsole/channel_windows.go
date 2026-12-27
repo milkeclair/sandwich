@@ -52,14 +52,14 @@ func (pipe *ConsolePipe) Read(data []byte) (int, error) {
 		return 0, err
 	}
 
-	n, err := pipe.file.Read(data)
+	size, err := pipe.file.Read(data)
 	if failure := pipe.verify(); failure != nil {
-		clear(data[:n])
+		clear(data[:size])
 
 		return 0, failure
 	}
 
-	return n, err
+	return size, err
 }
 
 func (pipe *ConsolePipe) Write(data []byte) (int, error) {

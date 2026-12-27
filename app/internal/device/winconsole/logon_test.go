@@ -20,11 +20,7 @@ func TestPhysicalLogonGrantDoesNotSurviveSessionReuse(t *testing.T) {
 func TestUnlockedLogonRequiresActiveMatchingSession(t *testing.T) {
 	const session = 7
 	const started = 123456
-	var data [176]byte
-	binary.LittleEndian.PutUint32(data[:4], 1)
-	binary.LittleEndian.PutUint32(data[8:12], session)
-	binary.LittleEndian.PutUint32(data[16:20], 1)
-	binary.LittleEndian.PutUint64(data[168:176], started)
+	data := activeLogonFixture(session, started)
 
 	if logon, ok := unlockedLogon(data[:], session); !ok || logon != (PhysicalLogon{Session: session, Started: started}) {
 		t.Fatal("active unlocked console was not identified")
@@ -52,4 +48,14 @@ func TestUnlockedLogonRequiresActiveMatchingSession(t *testing.T) {
 	if _, ok := unlockedLogon(data[:], session); ok {
 		t.Fatal("disconnected session was accepted")
 	}
+}
+
+func activeLogonFixture(session uint32, started uint64) [176]byte {
+	var data [176]byte
+	binary.LittleEndian.PutUint32(data[:4], 1)
+	binary.LittleEndian.PutUint32(data[8:12], session)
+	binary.LittleEndian.PutUint32(data[16:20], 1)
+	binary.LittleEndian.PutUint64(data[168:176], started)
+
+	return data
 }
