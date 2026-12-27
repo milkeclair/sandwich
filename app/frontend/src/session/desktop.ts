@@ -3,37 +3,15 @@ import { cancelMove } from "../pointer/cancelMove";
 import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Channel, DesktopEvent } from "../sessionTypes";
-import { enableInput } from "./enableInput";
 import { end } from "./end";
 import { login } from "./login";
 import { query } from "./query";
-import { showPartner } from "./showPartner";
-import { bindSignInInput } from "./signInInput";
-import { statusText } from "./status";
+import { showDesktop } from "./showDesktop";
+import { signInInput } from "./signInInput";
 import { transport } from "./transport";
 
 function attach(
-	session: Pick<
-		Session,
-		| "desktop"
-		| "peer"
-		| "nonce"
-		| "keys"
-		| "drag"
-		| "wheel"
-		| "generation"
-		| "closeLogin"
-		| "device"
-		| "email"
-		| "active"
-		| "enabled"
-		| "inputSince"
-		| "position"
-		| "channel"
-		| "timer"
-		| "system"
-		| "protocol"
-	>,
+	session: Session,
 	{
 		connection,
 		options,
@@ -45,20 +23,21 @@ function attach(
 	const { bridge, video, tray, finish } = options;
 	const { channel, post } = transport(session, bridge);
 	const physical = session.protocol === "physical-signin";
+
 	if (physical) {
 		session.enabled = false;
 	}
+
 	const stopInput = physical
-		? bindSignInInput(
-				video,
-				() =>
+		? signInInput(video, {
+				ready: () =>
 					session === connection.current &&
 					session.active === true &&
 					channel.readyState === "open",
-				(signIn) => {
+				send(signIn) {
 					post({ kind: "signin", generation: session.generation, signIn });
 				},
-			)
+			})
 		: undefined;
 	session.channel = channel;
 	const screen = desktop(video, {
@@ -68,33 +47,7 @@ function attach(
 				post({ kind: "next" });
 			}
 		},
-		shown(generation) {
-			if (session !== connection.current) {
-				return;
-			}
-
-			cancelMove(session);
-			session.keys?.clear();
-			session.drag = session.wheel = undefined;
-			session.generation = generation;
-			post({ kind: "shown", generation });
-			session.active = true;
-			if (!physical) {
-				enableInput(session);
-			}
-			clearTimeout(session.timer);
-			query("#monitor").hidden = query("#stats").hidden = true;
-			query("#size").textContent = `${video.width} × ${video.height}`;
-			video.hidden = query("#tools").hidden = false;
-			showPartner(session);
-			tray("viewing");
-			statusText(
-				physical
-					? "Windows のサインイン画面を操作中"
-					: `${session.system}を操作中`,
-			);
-			video.focus();
-		},
+		shown: showDesktop(connection, { session, video, post, tray }),
 		failed() {
 			if (session === connection.current) {
 				finish(`${session.system}の復旧画面を表示できません。`);

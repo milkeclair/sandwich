@@ -59,9 +59,11 @@ function switching(session: Session, video: HTMLCanvasElement) {
 	cancelMove(session);
 	session.keys?.clear();
 	session.drag = session.wheel = undefined;
+
 	if (session.protocol !== "physical-signin") {
 		video.hidden = true;
 	}
+
 	query("#tools").hidden = true;
 	statusText("通常の画面共有に切り替えています…");
 }
