@@ -21,7 +21,7 @@ func OpenPhysicalSignInCaptureImage() (*ConsoleImage, error) {
 	return openConsoleImage(signInCaptureImage)
 }
 
-// PhysicalSignInListener はセッション0の監督サービスが用意する、映像受信専用の待ち受け。
+// PhysicalSignInListener はセッション0の監督サービスが用意する映像と操作の待ち受け。
 type PhysicalSignInListener struct{ listener *ConsoleListener }
 
 func ListenPhysicalSignIn() (*PhysicalSignInListener, error) {
@@ -29,7 +29,7 @@ func ListenPhysicalSignIn() (*PhysicalSignInListener, error) {
 		return nil, os.ErrPermission
 	}
 	path := newPipePath(signInPipePrefix)
-	handle, err := createProtectedPipe(path, "D:P(A;;GA;;;SY)", windows.PIPE_ACCESS_INBOUND)
+	handle, err := createProtectedPipe(path, "D:P(A;;GA;;;SY)", windows.PIPE_ACCESS_DUPLEX)
 	if err != nil {
 		return nil, err
 	}
@@ -67,8 +67,7 @@ func DialPhysicalSignInPipe(path string, service windows.Handle) (*PhysicalSignI
 	if err != nil {
 		return nil, err
 	}
-	const access = windows.FILE_WRITE_DATA | windows.FILE_READ_ATTRIBUTES | windows.SYNCHRONIZE
-	handle, err := dialLocalPipe(path, access)
+	handle, err := dialLocalPipe(path, pipeClientAccess)
 	if err != nil {
 		_ = peer.Close()
 		return nil, err
@@ -79,7 +78,7 @@ func DialPhysicalSignInPipe(path string, service windows.Handle) (*PhysicalSignI
 	return bindPhysicalSignInPipe(handle, peer, OnPhysicalSignInDesktop, checkService)
 }
 
-// PhysicalSignInPipe は照合済みの方向限定パイプと、監視対象のプロセスを一緒に閉じる。
+// PhysicalSignInPipe は照合済みのパイプと、監視対象のプロセスを一緒に閉じる。
 type PhysicalSignInPipe struct {
 	*ConsolePipe
 	peer *ConsolePeer

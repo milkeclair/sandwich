@@ -40,7 +40,7 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 	reader, writer := net.Pipe()
 	defer reader.Close()
 	finished := make(chan error, 1)
-	go func() { finished <- WritePhysicalSignInFrames(ctx, writer) }()
+	go func() { finished <- WritePhysicalSignInFrames(ctx, writer, nil) }()
 	var frame image.RGBA
 	defer func() { clear(frame.Pix[:cap(frame.Pix)]) }()
 	for remaining != 0 {
