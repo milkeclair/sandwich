@@ -36,11 +36,15 @@ func DialPhysicalSignInReceiver() (*ConsolePipe, error) {
 	if !image.MatchesProcess(windows.CurrentProcess()) {
 		return nil, os.ErrPermission
 	}
+	return dialSupervisorPipe(signInReceiverPath, inReceiverSession)
+}
+
+func dialSupervisorPipe(path string, scope func() bool) (*ConsolePipe, error) {
 	registered, err := runningSignInServicePID()
 	if err != nil {
 		return nil, err
 	}
-	handle, err := dialLocalPipe(signInReceiverPath, signInReceiverAccess)
+	handle, err := dialLocalPipe(path, signInReceiverAccess)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +59,7 @@ func DialPhysicalSignInReceiver() (*ConsolePipe, error) {
 		}
 		ok, _, _ := namedPipeServerScope.Call(uintptr(pipe), uintptr(unsafe.Pointer(&session)))
 		return ok != 0 && matchesRegisteredService(pid, registered, session)
-	}, inReceiverSession)
+	}, scope)
 }
 
 func runningSignInServicePID() (uint32, error) {
@@ -121,11 +125,7 @@ func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDes
 }
 
 func pinSignInReceiver(pipe windows.Handle, owner *windows.SID) (*ConsolePeer, error) {
-	var pid uint32
-	if windows.GetNamedPipeClientProcessId(pipe, &pid) != nil || pid == 0 {
-		return nil, os.ErrPermission
-	}
-	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, pid)
+	process, err := openPipeClient(pipe)
 	if err != nil {
 		return nil, os.ErrPermission
 	}
@@ -139,6 +139,14 @@ func pinSignInReceiver(pipe windows.Handle, owner *windows.SID) (*ConsolePeer, e
 		return nil, os.ErrPermission
 	}
 	return PinConsolePeer(process)
+}
+
+func openPipeClient(pipe windows.Handle) (windows.Handle, error) {
+	var pid uint32
+	if windows.GetNamedPipeClientProcessId(pipe, &pid) != nil || pid == 0 {
+		return 0, os.ErrPermission
+	}
+	return windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, pid)
 }
 
 func isSignInReceiver(process windows.Handle, owner *windows.SID) bool {

@@ -49,7 +49,7 @@ func (service *signInService) Execute(_ []string, requests <-chan svc.ChangeRequ
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- service.serve(ctx) }()
+	go func() { done <- service.serveRecoveryAndConsent(ctx) }()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	for {
 		select {
@@ -70,6 +70,16 @@ func (service *signInService) Execute(_ []string, requests <-chan svc.ChangeRequ
 			}
 		}
 	}
+}
+
+func (service *signInService) serveRecoveryAndConsent(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	consentDone := make(chan error, 1)
+	go func() { consentDone <- service.serveConsent(ctx) }()
+	err := service.serve(ctx)
+	cancel()
+	return errors.Join(err, <-consentDone)
 }
 
 func (service *signInService) serve(ctx context.Context) error {
