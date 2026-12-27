@@ -5,11 +5,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"testing"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/application/signinagent"
+	"github.com/google/uuid"
 )
 
 func TestShareConsentUsesOriginalShareAndClosesOnCancellation(t *testing.T) {
@@ -53,25 +52,49 @@ func (relay *shareConsentTestRelay) Open(_ context.Context, share string) (io.Re
 	return nil, io.EOF
 }
 
-func TestVerifyConsentShare(t *testing.T) {
+func TestConsoleRoundMatchesOriginalShare(t *testing.T) {
 	const approved = "12345678-1234-1234-1234-123456789012"
 	for _, test := range []struct {
 		name      string
 		requested string
-		want      error
+		accepted  bool
 	}{
-		{name: "approved", requested: approved},
-		{name: "different share", requested: "12345678-1234-1234-1234-123456789013", want: os.ErrPermission},
+		{name: "approved", requested: approved, accepted: true},
+		{name: "different share", requested: "12345678-1234-1234-1234-123456789013", accepted: false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var request bytes.Buffer
-			if err := signinagent.WriteConsentRequest(&request, test.requested); err != nil {
+			if err := writeConsoleRound(&request, consentMode, test.requested, uuid.New()); err != nil {
 				t.Fatal(err)
 			}
 
-			if err := verifyConsentShare(&request, approved); !errors.Is(err, test.want) {
-				t.Fatalf("共有IDの照合結果: got %v, want %v", err, test.want)
+			mode, path, err := readConsoleRound(&request, approved)
+			if (err == nil) != test.accepted || test.accepted && (mode != consentMode || path == "") {
+				t.Fatalf("共有IDの照合結果: mode=%v, err=%v", mode, err)
 			}
 		})
+	}
+}
+
+func TestConsoleRoundReusesBindingWithSeparatePipeNames(t *testing.T) {
+	const share = "12345678-1234-1234-1234-123456789012"
+	var request bytes.Buffer
+	first := uuid.New()
+	second := uuid.New()
+	if err := writeConsoleRound(&request, administrativeMode, share, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeConsoleRound(&request, consentMode, share, second); err != nil {
+		t.Fatal(err)
+	}
+
+	mode, firstPath, err := readConsoleRound(&request, share)
+	if err != nil || mode != administrativeMode || firstPath == "" {
+		t.Fatalf("通常デスクトップの中継を開けない: %v, %v", mode, err)
+	}
+
+	mode, secondPath, err := readConsoleRound(&request, share)
+	if err != nil || mode != consentMode || secondPath == firstPath || request.Len() != 0 {
+		t.Fatalf("同じ承認で別のUAC中継を開けない: %v, %v", mode, err)
 	}
 }

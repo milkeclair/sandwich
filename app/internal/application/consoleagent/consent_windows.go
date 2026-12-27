@@ -8,15 +8,16 @@ import (
 	"io"
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/milkeclair/sandwich/app/internal/application/signinagent"
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
 )
 
-func serveConsentCompanion(ctx context.Context, listener *winconsole.ConsentCompanionListener, logon winconsole.PhysicalLogon, share <-chan string) {
+func serveConsentCompanion(ctx context.Context, listener *winconsole.ConsentCompanionListener, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share <-chan string) {
 	client, err := listener.Accept(ctx)
 	if err != nil {
 		return
@@ -29,14 +30,64 @@ func serveConsentCompanion(ctx context.Context, listener *winconsole.ConsentComp
 	case <-ctx.Done():
 		return
 	case approved, open := <-share:
-		if !open || verifyConsentShare(client, approved) != nil {
-			return
+		if open {
+			serveConsoleRounds(ctx, client, peer, logon, approved)
 		}
-		service, err := signinagent.OpenConsentReceiver(ctx, logon, approved)
+	}
+}
+
+func serveConsoleRounds(ctx context.Context, anchor *winconsole.ConsolePipe, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share string) {
+	for ctx.Err() == nil {
+		mode, path, err := readConsoleRound(anchor, share)
 		if err != nil {
 			return
 		}
+
+		switch mode {
+		case consentMode:
+			serveConsentRound(ctx, path, peer, logon, share)
+		case administrativeMode:
+			serveAdministrativeRound(ctx, path, peer, logon, share)
+		}
+	}
+}
+
+func serveConsentRound(ctx context.Context, path string, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share string) {
+	listener, err := winconsole.ListenConsentCompanion(path, peer, logon)
+	if err != nil {
+		return
+	}
+	defer listener.Close()
+
+	client, err := listener.Accept(ctx)
+	if err != nil {
+		return
+	}
+	defer client.Close()
+
+	service, err := signinagent.OpenConsentReceiver(ctx, logon, share)
+	if err == nil {
 		copyConsent(ctx, client, service)
+	}
+}
+
+func serveAdministrativeRound(ctx context.Context, path string, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share string) {
+	approved := func() bool {
+		current, known := winconsole.CurrentPhysicalLogon()
+		return logon.Matches(current, known) && winconsole.OnDefaultDesktop()
+	}
+	if !approved() {
+		return
+	}
+
+	listener, err := winconsole.ListenConsolePipeAt(path, peer)
+	if err != nil {
+		return
+	}
+	defer listener.Close()
+	client, err := listener.Accept(ctx)
+	if err == nil {
+		_ = input.ServeAdministrativeWindow(ctx, client, approved, share, nil)
 	}
 }
 
@@ -68,7 +119,8 @@ type consentRelay struct {
 	*winconsole.ConsolePipe
 	peer     *winconsole.ConsolePeer
 	logon    winconsole.PhysicalLogon
-	opened   atomic.Bool
+	mu       sync.Mutex
+	round    *winconsole.ConsolePipe
 	close    sync.Once
 	closeErr error
 }
@@ -91,31 +143,81 @@ func connectConsentRelay(path string, process windows.Handle) *consentRelay {
 }
 
 func (relay *consentRelay) Open(ctx context.Context, share string) (io.ReadWriteCloser, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if !relay.opened.CompareAndSwap(false, true) {
+	return relay.open(ctx, consentMode, share)
+}
+
+func (relay *consentRelay) OpenAdministrative(ctx context.Context, share string) (input.AdministrativeChannel, error) {
+	same, normal := relay.DesktopReturn()
+	if !same || !normal {
 		return nil, os.ErrPermission
 	}
-	stop := context.AfterFunc(ctx, func() { _ = relay.Close() })
-	defer stop()
-	if err := relay.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
-		_ = relay.Close()
-		return nil, err
-	}
-	if err := signinagent.WriteConsentRequest(relay, share); err != nil {
-		_ = relay.Close()
-		return nil, err
-	}
-	if err := relay.SetWriteDeadline(time.Time{}); err != nil {
-		_ = relay.Close()
-		return nil, err
-	}
+
+	return relay.open(ctx, administrativeMode, share)
+}
+
+func (relay *consentRelay) open(ctx context.Context, mode consoleMode, share string) (*winconsole.ConsolePipe, error) {
+	relay.mu.Lock()
+	defer relay.mu.Unlock()
+
 	if err := ctx.Err(); err != nil {
-		_ = relay.Close()
 		return nil, err
 	}
-	return relay, nil
+	if relay.round != nil {
+		_ = relay.round.Close()
+		relay.round = nil
+	}
+
+	nonce := uuid.New()
+	if err := relay.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
+		return nil, err
+	}
+	if err := writeConsoleRound(relay, mode, share, nonce); err != nil {
+		return nil, err
+	}
+
+	wait, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	pipe, err := relay.dialRound(wait, mode, winconsole.ConsoleRoundPath(nonce))
+	if err != nil {
+		return nil, err
+	}
+
+	relay.round = pipe
+	return pipe, nil
+}
+
+func (relay *consentRelay) dialRound(ctx context.Context, mode consoleMode, path string) (*winconsole.ConsolePipe, error) {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for ctx.Err() == nil {
+		var pipe *winconsole.ConsolePipe
+		var err error
+		if mode == consentMode {
+			pipe, err = winconsole.DialConsentCompanion(path, relay.peer, relay.logon)
+		} else {
+			pipe, err = winconsole.DialConsolePipe(path, relay.peer)
+		}
+		if err == nil {
+			if err := ctx.Err(); err != nil {
+				_ = pipe.Close()
+				return nil, err
+			}
+
+			return pipe, nil
+		}
+		if !errors.Is(err, windows.ERROR_FILE_NOT_FOUND) && !errors.Is(err, windows.ERROR_PIPE_BUSY) {
+			return nil, err
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-ticker.C:
+		}
+	}
+
+	return nil, ctx.Err()
 }
 
 func (relay *consentRelay) DesktopReturn() (same, normal bool) {
@@ -137,6 +239,14 @@ func (relay *consentRelay) DesktopReturn() (same, normal bool) {
 }
 
 func (relay *consentRelay) Close() error {
-	relay.close.Do(func() { relay.closeErr = errors.Join(relay.ConsolePipe.Close(), relay.peer.Close()) })
+	relay.close.Do(func() {
+		relay.closeErr = errors.Join(relay.ConsolePipe.Close(), relay.peer.Close())
+		relay.mu.Lock()
+		defer relay.mu.Unlock()
+		if relay.round != nil {
+			_ = relay.round.Close()
+			relay.round = nil
+		}
+	})
 	return relay.closeErr
 }
