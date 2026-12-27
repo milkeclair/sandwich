@@ -49,6 +49,18 @@ func (consent *ShareConsent) Open() (io.ReadWriteCloser, error) {
 	return consent.relay.Open(consent.ctx, consent.share)
 }
 
+// DesktopReturn checks the physical logon pinned when the relay was prepared.
+func (consent *ShareConsent) DesktopReturn() (same, normal bool) {
+	scope, ok := consent.relay.(interface {
+		DesktopReturn() (bool, bool)
+	})
+	if !ok {
+		return false, false
+	}
+
+	return scope.DesktopReturn()
+}
+
 func (consent *ShareConsent) Close() {
 	consent.cancel()
 	consent.closeRelay()

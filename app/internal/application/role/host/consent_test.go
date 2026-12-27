@@ -45,7 +45,7 @@ func TestConsentPublisherPinsFirstViewport(t *testing.T) {
 		{ID: 1, Bounds: bounds},
 		{Bounds: bounds.Add(image.Pt(1, 0))},
 	} {
-		if err := publisher.read(consentFrame(t, display)); !errors.Is(err, os.ErrPermission) {
+		if err := publisher.read(consentFrame(t, display)); !errors.Is(err, os.ErrInvalid) {
 			t.Fatalf("別の画面または位置へ切り替えた: %v", err)
 		}
 	}
