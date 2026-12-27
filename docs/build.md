@@ -112,7 +112,31 @@ CGO_ENABLED=0 bash build/serial.sh go build -p 1 -trimpath -ldflags '-s -w -H wi
     -o ../dist/SandwichSignInService.exe ./cmd/sandwich-signin-service
 ```
 
-署名済みの監督サービスと取得プログラムを導入し、監督サービスを同じ受信アカウントの SID で登録した検証機では、[Windows の起動時復旧登録](#windows-で起動時に復旧を受け付ける)に `-PhysicalSignIn` を指定できます。この指定は起動時のタスクを物理サインイン用に切り替えます。サインイン後の通常受付は引き続き `--on-login` で開始します。
+初回導入では、`Sandwich.exe`、`SandwichConsoleInput.exe`、`SandwichSignInService.exe`、`SandwichSignInCapture.exe` の4つに同じ発行元証明書で埋め込み署名を付けます。管理者として 64 ビットの PowerShell を開き、保護された配置先にまとめて導入します。
+
+```powershell
+$publisher = '<配布元から照合した64桁のSHA-256>'
+$account = 'PC\user'
+.\app\build\install-windows-console-input.ps1 `
+    -HostExecutable 'C:\Downloads\Sandwich.exe' `
+    -InputExecutable 'C:\Downloads\SandwichConsoleInput.exe' `
+    -SignInServiceExecutable 'C:\Downloads\SandwichSignInService.exe' `
+    -SignInCaptureExecutable 'C:\Downloads\SandwichSignInCapture.exe' `
+    -PublisherCertificateSha256 $publisher
+.\app\build\install-windows-console-input.ps1 -RegisterPhysicalSignInService `
+    -ReceiverAccount $account -PublisherCertificateSha256 $publisher
+.\app\build\windows-recovery.ps1 -PhysicalSignIn -Account $account `
+    -Executable (Join-Path $env:ProgramFiles 'Sandwich\Sandwich.exe')
+```
+
+監督サービスと復旧受付は Windows の次の起動時に開始し、サインイン後は `--on-login` で通常受付を開始します。復旧接続を利用する操作端末は、Sandwich の「復旧の許可」で指定します。
+
+検証を終えたら、同じアカウントを指定して起動タスクと監督サービスの登録を解除できます。導入済みファイルは管理操作補助にも使えるよう残ります。
+
+```powershell
+.\app\build\windows-recovery.ps1 -Disable -Account $account
+.\app\build\install-windows-console-input.ps1 -UnregisterPhysicalSignInService -ReceiverAccount $account
+```
 
 ### Windows への復旧接続
 
