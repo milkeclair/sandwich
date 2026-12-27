@@ -3,6 +3,7 @@ package platform
 import (
 	"image"
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
@@ -15,14 +16,16 @@ func TestConsentViewportCropsAcrossMonitors(t *testing.T) {
 		{ID: 3, Bounds: image.Rect(2, 3, 4, 5)},
 	}
 
-	region := cropConsentFrame(image.Rect(-1, 3, 1, 4), screens, func(i int, screen capture.Display) *image.RGBA {
-		if i > 1 {
+	shades := [][2]uint8{{1, 11}, {2, 12}}
+
+	region := cropConsentFrame(image.Rect(-1, 3, 1, 4), screens, func(index int, screen capture.Display) *image.RGBA {
+		if index >= len(shades) {
 			t.Fatal("read an unrelated monitor")
 		}
 
 		frame := image.NewRGBA(image.Rectangle{Max: screen.Bounds.Size()})
-		frame.SetRGBA(0, 0, color.RGBA{B: uint8(i + 1), A: 255})
-		frame.SetRGBA(1, 0, color.RGBA{B: uint8(i + 11), A: 255})
+		frame.SetRGBA(0, 0, color.RGBA{B: shades[index][0], A: 255})
+		frame.SetRGBA(1, 0, color.RGBA{B: shades[index][1], A: 255})
 
 		return frame
 	})
@@ -37,5 +40,19 @@ func TestConsentViewportRejectsAnIncompleteFrame(t *testing.T) {
 		return image.NewRGBA(image.Rect(0, 0, 1, 2))
 	}); result != nil {
 		t.Fatal("forwarded a capture with stale display dimensions")
+	}
+}
+
+func TestConsentViewportRejectsOverflowingBounds(t *testing.T) {
+	screen := capture.Display{ID: 1, Bounds: image.Rect(0, 0, 2, 2)}
+	bounds := image.Rect(math.MinInt, 0, math.MaxInt, 1)
+
+	got := cropConsentFrame(bounds, capture.Layout{screen}, func(int, capture.Display) *image.RGBA {
+		t.Error("read display pixels for an out-of-range viewport")
+
+		return image.NewRGBA(screen.Bounds)
+	})
+	if got != nil {
+		t.Fatal("accepted an overflowing confirmation viewport")
 	}
 }
