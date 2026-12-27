@@ -52,6 +52,7 @@ type queuedInput struct {
 type ownership struct {
 	blocked string
 	active  string
+	lost    string
 	stopped bool
 }
 
@@ -112,9 +113,13 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 
 	g.expired = msg.Kind != "stop" && safe && late
 	if msg.Kind == "stop" || g.expired || !safe || !g.ordered(msg) {
+		lost := msg.Kind != "stop" && !safe && !late
 		g.close()
+		if lost {
+			g.lost = msg.ID
+		}
 		g.mu.Unlock()
-		respond(reply, permission{ID: msg.ID, DesktopLost: msg.Kind != "stop" && !safe && !late})
+		respond(reply, permission{ID: msg.ID, DesktopLost: lost})
 
 		return
 	}
@@ -201,6 +206,7 @@ func (g *Gate) process(msg Event, target *managerTarget) bool {
 
 func (g *Gate) allow(session string, reply func(string)) bool {
 	g.blocked = ""
+	g.lost = ""
 	if g.driver.safe() {
 		g.expired = false
 		g.active = session
