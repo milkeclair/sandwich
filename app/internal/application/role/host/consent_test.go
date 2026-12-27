@@ -21,7 +21,12 @@ func TestConsentSwitchRequiresViewerSupport(t *testing.T) {
 		t.Fatal("UAC 非対応の共有で切り替えを開始した")
 	}
 
-	change.ready.Store(true)
+	change.enable(true)
+	change.enable(false)
+	if !change.resume {
+		t.Fatal("同じ操作端末の復帰対応を維持できなかった")
+	}
+
 	if !change.desktopLost() || ctx.Err() == nil || !change.lost.Load() {
 		t.Fatal("UAC 切り替え前に通常共有を停止できなかった")
 	}

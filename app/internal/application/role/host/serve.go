@@ -91,7 +91,7 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 	defer gate.Stop()
 	normal, stopNormal := context.WithCancel(ctx)
 	defer stopNormal()
-	switcher := consentSwitch{pause: stopNormal}
+	switcher := &consentSwitch{pause: stopNormal}
 	apply := call.inputHandler(gate, switcher.desktopLost)
 	apply(input.Event{Kind: "allow"})
 
@@ -125,30 +125,9 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 	}
 
 	defer consent.Close()
-	screen.enableConsent = func(resume bool) {
-		switcher.ready.Store(true)
-		switcher.resume = switcher.resume || resume
-	}
 	position := coordinates{Generation: 1}
 	screen.position = &position
-	reason := s.show(normal, stream, screen)
-	// 映像取得が入力監視より先にデスクトップの切り替えを検出する場合がある。
-	if ctx.Err() == nil && switcher.ready.Load() && gate.CheckDesktop(call.local) {
-		switcher.desktopLost()
-	}
-
-	if !switcher.lost.Load() || ctx.Err() != nil {
-		return reason
-	}
-
-	reason, ended := showConsent(ctx, consent, stream)
-	if !ended || !switcher.resume || ctx.Err() != nil {
-		return reason
-	}
-
-	consent.Close()
-	position.Generation++
-	return s.resumeConsent(ctx, consentResume{consent: consent, stream: stream, screen: screen, call: call})
+	return s.shareConsent(ctx, consentResume{consent: consent, stream: stream, screen: screen, call: call}, normal, switcher)
 }
 
 type showing struct {
