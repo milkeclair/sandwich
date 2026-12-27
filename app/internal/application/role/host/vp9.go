@@ -7,19 +7,27 @@ import (
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
-	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/media/vp9"
 )
 
 type vp9Source struct {
 	frame   func(capture.Display) *image.RGBA
+	native  nativeCapture
 	encoder vp9.Encoder
 	scaler  vp9.Scaler
 }
 
-func newSource() (source, string) { return &vp9Source{frame: platform.NewReader()}, "VP9" }
+type nativeCapture interface {
+	BGRA(capture.Display, image.Point) *image.RGBA
+	Close()
+}
 
-func (s *vp9Source) reset() { s.encoder.Close() }
+func (s *vp9Source) reset() {
+	s.encoder.Close()
+	if s.native != nil {
+		s.native.Close()
+	}
+}
 
 func (s *vp9Source) keyframe() { s.encoder.RequestKeyframe() }
 
@@ -31,7 +39,14 @@ func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([
 		before = time.Now()
 	}
 
-	frame := s.frame(display)
+	var frame *image.RGBA
+	if s.native != nil {
+		original := display.Bounds.Size()
+		size.original = min(original.X, original.Y)
+		frame = s.native.BGRA(display, fit(original, size.limit))
+	} else {
+		frame = s.frame(display)
+	}
 	start := time.Now()
 	var conversion *time.Duration
 
@@ -40,7 +55,7 @@ func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([
 		conversion = &measured.convert
 	}
 
-	if frame != nil {
+	if frame != nil && s.native == nil {
 		size.original = min(frame.Rect.Dx(), frame.Rect.Dy())
 	}
 
@@ -51,7 +66,15 @@ func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([
 
 	size.pixels = frame.Rect.Size()
 	const kilo = 1000
-	encoded := s.encoder.Compress(frame, vp9.Options{FPS: options.fps, Kbps: options.bps / kilo, Conversion: conversion})
+	encoded := s.encoder.Compress(frame, vp9.Options{BGRA: s.native != nil, FPS: options.fps, Kbps: options.bps / kilo, Conversion: conversion})
 
 	return encoded, time.Since(start)
+}
+
+func fit(size image.Point, limit int) image.Point {
+	short := min(size.X, size.Y)
+	if limit <= 0 || short <= limit {
+		return size
+	}
+	return image.Pt((size.X*limit+short/2)/short, (size.Y*limit+short/2)/short)
 }
