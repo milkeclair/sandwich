@@ -133,6 +133,10 @@ func acceptLocalPipe(ctx context.Context, handle windows.Handle) error {
 		return err
 	}
 
+	return connectLocalPipe(ctx, handle)
+}
+
+func connectLocalPipe(ctx context.Context, handle windows.Handle) error {
 	event, err := windows.CreateEvent(nil, 1, 0, nil)
 	if err != nil {
 		return err

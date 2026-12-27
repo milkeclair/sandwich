@@ -14,13 +14,13 @@ func protectedInstall(handle windows.Handle) bool {
 	return err == nil && protectedDescriptor(sd)
 }
 
-func protectedDescriptor(sd *windows.SECURITY_DESCRIPTOR) bool {
-	owner, _, err := sd.Owner()
+func protectedDescriptor(descriptor *windows.SECURITY_DESCRIPTOR) bool {
+	owner, _, err := descriptor.Owner()
 	if err != nil || !installAdministrator(owner) {
 		return false
 	}
 
-	dacl, _, err := sd.DACL()
+	dacl, _, err := descriptor.DACL()
 	if err != nil || dacl == nil {
 		return false
 	}
