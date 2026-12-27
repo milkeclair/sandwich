@@ -15,13 +15,14 @@ func (g *Gate) watch(session string) {
 		}
 
 		safe := g.driver.safe()
+		late := time.Now().After(g.deadline)
 
-		g.expired = safe && time.Now().After(g.deadline)
+		g.expired = safe && late
 		if !safe || g.expired {
 			reply := g.reply
 			g.close()
 			g.mu.Unlock()
-			respond(reply, permission{ID: session})
+			respond(reply, permission{ID: session, DesktopLost: !safe && !late})
 
 			return
 		}
