@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/pion/webrtc/v4"
@@ -48,18 +49,18 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 	}
 	defer local.Close()
 
-	publisher := consentPublisher{channel: stream.channel}
+	publisher := consentPublisher{channel: stream.channel, control: consentControl{id: uuid.NewString()}}
 	defer publisher.clear()
 	for ctx.Err() == nil {
 		if err := publisher.read(local); err != nil {
-			if publisher.sent {
+			if publisher.control.sent > 0 {
 				break
 			}
 			return "Windows の UAC 確認画面を取得できませんでした。"
 		}
 
-		for range len(stream.incoming) {
-			<-stream.incoming
+		if err := publisher.control.forward(ctx, local, stream.incoming); err != nil {
+			break
 		}
 
 		if stream.channel.BufferedAmount() > maxBuffer {
@@ -79,7 +80,7 @@ type consentPublisher struct {
 	display capture.Display
 	frame   image.RGBA
 	encoded bytes.Buffer
-	sent    bool
+	control consentControl
 }
 
 func (publisher *consentPublisher) read(local io.Reader) error {
@@ -120,7 +121,15 @@ func (publisher *consentPublisher) send(ctx context.Context) error {
 		return err
 	}
 	size := publisher.frame.Rect.Size()
-	header, _ := json.Marshal(map[string]int{"consent": 1, "width": size.X, "height": size.Y, "size": publisher.encoded.Len()})
+	next := publisher.control.sent + 1
+	header, _ := json.Marshal(struct {
+		ID           string `json:"consentID"`
+		Consent      int    `json:"consent"`
+		Width        int    `json:"width"`
+		Height       int    `json:"height"`
+		Size         int    `json:"size"`
+		ConsentFrame uint32 `json:"consentFrame"`
+	}{ID: publisher.control.id, Consent: 1, Width: size.X, Height: size.Y, Size: publisher.encoded.Len(), ConsentFrame: next})
 	if err := publisher.channel.SendText(string(header)); err != nil {
 		return err
 	}
@@ -135,7 +144,7 @@ func (publisher *consentPublisher) send(ctx context.Context) error {
 		}
 		data = data[n:]
 	}
-	publisher.sent = true
+	publisher.control.sent = next
 	return nil
 }
 
