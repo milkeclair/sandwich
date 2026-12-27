@@ -4,6 +4,7 @@ package input
 
 import (
 	"context"
+	"image"
 	"math"
 	"os"
 	"unsafe"
@@ -13,10 +14,9 @@ import (
 )
 
 var (
-	windowProcess       = user.NewProc("GetWindowThreadProcessId")
-	physicalPointWindow = user.NewProc("WindowFromPhysicalPoint")
-	ancestorWindow      = user.NewProc("GetAncestor")
-	physicalCursor      = user.NewProc("GetPhysicalCursorPos")
+	windowProcess  = user.NewProc("GetWindowThreadProcessId")
+	ancestorWindow = user.NewProc("GetAncestor")
+	physicalCursor = user.NewProc("GetPhysicalCursorPos")
 )
 
 type administrativeWindow struct {
@@ -231,15 +231,7 @@ func managerModifiersReleased() bool {
 }
 
 func (target administrativeWindow) contains(x, y int32) bool {
-	point := uintptr(uint64(uint32(x)) | uint64(uint32(y))<<32)
-	hwnd, _, _ := physicalPointWindow.Call(point)
-	if hwnd == 0 || processForWindow(hwnd) != target.pid {
-		return false
-	}
-	const rootAncestor = 2
-	root, _, _ := ancestorWindow.Call(hwnd, rootAncestor)
-
-	return root == target.hwnd
+	return winconsole.PhysicalPointInWindow(windows.HWND(target.hwnd), target.pid, image.Pt(int(x), int(y)))
 }
 
 func (target administrativeWindow) pointer(action managerAction) bool {
