@@ -66,6 +66,10 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 		return nil
 	}
 
+	return applySecureKey(action, active)
+}
+
+func applySecureKey(action signininput.Action, active func() bool) error {
 	if action.Kind == textAction {
 		character, _ := utf8.DecodeRuneInString(action.Text)
 		if !sendUnicodeStroke(character, active) {
