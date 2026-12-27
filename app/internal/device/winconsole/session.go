@@ -11,8 +11,12 @@ func (scope desktopScope) onDesktop(name string) bool {
 }
 
 func sameConsole(process, active uint32) bool {
+	return attachedConsole(active) && process == active
+}
+
+func attachedConsole(active uint32) bool {
 	// 切替中はコンソールのセッションIDが 0xffffffff になる。
-	return active != 0 && active != 0xffffffff && process == active
+	return active != 0 && active != 0xffffffff
 }
 
 func sessionUserState(name []uint16) (present, known bool) {
