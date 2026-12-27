@@ -21,7 +21,11 @@ npm --prefix app/frontend run build
 (
   cd signaling
   npm run check
-  npm test
+  # ファイル間で台帳の状態を共有しないよう、各テストファイルを1ワーカーで順番に実行する。
+  for file in src/*.test.ts; do
+    node_modules/.bin/vitest run --maxWorkers=1 --no-file-parallelism --no-isolate "$file"
+  done
+  go test -count=1 -p 1 -parallel 1 ./deploy
   npm run build
   node_modules/.bin/wrangler dev -c local.json --ip 127.0.0.1 --port 0 --inspector-port 0 > worker.log 2>&1 &
   pid=$!
