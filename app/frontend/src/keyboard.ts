@@ -1,7 +1,14 @@
 type Stroke = Pick<KeyboardEvent, "code"> &
 	Partial<
-		Pick<KeyboardEvent, "type" | "key" | "isComposing" | "metaKey" | "altKey">
+		Pick<
+			KeyboardEvent,
+			"type" | "key" | "isComposing" | "metaKey" | "altKey" | "ctrlKey"
+		>
 	>;
+function mark(key: string) {
+	return /^[!-/:-@[-`{-~¥]$/u.test(key);
+}
+
 export function keyCode({
 	type,
 	code,
@@ -9,10 +16,11 @@ export function keyCode({
 	isComposing,
 	metaKey,
 	altKey,
+	ctrlKey,
 }: Stroke) {
-	// JISの専用キーとUSのShift+2は、相手の配列に依存しない同じ文字として送る。
-	if (key === "@" && !isComposing && !metaKey) {
-		return "At";
+	// 同じ物理キーでもJISとUSでは記号が異なる。入力ごとにOSの現在の配列を使う。
+	if (!isComposing && !metaKey && !ctrlKey && !altKey && mark(key)) {
+		return key === "@" ? "At" : `Symbol:${key}`;
 	}
 
 	// 修飾キーより先に押したキーの解放はホストにも届ける。

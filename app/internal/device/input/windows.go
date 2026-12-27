@@ -139,10 +139,10 @@ const (
 	mouseWheel        = 0x800
 )
 
-func atSign() bool {
+func typeSymbol(value rune) bool {
 	const unicodeKey = 4
 	const keyUp = 2
-	const scan = uint32('@') << 16
+	scan := uint32(uint16(value)) << 16
 	pair := [2]packet{
 		{kind: 1, fields: [4]uint32{scan, unicodeKey}},
 		{kind: 1, fields: [4]uint32{scan, unicodeKey | keyUp}},

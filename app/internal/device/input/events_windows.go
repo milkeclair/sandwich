@@ -87,8 +87,8 @@ func (k *keyboard) click(code string, down bool) bool {
 }
 
 func (k *keyboard) stroke(name string, down bool) bool {
-	if name == "At" {
-		return !down || atSign()
+	if value, ok := punctuation(name); ok {
+		return !down || typeSymbol(value)
 	}
 	code := lookup(name)
 	if code == 0 || (!down && !k.keys[code]) {

@@ -174,13 +174,13 @@ func (k *keyboard) modifiers() C.CGEventFlags {
 }
 
 func (k *keyboard) key(msg Event) bool {
-	if msg.Code == "At" {
+	if mark, ok := punctuation(msg.Code); ok {
 		event := C.CGEventCreateKeyboardEvent(0, 0, C.bool(msg.Down))
 		if event == 0 {
 			return false
 		}
 		defer C.CFRelease(C.CFTypeRef(event))
-		value := C.UniChar('@')
+		value := C.UniChar(mark)
 		C.CGEventSetFlags(event, 0)
 		C.CGEventKeyboardSetUnicodeString(event, 1, &value)
 		C.CGEventPost(C.kCGHIDEventTap, event)

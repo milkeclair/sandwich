@@ -14,8 +14,9 @@ final class Keyboard {
         if (method == null) return;
         InputMethod.AccessibilityInputConnection editor = method.getCurrentInputConnection();
         if (editor == null) return;
-        if ("At".equals(key.optString("Code"))) {
-            editor.commitText("@", 1, null);
+        String symbol = key.optString("Code");
+        if (symbol.length() == 1) {
+            editor.commitText(symbol, 1, null);
             return;
         }
         int code = translate(key.optString("Code"));
