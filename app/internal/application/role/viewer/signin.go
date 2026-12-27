@@ -2,6 +2,7 @@ package viewer
 
 import (
 	"context"
+	"errors"
 	"os"
 	"time"
 
@@ -9,7 +10,9 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
-func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct{}, draw func([]byte)) error {
+var errPhysicalSignInComplete = errors.New("物理コンソールのサインインが完了しました")
+
+func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct{}, draw func([]byte)) (result error) {
 	stop := context.AfterFunc(ctx, link.Close)
 	defer stop()
 	start, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -23,6 +26,21 @@ func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct
 		return err
 	}
 	cancel()
+
+	notice := make(chan error, 1)
+	go func() {
+		err := stream.WaitPhysicalSignInComplete(ctx)
+		notice <- err
+		if err != nil {
+			link.Close()
+		}
+	}()
+	defer func() {
+		link.Close()
+		if <-notice == nil && link.Recheck(ctx) == nil {
+			result = errPhysicalSignInComplete
+		}
+	}()
 
 	builder := newBuilder(track.SSRC())
 	for {

@@ -32,6 +32,10 @@ type handoffTarget struct {
 	source authentication.Purpose
 }
 
+func waitsForRecoveryEnd(source authentication.Purpose) bool {
+	return source == authentication.VNC || source == authentication.PhysicalSignIn
+}
+
 func (desktop *runtimeState) beginHandoffViewer(target handoffTarget) {
 	desktop.lock.Lock()
 	defer desktop.lock.Unlock()
@@ -46,7 +50,7 @@ func (desktop *runtimeState) beginHandoffViewer(target handoffTarget) {
 		Device pairing.Device `json:"device"`
 		Local  string         `json:"local"`
 		Wait   bool           `json:"wait"`
-	}{Device: target.device, Local: nonce, Wait: target.source == authentication.VNC})
+	}{Device: target.device, Local: nonce, Wait: waitsForRecoveryEnd(target.source)})
 	if err != nil {
 		return
 	}
