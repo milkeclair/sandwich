@@ -55,6 +55,9 @@ func (h *Host) SetPaused(paused bool) error {
 	h.paused = true
 	h.Signals.SetPaused(true)
 	h.Session.Interrupt()
+	if h.admin != nil {
+		h.admin.cancelPending()
+	}
 
 	if err := os.MkdirAll(filepath.Dir(file), privateDir); err != nil {
 		return err

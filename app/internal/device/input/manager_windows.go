@@ -139,6 +139,30 @@ func managerDesktopSafe() bool {
 	return stop&0x8000 == 0 && CanApprove()
 }
 
+// administrativeTarget は通常入力の時点で昇格済みウィンドウが対象か判断する。
+// 実行側では別途、前面ウィンドウを固定して毎回照合する。
+func (*keyboard) administrativeTarget(event Event) bool {
+	target, err := currentAdministrativeWindow()
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(target.process)
+
+	switch event.Kind {
+	case "move", buttonEvent:
+		if event.X < math.MinInt32 || event.X > math.MaxInt32 || event.Y < math.MinInt32 || event.Y > math.MaxInt32 {
+			return false
+		}
+		return target.contains(int32(event.X), int32(event.Y))
+	case "wheel":
+		return target.cursorScoped()
+	case keyEvent:
+		return true
+	}
+
+	return false
+}
+
 func (target administrativeWindow) apply(action managerAction) bool {
 	if !target.active() {
 		return false
