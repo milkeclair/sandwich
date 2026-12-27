@@ -20,6 +20,11 @@ func (d *Devices) OfferVNC(ctx context.Context, local string) (*peer.Link, authe
 	return d.offerRecovery(ctx, local, authentication.VNC)
 }
 
+// OfferPhysicalSignIn は許可済みの登録端末に物理コンソールの復旧要求を発行する。
+func (d *Devices) OfferPhysicalSignIn(ctx context.Context, local string) (*peer.Link, authentication.Description, error) {
+	return d.offerRecovery(ctx, local, authentication.PhysicalSignIn)
+}
+
 func (d *Devices) offerRecovery(ctx context.Context, local string, purpose authentication.Purpose) (*peer.Link, authentication.Description, error) {
 	var empty authentication.Description
 
@@ -53,7 +58,7 @@ func (d *Devices) claimIncoming(ctx context.Context, local string, purpose authe
 	defer d.mu.Unlock()
 
 	var empty peer.Recovery
-	if purpose != authentication.RDP && purpose != authentication.VNC {
+	if !purpose.IsRecovery() {
 		return empty, nil, pairing.ErrKey
 	}
 

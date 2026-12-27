@@ -50,7 +50,7 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 	defer d.mu.Unlock()
 
 	var empty peer.Recovery
-	if purpose != authentication.RDP && purpose != authentication.VNC {
+	if !purpose.IsRecovery() {
 		return empty, nil, pairing.ErrKey
 	}
 
