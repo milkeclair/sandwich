@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
+	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 )
@@ -100,7 +101,27 @@ func serveSignInReceiver(ctx context.Context, receiver *winconsole.PhysicalSignI
 		return
 	}
 	defer stream.Close()
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		defer stream.Close()
+		forwardSignInInput(receiver, stream)
+	}()
 	_, _ = io.Copy(signInReceiverWriter{receiver}, stream)
+	_ = receiver.Close()
+	<-finished
+}
+
+func forwardSignInInput(receiver io.Reader, worker io.Writer) {
+	for {
+		action, err := signininput.Read(receiver)
+		if err != nil {
+			return
+		}
+		if err := signininput.Write(worker, action); err != nil {
+			return
+		}
+	}
 }
 
 type signInReceiverWriter struct {
@@ -108,7 +129,7 @@ type signInReceiverWriter struct {
 }
 
 func (writer signInReceiverWriter) Write(data []byte) (int, error) {
-	if err := writer.receiver.SetDeadline(time.Now().Add(time.Second)); err != nil {
+	if err := writer.receiver.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 		return 0, err
 	}
 	return writer.receiver.Write(data)

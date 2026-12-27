@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
@@ -15,7 +16,7 @@ import (
 
 // LaunchCapture は許可済みの復旧要求を受けた監督サービスが、映像取得のために使う。
 // 呼び出し側は取得元とは別に復旧相手を照合し、映像を通信担当へ引き渡す。
-func LaunchCapture(ctx context.Context) (io.ReadCloser, error) {
+func LaunchCapture(ctx context.Context) (io.ReadWriteCloser, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -112,4 +113,15 @@ func (stream *captureStream) Close() error {
 		close(stream.closed)
 	})
 	return stream.closeErr
+}
+
+func (stream *captureStream) Write(data []byte) (int, error) {
+	if !winconsole.IsPhysicalSignInSession(stream.session) {
+		_ = stream.Close()
+		return 0, os.ErrPermission
+	}
+	if err := stream.pipe.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
+		return 0, err
+	}
+	return stream.pipe.Write(data)
 }
