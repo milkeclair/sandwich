@@ -14,14 +14,15 @@ import (
 
 const fineWheel = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
 
-type lastFrame struct {
+type delivery struct {
+	text    sharingText
 	last    []byte
 	sent    time.Time
 	pending bool
 }
 
 type output struct {
-	lastFrame
+	delivery
 	size    resolution
 	sender  pacer
 	video   *video
@@ -49,6 +50,9 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 		return "画面構成が変わりました。再接続してください。"
 	}
 
+	f.text.publish(target)
+	f.publishPreview(ctx, target)
+
 	if target.channel.BufferedAmount() > maxBuffer {
 		if f.metrics != nil {
 			f.metrics.buffered++
@@ -57,9 +61,9 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 		return ""
 	}
 
-	frame := f.capture(target.view)
+	frame, err := f.nextPicture(ctx, target.view)
 
-	if ctx.Err() != nil {
+	if err != nil || ctx.Err() != nil {
 		return end
 	}
 
@@ -68,6 +72,11 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 	}
 
 	if len(frame.encoded) == 0 {
+		// 変化のない画像を省いた周期は、回線や圧縮の遅れに含めない。
+		if !f.sender.load.start.IsZero() {
+			f.sender.load.idle++
+		}
+
 		return ""
 	}
 
@@ -108,7 +117,6 @@ func (f *output) capture(view selection) picture {
 
 	started := time.Now()
 	f.video.rate.update(started, f.video.rate.estimate.Target())
-	f.sender.bps = int64(f.video.rate.bps)
 	encoded, elapsed := f.video.snapshot(view.Layout[view.Index], captureOptions{fps: f.video.fps, bps: f.video.rate.bps, size: &f.size, measured: timing})
 
 	return picture{encoded: encoded, elapsed: elapsed, captured: started}
@@ -141,14 +149,14 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 
 	if f.last == nil || time.Since(f.sent) >= time.Second {
 		header := map[string]any{"fineWheel": fineWheel, "edges": view.edges(), "codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
+		header["route"] = f.video.rate.route
+		header["preview"] = len(view.Layout) > 1
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y
 		header["limit"] = f.size.limit
 
-		header["suggested"] = f.sender.load.suggest(time.Now(), quality{fps: f.video.fps, size: f.size})
+		header["suggested"] = f.sender.load.suggest(time.Now(), quality{fps: f.video.fps, size: f.size, bps: f.video.rate.bps})
 		if f.metrics != nil {
-			report := f.metrics.report(time.Now())
-			report["targetBps"] = int64(f.video.rate.bps)
-			header["metrics"] = report
+			header["metrics"] = f.report()
 		}
 
 		meta, _ := json.Marshal(header)
@@ -159,9 +167,28 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 		f.last, f.sent = encoded, time.Now()
 	}
 
+	if f.video.rate.bps > 0 {
+		f.sender.bps = int64(f.video.rate.bps)
+	}
+
 	if err := f.sender.send(ctx, videoFrame{stream: f.video.tracks[view.Index], encoded: encoded, captured: captured, elapsed: elapsed, metrics: f.metrics}); err != nil {
 		return end
 	}
 
 	return ""
+}
+
+func (f *output) report() map[string]int64 {
+	report := f.metrics.report(time.Now())
+	report["targetBps"] = int64(f.video.rate.bps)
+	report["estimatedBps"] = int64(f.video.rate.estimate.Target())
+
+	report["videoLimit"] = int64(f.size.limit)
+	if f.video.codec == av1Codec {
+		report["av1Encoder"] = 1
+	} else {
+		report["av1Encoder"] = 0
+	}
+
+	return report
 }

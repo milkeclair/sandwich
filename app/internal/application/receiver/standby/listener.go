@@ -55,6 +55,7 @@ func listen(ctx context.Context, config listener) error {
 	signals := signaling.New(config.origin)
 	signals.Receiver = devices.Standby
 	signals.SignHost = devices.SignHost
+	signals.Nickname = devices.Nickname
 	signals.Inspect = devices.InspectRecovery
 	signals.CanShare = func() bool { return available() == nil }
 

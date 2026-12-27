@@ -33,7 +33,7 @@ function open(protocol = "rdp") {
 		nonce: "local",
 		role: "viewer",
 		matched: true,
-		device: { id: "TEST" },
+		device: { id: "TEST", key: "test" },
 	};
 	const connection = { current };
 	const finish = vi.fn(() => current.peer?.close());

@@ -12,6 +12,7 @@ import (
 var trayIcon []byte
 
 func showWindow(win application.Window) {
+	showDock()
 	win.UnMinimise()
 	win.Show()
 	win.Focus()
@@ -46,11 +47,13 @@ func (desktop *runtimeState) attachTray(win *application.WebviewWindow) func(str
 		if trayAvailable() {
 			event.Cancel()
 			win.Hide()
+			hideDock()
 		}
 	})
 	win.RegisterHook(events.Common.WindowMinimise, func(*application.WindowEvent) {
 		if trayAvailable() {
 			win.Hide()
+			hideDock()
 		}
 	})
 

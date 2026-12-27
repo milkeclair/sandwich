@@ -55,7 +55,7 @@ func (desktop *runtimeState) useEndpoint(next string) {
 	desktop.handoffGeneration++
 	config := receiver.Config{
 		File: desktop.file, Origin: next, Status: desktop.tray.startup, Sharing: desktop.tray.share,
-		Handoff: desktop.consoleHandoff,
+		Clipboard: desktop.clipPort(), Handoff: desktop.consoleHandoff,
 	}
 
 	if config.Handoff != nil {

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { bindControls } from "./session/controls.js";
+import { bindControls } from "./session/controls";
+import { query } from "./session/query";
 
 function viewer() {
 	vi.useFakeTimers();
@@ -26,9 +28,9 @@ function viewer() {
 		{ current: session },
 		{
 			video,
-			monitor: container.querySelector("#monitor"),
-			fps: container.querySelector("#fps"),
-			zoom: container.querySelector("#zoom"),
+			monitor: query("#monitor"),
+			fps: query("#fps"),
+			zoom: query("#zoom"),
 			transmit,
 			request,
 			finish: vi.fn(),

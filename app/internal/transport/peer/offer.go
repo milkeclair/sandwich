@@ -59,7 +59,12 @@ func connect(estimate *Bandwidth, route network) (*webrtc.PeerConnection, error)
 	registry.Add(delayFactory{})
 	api := webrtc.NewAPI(webrtc.WithMediaEngine(engine), webrtc.WithInterceptorRegistry(registry), webrtc.WithSettingEngine(route.settings))
 
-	return api.NewPeerConnection(route.config)
+	conn, err := api.NewPeerConnection(route.config)
+	if err == nil && estimate != nil {
+		conn.SCTP().Transport().ICETransport().OnSelectedCandidatePairChange(estimate.selected)
+	}
+
+	return conn, err
 }
 
 // Offer はICE候補をまとめて送るため収集を待ちます。

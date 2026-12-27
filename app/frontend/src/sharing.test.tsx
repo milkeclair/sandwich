@@ -26,7 +26,13 @@ describe("共有の準備", () => {
 
 async function androidHost() {
 	const host = await listening({ platform: "android", automatic: true });
-	const post = vi.spyOn(Reflect.get(window, "sandwichAndroid"), "postMessage");
+	const bridge = window.sandwichAndroid;
+
+	if (!bridge) {
+		throw Error();
+	}
+
+	const post = vi.spyOn(bridge, "postMessage");
 	host.event(
 		"message",
 		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),

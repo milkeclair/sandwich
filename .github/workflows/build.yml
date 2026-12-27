@@ -40,7 +40,7 @@ jobs:
           pid=$!
           trap 'kill "$pid"' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$PORT/"
-          node --test --test-concurrency=1 tests/*.mjs
+          node --test --test-concurrency=1 tests/*.test.ts
   ui:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -97,7 +97,7 @@ jobs:
           go-version-file: app/go.mod
           cache-dependency-path: |
             app/go.sum
-            app/build/native-cache.mjs
+            app/build/*.go
             app/build/native-cache.sh
             app/build/cache-key.sh
             app/build/rdp-*.sh
@@ -129,7 +129,7 @@ jobs:
             make perl mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-make mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-zlib
       - name: ネイティブ依存のキャッシュ検査
-        run: node --test build/native-cache.test.mjs
+        run: go test -p 1 -run Cache ./build
       - name: ネイティブ依存のキャッシュキー
         if: runner.os == 'Windows'
         id: native_windows

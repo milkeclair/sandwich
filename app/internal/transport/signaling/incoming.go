@@ -10,6 +10,7 @@ import (
 )
 
 type identification struct {
+	Name    *string
 	Device  pairing.Device
 	Binding string
 	Nonce   string

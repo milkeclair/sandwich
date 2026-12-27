@@ -16,10 +16,10 @@ func beforeFrame(incoming <-chan command, handle func(command) string) string {
 	return ""
 }
 
-// 送出待ちの間に画面を取得すると、その間の操作が次の映像に反映されない。
-// 取得の要求だけを1件残し、最後のパケットを書き込んでから画面を読む。
 func (f *output) tick() bool {
-	if f.sender.wait == nil {
+	if f.sender.wait == nil || f.sender.nearEnd() {
+		f.pending = false
+
 		return true
 	}
 
@@ -33,7 +33,7 @@ func (f *output) tick() bool {
 }
 
 func (f *output) resume() bool {
-	if f.sender.wait != nil || !f.pending {
+	if !f.pending || (f.sender.wait != nil && !f.sender.nearEnd()) {
 		return false
 	}
 

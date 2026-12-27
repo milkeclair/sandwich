@@ -12,7 +12,7 @@ static void alignPointer(void *handle, double x, double y) {
  if (!window.isKeyWindow || NSEvent.pressedMouseButtons != 0) return;
  NSView *view = window.contentView;
  NSPoint current = [view convertPoint:window.mouseLocationOutsideOfEventStream fromView:nil];
- if (!NSPointInRect(current, view.bounds)) return;
+ if (!NSMouseInRect(current, view.bounds, view.isFlipped)) return;
  NSPoint target = NSMakePoint(x * NSWidth(view.bounds), (view.isFlipped ? y : 1-y) * NSHeight(view.bounds));
  NSPoint position = [window convertPointToScreen:[view convertPoint:target toView:nil]];
  CGWarpMouseCursorPosition(CGPointMake(position.x, NSMaxY(NSScreen.screens.firstObject.frame) - position.y));

@@ -5,7 +5,9 @@ import "time"
 type pressure struct {
 	start      time.Time
 	frames     int
+	idle       int
 	busy       time.Duration
+	finished   time.Time
 	slow, fast int
 }
 
@@ -15,6 +17,7 @@ func (p *pressure) record(duration time.Duration) {
 }
 
 type quality struct {
+	bps  int
 	fps  int
 	size resolution
 }
@@ -30,9 +33,9 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 		return size.limit
 	}
 
-	const low, high, spare = 0.85, 0.95, 0.65
+	const low, high, spare = 0.85, 0.90, 0.65
 
-	ratio := float64(p.frames) / (span.Seconds() * float64(fps))
+	ratio := float64(p.frames+p.idle) / (span.Seconds() * float64(fps))
 	if ratio < low {
 		p.slow++
 		p.fast = 0
@@ -43,20 +46,39 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 		p.fast, p.slow = 0, 0
 	}
 
-	p.start, p.frames, p.busy = now, 0, 0
+	p.start, p.frames, p.busy, p.idle = now, 0, 0, 0
 
-	const lowerAfter, raiseAfter = 3, 10
-	if p.slow >= lowerAfter {
+	return p.choose(setting, ratio)
+}
+
+func (p *pressure) choose(setting quality, ratio float64) int {
+	size := setting.size
+	// 目標の半分しか送れないときは、短い揺らぎを除いた2区間で下げる。
+	const severe = 0.55
+
+	const lowerAfter, raiseAfter = 3, 6
+	if p.slow >= lowerAfter || (p.slow >= 2 && ratio < severe) {
 		p.slow = 0
 
 		return size.lower()
 	}
 
-	if p.fast >= raiseAfter {
+	const highRate = 20_000_000
+	if p.fast >= raiseAfter || (setting.bps >= highRate && p.fast >= 5) {
 		p.fast = 0
 
 		return size.higher()
 	}
 
 	return size.limit
+}
+
+// 前の送出と次の圧縮が重なった時間を二重に集計しない。
+func (p *pressure) recordFrame(start, end time.Time) {
+	if start.Before(p.finished) {
+		start = p.finished
+	}
+
+	p.finished = end
+	p.record(end.Sub(start))
 }

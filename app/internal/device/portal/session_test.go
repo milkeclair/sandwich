@@ -57,6 +57,20 @@ func TestOtherSession(t *testing.T) {
 	}
 }
 
+func TestRevokedAdditionalOutput(t *testing.T) {
+	main := &Session{bus: testBus(t), handle: root + "/session/primary", events: make(chan *dbus.Signal, 1)}
+	other := &Session{bus: testBus(t), handle: root + "/session/other", events: make(chan *dbus.Signal, 1)}
+	main.extra = append(main.extra, other)
+	if !main.Active() {
+		t.Fatal("両方の共有が有効な間に停止した")
+	}
+
+	other.events <- &dbus.Signal{Name: "org.freedesktop.portal.Session.Closed", Path: other.handle}
+	if main.Active() {
+		t.Fatal("追加画面への許可が取り消された後も操作できる")
+	}
+}
+
 func TestMultiple(t *testing.T) {
 	layout := displays(dbus.MakeVariant([]node{
 		{ID: 17, Props: options{"size": dbus.MakeVariant(size{1920, 1080})}},

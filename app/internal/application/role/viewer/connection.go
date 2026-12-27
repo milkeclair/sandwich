@@ -18,6 +18,10 @@ func (call *stream) answer(ctx context.Context, sdp string) error {
 		return err
 	}
 
+	if err := restrictVideo(call.peer); err != nil {
+		return err
+	}
+
 	answer, err := call.peer.CreateAnswer(nil)
 	if err != nil {
 		return err
@@ -107,5 +111,5 @@ func (call *stream) message(msg webrtc.DataChannelMessage, stop func()) {
 func (call *stream) send(value string) bool {
 	channel := call.channel.Load()
 
-	return channel != nil && len(value) <= maxControl && channel.BufferedAmount() < maxMessage && channel.SendText(value) == nil
+	return channel != nil && len(value) <= 12<<10 && channel.BufferedAmount() < maxMessage && channel.SendText(value) == nil
 }

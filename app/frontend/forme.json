@@ -1,8 +1,8 @@
 {
 	"typescript": {
 		"engines": ["biome", "compiler"],
-		"entries": ["build.mjs"],
+		"entries": ["build.ts"],
 		"publicEntries": ["src/main.tsx"],
-		"testEntries": ["licenses.test.mjs"]
+		"testEntries": ["licenses.test.ts"]
 	}
 }

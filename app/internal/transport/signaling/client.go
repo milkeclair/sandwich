@@ -32,6 +32,7 @@ type activity struct {
 }
 
 type registrationHooks struct {
+	Nickname      func(context.Context) (string, error)
 	StartupStatus func(string)
 	Receiver      func(context.Context) (*Receiver, error)
 	Registration  func(bool)

@@ -3,7 +3,7 @@ import styles from "./Recovery.module.css";
 export function Recovery() {
 	return (
 		<>
-			<button type="button" id="grants" hidden>
+			<button type="button" id="grants" aria-controls="recovery" hidden>
 				復旧の許可
 			</button>
 			<dialog

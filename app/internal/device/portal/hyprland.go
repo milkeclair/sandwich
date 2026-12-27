@@ -27,6 +27,7 @@ func monitorNames(streams dbus.Variant) (map[uint32]string, bool) {
 	}
 
 	names := make(map[uint32]string)
+	seen := make(map[string]bool, len(nodes))
 
 	for _, nodeInfo := range nodes {
 		if nodeInfo.Props["source_type"].Value() != uint32(1) {
@@ -34,18 +35,29 @@ func monitorNames(streams dbus.Variant) (map[uint32]string, bool) {
 		}
 
 		name, _ := nodeInfo.Props["mapping_id"].Value().(string)
-		if strings.ContainsRune(name, 0) || name == "" && len(nodes) > 1 {
+		if strings.ContainsRune(name, 0) || name == "" && len(nodes) > 1 || seen[name] {
 			return nil, false
 		}
 
 		names[nodeInfo.ID] = name
+		seen[name] = true
 	}
 
 	return names, true
 }
 
 func (s *Session) Output(id uint32) (string, bool) {
-	name, ok := s.outputs[id]
+	name, ok := s.source(id).outputs[id]
 
 	return name, ok
+}
+
+func (s *Session) source(id uint32) *Session {
+	for _, other := range s.extra {
+		if _, ok := other.outputs[id]; ok {
+			return other
+		}
+	}
+
+	return s
 }

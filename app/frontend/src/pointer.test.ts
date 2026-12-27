@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelMove } from "./pointer/cancelMove.mjs";
-import { queueMove } from "./pointer/queueMove.mjs";
-import { released } from "./pointer/released.mjs";
+import { cancelMove } from "./pointer/cancelMove";
+import { queueMove } from "./pointer/queueMove";
+import { released } from "./pointer/released";
 
 beforeEach(() => {
 	vi.useFakeTimers();

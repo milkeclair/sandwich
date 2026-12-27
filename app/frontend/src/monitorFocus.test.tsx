@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { showTabs } from "./monitor/showTabs";
 import { bindControls } from "./session/controls";
 import { bindInput } from "./session/input";
+import { query } from "./session/query";
 import { viewer } from "./tests/display";
 
 afterEach(cleanup);
@@ -29,9 +31,9 @@ function switchScreen() {
 	const transmit = bindInput(connection, { video, finish: vi.fn() });
 	bindControls(connection, {
 		video,
-		monitor: document.querySelector("#monitor"),
-		fps: document.querySelector("#fps"),
-		zoom: document.querySelector("#zoom"),
+		monitor: query("#monitor"),
+		fps: query("#fps"),
+		zoom: query("#zoom"),
 		transmit,
 		request: vi.fn(),
 		finish: vi.fn(),

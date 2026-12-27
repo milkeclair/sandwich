@@ -19,6 +19,10 @@ type export struct {
 }
 
 func (desktop *runtimeState) handleOutput(win application.Window, msg string) bool {
+	if desktop.syncText(win, msg) {
+		return true
+	}
+
 	if text, ok := strings.CutPrefix(msg, "sandwich:save:"); ok {
 		// 保存先を選んでいる間も、接続と切断のメッセージを処理する。
 		go desktop.saveLog(win, export{text: text, name: "sandwich.log", limit: logLimit})

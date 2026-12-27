@@ -38,19 +38,19 @@ function controls() {
 type Controls = NonNullable<ReturnType<typeof controls>>;
 type Selection = {
 	request: Request;
-	reply: DeviceReply;
+	reply: Pick<DeviceReply, "self" | "devices">;
 	isCurrent: () => boolean;
 };
 function select(
 	{ list, status, buttons: { save, cancel }, dialog }: Controls,
 	{ request, reply, isCurrent }: Selection,
 ) {
-	const choices = reply.devices.map(({ id, key, binding, recovery }) => {
+	const choices = reply.devices.map(({ id, key, binding, recovery, name }) => {
 		const label = document.createElement("label");
 		const box = document.createElement("input");
 		box.type = "checkbox";
 		box.checked = Boolean(recovery);
-		label.append(box, id);
+		label.append(box, name ? `${name} · ${id}` : id);
 		list.append(label);
 
 		return { box, device: { id, key, binding } };
@@ -95,7 +95,9 @@ function prepare({
 	save.disabled = true;
 	save.onclick = null;
 	status.textContent = "登録を確認しています…";
-	dialog.showModal();
+	dialog.open = true;
+	dialog.scrollIntoView?.({ block: "nearest" });
+	dialog.querySelector("button")?.focus();
 }
 
 function bindList(form: Controls, request: Request) {
@@ -106,8 +108,10 @@ function bindList(form: Controls, request: Request) {
 		status,
 	} = form;
 	const revision = { current: 0 };
-	open.onclick = async (event) => {
-		if (!event.isTrusted || dialog.open) {
+	open.onclick = async () => {
+		if (dialog.open) {
+			dialog.scrollIntoView?.({ block: "nearest" });
+
 			return;
 		}
 
@@ -164,7 +168,16 @@ export function bindRecovery(
 			: "復旧にはWindows起動時の受付設定が別途必要です。接続時にWindowsで認証します。";
 
 	open.hidden = false;
-	cancel.onclick = () => dialog.close();
+	cancel.onclick = () => {
+		dialog.close();
+		open.focus();
+	};
+	dialog.onkeydown = (event) => {
+		if (event.key === "Escape" && !cancel.disabled) {
+			dialog.close();
+			open.focus();
+		}
+	};
 	dialog.oncancel = (event) => {
 		if (cancel.disabled) {
 			event.preventDefault();

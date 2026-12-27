@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { bindInput } from "./session/input.js";
+import { bindInput } from "./session/input";
 import { linuxMedia } from "./session/linuxMedia";
 import { viewer } from "./tests/display";
 
@@ -156,13 +156,16 @@ function linux() {
 	const activate = vi.fn();
 	const media = linuxMedia(
 		{ current: session },
-		{ session, video: { getContext }, activate },
+		{ session, video: { width: 0, height: 0, getContext }, activate },
 	);
 
 	return { media, getContext, activate };
 }
 
-const frame = { displayWidth: 640, displayHeight: 480 };
+const frame = Object.assign(document.createElement("canvas"), {
+	displayWidth: 640,
+	displayHeight: 480,
+});
 const sample = { generation: 1, screen: 0, elapsed: 1, received: 1 };
 
 it("LinuxではWebKitGTK向けの設定で描画する", () => {
@@ -179,6 +182,12 @@ it("Linuxで切替前のモニターの映像が届いても入力を有効に�
 
 it("Linuxで解像度の変更中に異なる寸法の映像を描画しない", () => {
 	const { media, getContext } = linux();
-	media.draw({ ...frame, displayWidth: frame.displayHeight }, sample);
+	media.draw(
+		Object.assign(document.createElement("canvas"), {
+			displayWidth: frame.displayHeight,
+			displayHeight: frame.displayHeight,
+		}),
+		sample,
+	);
 	expect(getContext).not.toHaveBeenCalled();
 });
