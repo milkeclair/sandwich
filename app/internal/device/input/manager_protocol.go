@@ -1,0 +1,112 @@
+package input
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"time"
+)
+
+type managerPoint struct{ X, Y *int32 }
+
+const managerWheelStep = 120
+
+type managerAction struct {
+	Kind   string
+	Point  *managerPoint
+	Code   string
+	Scroll int
+}
+
+type managerChannel interface {
+	io.ReadCloser
+	SetDeadline(time.Time) error
+}
+
+type managerSession struct {
+	approved func() bool
+	apply    func(managerAction) bool
+}
+
+func serveManager(ctx context.Context, channel managerChannel, session managerSession) error {
+	defer channel.Close()
+
+	if session.approved == nil || session.apply == nil {
+		return os.ErrPermission
+	}
+	stop := context.AfterFunc(ctx, func() { _ = channel.Close() })
+	defer stop()
+
+	reader := bufio.NewReaderSize(channel, 512)
+	for ctx.Err() == nil && session.approved() {
+		if err := channel.SetDeadline(time.Now().Add(inputTimeout)); err != nil {
+			return err
+		}
+
+		action, err := readManagerAction(reader)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if ctx.Err() != nil || !session.approved() || !session.apply(action) {
+			return os.ErrPermission
+		}
+	}
+
+	return os.ErrPermission
+}
+
+func readManagerAction(reader *bufio.Reader) (managerAction, error) {
+	line, err := reader.ReadSlice('\n')
+	if err != nil {
+		return managerAction{}, err
+	}
+
+	var action managerAction
+	decoder := json.NewDecoder(bytes.NewReader(line))
+	decoder.DisallowUnknownFields()
+	var trailing json.RawMessage
+	if decoder.Decode(&action) != nil || !errors.Is(decoder.Decode(&trailing), io.EOF) || !action.valid() {
+		return managerAction{}, os.ErrInvalid
+	}
+
+	return action, nil
+}
+
+func (action managerAction) valid() bool {
+	hasPoint := action.Point != nil && action.Point.X != nil && action.Point.Y != nil
+	switch action.Kind {
+	case "keepalive":
+		return action.Point == nil && action.Code == "" && action.Scroll == 0
+	case "move":
+		return hasPoint && action.Code == "" && action.Scroll == 0
+	case "click":
+		return hasPoint && action.Scroll == 0 && (action.Code == "left" || action.Code == "right")
+	case "wheel":
+		return hasPoint && action.Code == "" && (action.Scroll == managerWheelStep || action.Scroll == -managerWheelStep)
+	case "key":
+		return action.Point == nil && action.Scroll == 0 && managerKey(action.Code)
+	}
+
+	return false
+}
+
+func managerKey(code string) bool {
+	switch code {
+	case "Backspace", "Tab", "Enter", "Escape", "Space", "PageUp", "PageDown",
+		"End", "Home", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Delete":
+		return true
+	}
+
+	if len(code) == 4 && code[:3] == "Key" {
+		return code[3] >= 'A' && code[3] <= 'Z'
+	}
+
+	return len(code) == 6 && code[:5] == "Digit" && code[5] >= '0' && code[5] <= '9'
+}
