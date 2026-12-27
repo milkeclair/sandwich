@@ -81,11 +81,13 @@ func (pipe *ConsolePipe) verify() error {
 	}
 
 	var allowed bool
+
 	if err := raw.Control(func(handle uintptr) {
 		allowed = pipe.check(windows.Handle(handle))
 	}); err != nil {
 		return err
 	}
+
 	if !allowed {
 		return os.ErrPermission
 	}

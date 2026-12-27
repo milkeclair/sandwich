@@ -22,10 +22,12 @@ func serveConsentCompanion(ctx context.Context, listener *winconsole.ConsentComp
 	if err != nil {
 		return
 	}
-	defer client.Close()
+
+	defer func() { _ = client.Close() }()
 
 	stop := context.AfterFunc(ctx, func() { _ = client.Close() })
 	defer stop()
+
 	select {
 	case <-ctx.Done():
 		return
@@ -57,13 +59,15 @@ func serveConsentRound(ctx context.Context, path string, peer *winconsole.Consol
 	if err != nil {
 		return
 	}
-	defer listener.Close()
+
+	defer func() { _ = listener.Close() }()
 
 	client, err := listener.Accept(ctx)
 	if err != nil {
 		return
 	}
-	defer client.Close()
+
+	defer func() { _ = client.Close() }()
 
 	service, err := signinagent.OpenConsentReceiver(ctx, logon, share)
 	if err == nil {
@@ -74,6 +78,7 @@ func serveConsentRound(ctx context.Context, path string, peer *winconsole.Consol
 func serveAdministrativeRound(ctx context.Context, path string, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share string) {
 	approved := func() bool {
 		current, known := winconsole.CurrentPhysicalLogon()
+
 		return logon.Matches(current, known) && winconsole.OnDefaultDesktop()
 	}
 	if !approved() {
@@ -84,7 +89,9 @@ func serveAdministrativeRound(ctx context.Context, path string, peer *winconsole
 	if err != nil {
 		return
 	}
-	defer listener.Close()
+
+	defer func() { _ = listener.Close() }()
+
 	client, err := listener.Accept(ctx)
 	if err == nil {
 		_ = input.ServeAdministrativeWindow(ctx, client, approved, share, nil)
@@ -92,13 +99,13 @@ func serveAdministrativeRound(ctx context.Context, path string, peer *winconsole
 }
 
 func copyConsent(ctx context.Context, client, service *winconsole.ConsolePipe) {
-	defer service.Close()
+	defer func() { _ = service.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = service.Close() })
 	defer stop()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		defer service.Close()
+		defer func() { _ = service.Close() }()
 		_, _ = io.Copy(consentWriter{service}, client)
 	}()
 	_, _ = io.Copy(consentWriter{client}, service)
@@ -112,6 +119,7 @@ func (writer consentWriter) Write(data []byte) (int, error) {
 	if err := writer.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 		return 0, err
 	}
+
 	return writer.ConsolePipe.Write(data)
 }
 
@@ -130,15 +138,19 @@ func connectConsentRelay(path string, process windows.Handle) *consentRelay {
 	if !ok || winconsole.CheckPhysicalSignInService() != nil {
 		return nil
 	}
+
 	peer, err := winconsole.PinConsolePeer(process)
 	if err != nil {
 		return nil
 	}
+
 	pipe, err := winconsole.DialConsentCompanion(path, peer, logon)
 	if err != nil {
 		_ = peer.Close()
+
 		return nil
 	}
+
 	return &consentRelay{ConsolePipe: pipe, peer: peer, logon: logon}
 }
 
@@ -162,27 +174,32 @@ func (relay *consentRelay) open(ctx context.Context, mode consoleMode, share str
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+
 	if relay.round != nil {
 		_ = relay.round.Close()
 		relay.round = nil
 	}
 
 	nonce := uuid.New()
+
 	if err := relay.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 		return nil, err
 	}
+
 	if err := writeConsoleRound(relay, mode, share, nonce); err != nil {
 		return nil, err
 	}
 
 	wait, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+
 	pipe, err := relay.dialRound(wait, mode, winconsole.ConsoleRoundPath(nonce))
 	if err != nil {
 		return nil, err
 	}
 
 	relay.round = pipe
+
 	return pipe, nil
 }
 
@@ -192,20 +209,24 @@ func (relay *consentRelay) dialRound(ctx context.Context, mode consoleMode, path
 
 	for ctx.Err() == nil {
 		var pipe *winconsole.ConsolePipe
+
 		var err error
 		if mode == consentMode {
 			pipe, err = winconsole.DialConsentCompanion(path, relay.peer, relay.logon)
 		} else {
 			pipe, err = winconsole.DialConsolePipe(path, relay.peer)
 		}
+
 		if err == nil {
 			if err := ctx.Err(); err != nil {
 				_ = pipe.Close()
+
 				return nil, err
 			}
 
 			return pipe, nil
 		}
+
 		if !errors.Is(err, windows.ERROR_FILE_NOT_FOUND) && !errors.Is(err, windows.ERROR_PIPE_BUSY) {
 			return nil, err
 		}
@@ -235,6 +256,7 @@ func (relay *consentRelay) DesktopReturn() (same, normal bool) {
 	}
 
 	current, known = winconsole.CurrentPhysicalLogon()
+
 	return relay.logon.Matches(current, known), winconsole.OnDefaultDesktop()
 }
 
@@ -243,10 +265,12 @@ func (relay *consentRelay) Close() error {
 		relay.closeErr = errors.Join(relay.ConsolePipe.Close(), relay.peer.Close())
 		relay.mu.Lock()
 		defer relay.mu.Unlock()
+
 		if relay.round != nil {
 			_ = relay.round.Close()
 			relay.round = nil
 		}
 	})
+
 	return relay.closeErr
 }

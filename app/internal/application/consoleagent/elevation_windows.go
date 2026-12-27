@@ -43,14 +43,17 @@ func elevate(path string, offer winconsole.PipeLaunch) (windows.Handle, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	file, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return 0, err
 	}
+
 	arguments, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(offer.Args()))
 	if err != nil {
 		return 0, err
 	}
+
 	directory, err := windows.UTF16PtrFromString(filepath.Dir(path))
 	if err != nil {
 		return 0, err
@@ -73,16 +76,19 @@ func runElevation(info *shellExecuteInfo) (windows.Handle, error) {
 
 	const singleThreaded = 2
 	const disableOLE1DDE = 4
+
 	result, _, _ := beginApartment.Call(0, singleThreaded|disableOLE1DDE)
 	if int32(result) < 0 {
 		return 0, syscall.Errno(uint32(result))
 	}
-	defer endApartment.Call()
+
+	defer func() { _, _, _ = endApartment.Call() }()
 
 	ok, _, err := shellExecuteEx.Call(uintptr(unsafe.Pointer(info)))
 	if ok == 0 {
 		return 0, err
 	}
+
 	if info.process == 0 {
 		return 0, os.ErrPermission
 	}

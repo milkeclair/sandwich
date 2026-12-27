@@ -30,6 +30,7 @@ func BindShareConsent(ctx context.Context, share string, relay ConsentRelay) *Sh
 
 	if ctx.Err() != nil {
 		_ = relay.Close()
+
 		return nil
 	}
 

@@ -10,8 +10,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const signInServiceImage = "SandwichSignInService.exe"
-const signInCaptureImage = "SandwichSignInCapture.exe"
+const (
+	signInServiceImage = "SandwichSignInService.exe"
+	signInCaptureImage = "SandwichSignInCapture.exe"
+)
 
 func OpenPhysicalSignInServiceImage() (*ConsoleImage, error) {
 	return openConsoleImage(signInServiceImage)
@@ -36,11 +38,14 @@ func ListenPhysicalConsent(logon PhysicalLogon, approved func() bool) (*Physical
 	if approved == nil {
 		return nil, os.ErrPermission
 	}
+
 	return listenPhysicalDesktop(consentPipePrefix, func() bool {
 		if !approved() || !InPhysicalSignInServiceSession() {
 			return false
 		}
+
 		current, ok := CurrentPhysicalLogon()
+
 		return logon.Matches(current, ok)
 	})
 }
@@ -49,11 +54,14 @@ func listenPhysicalDesktop(prefix string, scope func() bool) (*PhysicalDesktopLi
 	if !scope() {
 		return nil, os.ErrPermission
 	}
+
 	path := newPipePath(prefix)
+
 	handle, err := createProtectedPipe(path, "D:P(A;;GA;;;SY)", windows.PIPE_ACCESS_DUPLEX)
 	if err != nil {
 		return nil, err
 	}
+
 	return &PhysicalDesktopListener{listener: &ConsoleListener{handle: handle, path: path}, scope: scope}, nil
 }
 
@@ -66,16 +74,21 @@ func (listener *PhysicalDesktopListener) Accept(ctx context.Context, worker wind
 	if handle == 0 {
 		return nil, os.ErrClosed
 	}
+
 	peer, err := pinPhysicalSignInPeer(worker, signInCaptureImage)
 	if err != nil {
 		_ = windows.CloseHandle(handle)
+
 		return nil, err
 	}
+
 	if err := acceptLocalPipe(ctx, handle); err != nil {
 		_ = peer.Close()
 		_ = windows.CloseHandle(handle)
+
 		return nil, err
 	}
+
 	return bindPhysicalDesktopPipe(handle, peer, listener.scope, peer.CheckClient)
 }
 
@@ -88,6 +101,7 @@ func DialPhysicalConsentPipe(path string, service windows.Handle, consent *Conse
 	if consent == nil {
 		return nil, os.ErrPermission
 	}
+
 	return dialPhysicalDesktop(path, service, consentPipePrefix, consent.Active)
 }
 
@@ -95,18 +109,23 @@ func dialPhysicalDesktop(path string, service windows.Handle, prefix string, sco
 	if !validPipePath(path, prefix) || !scope() {
 		return nil, os.ErrPermission
 	}
+
 	peer, err := pinPhysicalSignInPeer(service, signInServiceImage)
 	if err != nil {
 		return nil, err
 	}
+
 	handle, err := dialLocalPipe(path, pipeClientAccess)
 	if err != nil {
 		_ = peer.Close()
+
 		return nil, err
 	}
+
 	checkService := func(pipe windows.Handle) bool {
 		return peer.check(pipe, windows.GetNamedPipeServerProcessId, namedPipeServerScope, pipePeer.matchesService)
 	}
+
 	return bindPhysicalDesktopPipe(handle, peer, scope, checkService)
 }
 
@@ -127,8 +146,10 @@ func bindPhysicalDesktopPipe(handle windows.Handle, peer *ConsolePeer, scope fun
 	pipe, err := bindScopedPipe(handle, check, scope)
 	if err != nil {
 		_ = peer.Close()
+
 		return nil, err
 	}
+
 	return &PhysicalDesktopPipe{ConsolePipe: pipe, peer: peer}, nil
 }
 
@@ -137,10 +158,13 @@ func pinPhysicalSignInPeer(process windows.Handle, name string) (*ConsolePeer, e
 	if err != nil {
 		return nil, err
 	}
-	defer image.Close()
+
+	defer func() { _ = image.Close() }()
+
 	if !image.MatchesProcess(process) {
 		return nil, os.ErrPermission
 	}
+
 	return pinPipePeer(process, func(handle windows.Handle) (pipePeer, error) {
 		return processIdentity(handle, systemProcessSID)
 	})
@@ -151,15 +175,19 @@ func systemProcessSID(process windows.Handle) (string, error) {
 	if err := windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token); err != nil {
 		return "", err
 	}
-	defer token.Close()
+
+	defer func() { _ = token.Close() }()
+
 	if !localSystem(token) {
 		return "", os.ErrPermission
 	}
+
 	return "S-1-5-18", nil
 }
 
 func InPhysicalSignInServiceSession() bool {
 	var id uint32
+
 	return localSystem(windows.GetCurrentProcessToken()) &&
 		windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &id) == nil && id == 0
 }

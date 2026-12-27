@@ -32,6 +32,7 @@ func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe
 	if pipe == nil {
 		return os.ErrInvalid
 	}
+
 	if approved == nil || !approved() || !windows.GetCurrentProcessToken().IsElevated() || !CanApprove() {
 		_ = pipe.Close()
 
@@ -68,7 +69,7 @@ func (window *managedWindow) active() bool {
 }
 
 func (window *managedWindow) apply(action managerAction) bool {
-	if action.Kind == "keepalive" {
+	if action.Kind == keepaliveAction {
 		return window.active()
 	}
 
@@ -77,8 +78,10 @@ func (window *managedWindow) apply(action managerAction) bool {
 		if err != nil {
 			return false
 		}
+
 		if !target.matches(action.Target) {
 			_ = windows.CloseHandle(target.process)
+
 			return false
 		}
 
@@ -88,6 +91,7 @@ func (window *managedWindow) apply(action managerAction) bool {
 	// 同じ親に属するダイアログでも、送出時とは別の前面に入力を移さない。
 	target := window.target
 	target.hwnd = target.activeWindow()
+
 	return target.hwnd != 0 && target.matches(action.Target) && target.apply(action)
 }
 
@@ -97,6 +101,7 @@ func (target administrativeWindow) matches(expected *managerTarget) bool {
 
 func currentAdministrativeWindow() (administrativeWindow, error) {
 	hwnd, _, _ := foregroundWindow.Call()
+
 	pid := processForWindow(hwnd)
 	if pid == 0 {
 		return administrativeWindow{}, os.ErrPermission
@@ -108,6 +113,7 @@ func currentAdministrativeWindow() (administrativeWindow, error) {
 	}
 
 	root := windowOwnerRoot(hwnd)
+
 	target := administrativeWindow{hwnd: hwnd, ownerRoot: root, pid: pid, process: process}
 	if !elevatedProcess(process) || !target.active() {
 		_ = windows.CloseHandle(process)
@@ -123,13 +129,15 @@ func elevatedProcess(process windows.Handle) bool {
 	if windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token) != nil {
 		return false
 	}
-	defer token.Close()
+
+	defer func() { _ = token.Close() }()
 
 	return token.IsElevated()
 }
 
 func processForWindow(hwnd uintptr) uint32 {
 	var pid uint32
+
 	ok, _, _ := windowProcess.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
 	if ok == 0 {
 		return 0
@@ -148,6 +156,7 @@ func (target administrativeWindow) activeWindow() uintptr {
 	}
 
 	hwnd, _, _ := foregroundWindow.Call()
+
 	status, err := windows.WaitForSingleObject(target.process, 0)
 	if err != nil || status != uint32(windows.WAIT_TIMEOUT) || !target.owns(hwnd) {
 		return 0
@@ -164,11 +173,13 @@ func (target administrativeWindow) owns(hwnd uintptr) bool {
 func windowOwnerRoot(hwnd uintptr) uintptr {
 	const rootOwner = 3 // GA_ROOTOWNER
 	root, _, _ := ancestorWindow.Call(hwnd, rootOwner)
+
 	return root
 }
 
 func managerDesktopSafe() bool {
 	stop, _, _ := keyState.Call(windows.VK_F12)
+
 	return stop&0x8000 == 0 && CanApprove()
 }
 
@@ -179,15 +190,16 @@ func (*keyboard) administrativeTarget(event Event) *managerTarget {
 	if err != nil {
 		return nil
 	}
-	defer windows.CloseHandle(target.process)
+
+	defer func() { _ = windows.CloseHandle(target.process) }()
 
 	switch event.Kind {
-	case "move", buttonEvent:
+	case moveEvent, buttonEvent:
 		if event.X < math.MinInt32 || event.X > math.MaxInt32 || event.Y < math.MinInt32 || event.Y > math.MaxInt32 ||
 			!target.contains(int32(event.X), int32(event.Y)) {
 			return nil
 		}
-	case "wheel":
+	case wheelEvent:
 		if !target.cursorScoped() {
 			return nil
 		}
@@ -203,18 +215,19 @@ func (target administrativeWindow) apply(action managerAction) bool {
 	if !target.active() {
 		return false
 	}
+
 	if !managerModifiersReleased() {
 		return false
 	}
 
 	switch action.Kind {
-	case "key":
+	case keyEvent:
 		return target.stroke(action.Code)
-	case "text":
+	case textAction:
 		return target.typeText(action.Text)
-	case "move", "click":
+	case moveEvent, clickAction:
 		return target.pointer(action)
-	case "wheel":
+	case wheelEvent:
 		return target.cursorScoped() && mouse(mouseWheel, uint32(action.Scroll&math.MaxUint32))
 	}
 
@@ -245,7 +258,8 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 	if moved, _, _ := cursor.Call(uintptr(x), uintptr(y)); moved == 0 {
 		return false
 	}
-	if action.Kind == "move" {
+
+	if action.Kind == moveEvent {
 		return true
 	}
 
@@ -254,7 +268,7 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 	}
 
 	flag := leftDown
-	if action.Code == "right" {
+	if action.Code == rightButton {
 		flag = rightDown
 	}
 
@@ -267,6 +281,7 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 func (target administrativeWindow) cursorScoped() bool {
 	var point struct{ X, Y int32 }
 	ok, _, _ := physicalCursor.Call(uintptr(unsafe.Pointer(&point)))
+
 	return ok != 0 && target.contains(point.X, point.Y) && target.active()
 }
 

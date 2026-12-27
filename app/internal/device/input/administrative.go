@@ -34,13 +34,15 @@ func (g *Gate) ArmAdministrative(session string, channel AdministrativeChannel, 
 		g.stopped || time.Now().After(g.deadline) || !g.driver.safe() || !approved() {
 		return false
 	}
+
 	targeter, ok := g.driver.(administrativeTargeter)
 	if !ok {
 		return false
 	}
 
 	relay := &administrativeRelay{channel: channel, approved: approved, target: targeter.administrativeTarget}
-	start := managerAction{Kind: "begin", Share: session}
+
+	start := managerAction{Kind: beginAction, Share: session}
 	if !start.valid() || !relay.write(start) {
 		return false
 	}
@@ -49,6 +51,7 @@ func (g *Gate) ArmAdministrative(session string, channel AdministrativeChannel, 
 	g.driver.release()
 	g.route++
 	g.admin = relay
+
 	return true
 }
 
@@ -64,10 +67,12 @@ func (g *Gate) administrativeTarget(event Event) *managerTarget {
 	if g.admin == nil {
 		return nil
 	}
+
 	switch event.Kind {
-	case keyEvent, buttonEvent, "move", "wheel":
+	case keyEvent, buttonEvent, moveEvent, wheelEvent:
 		return g.admin.target(event)
 	}
+
 	return nil
 }
 
@@ -83,10 +88,11 @@ func (g *Gate) relay(event Event, target *managerTarget) bool {
 		return true
 	}
 
-	if event.Kind != "alive" {
+	if event.Kind != aliveEvent {
 		if target == nil {
 			return false
 		}
+
 		if !g.admin.routed {
 			g.driver.release()
 			g.admin.routed = true
@@ -117,30 +123,34 @@ func (relay administrativeRelay) write(action managerAction) bool {
 
 	frame := append(raw, '\n')
 	count, err := relay.channel.Write(frame)
+
 	return err == nil && count == len(frame)
 }
 
 func administrativeAction(event Event, target *managerTarget) (managerAction, bool) {
 	switch event.Kind {
-	case "alive":
-		return managerAction{Kind: "keepalive"}, true
+	case aliveEvent:
+		return managerAction{Kind: keepaliveAction}, true
 	case keyEvent:
 		if !event.Down {
 			return managerAction{}, false
 		}
+
 		if character, ok := punctuation(event.Code); ok {
-			return managerAction{Kind: "text", Text: string(character), Target: target}, true
+			return managerAction{Kind: textAction, Text: string(character), Target: target}, true
 		}
-		return managerAction{Kind: "key", Code: event.Code, Target: target}, managerKey(event.Code)
+
+		return managerAction{Kind: keyEvent, Code: event.Code, Target: target}, managerKey(event.Code)
 	case buttonEvent:
 		if !event.Down {
 			return managerAction{}, false
 		}
-		return administrativePointer("click", event, target)
-	case "move":
+
+		return administrativePointer(clickAction, event, target)
+	case moveEvent:
 		return administrativePointer(event.Kind, event, target)
-	case "wheel":
-		action := managerAction{Kind: "wheel", Scroll: event.Y, Target: target}
+	case wheelEvent:
+		action := managerAction{Kind: wheelEvent, Scroll: event.Y, Target: target}
 		if event.Code != "pixel" && event.Y != managerWheelStep && event.Y != -managerWheelStep {
 			return managerAction{}, false
 		}
@@ -159,7 +169,7 @@ func administrativePointer(kind string, event Event, target *managerTarget) (man
 	x, y := int32(event.X), int32(event.Y)
 	action := managerAction{Kind: kind, Point: &managerPoint{X: &x, Y: &y}, Target: target}
 
-	if kind == "click" {
+	if kind == clickAction {
 		action.Code = event.Code
 	}
 

@@ -57,13 +57,16 @@ func TestManagerRejectsOtherOperations(t *testing.T) {
 func TestManagerStopsOnRevocation(t *testing.T) {
 	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + sampleAdministrativeKey)}
 	checks := 0
+
 	err := serveManager(t.Context(), channel, managerSession{
 		approved: func() bool {
 			checks++
+
 			return checks < 4
 		},
 		apply: func(managerAction) bool {
 			t.Error("許可の撤回後に入力した")
+
 			return false
 		},
 	})
@@ -74,10 +77,12 @@ func TestManagerStopsOnRevocation(t *testing.T) {
 
 func TestManagerDropsInputBeforeShare(t *testing.T) {
 	channel := &testManagerChannel{Reader: strings.NewReader(sampleAdministrativeKey)}
+
 	err := serveManager(t.Context(), channel, managerSession{
 		approved: func() bool { return true },
 		apply: func(managerAction) bool {
 			t.Error("共有開始前に入力を受け付けた")
+
 			return false
 		},
 		started: func(string) { t.Error("未承認の共有IDを通知した") },
@@ -85,6 +90,7 @@ func TestManagerDropsInputBeforeShare(t *testing.T) {
 	if !errors.Is(err, os.ErrPermission) || !channel.closed {
 		t.Fatal("開始前の入力を拒否しなかった", err)
 	}
+
 	if time.Until(channel.deadline) <= inputTimeout {
 		t.Fatal("共有開始を待つ時間が短すぎる")
 	}
@@ -93,10 +99,12 @@ func TestManagerDropsInputBeforeShare(t *testing.T) {
 func TestManagerRejectsSecondShare(t *testing.T) {
 	var shares []string
 	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + beginAdministrative)}
+
 	err := serveManager(t.Context(), channel, managerSession{
 		approved: func() bool { return true },
 		apply: func(managerAction) bool {
 			t.Error("同じチャネルで別の共有を開始した")
+
 			return false
 		},
 		started: func(share string) { shares = append(shares, share) },
@@ -104,6 +112,7 @@ func TestManagerRejectsSecondShare(t *testing.T) {
 	if !errors.Is(err, os.ErrPermission) || !channel.closed {
 		t.Fatal("チャネルの再利用を拒否しなかった", err)
 	}
+
 	if len(shares) != 1 || shares[0] != "12345678-1234-1234-1234-123456789012" {
 		t.Fatalf("最初に承認した共有IDだけを通知する: %v", shares)
 	}
@@ -117,11 +126,13 @@ type testManagerChannel struct {
 
 func (channel *testManagerChannel) Close() error {
 	channel.closed = true
+
 	return nil
 }
 
 func (channel *testManagerChannel) SetDeadline(deadline time.Time) error {
 	channel.deadline = deadline
+
 	return nil
 }
 

@@ -44,6 +44,7 @@ func (channel *Channel) Close() error {
 		relay := channel.consent
 		channel.consent = nil
 		channel.consentMu.Unlock()
+
 		if relay != nil {
 			channel.closeErr = errors.Join(channel.closeErr, relay.Close())
 		}
@@ -56,11 +57,14 @@ func (channel *Channel) Close() error {
 func (channel *Channel) TakeConsentRelay() ConsentRelay {
 	channel.consentMu.Lock()
 	defer channel.consentMu.Unlock()
+
 	if channel.ctx.Err() != nil || channel.consent == nil {
 		return nil
 	}
+
 	relay := channel.consent
 	channel.consent = nil
+
 	return relay
 }
 
@@ -88,22 +92,26 @@ func Launch(ctx context.Context, approved func() bool) (*Channel, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer helper.Close()
+
+	defer func() { _ = helper.Close() }()
 
 	started, err := winconsole.ProcessStartTime(windows.CurrentProcess())
 	if err != nil {
 		return nil, err
 	}
+
 	offer := winconsole.PipeLaunch{PID: windows.GetCurrentProcessId(), Started: started, Path: winconsole.NewConsolePipePath()}
 
 	if ctx.Err() != nil || !approved() {
 		return nil, os.ErrPermission
 	}
+
 	process, err := elevate(helper.Path(), offer)
 	if err != nil {
 		return nil, err
 	}
-	defer windows.CloseHandle(process)
+
+	defer func() { _ = windows.CloseHandle(process) }()
 
 	if ctx.Err() != nil || !approved() || !helper.MatchesProcess(process) {
 		return nil, os.ErrPermission
@@ -117,7 +125,8 @@ func openLaunchImages() (*winconsole.ConsoleImage, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer host.Close()
+
+	defer func() { _ = host.Close() }()
 
 	if !host.MatchesProcess(windows.CurrentProcess()) {
 		return nil, os.ErrPermission
@@ -134,9 +143,11 @@ func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process win
 
 	dial, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+
 	pipe, err := dialHelper(dial, offer.Path, peer, approved)
 	if err != nil {
 		_ = peer.Close()
+
 		return nil, err
 	}
 
@@ -159,8 +170,10 @@ func dialHelper(ctx context.Context, path string, peer *winconsole.ConsolePeer, 
 		if err == nil {
 			if ctx.Err() != nil || !approved() {
 				_ = pipe.Close()
+
 				return nil, os.ErrPermission
 			}
+
 			return pipe, nil
 		}
 

@@ -23,8 +23,10 @@ func sessionUserState(name []uint16) (present, known bool) {
 	if len(name) == 0 || name[len(name)-1] != 0 {
 		return false, false
 	}
+
 	if name[0] != 0 {
 		return true, true
 	}
+
 	return false, len(name) == 1
 }
