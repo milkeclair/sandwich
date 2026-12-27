@@ -35,11 +35,7 @@ func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
 			}
 
 			if count == 0 {
-				var header vp9.Header
-				if header.Unmarshal(encoded) != nil || header.NonKeyFrame || header.Profile != 0 || header.FrameSize == nil ||
-					header.FrameSize.FrameWidthMinus1 != 63 || header.FrameSize.FrameHeightMinus1 != 63 {
-					t.Error("選択画面の寸法に対応する VP9 プロファイル0のキーフレームを取得できません")
-				}
+				checkSignInInitialKeyFrame(t, encoded)
 			}
 
 			count++
@@ -52,4 +48,14 @@ func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
 	}
 	check(secondary, 2)
 	check(capture.Display{}, 3)
+}
+
+func checkSignInInitialKeyFrame(t *testing.T, encoded []byte) {
+	t.Helper()
+
+	var header vp9.Header
+	if header.Unmarshal(encoded) != nil || header.NonKeyFrame || header.Profile != 0 || header.FrameSize == nil ||
+		header.FrameSize.FrameWidthMinus1 != 63 || header.FrameSize.FrameHeightMinus1 != 63 {
+		t.Error("選択画面の寸法に対応する VP9 プロファイル0のキーフレームを取得できません")
+	}
 }
