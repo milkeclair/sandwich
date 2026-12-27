@@ -179,6 +179,8 @@ jobs:
           go test -p 1 -parallel 1 -count=1 -timeout=2m -tags integration -v \
             -run '^(TestLocalPipePeer|TestConsolePipeStopsAfterPeerClosure|TestConsoleListenerCancelsPendingAccept|TestAdministrativeWindowOwnsOnlyItsDialogGroup|TestPhysicalConsentInputRequiresApproval|TestConsentLaunchWithoutExplicitApprovalFails|TestLaunchCaptureChecksCanceledRequestFirst|TestCaptureJobEndsWhenSupervisorHandleCloses|TestDesktopWorkerSendsLocalStopBeforeClosing)$' \
             ./internal/device/winconsole ./internal/device/input ./internal/application/signinagent
+          go test -p 1 -parallel 1 -count=1 -timeout=2m -v \
+            -run '^TestSessionQueryUsesTheWindowsFieldWidth$' ./internal/device/rdphost
       - if: runner.os == 'Windows'
         shell: msys2 {0}
         run: bash build/package.sh dist
