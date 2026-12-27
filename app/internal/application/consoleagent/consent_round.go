@@ -18,14 +18,14 @@ const (
 const consoleRoundVersion = 2
 
 func writeConsoleRound(dst io.Writer, mode consoleMode, share string, nonce uuid.UUID) error {
-	id, err := uuid.Parse(share)
-	if err != nil || id == uuid.Nil || id.String() != share || nonce == uuid.Nil || !mode.valid() {
+	shareID, err := uuid.Parse(share)
+	if err != nil || shareID == uuid.Nil || shareID.String() != share || nonce == uuid.Nil || !mode.valid() {
 		return os.ErrInvalid
 	}
 
 	var frame [34]byte
 	frame[0], frame[1] = consoleRoundVersion, byte(mode)
-	copy(frame[2:18], id[:])
+	copy(frame[2:18], shareID[:])
 	copy(frame[18:], nonce[:])
 
 	n, err := dst.Write(frame[:])

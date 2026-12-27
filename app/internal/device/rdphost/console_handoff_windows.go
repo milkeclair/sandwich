@@ -86,7 +86,7 @@ func sessionValue[T uint16 | uint32](session uint32, info uintptr) (T, bool) {
 		defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(buffer)))
 	}
 
-	if ok == 0 || buffer == nil || size != uint32(unsafe.Sizeof(value)) {
+	if ok == 0 || buffer == nil || uintptr(size) != unsafe.Sizeof(value) {
 		return value, false
 	}
 
