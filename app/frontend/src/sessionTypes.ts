@@ -157,10 +157,12 @@ type Format = {
 };
 export const consentKey = "consentID";
 
-type StatusHeader = {
+type ConsentHeader = {
 	consent?: number;
 	[consentKey]?: string;
 	consentFrame?: number;
+};
+type StatusHeader = {
 	metrics?: unknown;
 	stop?: boolean;
 	expired?: boolean;
@@ -169,4 +171,6 @@ type StatusHeader = {
 
 	route?: { revision: number; kind: string };
 };
-export type Header = Readonly<VideoHeader & Partial<Format & StatusHeader>>;
+export type Header = Readonly<
+	VideoHeader & Partial<Format & StatusHeader & ConsentHeader>
+>;

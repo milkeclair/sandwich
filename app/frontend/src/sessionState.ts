@@ -83,9 +83,12 @@ type Protocol = {
 		| RTCPeerConnection
 		| { close: () => void; getStats?: () => Promise<RTCStatsReport> };
 };
-type Activity = {
+type Consent = {
 	consent?: boolean;
 	consentView?: { id: string; shown: number };
+	stopConsent?: () => void;
+};
+type Activity = {
 	active?: boolean;
 	waiting?: boolean;
 	sharing?: boolean;
@@ -94,7 +97,6 @@ type Activity = {
 	stop?: string;
 };
 type Lifecycle = {
-	stopConsent?: () => void;
 	stopText?: () => void;
 	pulse?: Timer;
 	stats?: Timer;
@@ -112,6 +114,7 @@ export type Session = Partial<
 		Registration &
 		Protocol &
 		Activity &
+		Consent &
 		Lifecycle &
 		Progress
 >;
