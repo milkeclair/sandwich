@@ -157,7 +157,7 @@ bash build/serial.sh go test -p 1 -c -tags physicalconsent \
     -o ../dist/SandwichPhysicalConsent.test.exe ./internal/device/capture/platform
 ```
 
-実行には、サインイン済みでロックされていない検証機の物理コンソールと、Windows から `WinSta0\Winlogon` に割り当てられた LocalSystem の検証プロセスが必要です。本人が UAC 確認を表示している間に `SandwichPhysicalConsent.test.exe -test.run '^TestPhysicalConsentDesktopCapture$' -test.v` を実行します。テストは前面のプロセスが Windows の保護された `System32\consent.exe` であることを照合し、DXGI で取得した画面の寸法だけを報告します。入力・承認や設定変更を行うテストは別途検証します。
+実行には、サインイン済みでロックされていない検証機の物理コンソールと、Windows から `WinSta0\Winlogon` に割り当てられた LocalSystem の検証プロセスが必要です。本人が UAC 確認を表示している間に `SandwichPhysicalConsent.test.exe -test.run '^TestPhysicalConsentDesktopCapture$' -test.v` を実行します。テストは前面のプロセスが Windows の保護された `System32\consent.exe` であることを照合し、確認ウィンドウの表示範囲だけを切り出します。取得した2フレームの寸法を報告し、ウィンドウが移動したり前面から外れたりした場合はフレームを破棄します。入力・承認や設定変更を行うテストは別途検証します。
 
 ### Windows の管理操作補助を検証用に導入する
 
