@@ -31,6 +31,12 @@ static BOOL pointer_event(rdpInput *input, UINT16 flags, UINT16 x, UINT16 y) {
     return TRUE;
 }
 
+static BOOL set_active(freerdp *client, BOOL active) {
+    const CONNECTION_STATE state = active ? CONNECTION_STATE_ACTIVE :
+        CONNECTION_STATE_CAPABILITIES_EXCHANGE_DEMAND_ACTIVE;
+    return rdp_client_transition_to_state(client->context->rdp, state);
+}
+
 static Record *record_input(freerdp *client) {
     rdpContext *ctx = client->context;
     if (!rdp_client_transition_to_state(ctx->rdp, CONNECTION_STATE_ACTIVE)) return NULL;
@@ -69,3 +75,13 @@ func (r *Record) Mouse() [3]int { return [3]int{int(r.data.flags), int(r.data.x)
 
 // Key は修飾フラグとスキャンコードを返す。
 func (r *Record) Key() [2]int { return [2]int{int(r.data.flags), int(r.data.key)} }
+
+// SetActive は再アクティブ化に入った、または完了した FreeRDP の接続状態を再現する。
+func SetActive(instance unsafe.Pointer, active bool) bool {
+	var value C.BOOL
+	if active {
+		value = 1
+	}
+
+	return C.set_active((*C.freerdp)(instance), value) != 0
+}

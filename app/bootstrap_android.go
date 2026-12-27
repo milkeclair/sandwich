@@ -17,11 +17,13 @@ import "C"
 
 import (
 	"context"
+	"image"
 	"os"
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/application/update"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/capture/projection"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
@@ -122,23 +124,29 @@ func Java_com_wails_app_Share_started(env *C.JNIEnv, cls C.jclass) C.jboolean {
 	return 0
 }
 
+//export Java_com_wails_app_Share_size
+func Java_com_wails_app_Share_size(env *C.JNIEnv, cls C.jclass) C.jint {
+	size := platform.Projection.Target()
+	return C.jint(size.X<<16 | size.Y)
+}
+
 //export Java_com_wails_app_Share_frame
-func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, data C.jobject, stride C.jint) C.jboolean {
+func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, data C.jobject, stride, width, height C.jint) C.jboolean {
 	n := C.capacity(env, data)
 	ptr := C.pixels(env, data)
 	if n <= 0 || n > 1<<29 || ptr == nil {
 		return 0
 	}
-	if !platform.Projection.Publish(unsafe.Slice((*byte)(ptr), int(n)), int(stride)) {
+	if !platform.Projection.PublishSize(unsafe.Slice((*byte)(ptr), int(n)), projection.Plane{Stride: int(stride), Size: image.Pt(int(width), int(height))}) {
 		return 0
 	}
 	return 1
 }
 
 //export Java_com_wails_app_Share_poll
-func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass) C.jstring {
+func Java_com_wails_app_Share_poll(env *C.JNIEnv, cls C.jclass, busy C.jboolean) C.jstring {
 	// NewStringUTF は呼び出し中にコピーするので、入力待ちのたびにCで領域を確保する必要はない。
-	value := []byte(input.Poll() + "\x00")
+	value := []byte(input.Poll(busy != 0) + "\x00")
 
 	return C.text(env, (*C.char)(unsafe.Pointer(&value[0])))
 }

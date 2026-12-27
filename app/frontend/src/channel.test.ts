@@ -16,7 +16,7 @@ afterEach(() => {
 });
 function incoming(isResuming: boolean, viewer: object = {}) {
 	vi.useFakeTimers();
-	const device = { id: "ABCD-EFGH-JKMN" };
+	const device = { id: "ABCD-EFGH-JKMN", key: "test" };
 	const current = {
 		role: "viewer",
 		device,
@@ -31,12 +31,15 @@ function incoming(isResuming: boolean, viewer: object = {}) {
 
 	const activate = vi.fn();
 	const play = vi.fn();
-	const video = { getContext: () => ({ drawImage: vi.fn() }) };
+	const video = document.createElement("canvas");
+	Object.defineProperty(video, "getContext", {
+		value: () => ({ drawImage: vi.fn() }),
+	});
 	const receive = channel(connection, {
 		platform: "windows",
 		token: "",
 		video,
-		fps: {},
+		fps: document.createElement("select"),
 		activate,
 		adapt: vi.fn(),
 		play,
@@ -44,10 +47,11 @@ function incoming(isResuming: boolean, viewer: object = {}) {
 		finish,
 	});
 	const wire = {
+		bufferedAmount: 0,
 		readyState: "open",
 		send: vi.fn(),
 		onclose: () => {},
-		onmessage: (_event: MessageEvent) => {},
+		onmessage: vi.fn(),
 	};
 	receive(current, wire);
 
@@ -162,4 +166,20 @@ it("映像通知の到着中に描画が止まると、接続を切らず復旧�
 		'{"kind":"refresh","screen":0,"generation":1}',
 	);
 	expect(finish).not.toHaveBeenCalled();
+});
+
+it("表示対象の映像でだけ経路を更新する", () => {
+	document.body.innerHTML = '<span id="rate"></span><span id="quality"></span>';
+	const { wire, play } = incoming(false);
+	wire.onmessage(message({ ...metadata, route: { kind: "wan", revision: 1 } }));
+	wire.onmessage(
+		message({
+			...metadata,
+			generation: 0,
+			route: { kind: "lan", revision: 2 },
+		}),
+	);
+	expect(play.mock.calls[0]?.[0]).toMatchObject({
+		route: { name: "WAN（推定）", revision: 1 },
+	});
 });

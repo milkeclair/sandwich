@@ -65,6 +65,11 @@ func (d *Devices) record(ctx context.Context) error {
 		check.consent.known = true
 	}
 
+	if name := check.side.name; name != nil {
+		// 相手が申告した表示名は認証や自動許可の条件に含めない。
+		_ = d.profile.store.SavePeerName(ctx, pairing.Label{Device: check.side.device, Name: *name})
+	}
+
 	// 操作側からの登録要求は、最初の映像を描画した後に届く。
 	if check.side.viewer {
 		d.connection.recovery.Reset(check.side.device, check.side.local)
@@ -92,4 +97,13 @@ func (d *Devices) viewerSettings(ctx context.Context, call operation) error {
 	reply.Video = &settings
 
 	return err
+}
+
+// Viewing は通常の接続で最初の画面が届いて登録が確定した相手だけを対象にする。
+func (d *Devices) Viewing(local string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	c := &d.connection.comparison
+
+	return !d.closed && local != "" && c.side.local == local && c.side.viewer && c.consent.known && c.proof.verified && c.live()
 }

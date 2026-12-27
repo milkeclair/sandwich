@@ -13,6 +13,7 @@ type envelope struct {
 }
 
 type parameters struct {
+	Nickname    *string                    `json:"nickname"`
 	Video       pairing.Video              `json:"video"`
 	Description authentication.Description `json:"description"`
 	Challenge   string                     `json:"challenge"`
@@ -41,6 +42,7 @@ type proofReply struct {
 }
 
 type deviceReply struct {
+	Nickname  string          `json:"nickname,omitempty"`
 	Automatic bool            `json:"automatic"`
 	Self      pairing.Device  `json:"self"`
 	Devices   []pairing.Entry `json:"devices"`

@@ -58,7 +58,7 @@
 ```
 
 2. `wrangler deploy --config wrangler.json` で配備します。ルート・カスタムドメイン・workers.dev・プレビューをすべて無効にして、外部から直接取得できないことを確認します。
-3. 独自の仲介配備環境で前述の3項目に `SANDWICH_UPDATES=desk-files` を加え、`signaling/` で `node deploy/run.mjs check` → `node deploy/run.mjs deploy` を実行します。毎回指定しないと Service binding の `UPDATES` が外れます。仲介側は許可済みの GET だけを処理し、Cookie やメールは配信側へ渡しません。
+3. 独自の仲介配備環境で前述の3項目に `SANDWICH_UPDATES=desk-files` を加え、`signaling/` で `go run -p 1 ./deploy check` → `go run -p 1 ./deploy deploy` を実行します。毎回指定しないと Service binding の `UPDATES` が外れます。仲介側は許可済みの GET だけを処理し、Cookie やメールは配信側へ渡しません。
 
 ## 所有端末の管理
 

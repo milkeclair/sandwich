@@ -143,7 +143,6 @@ it("登録済みの発信では接続先の鍵と発信番号を開始時だけ�
 				Data: "",
 				Local: "nonce",
 				Expected: device,
-				Name: "",
 			}),
 		prefix + JSON.stringify({ ID, Action: "close", Path: path, Data: "" }),
 	]);

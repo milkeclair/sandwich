@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { afterEach, expect, test, vi } from "vitest";
-import { prepareHandoff } from "./session/handoff";
+import { prepareHandoff } from "./session/prepareHandoff";
 
-const device = { id: "omarchy" };
+const device = { id: "omarchy", key: "key" };
 const handoff = { device, local: "prepared", wait: true };
 
 function controls(isKnown: boolean) {
@@ -15,7 +15,7 @@ function controls(isKnown: boolean) {
 }
 
 afterEach(() => {
-	Reflect.deleteProperty(window, "startSandwichHandoff");
+	delete window.startSandwichHandoff;
 });
 
 test("WayVNC が終了するまでは端末の照合だけを進める", async () => {
@@ -28,14 +28,14 @@ test("WayVNC が終了するまでは端末の照合だけを進める", async (
 	);
 	expect(actions.connect).not.toHaveBeenCalled();
 
-	const start = Reflect.get(window, "startSandwichHandoff");
-	start();
+	expect(window.startSandwichHandoff).toBeTypeOf("function");
+	window.startSandwichHandoff?.();
 
 	expect(actions.connect).toHaveBeenCalledWith("viewer", {
 		id: device.id,
 		resume: handoff,
 	});
-	expect(Reflect.has(window, "startSandwichHandoff")).toBe(false);
+	expect(window.startSandwichHandoff).toBeUndefined();
 });
 
 test("通常共有を準備中に登録が失効したら接続しない", async () => {

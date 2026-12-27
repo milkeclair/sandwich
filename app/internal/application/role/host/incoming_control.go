@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"sync/atomic"
 
 	"github.com/pion/webrtc/v4"
@@ -17,7 +16,7 @@ type incomingControl struct {
 
 func (commands *incomingControl) receive(msg webrtc.DataChannelMessage) {
 	var cmd command
-	if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
+	if !msg.IsString || !parseCommand(msg.Data, &cmd) {
 		commands.cancel(nil)
 
 		return

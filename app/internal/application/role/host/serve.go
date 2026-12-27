@@ -72,6 +72,10 @@ func (s *Session) activateDesktop(ctx context.Context, local string, stream *bro
 		screen.screens = screens[:min(len(screens), len(screen.screens))]
 	}
 
+	if err := stream.video.selectEncoder(screen.screens); err != nil {
+		return "映像方式を設定できませんでした。"
+	}
+
 	return screen.desk.activate(ctx, screen.screens)
 }
 
@@ -122,22 +126,17 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	defer shareAudio(ctx, stream.sound)()
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
-	frames := output{video: stream.video}
-	defer frames.sender.stop()
-
-	handle := func(cmd command) string {
-		if ctx.Err() != nil {
-			return end
-		}
-
-		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
-			frames.configure(cmd, playback{view: view, ticker: ticker})
-
-			return ""
-		}
-
-		return frames.control(cmd, controls{view: &view, screens: stream.desk.screens, apply: screen.apply})
+	frames := output{
+		video: stream.video,
+		text:  sharingText{port: s.Clipboard, channel: stream.channel, notify: screen.notify},
 	}
+	frames.sender.estimate = stream.video.rate.estimate.Target
+	defer frames.sender.stop()
+	defer frames.video.preview.close()
+
+	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
+	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker})
+
 	for {
 		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}); reason != "" {
 			return reason
@@ -162,5 +161,32 @@ func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
 				call.cancel()
 			}
 		})
+	}
+}
+
+type frameOptions struct {
+	channel *webrtc.DataChannel
+	ticker  *time.Ticker
+}
+
+func (frames *output) handle(ctx context.Context, target controls, params frameOptions) func(command) string {
+	return func(cmd command) string {
+		if ctx.Err() != nil {
+			return end
+		}
+
+		if cmd.Kind == "preview" || cmd.Kind == "discard" {
+			frames.prepare(ctx, cmd, frameTarget{channel: params.channel, view: *target.view, screens: target.screens})
+
+			return ""
+		}
+
+		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
+			frames.configure(cmd, playback{view: *target.view, ticker: params.ticker})
+
+			return ""
+		}
+
+		return frames.command(cmd, target)
 	}
 }

@@ -24,6 +24,7 @@ type Stream struct {
 	lifecycle
 	mu      sync.Mutex
 	display capture.Display
+	target  image.Point
 }
 
 // Prepare はOSの同意後に寸法だけを登録します。
@@ -36,6 +37,7 @@ func (s *Stream) Prepare(width, height int) bool {
 	}
 
 	s.display = capture.Display{ID: 1, Bounds: image.Rect(0, 0, width, height)}
+	s.target = s.display.Bounds.Size()
 	s.ready = make(chan struct{})
 	s.done = make(chan struct{})
 
@@ -107,7 +109,12 @@ func (s *Stream) Start(ctx context.Context) bool {
 func (s *Stream) Publish(pixels []byte, stride int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	bounds := s.display.Bounds
+
+	return s.publish(pixels, stride)
+}
+
+func (s *Stream) publish(pixels []byte, stride int) bool {
+	bounds := image.Rectangle{Max: s.target}
 	const pixelBytes = 4
 
 	width, height := bounds.Dx()*pixelBytes, bounds.Dy()

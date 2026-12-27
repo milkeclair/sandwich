@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import {
 	act,
 	cleanup,
@@ -11,7 +12,8 @@ import { App } from "./App";
 import { journal } from "./journal";
 import { clear as clearSamples } from "./samples/clear";
 import { text as samples } from "./samples/text";
-import { bindControls } from "./session/controls.js";
+import { bindControls } from "./session/controls";
+import { query } from "./session/query";
 
 const intervalMs = 1000;
 const toggleMs = 300;
@@ -26,15 +28,15 @@ function controls() {
 		throw Error();
 	}
 
-	const peer = { getStats: vi.fn(async () => new Map()) };
+	const peer = { close: vi.fn(), getStats: vi.fn(async () => new Map()) };
 	const session = { enabled: true, header: { codec: "VP9", fps: 60 }, peer };
 	const transmit = vi.fn();
 	const connection = { current: session };
 	const { updateStats } = bindControls(connection, {
 		video,
-		zoom: container.querySelector("#zoom"),
-		monitor: container.querySelector("#monitor"),
-		fps: container.querySelector("#fps"),
+		zoom: query("#zoom"),
+		monitor: query("#monitor"),
+		fps: query("#fps"),
 		transmit,
 		request: vi.fn(),
 		finish: vi.fn(),

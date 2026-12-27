@@ -7,7 +7,11 @@ export function headers(
 	return function header(raw: string) {
 		const meta = JSON.parse(raw);
 
-		if (meta.stop === true && meta.expired === true) {
+		if (
+			meta.previewId !== undefined ||
+			meta.clipboard !== undefined ||
+			(meta.stop === true && meta.expired === true)
+		) {
 			return notify(raw);
 		}
 

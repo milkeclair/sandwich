@@ -46,7 +46,7 @@ export function open(id: string, platform = "") {
 	const current: Viewer = {
 		role: "viewer",
 		nonce: id,
-		device: { id: "ABCD-EFGH-JKMN" },
+		device: { id: "ABCD-EFGH-JKMN", key: "test" },
 		matched: true,
 	};
 	const connection = { current };

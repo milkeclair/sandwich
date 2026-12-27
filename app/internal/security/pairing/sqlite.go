@@ -27,8 +27,9 @@ type (
 	// Entry は登録時点の端末と現在の許可設定です。
 	Entry struct {
 		Device
-		Automatic bool `json:"automatic"`
-		Recovery  bool `json:"recovery,omitempty"`
+		Name      string `json:"name,omitempty"`
+		Automatic bool   `json:"automatic"`
+		Recovery  bool   `json:"recovery,omitempty"`
 	}
 )
 
@@ -111,15 +112,15 @@ func readEntries(rows *sql.Rows, err error) ([]Entry, error) {
 	devices := []Entry{}
 
 	for rows.Next() {
-		var deviceID, binding string
+		var deviceID, binding, name string
 		var key []byte
 
 		var enabled, selected bool
-		if err := rows.Scan(&deviceID, &key, &binding, &enabled, &selected); err != nil {
+		if err := rows.Scan(&deviceID, &key, &binding, &enabled, &selected, &name); err != nil {
 			return nil, err
 		}
 
-		devices = append(devices, Entry{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key), Automatic: enabled, Recovery: selected})
+		devices = append(devices, Entry{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key), Name: name, Automatic: enabled, Recovery: selected})
 	}
 
 	return devices, rows.Err()

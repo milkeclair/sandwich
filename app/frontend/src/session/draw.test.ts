@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { draw } from "./draw";
 
@@ -9,7 +10,7 @@ const video = {
 const picture = {
 	width: 10,
 	height: 20,
-	image: {},
+	image: document.createElement("canvas"),
 	options: undefined,
 	timing: undefined,
 };
