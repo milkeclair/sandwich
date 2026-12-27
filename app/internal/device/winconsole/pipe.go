@@ -8,7 +8,7 @@ import (
 const pipePrefix = `\\.\pipe\sandwich-console-`
 const pipeNonceSize = 16
 
-func localPipePath(path string) bool {
+func IsLocalConsolePipePath(path string) bool {
 	nonce, ok := strings.CutPrefix(path, pipePrefix)
 	if !ok || len(nonce) != hex.EncodedLen(pipeNonceSize) {
 		return false
