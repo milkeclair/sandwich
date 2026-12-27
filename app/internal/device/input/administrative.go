@@ -116,8 +116,10 @@ func (relay administrativeRelay) forward(event Event, target *managerTarget) boo
 }
 
 func (relay administrativeRelay) write(action managerAction) bool {
+	const writeTimeout = 100 * time.Millisecond
+
 	raw, err := json.Marshal(action)
-	if err != nil || relay.channel.SetDeadline(time.Now().Add(100*time.Millisecond)) != nil {
+	if err != nil || relay.channel.SetDeadline(time.Now().Add(writeTimeout)) != nil {
 		return false
 	}
 

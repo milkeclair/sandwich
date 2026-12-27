@@ -81,7 +81,7 @@ func checkDesktopLoss(t *testing.T, test lossCase) {
 		gate.deadline = time.Now().Add(-time.Second)
 	}
 
-	raw, err := json.Marshal(Event{Kind: test.kind, order: order{ID: sample, Seq: 2}})
+	raw, err := json.Marshal(Event{Kind: test.kind, ID: sample, Seq: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
