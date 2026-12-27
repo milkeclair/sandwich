@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -63,10 +64,10 @@ func createLocalPipe(path, logon string) (windows.Handle, error) {
 	// クライアントには FILE_CREATE_PIPE_INSTANCE を含む GENERIC_WRITE を与えない。
 	dacl := fmt.Sprintf("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;%#x;;;%s)", pipeClientAccess, logon)
 
-	return createProtectedPipe(path, dacl, windows.PIPE_ACCESS_DUPLEX)
+	return createProtectedPipe(path, dacl)
 }
 
-func createProtectedPipe(path, dacl string, direction uint32) (windows.Handle, error) {
+func createProtectedPipe(path, dacl string) (windows.Handle, error) {
 	descriptor, err := windows.SecurityDescriptorFromString(dacl)
 	if err != nil {
 		return 0, err
@@ -80,9 +81,11 @@ func createProtectedPipe(path, dacl string, direction uint32) (windows.Handle, e
 	attributes := windows.SecurityAttributes{SecurityDescriptor: descriptor}
 	attributes.Length = uint32(unsafe.Sizeof(attributes))
 	const mode = windows.PIPE_TYPE_BYTE | windows.PIPE_READMODE_BYTE | windows.PIPE_REJECT_REMOTE_CLIENTS
-	access := direction | windows.FILE_FLAG_FIRST_PIPE_INSTANCE | windows.FILE_FLAG_OVERLAPPED
+	const access uint32 = windows.PIPE_ACCESS_DUPLEX | windows.FILE_FLAG_FIRST_PIPE_INSTANCE | windows.FILE_FLAG_OVERLAPPED
 
-	return windows.CreateNamedPipe(name, access, mode, 1, 4096, 4096, 0, &attributes)
+	const bufferSize = 4096
+
+	return windows.CreateNamedPipe(name, access, mode, 1, bufferSize, bufferSize, 0, &attributes)
 }
 
 func (listener *ConsoleListener) Path() string { return listener.path }
@@ -122,7 +125,8 @@ func (listener *ConsoleListener) Accept(ctx context.Context) (*ConsolePipe, erro
 }
 
 func acceptLocalPipe(ctx context.Context, handle windows.Handle) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	const acceptTimeout = 10 * time.Second
+	ctx, cancel := context.WithTimeout(ctx, acceptTimeout)
 	defer cancel()
 
 	if err := ctx.Err(); err != nil {
@@ -141,10 +145,11 @@ func acceptLocalPipe(ctx context.Context, handle windows.Handle) error {
 	pin.Pin(operation)
 	defer pin.Unpin()
 
-	switch err := windows.ConnectNamedPipe(handle, operation); err {
-	case nil, windows.ERROR_PIPE_CONNECTED:
+	err = windows.ConnectNamedPipe(handle, operation)
+	switch {
+	case err == nil || errors.Is(err, windows.ERROR_PIPE_CONNECTED):
 		return ctx.Err()
-	case windows.ERROR_IO_PENDING:
+	case errors.Is(err, windows.ERROR_IO_PENDING):
 		return waitPipeConnect(ctx, handle, operation)
 	default:
 		return err

@@ -57,7 +57,7 @@ func listenPhysicalDesktop(prefix string, scope func() bool) (*PhysicalDesktopLi
 
 	path := newPipePath(prefix)
 
-	handle, err := createProtectedPipe(path, "D:P(A;;GA;;;SY)", windows.PIPE_ACCESS_DUPLEX)
+	handle, err := createProtectedPipe(path, "D:P(A;;GA;;;SY)")
 	if err != nil {
 		return nil, err
 	}
