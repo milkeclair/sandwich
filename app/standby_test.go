@@ -70,6 +70,23 @@ func TestStandbyArgs(t *testing.T) {
 	}
 }
 
+func TestStandbyPhysicalSignInFlag(t *testing.T) {
+	file := standbyFile(t)
+	called := false
+	run := func(_ context.Context, config, origin string) error {
+		called = config == file && origin == target
+		return rdphost.ErrSignedIn
+	}
+	if err := runStandby(startup{args: []string{"sandwich", physicalStandbyFlag}, file: file}, run); err != nil || !called {
+		t.Fatal("物理サインインの受付を既存の設定で開始できなかった", err)
+	}
+
+	args := []string{"sandwich", standbyFlag, physicalStandbyFlag}
+	if err := runStandby(startup{args: args, file: file}, nil); !errors.Is(err, os.ErrInvalid) {
+		t.Fatal("標準 RDP と物理サインインを同時に選べました", err)
+	}
+}
+
 func TestStandbyRestart(t *testing.T) {
 	file := standbyFile(t)
 	t.Setenv("SANDWICH_RESTART", "1")

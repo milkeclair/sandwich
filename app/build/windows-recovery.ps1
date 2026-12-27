@@ -6,6 +6,9 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Enable')]
     [string] $Executable,
 
+    [Parameter(ParameterSetName = 'Enable')]
+    [switch] $PhysicalSignIn,
+
     [Parameter(Mandatory, ParameterSetName = 'Disable')]
     [switch] $Disable,
 
@@ -37,6 +40,18 @@ if ($app -isnot [System.IO.FileInfo] -or $app.Extension -ne '.exe' -or
     throw 'Select the installed Sandwich executable on a local fixed drive.'
 }
 
+$standbyArgument = '--standby'
+if ($PhysicalSignIn) {
+    $installed = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Sandwich\Sandwich.exe'
+    if (![string]::Equals($app.FullName, $installed, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Physical sign-in requires Sandwich.exe installed in Program Files\Sandwich.'
+    }
+    if (!(Get-Service -Name 'SandwichSignIn' -ErrorAction SilentlyContinue)) {
+        throw 'Install the SandwichSignIn supervisor service before choosing physical sign-in.'
+    }
+    $standbyArgument = '--standby-physical-signin'
+}
+
 if (!$PSCmdlet.ShouldProcess($accountName, 'Register the Sandwich startup and sign-in tasks')) {
     return
 }
@@ -51,7 +66,7 @@ if ($enteredAccount.Translate([System.Security.Principal.SecurityIdentifier]) -n
     throw 'The credentials must belong to the selected account.'
 }
 
-$action = New-ScheduledTaskAction -Execute $app.FullName -Argument '--standby' -WorkingDirectory $app.DirectoryName
+$action = New-ScheduledTaskAction -Execute $app.FullName -Argument $standbyArgument -WorkingDirectory $app.DirectoryName
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
