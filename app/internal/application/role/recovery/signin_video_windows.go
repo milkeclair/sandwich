@@ -48,6 +48,7 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 
 		return nil
 	})
+
 	return notifyPhysicalSignIn(ctx, stream, session, err)
 }
 
