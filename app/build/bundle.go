@@ -135,7 +135,7 @@ func pack(output layout, intermediate bool) error {
 	case "linux":
 		return shell("rdp-linux", filepath.Join(dest, "sandwich"), flags)
 	case "windows":
-		return shell("rdp-windows", filepath.Join(dest, "sandwich.exe"), flags+" -H windowsgui")
+		return packWindows(output)
 	case macOS:
 	default:
 		return errArguments
