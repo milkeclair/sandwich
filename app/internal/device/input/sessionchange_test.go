@@ -92,6 +92,9 @@ func TestDesktopLossStopsInputBeforeReporting(t *testing.T) {
 			if !called || len(driver.events) != 1 {
 				t.Fatal("停止通知を送らなかったか、通常入力を継続した")
 			}
+			if gate.CheckDesktop(sample) != test.desktopLost || gate.CheckDesktop("other") {
+				t.Fatal("停止の理由を別の共有へ渡したか、入力停止の理由を失った")
+			}
 		})
 	}
 }
