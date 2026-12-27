@@ -1,5 +1,6 @@
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
+import { bindTouch } from "../touch/bindTouch";
 
 import { query } from "./query";
 import { statusText } from "./status";
@@ -15,6 +16,9 @@ export function bindViewport(
 	connection: Pick<Connection, "current">,
 	{ video, zoom, transmit, finish }: BindViewportOptions,
 ) {
+	const touch = window.sandwichAndroid
+		? bindTouch(connection, { video, zoom, transmit })
+		: undefined;
 	const tools = query("#tools");
 	tools.ontoggle = () => {
 		if (!tools.open && !video.hidden) {
@@ -22,6 +26,10 @@ export function bindViewport(
 		}
 	};
 	function scale() {
+		if (touch) {
+			return touch();
+		}
+
 		const fit = zoom.value === "100";
 		video.style.setProperty("--zoom", fit ? "" : `${zoom.value}%`);
 		video.style.setProperty("--height", fit ? "" : "auto");

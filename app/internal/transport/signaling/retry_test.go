@@ -90,7 +90,8 @@ func TestRenewAfterResume(t *testing.T) {
 		if accepted {
 			interrupt(writer, req)
 		} else {
-			http.Redirect(writer, req, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
+			writer.Header().Set("WWW-Authenticate", "Bearer")
+			writer.WriteHeader(http.StatusUnauthorized)
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -98,8 +99,8 @@ func TestRenewAfterResume(t *testing.T) {
 	t.Cleanup(client.Close)
 	client.transport = srv.Client().Transport
 	client.SignHost = testSignature
-	client.login = func(context.Context, string, func(string) error) (string, error) {
-		return ticket, nil
+	client.login = func(context.Context, string, func(string) error) (loginResult, error) {
+		return loginResult{token: ticket, record: ticket}, nil
 	}
 	events := make(eventQueue, 16)
 	client.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/ABCD-EFGH-JKMN"}`, Window{Reply: events.reply})

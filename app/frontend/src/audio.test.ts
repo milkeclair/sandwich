@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 import { strict as assert } from "node:assert";
 import { type TestContext, test } from "vitest";
 import { playback } from "./audio";

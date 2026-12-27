@@ -1,3 +1,4 @@
+import { option } from "../option";
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 import type { Change, Device } from "../sessionTypes";
@@ -29,10 +30,10 @@ function permission(
 	}: { available: () => boolean | undefined; change: Change },
 ) {
 	const mode = document.createElement("select");
-	mode.size = 2;
+	mode.setAttribute("size", "2");
 	mode.setAttribute("aria-label", `${device.id} からの遠隔操作`);
-	mode.add(new Option("毎回確認", "confirm"));
-	mode.add(new Option("自動許可", "auto"));
+	mode.add(option("毎回確認", "confirm"));
+	mode.add(option("自動許可", "auto"));
 	mode.disabled = !device.binding;
 
 	if (!device.binding) {

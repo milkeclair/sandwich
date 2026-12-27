@@ -1,0 +1,12 @@
+.cursor {
+	position: absolute;
+	top: 0;
+	left: 0;
+	pointer-events: none;
+	width: 18px;
+	height: 24px;
+	filter: drop-shadow(0 1px 2px #0009);
+	background:
+		no-repeat center / contain
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath d='M1 1L16 15L10 15L14 21L10 23L6 16L1 21Z' fill='white' stroke='black' stroke-linejoin='round' stroke-width='1.6'/%3E%3C/svg%3E");
+}

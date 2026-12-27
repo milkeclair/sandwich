@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
-	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -14,9 +14,16 @@ func client() *http.Client {
 
 var paths = []string{"/v2/resume", "/", "/v2/resume/", "/v2/host/ABCD-EFGH-JKMN", "/v2/viewer/ABCD-EFGH-JKMN", "/v2/devices", "/v2/devices/challenge", "/v2/devices/enrollment", "/updates/windows-amd64.txt"}
 
-func login(r *http.Response, domain string) bool {
-	u, err := url.Parse(r.Header.Get("Location"))
-	return err == nil && r.StatusCode == 302 && u.Scheme == "https" && u.User == nil && (u.Port() == "" || u.Port() == "443") && strings.HasSuffix(strings.ToLower(u.Hostname()), ".cloudflareaccess.com") && u.EscapedPath() == "/cdn-cgi/access/login/"+domain
+var resourceURL = regexp.MustCompile(`(?i)(?:^Bearer +|, *)resource_metadata="([^"]+)"`)
+
+func login(r *http.Response, target string) bool {
+	header := r.Header.Get("WWW-Authenticate")
+	scheme, _, _ := strings.Cut(header, " ")
+	fields := resourceURL.FindStringSubmatch(header)
+	if r.Header.Get("Location") != "" || r.StatusCode != http.StatusUnauthorized || !strings.EqualFold(scheme, "Bearer") || len(fields) != 2 {
+		return false
+	}
+	return fields[1] == target
 }
 func verify(raw string, h *http.Client) error {
 	domain, err := hostname(raw)
@@ -33,7 +40,7 @@ func verify(raw string, h *http.Client) error {
 			if r.StatusCode != 400 || r.Header.Get("Sandwich-Resume") != "v1" {
 				return fmt.Errorf("%s で受信再開を確認できません", path)
 			}
-		} else if !login(r, domain) {
+		} else if !login(r, "https://"+domain+"/.well-known/cloudflare-access-protected-resource"+path) {
 			return fmt.Errorf("%s で Access のログイン要求を確認できません", path)
 		}
 	}
