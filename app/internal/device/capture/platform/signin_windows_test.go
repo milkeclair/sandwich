@@ -3,9 +3,14 @@
 package platform
 
 import (
+	"context"
+	"errors"
+	"image"
 	"runtime"
 	"testing"
+	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 )
 
@@ -23,24 +28,33 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 		t.Fatal("物理コンソールに画面がありません")
 	}
 
+	const samples = 2
+	seen := make(map[capture.Display]int, len(screens))
+	for _, screen := range screens {
+		seen[screen] = 0
+	}
+	remaining := len(screens)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	err := StreamPhysicalSignIn(ctx, func(screen capture.Display, frame *image.RGBA) error {
+		count, found := seen[screen]
+		if !found || frame.Rect.Size() != screen.Bounds.Size() {
+			t.Fatal("取得中に画面構成が変更されました")
+		}
+		seen[screen] = count + 1
+		if count+1 == samples {
+			remaining--
+			if remaining == 0 {
+				cancel()
+			}
+		}
+		return nil
+	})
+	if remaining != 0 || !errors.Is(err, context.Canceled) {
+		t.Fatal("すべての画面を連続取得できませんでした", err)
+	}
 	for i, screen := range screens {
-		if !winconsole.OnPhysicalSignInDesktop() {
-			t.Fatal("取得前にサインイン画面を離れました")
-		}
-		var desktop Desktop
 		size := screen.Bounds.Size()
-		frame := desktop.BGRA(screen, size)
-		desktop.Close()
-		if frame == nil {
-			t.Fatalf("画面 %d を DXGI で取得できません", i+1)
-		}
-		clear(frame.Pix)
-		if !winconsole.OnPhysicalSignInDesktop() {
-			t.Fatal("取得中にサインイン画面を離れました")
-		}
-		if frame.Rect.Size() != size {
-			t.Fatalf("画面 %d の寸法が一致しません", i+1)
-		}
-		t.Logf("物理コンソールの画面 %d を取得しました (%d × %d)", i+1, size.X, size.Y)
+		t.Logf("物理コンソールの画面 %d を %d 回取得しました (%d × %d)", i+1, seen[screen], size.X, size.Y)
 	}
 }
