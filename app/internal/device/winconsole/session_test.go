@@ -27,6 +27,7 @@ func TestWinlogonDesktopRequiresMatchingThread(t *testing.T) {
 	if !secure.onDesktop("Winlogon") || secure.onDesktop("Default") {
 		t.Fatal("通常デスクトップと Winlogon を区別できなかった")
 	}
+
 	secure.station = "Service"
 	if secure.onDesktop("Winlogon") {
 		t.Fatal("非対話ウィンドウステーションを許可した")

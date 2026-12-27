@@ -9,6 +9,10 @@ import (
 const (
 	keyEvent    = "key"
 	buttonEvent = "button"
+	aliveEvent  = "alive"
+	stopEvent   = "stop"
+	moveEvent   = "move"
+	wheelEvent  = "wheel"
 )
 
 type order struct {
@@ -111,13 +115,15 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 	safe := g.driver.safe()
 	late := time.Now().After(g.deadline)
 
-	g.expired = msg.Kind != "stop" && safe && late
-	if msg.Kind == "stop" || g.expired || !safe || !g.ordered(msg) {
-		lost := msg.Kind != "stop" && !safe && !late
+	g.expired = msg.Kind != stopEvent && safe && late
+	if msg.Kind == stopEvent || g.expired || !safe || !g.ordered(msg) {
+		lost := msg.Kind != stopEvent && !safe && !late
 		g.close()
+
 		if lost {
 			g.lost = msg.ID
 		}
+
 		g.mu.Unlock()
 		respond(reply, permission{ID: msg.ID, DesktopLost: lost})
 
@@ -141,6 +147,7 @@ func (g *Gate) ordered(event Event) bool {
 		}
 
 		delete(g.queue, g.next)
+
 		g.next++
 		if item.route != g.route {
 			continue
@@ -151,11 +158,13 @@ func (g *Gate) ordered(event Event) bool {
 			if !g.driver.safe() {
 				return false
 			}
+
 			if !sameManagerTarget(item.target, g.administrativeTarget(item.event)) {
 				g.driver.release()
 				continue
 			}
 		}
+
 		if !g.process(item.event, item.target) {
 			return false
 		}
@@ -166,14 +175,16 @@ func sameManagerTarget(expected, current *managerTarget) bool {
 	if expected == nil || current == nil {
 		return expected == current
 	}
+
 	return *expected == *current
 }
 
 func (g *Gate) process(msg Event, target *managerTarget) bool {
 	switch msg.Kind {
-	case "alive":
+	case aliveEvent:
 		g.deadline = time.Now().Add(inputTimeout)
 		g.relay(msg, nil)
+
 		return true
 	case "reset":
 		g.disarmAdministrative()
@@ -183,6 +194,7 @@ func (g *Gate) process(msg Event, target *managerTarget) bool {
 	case "focus":
 		if msg.Monitor != 0 && g.driver.foreground() != msg.Monitor {
 			g.disarmAdministrative()
+
 			return g.driver.apply(msg)
 		}
 
@@ -197,7 +209,7 @@ func (g *Gate) process(msg Event, target *managerTarget) bool {
 		}
 
 		return g.relay(msg, target) || g.driver.apply(msg)
-	case "move", buttonEvent, "wheel":
+	case moveEvent, buttonEvent, wheelEvent:
 		return g.relay(msg, target) || g.driver.apply(msg)
 	}
 
@@ -206,6 +218,7 @@ func (g *Gate) process(msg Event, target *managerTarget) bool {
 
 func (g *Gate) allow(session string, reply func(string)) bool {
 	g.blocked = ""
+
 	g.lost = ""
 	if g.driver.safe() {
 		g.expired = false

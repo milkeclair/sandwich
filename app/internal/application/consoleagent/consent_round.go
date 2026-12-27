@@ -27,6 +27,7 @@ func writeConsoleRound(dst io.Writer, mode consoleMode, share string, nonce uuid
 	frame[0], frame[1] = consoleRoundVersion, byte(mode)
 	copy(frame[2:18], id[:])
 	copy(frame[18:], nonce[:])
+
 	n, err := dst.Write(frame[:])
 	if err == nil && n != len(frame) {
 		return io.ErrShortWrite

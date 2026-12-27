@@ -62,6 +62,7 @@ func ListenConsolePipeAt(path string, peer *ConsolePeer) (*ConsoleListener, erro
 func createLocalPipe(path, logon string) (windows.Handle, error) {
 	// クライアントには FILE_CREATE_PIPE_INSTANCE を含む GENERIC_WRITE を与えない。
 	dacl := fmt.Sprintf("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;%#x;;;%s)", pipeClientAccess, logon)
+
 	return createProtectedPipe(path, dacl, windows.PIPE_ACCESS_DUPLEX)
 }
 
@@ -80,6 +81,7 @@ func createProtectedPipe(path, dacl string, direction uint32) (windows.Handle, e
 	attributes.Length = uint32(unsafe.Sizeof(attributes))
 	const mode = windows.PIPE_TYPE_BYTE | windows.PIPE_READMODE_BYTE | windows.PIPE_REJECT_REMOTE_CLIENTS
 	access := direction | windows.FILE_FLAG_FIRST_PIPE_INSTANCE | windows.FILE_FLAG_OVERLAPPED
+
 	return windows.CreateNamedPipe(name, access, mode, 1, 4096, 4096, 0, &attributes)
 }
 
@@ -100,6 +102,7 @@ func (listener *ConsoleListener) take() windows.Handle {
 
 	handle := listener.handle
 	listener.handle = 0
+
 	return handle
 }
 
@@ -125,11 +128,13 @@ func acceptLocalPipe(ctx context.Context, handle windows.Handle) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	event, err := windows.CreateEvent(nil, 1, 0, nil)
 	if err != nil {
 		return err
 	}
-	defer windows.CloseHandle(event)
+
+	defer func() { _ = windows.CloseHandle(event) }()
 
 	operation := &windows.Overlapped{HEvent: event}
 	var pin runtime.Pinner
@@ -155,6 +160,7 @@ func waitPipeConnect(ctx context.Context, handle windows.Handle, operation *wind
 
 	var count uint32
 	err := windows.GetOverlappedResult(handle, operation, &count, true)
+
 	if !stop() {
 		<-cancelled
 	}
@@ -170,6 +176,7 @@ func DialConsolePipe(path string, peer *ConsolePeer) (*ConsolePipe, error) {
 	if peer == nil || !IsLocalConsolePipePath(path) || !OnDefaultDesktop() {
 		return nil, os.ErrPermission
 	}
+
 	handle, err := dialLocalPipe(path, pipeClientAccess)
 	if err != nil {
 		return nil, err
@@ -185,5 +192,6 @@ func dialLocalPipe(path string, access uint32) (windows.Handle, error) {
 	}
 
 	const flags = windows.FILE_FLAG_OVERLAPPED | windows.SECURITY_SQOS_PRESENT | windows.SECURITY_IDENTIFICATION
+
 	return windows.CreateFile(name, access, 0, nil, windows.OPEN_EXISTING, flags, 0)
 }

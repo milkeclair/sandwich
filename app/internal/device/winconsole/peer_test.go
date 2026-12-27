@@ -6,6 +6,7 @@ func TestReceiverRequiresRegisteredServicePID(t *testing.T) {
 	if !matchesRegisteredService(42, 42, 0) {
 		t.Fatal("セッション0で動作中の登録済みサービスを拒否した")
 	}
+
 	if matchesRegisteredService(42, 43, 0) || matchesRegisteredService(42, 42, 3) || matchesRegisteredService(0, 0, 0) {
 		t.Fatal("異なるパイプサーバーを登録済みサービスとして扱った")
 	}
@@ -13,10 +14,12 @@ func TestReceiverRequiresRegisteredServicePID(t *testing.T) {
 
 func TestPhysicalSignInPipePeerRoles(t *testing.T) {
 	service := pipePeer{pid: 8, session: 0, logon: "S-1-5-18"}
+
 	worker := pipePeer{pid: 9, session: 3, logon: "S-1-5-18"}
 	if !service.matchesService(service, 3) || !worker.matches(worker, 3) {
 		t.Fatal("監督サービスと物理コンソールの取得プロセスを照合できない")
 	}
+
 	if worker.matchesService(worker, 3) || service.matches(service, 3) ||
 		service.matchesService(worker, 3) || worker.matches(worker, 4) ||
 		service.matchesService(service, 0xffffffff) {
