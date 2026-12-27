@@ -26,7 +26,7 @@ export function end(
 	if (
 		msg.reason === "handoff" &&
 		session.active &&
-		session.protocol === "vnc"
+		(session.protocol === "vnc" || session.protocol === "physical-signin")
 	) {
 		return retry(session);
 	}
@@ -59,6 +59,9 @@ function switching(session: Session, video: HTMLCanvasElement) {
 	cancelMove(session);
 	session.keys?.clear();
 	session.drag = session.wheel = undefined;
-	video.hidden = query("#tools").hidden = true;
+	if (session.protocol !== "physical-signin") {
+		video.hidden = true;
+	}
+	query("#tools").hidden = true;
 	statusText("通常の画面共有に切り替えています…");
 }

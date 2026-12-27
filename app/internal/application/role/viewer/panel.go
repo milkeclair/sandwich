@@ -160,5 +160,5 @@ func (p *Panel) CanResume(err error) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	return p.shown != 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF))
+	return p.shown != 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, errPhysicalSignInComplete))
 }
