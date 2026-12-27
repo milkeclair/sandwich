@@ -14,6 +14,10 @@ final class Keyboard {
         if (method == null) return;
         InputMethod.AccessibilityInputConnection editor = method.getCurrentInputConnection();
         if (editor == null) return;
+        if ("At".equals(key.optString("Code"))) {
+            editor.commitText("@", 1, null);
+            return;
+        }
         int code = translate(key.optString("Code"));
         if (code == KeyEvent.KEYCODE_UNKNOWN) return;
         int meta = key.optBoolean("Shift") ? KeyEvent.META_SHIFT_ON : 0;

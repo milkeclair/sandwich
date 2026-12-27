@@ -58,3 +58,15 @@ test("Metaとのショートカットは英数字への変換前に除外する"
 		"",
 	);
 });
+
+test("JIS配列の@を文字として送る", () => {
+	assert.equal(keyCode({ code: "BracketLeft", key: "@" }), "At");
+});
+
+test("Shift+2の@も同じキーになる", () => {
+	assert.equal(keyCode({ code: "Digit2", key: "@" }), "At");
+});
+
+test("物理コードなしの@を送る", () => {
+	assert.equal(keyCode({ code: "", key: "@" }), "At");
+});

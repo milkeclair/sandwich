@@ -10,6 +10,11 @@ export function keyCode({
 	metaKey,
 	altKey,
 }: Stroke) {
+	// JISの専用キーとUSのShift+2は、相手の配列に依存しない同じ文字として送る。
+	if (key === "@" && !isComposing && !metaKey) {
+		return "At";
+	}
+
 	// 修飾キーより先に押したキーの解放はホストにも届ける。
 	if (type === "keydown" && (metaKey || altKey)) {
 		return "";

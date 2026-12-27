@@ -115,6 +115,15 @@ func (d *wayland) click(event Event) bool {
 }
 
 func (d *wayland) stroke(code string, down bool) bool {
+	if code == "At" {
+		if !down {
+			return true
+		}
+		if d.native == nil {
+			return d.key('@', 1) && d.key('@', 0)
+		}
+		return d.atSign()
+	}
 	sym := symbol(code)
 	if sym > math.MaxInt32 {
 		return false

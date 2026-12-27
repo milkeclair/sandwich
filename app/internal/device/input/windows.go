@@ -138,3 +138,15 @@ const (
 	upFactor          = 2
 	mouseWheel        = 0x800
 )
+
+func atSign() bool {
+	const unicodeKey = 4
+	const keyUp = 2
+	const scan = uint32('@') << 16
+	pair := [2]packet{
+		{kind: 1, fields: [4]uint32{scan, unicodeKey}},
+		{kind: 1, fields: [4]uint32{scan, unicodeKey | keyUp}},
+	}
+	count, _, _ := send.Call(2, uintptr(unsafe.Pointer(&pair[0])), unsafe.Sizeof(pair[0]))
+	return count == 2
+}
