@@ -31,7 +31,7 @@ func (b *bitrate) update(now time.Time, target int) {
 	if target < b.bps {
 		b.bps = target
 		b.changed = now
-	} else if target > b.bps && now.Sub(b.changed) >= time.Second {
+	} else if target > b.bps && now.Sub(b.changed) >= b.interval(target) {
 		rise := normal
 		if b.bps >= targetBPS {
 			rise = fast
@@ -40,4 +40,14 @@ func (b *bitrate) update(now time.Time, target int) {
 		b.bps = min(target, b.bps+b.bps/rise)
 		b.changed = now
 	}
+}
+
+// 帯域の推定が回復した場合も、小さな増分で直前の上限に近づける。
+func (b bitrate) interval(target int) time.Duration {
+	const step = 250 * time.Millisecond
+	if b.bps < targetBPS && target >= b.bps*2 {
+		return step
+	}
+
+	return time.Second
 }

@@ -40,6 +40,8 @@ static Encoder *start(int w, int h, int fps, unsigned kbps) {
         return NULL;
     }
     if (vpx_codec_control(&e->codec, VP9E_SET_TILE_COLUMNS, 2) ||
+        // 大きな差分が後続の入力を待たせないよう、1枚の目標を平均の150%に抑える。
+        vpx_codec_control(&e->codec, VP9E_SET_MAX_INTER_BITRATE_PCT, 150u) ||
         vpx_codec_control(&e->codec, VP9E_SET_ROW_MT, 1) ||
         // 色空間を省略すると、受信側が変換時と異なる係数を使い緑が暗くなることがある。
         vpx_codec_control(&e->codec, VP9E_SET_COLOR_SPACE, VPX_CS_BT_601) ||
