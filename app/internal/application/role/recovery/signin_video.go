@@ -14,48 +14,69 @@ import (
 
 // EncodePhysicalSignInVideo は照合済みのローカル通信路から読み込み、操作側が選んだ画面を VP9 に変換する。
 func EncodePhysicalSignInVideo(ctx context.Context, local io.ReadCloser, screen capture.Display, send func([]byte) error) error {
-	defer local.Close()
+	defer func() { _ = local.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
 	defer stop()
 
-	var encoder vp9.Encoder
-	defer encoder.Close()
-	var frame image.RGBA
-	defer func() { clear(frame.Pix[:cap(frame.Pix)]) }()
-	const kbps = 4000
+	video := signInEncoder{screen: screen}
+	defer video.close()
 
 	for ctx.Err() == nil {
-		display, err := capture.ReadLocalFrame(local, &frame)
-
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-
+		encoded, err := video.read(ctx, local)
 		if err != nil {
 			return err
 		}
 
-		if screen == (capture.Display{}) {
-			screen = display
-		}
-
-		if display != screen {
-			continue
-		}
-
-		encoded := encoder.Compress(&frame, vp9.Options{FPS: capture.PhysicalSignInFPS, Kbps: kbps, BGRA: true})
-		if len(encoded) == 0 {
-			return os.ErrInvalid
-		}
-
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-
-		if err := send(encoded); err != nil {
-			return err
+		if encoded != nil {
+			if err := send(encoded); err != nil {
+				return err
+			}
 		}
 	}
 
 	return ctx.Err()
+}
+
+type signInEncoder struct {
+	encoder vp9.Encoder
+	frame   image.RGBA
+	screen  capture.Display
+}
+
+func (video *signInEncoder) close() {
+	video.encoder.Close()
+	clear(video.frame.Pix[:cap(video.frame.Pix)])
+}
+
+func (video *signInEncoder) read(ctx context.Context, local io.Reader) ([]byte, error) {
+	display, failure := capture.ReadLocalFrame(local, &video.frame)
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	if failure != nil {
+		return nil, failure
+	}
+
+	if video.screen == (capture.Display{}) {
+		video.screen = display
+	}
+
+	if display != video.screen {
+		return nil, nil
+	}
+
+	const kbps = 4000
+
+	encoded := video.encoder.Compress(&video.frame, vp9.Options{FPS: capture.PhysicalSignInFPS, Kbps: kbps, BGRA: true})
+	if len(encoded) == 0 {
+		return nil, os.ErrInvalid
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	return encoded, nil
 }
