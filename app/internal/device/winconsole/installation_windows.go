@@ -35,6 +35,7 @@ func (image *ConsoleImage) Close() error {
 	if image.file == 0 {
 		return nil
 	}
+
 	err := errors.Join(windows.CloseHandle(image.file), windows.CloseHandle(image.dir))
 	image.file, image.dir = 0, 0
 
@@ -51,7 +52,9 @@ func (image *ConsoleImage) MatchesProcess(process windows.Handle) bool {
 	if image.file == 0 || !processAlive(process) {
 		return false
 	}
+
 	var path [windows.MAX_PATH]uint16
+
 	size := uint32(len(path))
 	if windows.QueryFullProcessImageName(process, 0, &path[0], &size) != nil {
 		return false
@@ -65,26 +68,31 @@ func openConsoleImage(executable string) (*ConsoleImage, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if !localFixedDrive(root) {
 		return nil, os.ErrPermission
 	}
 
 	directory := filepath.Join(root, "Sandwich")
+
 	dir, err := openInstalledPath(directory, true)
 	if err != nil {
 		return nil, err
 	}
 
 	path := filepath.Join(directory, executable)
+
 	file, err := openInstalledPath(path, false)
 	if err != nil {
 		_ = windows.CloseHandle(dir)
+
 		return nil, err
 	}
 
 	image := &ConsoleImage{path: path, file: file, dir: dir}
 	if err := verifyExecutable(image); err != nil {
 		_ = image.Close()
+
 		return nil, err
 	}
 
@@ -104,6 +112,7 @@ func openInstalledPath(path string, directory bool) (windows.Handle, error) {
 
 	access := uint32(windows.GENERIC_READ)
 	share := uint32(windows.FILE_SHARE_READ)
+
 	if directory {
 		access = windows.READ_CONTROL | windows.FILE_READ_ATTRIBUTES
 		share |= windows.FILE_SHARE_WRITE
@@ -116,6 +125,7 @@ func openInstalledPath(path string, directory bool) (windows.Handle, error) {
 
 	if !installedIdentity(handle, path, directory) || !protectedInstall(handle) {
 		_ = windows.CloseHandle(handle)
+
 		return 0, os.ErrPermission
 	}
 
@@ -127,12 +137,14 @@ func installedIdentity(handle windows.Handle, path string, directory bool) bool 
 	if windows.GetFileInformationByHandle(handle, &info) != nil || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
 		return false
 	}
+
 	if (info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0) != directory {
 		return false
 	}
 
 	var canonical [windows.MAX_PATH]uint16
 	length, err := windows.GetFinalPathNameByHandle(handle, &canonical[0], uint32(len(canonical)), 0)
+
 	return err == nil && length < uint32(len(canonical)) && sameLocalImage(path, windows.UTF16ToString(canonical[:]))
 }
 
@@ -149,5 +161,6 @@ func localFixedDrive(path string) bool {
 	}
 
 	root, err := windows.UTF16PtrFromString(volume + `\`)
+
 	return err == nil && windows.GetDriveType(root) == windows.DRIVE_FIXED
 }

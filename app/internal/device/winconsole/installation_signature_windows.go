@@ -28,6 +28,7 @@ func verifyExecutable(image *ConsoleImage) error {
 	verified := windows.WinVerifyTrustEx(windows.InvalidHWND, &policy, &data)
 	data.StateAction = windows.WTD_STATEACTION_CLOSE
 	closed := windows.WinVerifyTrustEx(windows.InvalidHWND, &policy, &data)
+
 	if verified != nil {
 		return verified
 	}

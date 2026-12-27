@@ -16,11 +16,11 @@ func (k *keyboard) apply(event Event) bool {
 		return k.stroke(event.Code, event.Down) || k.safe()
 	case buttonEvent:
 		return k.click(event.Code, event.Down) || k.safe()
-	case "move":
+	case moveEvent:
 		ok, _, _ := cursor.Call(uintptr(event.X), uintptr(event.Y))
 
 		return ok != 0 || k.safe()
-	case "wheel":
+	case wheelEvent:
 		if !event.validWheel() {
 			return false
 		}
@@ -62,7 +62,7 @@ func (*keyboard) foreground() uint32 {
 
 func (k *keyboard) click(code string, down bool) bool {
 	flag := leftDown
-	if code == "right" {
+	if code == rightButton {
 		flag = rightDown
 	} else if code != "left" {
 		return false
@@ -90,6 +90,7 @@ func (k *keyboard) stroke(name string, down bool) bool {
 	if value, ok := punctuation(name); ok {
 		return !down || typeSymbol(value)
 	}
+
 	code := lookup(name)
 	if code == 0 || (!down && !k.keys[code]) {
 		return true

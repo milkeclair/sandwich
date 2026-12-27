@@ -20,14 +20,17 @@ func ListenConsentCompanion(normalPath string, peer *ConsolePeer, logon Physical
 	if !valid || peer == nil || !windows.GetCurrentProcessToken().IsElevated() || !samePhysicalLogon(logon) {
 		return nil, os.ErrPermission
 	}
+
 	user := peer.activeLogon()
 	if user == "" {
 		return nil, os.ErrPermission
 	}
+
 	handle, err := createLocalPipe(path, user)
 	if err != nil {
 		return nil, err
 	}
+
 	return &ConsentCompanionListener{listener: &ConsoleListener{handle: handle, path: path, peer: peer}, logon: logon}, nil
 }
 
@@ -38,10 +41,13 @@ func (listener *ConsentCompanionListener) Accept(ctx context.Context) (*ConsoleP
 	if handle == 0 {
 		return nil, os.ErrClosed
 	}
+
 	if err := acceptLocalPipe(ctx, handle); err != nil {
 		_ = windows.CloseHandle(handle)
+
 		return nil, err
 	}
+
 	return bindScopedPipe(handle, listener.listener.peer.CheckClient, func() bool { return samePhysicalLogon(listener.logon) })
 }
 
@@ -51,14 +57,17 @@ func DialConsentCompanion(normalPath string, peer *ConsolePeer, logon PhysicalLo
 	if !valid || peer == nil || !samePhysicalLogon(logon) {
 		return nil, os.ErrPermission
 	}
+
 	handle, err := dialLocalPipe(path, pipeClientAccess)
 	if err != nil {
 		return nil, err
 	}
+
 	return bindScopedPipe(handle, peer.CheckServer, func() bool { return samePhysicalLogon(logon) })
 }
 
 func samePhysicalLogon(logon PhysicalLogon) bool {
 	current, known := CurrentPhysicalLogon()
+
 	return logon.Matches(current, known)
 }

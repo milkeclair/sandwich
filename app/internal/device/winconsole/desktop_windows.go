@@ -36,15 +36,18 @@ func OnPhysicalSignInDesktop() bool {
 	if !localSystem(windows.GetCurrentProcessToken()) {
 		return false
 	}
+
 	active := consoleDesktop("Winlogon")
 	if active == 0 {
 		return false
 	}
+
 	return IsPhysicalSignInSession(active) && consoleDesktop("Winlogon") == active
 }
 
 func localSystem(token windows.Token) bool {
 	user, err := token.GetTokenUser()
+
 	return err == nil && user != nil && user.User.Sid != nil && user.User.Sid.IsWellKnown(windows.WinLocalSystemSid)
 }
 
@@ -54,10 +57,12 @@ func consoleDesktop(name string) uint32 {
 	current, _, _ := threadDesktop.Call(uintptr(windows.GetCurrentThreadId()))
 
 	const desktopReadObjects = 1
+
 	handle, _, _ := openInputDesktop.Call(0, 0, desktopReadObjects)
 	if handle == 0 {
 		return 0
 	}
+
 	defer func() { _, _, _ = closeDesktop.Call(handle) }()
 
 	scope := desktopScope{station: objectName(station), thread: objectName(current), input: objectName(handle)}
@@ -71,6 +76,7 @@ func consoleDesktop(name string) uint32 {
 		!sameConsole(session, active) || active != windows.WTSGetActiveConsoleSessionId() {
 		return 0
 	}
+
 	return active
 }
 

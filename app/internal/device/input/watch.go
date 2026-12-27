@@ -19,6 +19,7 @@ func (g *Gate) CheckDesktop(session string) bool {
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
 	return !g.stopped && session != "" && g.lost == session
 }
 
@@ -32,14 +33,17 @@ func (g *Gate) checkDesktop(session string) bool {
 
 	safe := g.driver.safe()
 	late := time.Now().After(g.deadline)
+
 	g.expired = safe && late
 	if !safe || g.expired {
 		reply := g.reply
 		g.close()
+
 		lost := !safe && !late
 		if lost {
 			g.lost = session
 		}
+
 		g.mu.Unlock()
 		respond(reply, permission{ID: session, DesktopLost: lost})
 
@@ -51,6 +55,7 @@ func (g *Gate) checkDesktop(session string) bool {
 	}
 
 	g.mu.Unlock()
+
 	return true
 }
 

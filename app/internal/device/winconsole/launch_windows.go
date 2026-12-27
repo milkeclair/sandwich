@@ -14,6 +14,7 @@ func ProcessStartTime(process windows.Handle) (uint64, error) {
 	if err := windows.GetProcessTimes(process, &created, &exited, &kernel, &user); err != nil {
 		return 0, err
 	}
+
 	return uint64(created.HighDateTime)<<32 | uint64(created.LowDateTime), nil
 }
 
@@ -24,10 +25,13 @@ func OpenLauncher(launch PipeLaunch) (windows.Handle, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	started, err := ProcessStartTime(process)
 	if err != nil || started != launch.Started || !processAlive(process) {
 		_ = windows.CloseHandle(process)
+
 		return 0, os.ErrPermission
 	}
+
 	return process, nil
 }

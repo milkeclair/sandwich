@@ -23,6 +23,7 @@ func TestConsoleInstallDescriptor(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SDDL %s: %v", sample.sddl, err)
 		}
+
 		if got := protectedDescriptor(descriptor); got != sample.want {
 			t.Errorf("SDDL %s: %t, want %t", sample.sddl, got, sample.want)
 		}
@@ -34,6 +35,7 @@ func TestConsoleInstallRejectsOtherImagePaths(t *testing.T) {
 	if !sameLocalImage(installed, `\\?\C:\Program Files\Sandwich\sandwich.exe`) {
 		t.Fatal("保護された設置先の実体を拒否した")
 	}
+
 	for _, other := range []string{
 		`C:\Users\Public\Sandwich.exe`,
 		`\\server\Sandwich\Sandwich.exe`,
