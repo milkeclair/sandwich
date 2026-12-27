@@ -156,6 +156,7 @@ type Format = {
 	codec?: string;
 };
 type StatusHeader = {
+	consent?: number;
 	metrics?: unknown;
 	stop?: boolean;
 	expired?: boolean;

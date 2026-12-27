@@ -84,6 +84,7 @@ type Protocol = {
 		| { close: () => void; getStats?: () => Promise<RTCStatsReport> };
 };
 type Activity = {
+	consent?: boolean;
 	active?: boolean;
 	waiting?: boolean;
 	sharing?: boolean;

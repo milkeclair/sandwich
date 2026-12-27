@@ -90,7 +90,7 @@ export function linuxMedia(
 	},
 ) {
 	function audio(packet: ArrayBuffer) {
-		if (session === connection.current) {
+		if (session === connection.current && !session.consent) {
 			connection.sound?.play(packet);
 		}
 	}
@@ -103,6 +103,7 @@ export function linuxMedia(
 
 		if (
 			session !== connection.current ||
+			session.consent ||
 			session.generation !== generation ||
 			session.screen !== screen ||
 			!matches(session.header, { generation, frame })
