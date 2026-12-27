@@ -36,10 +36,9 @@ func (channel *recordingAdministrativeChannel) SetDeadline(deadline time.Time) e
 }
 
 func TestAdministrativeInputUsesOnlyTheAuthorizedChannel(t *testing.T) {
-	normal := &administrativeTargetRecorder{elevated: true}
+	normal, relay := &administrativeTargetRecorder{elevated: true}, &recordingAdministrativeChannel{}
 	gate := active(normal)
 
-	relay := &recordingAdministrativeChannel{}
 	if gate.ArmAdministrative("other", relay, func() bool { return true }) {
 		t.Fatal("別の接続のチャネルを採用した")
 	}
