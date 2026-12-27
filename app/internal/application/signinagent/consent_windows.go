@@ -25,27 +25,22 @@ func captureConsent(ctx context.Context, args []string) error {
 		return err
 	}
 
-	image, err := checkCaptureImage()
-	if err != nil {
-		return err
-	}
-	defer image.Close()
+	return withCaptureService(launch.Pipe, func(service windows.Handle) error {
+		return captureConsentWithService(ctx, launch, service)
+	})
+}
 
-	service, err := winconsole.OpenLauncher(launch.Pipe)
-	if err != nil {
-		return err
-	}
-	defer windows.CloseHandle(service)
-
-	wait, cancel := context.WithTimeout(ctx, 5*time.Second)
-	consent, err := waitForConsent(wait, launch.Logon)
-	cancel()
-
+func captureConsentWithService(ctx context.Context, launch winconsole.ConsentLaunch, service windows.Handle) (result error) {
+	consent, err := waitForConsent(ctx, launch.Logon)
 	if err != nil {
 		return err
 	}
 
-	defer consent.Close()
+	defer func() {
+		if closeErr := consent.Close(); closeErr != nil {
+			result = errors.Join(result, closeErr)
+		}
+	}()
 
 	pipe, err := winconsole.DialPhysicalConsentPipe(launch.Pipe.Path, service, consent)
 	if err != nil {
@@ -55,8 +50,13 @@ func captureConsent(ctx context.Context, args []string) error {
 	return serveConsent(ctx, pipe, consent)
 }
 
-func waitForConsent(ctx context.Context, logon winconsole.PhysicalLogon) (*winconsole.ConsentDesktop, error) {
-	ticker := time.NewTicker(80 * time.Millisecond)
+func waitForConsent(parent context.Context, logon winconsole.PhysicalLogon) (*winconsole.ConsentDesktop, error) {
+	const timeout = 5 * time.Second
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+
+	const interval = 80 * time.Millisecond
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for ctx.Err() == nil {

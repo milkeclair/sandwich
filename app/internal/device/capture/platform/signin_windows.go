@@ -15,10 +15,14 @@ import (
 )
 
 // WritePhysicalSignInFrames は認証済みのローカル通信路に限り、画面の生データを渡す。
-func WritePhysicalSignInFrames(ctx context.Context, local interface {
-	io.Writer
-	SetWriteDeadline(time.Time) error
-}, delivered func(capture.Display)) error {
+func WritePhysicalSignInFrames(
+	ctx context.Context,
+	local interface {
+		io.Writer
+		SetWriteDeadline(time.Time) error
+	},
+	delivered func(capture.Display),
+) error {
 	return StreamPhysicalSignIn(ctx, func(display capture.Display, frame *image.RGBA) error {
 		if err := local.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 			return err
@@ -42,15 +46,13 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	active := winconsole.OnPhysicalSignInDesktop
-	stopped := winconsole.PhysicalStopRequested
-	if err := checkPhysicalSignIn(ctx, active, stopped); err != nil {
+	if err := checkPhysicalSignIn(ctx, winconsole.OnPhysicalSignInDesktop, winconsole.PhysicalStopRequested); err != nil {
 		return err
 	}
 
 	screens := Screens()
 
-	if err := checkPhysicalSignIn(ctx, active, stopped); err != nil {
+	if err := checkPhysicalSignIn(ctx, winconsole.OnPhysicalSignInDesktop, winconsole.PhysicalStopRequested); err != nil {
 		return err
 	}
 
@@ -59,42 +61,15 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 	}
 
 	desktops := make([]Desktop, len(screens))
-	defer func() {
-		for i := range desktops {
-			desktop := &desktops[i]
-			if desktop.pixels != nil {
-				clear(desktop.pixels.Pix)
-			}
-
-			desktop.Close()
-		}
-	}()
+	defer closeSecureDesktopScreens(desktops)
 
 	const interval = time.Second / capture.PhysicalSignInFPS
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for {
-		for i, screen := range screens {
-			desktop := &desktops[i]
-
-			frame, err := physicalSignInFrame(ctx, active, stopped, func() *image.RGBA {
-				previous := desktop.pixels
-
-				frame := desktop.BGRA(screen, screen.Bounds.Size())
-				if previous != nil && previous != desktop.pixels {
-					clear(previous.Pix)
-				}
-
-				return frame
-			})
-			if err != nil {
-				return err
-			}
-
-			if err := receive(screen, frame); err != nil {
-				return err
-			}
+		if err := captureSignInDisplays(ctx, screens, desktops, receive); err != nil {
+			return err
 		}
 
 		select {
@@ -103,4 +78,21 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 		case <-ticker.C:
 		}
 	}
+}
+
+func captureSignInDisplays(ctx context.Context, screens capture.Layout, desktops []Desktop, receive func(capture.Display, *image.RGBA) error) error {
+	for index, screen := range screens {
+		frame, err := physicalSignInFrame(ctx, winconsole.OnPhysicalSignInDesktop, winconsole.PhysicalStopRequested, func() *image.RGBA {
+			return captureSecureDesktop(&desktops[index], screen)
+		})
+		if err != nil {
+			return err
+		}
+
+		if err := receive(screen, frame); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

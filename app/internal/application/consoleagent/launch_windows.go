@@ -102,6 +102,10 @@ func Launch(ctx context.Context, approved func() bool) (*Channel, error) {
 
 	offer := winconsole.PipeLaunch{PID: windows.GetCurrentProcessId(), Started: started, Path: winconsole.NewConsolePipePath()}
 
+	return launchApprovedHelper(ctx, approved, helper, offer)
+}
+
+func launchApprovedHelper(ctx context.Context, approved func() bool, helper *winconsole.ConsoleImage, offer winconsole.PipeLaunch) (*Channel, error) {
 	if ctx.Err() != nil || !approved() {
 		return nil, os.ErrPermission
 	}
@@ -141,7 +145,8 @@ func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process win
 		return nil, err
 	}
 
-	dial, cancel := context.WithTimeout(ctx, 10*time.Second)
+	const timeout = 10 * time.Second
+	dial, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	pipe, err := dialHelper(dial, offer.Path, peer, approved)
@@ -162,7 +167,8 @@ func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process win
 }
 
 func dialHelper(ctx context.Context, path string, peer *winconsole.ConsolePeer, approved func() bool) (*winconsole.ConsolePipe, error) {
-	ticker := time.NewTicker(50 * time.Millisecond)
+	const interval = 50 * time.Millisecond
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for ctx.Err() == nil && approved() {
