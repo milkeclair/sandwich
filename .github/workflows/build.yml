@@ -173,6 +173,12 @@ jobs:
             dbus-run-session -- go test -p 1 -tags integration ./internal/application/role/host
             go test -race -p 1 ./internal/...
           fi
+      - name: Windowsの現地操作とIPCの検査結果を記録
+        if: runner.os == 'Windows' && github.ref_name == 'test/windows-console-current-probe' && github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark'
+        run: |
+          go test -p 1 -parallel 1 -count=1 -timeout=2m -tags integration -v \
+            -run '^(TestLocalPipePeer|TestConsolePipeStopsAfterPeerClosure|TestConsoleListenerCancelsPendingAccept|TestAdministrativeWindowOwnsOnlyItsDialogGroup|TestPhysicalConsentInputRequiresApproval|TestConsentLaunchWithoutExplicitApprovalFails|TestLaunchCaptureChecksCanceledRequestFirst|TestCaptureJobEndsWhenSupervisorHandleCloses|TestDesktopWorkerSendsLocalStopBeforeClosing)$' \
+            ./internal/device/winconsole ./internal/device/input ./internal/application/signinagent
       - if: runner.os == 'Windows'
         shell: msys2 {0}
         run: bash build/package.sh dist
