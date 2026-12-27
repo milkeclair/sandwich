@@ -57,20 +57,34 @@ func openStream(socket int, display capture.Display) *stream {
 
 func (video *stream) close() { C.stop(video.pipe) }
 
+func (s *Session) closeVideo() {
+	if s.video != nil {
+		s.video.close()
+		s.video = nil
+	}
+}
+
 func (s *Session) Frame(display capture.Display) *image.RGBA {
 	return s.ReadFrame(context.Background(), display)
 }
 
 func (s *Session) ReadFrame(ctx context.Context, display capture.Display) *image.RGBA {
-	if !s.Active() || !s.selectStream(ctx, display) {
+	source := s.source(display.ID)
+	if !s.Active() || !source.selectStream(ctx, display) {
 		return nil
 	}
-	return s.video.read()
+	if s.current != nil && s.current != source {
+		s.current.closeVideo()
+	}
+	s.current = source
+
+	return source.video.read()
 }
 
 // Preview は選択中のストリームを閉じずに、共有を許可された別のノードを一度だけ読み取る。
 func (s *Session) Preview(ctx context.Context, display capture.Display) *image.RGBA {
-	isolated := Session{desktop: s.desktop, handle: s.handle, projection: projection{layout: s.layout}}
+	source := s.source(display.ID)
+	isolated := Session{desktop: source.desktop, handle: source.handle, projection: projection{layout: source.layout}}
 	if !isolated.selectStream(ctx, display) {
 		return nil
 	}

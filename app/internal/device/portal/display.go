@@ -63,8 +63,7 @@ func (s *Session) selectStream(parent context.Context, display capture.Display) 
 			return true
 		}
 
-		s.video.close()
-		s.video = nil
+		s.closeVideo()
 	}
 
 	ctx, cancel := context.WithTimeout(parent, time.Second)
