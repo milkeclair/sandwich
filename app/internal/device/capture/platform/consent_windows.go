@@ -30,9 +30,10 @@ func StreamPhysicalConsent(ctx context.Context, consent *winconsole.ConsentDeskt
 
 	screens := Screens()
 	desktops := make([]Desktop, len(screens))
-	defer closeConsentScreens(desktops)
+	defer closeSecureDesktopScreens(desktops)
 
-	ticker := time.NewTicker(100 * time.Millisecond)
+	const interval = 100 * time.Millisecond
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for ctx.Err() == nil {
@@ -64,20 +65,12 @@ func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesk
 		return os.ErrInvalid
 	}
 
-	frame := cropConsentFrame(bounds, screens, func(i int, screen capture.Display) *image.RGBA {
+	frame := cropConsentFrame(bounds, screens, func(index int, screen capture.Display) *image.RGBA {
 		if ctx.Err() != nil || !consent.Active() {
 			return nil
 		}
 
-		desktop := &desktops[i]
-		previous := desktop.pixels
-
-		image := desktop.BGRA(screen, screen.Bounds.Size())
-		if previous != nil && previous != desktop.pixels {
-			clear(previous.Pix)
-		}
-
-		return image
+		return captureSecureDesktop(&desktops[index], screen)
 	})
 	if frame != nil {
 		defer clear(frame.Pix)
@@ -102,9 +95,20 @@ func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesk
 	return receive(bounds, frame)
 }
 
-func closeConsentScreens(desktops []Desktop) {
-	for i := range desktops {
-		desktop := &desktops[i]
+func captureSecureDesktop(desktop *Desktop, screen capture.Display) *image.RGBA {
+	previous := desktop.pixels
+
+	frame := desktop.BGRA(screen, screen.Bounds.Size())
+	if previous != nil && previous != desktop.pixels {
+		clear(previous.Pix)
+	}
+
+	return frame
+}
+
+func closeSecureDesktopScreens(desktops []Desktop) {
+	for index := range desktops {
+		desktop := &desktops[index]
 		if desktop.pixels != nil {
 			clear(desktop.pixels.Pix)
 		}
