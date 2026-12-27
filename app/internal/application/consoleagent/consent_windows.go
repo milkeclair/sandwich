@@ -67,6 +67,7 @@ func (writer consentWriter) Write(data []byte) (int, error) {
 type consentRelay struct {
 	*winconsole.ConsolePipe
 	peer     *winconsole.ConsolePeer
+	logon    winconsole.PhysicalLogon
 	opened   atomic.Bool
 	close    sync.Once
 	closeErr error
@@ -86,7 +87,7 @@ func connectConsentRelay(path string, process windows.Handle) *consentRelay {
 		_ = peer.Close()
 		return nil
 	}
-	return &consentRelay{ConsolePipe: pipe, peer: peer}
+	return &consentRelay{ConsolePipe: pipe, peer: peer, logon: logon}
 }
 
 func (relay *consentRelay) Open(ctx context.Context, share string) (io.ReadWriteCloser, error) {
@@ -115,6 +116,24 @@ func (relay *consentRelay) Open(ctx context.Context, share string) (io.ReadWrite
 		return nil, err
 	}
 	return relay, nil
+}
+
+func (relay *consentRelay) DesktopReturn() (same, normal bool) {
+	current, known := winconsole.CurrentPhysicalLogon()
+	if !relay.logon.Matches(current, known) {
+		return false, false
+	}
+
+	if !winconsole.OnDefaultDesktop() {
+		return true, false
+	}
+
+	if winconsole.CheckPhysicalSignInService() != nil {
+		return false, false
+	}
+
+	current, known = winconsole.CurrentPhysicalLogon()
+	return relay.logon.Matches(current, known), winconsole.OnDefaultDesktop()
 }
 
 func (relay *consentRelay) Close() error {

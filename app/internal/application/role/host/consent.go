@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/jpeg"
 	"io"
@@ -19,6 +20,7 @@ import (
 
 type consentSwitch struct {
 	ready, lost atomic.Bool
+	resume      bool
 	pause       context.CancelFunc
 }
 
@@ -32,7 +34,7 @@ func (change *consentSwitch) desktopLost() bool {
 	return true
 }
 
-func showConsent(parent context.Context, consent *consoleagent.ShareConsent, stream streaming) string {
+func showConsent(parent context.Context, consent *consoleagent.ShareConsent, stream streaming) (string, bool) {
 	const maxDuration = 3 * time.Minute
 	ctx, cancel := context.WithTimeout(parent, maxDuration)
 	defer cancel()
@@ -45,7 +47,7 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 
 	local, err := consent.Open()
 	if err != nil {
-		return "Windows の UAC 確認画面を取得できませんでした。"
+		return "Windows の UAC 確認画面を取得できませんでした。", false
 	}
 	defer local.Close()
 
@@ -54,13 +56,13 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 	for ctx.Err() == nil {
 		if err := publisher.read(local); err != nil {
 			if publisher.control.sent > 0 {
-				break
+				return end, ctx.Err() == nil && publisher.control.shown > 0 && consentClosed(err)
 			}
-			return "Windows の UAC 確認画面を取得できませんでした。"
+			return "Windows の UAC 確認画面を取得できませんでした。", false
 		}
 
 		if err := publisher.control.forward(ctx, local, stream.incoming); err != nil {
-			break
+			return end, ctx.Err() == nil && publisher.control.shown > 0 && consentClosed(err)
 		}
 
 		if stream.channel.BufferedAmount() > maxBuffer {
@@ -72,7 +74,12 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 		timer.Stop()
 	}
 
-	return end
+	return end, false
+}
+
+func consentClosed(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, os.ErrClosed) || errors.Is(err, os.ErrPermission)
 }
 
 type consentPublisher struct {
@@ -89,7 +96,7 @@ func (publisher *consentPublisher) read(local io.Reader) error {
 		return err
 	}
 	if display.ID != 0 || (publisher.display != (capture.Display{}) && publisher.display != display) {
-		return os.ErrPermission
+		return os.ErrInvalid
 	}
 	publisher.display = display
 

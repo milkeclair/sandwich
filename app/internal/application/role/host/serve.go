@@ -125,7 +125,12 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 	}
 
 	defer consent.Close()
-	screen.enableConsent = func() { switcher.ready.Store(true) }
+	screen.enableConsent = func(resume bool) {
+		switcher.ready.Store(true)
+		switcher.resume = switcher.resume || resume
+	}
+	position := coordinates{Generation: 1}
+	screen.position = &position
 	reason := s.show(normal, stream, screen)
 	// 映像取得が入力監視より先にデスクトップの切り替えを検出する場合がある。
 	if ctx.Err() == nil && switcher.ready.Load() && gate.CheckDesktop(call.local) {
@@ -136,20 +141,35 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 		return reason
 	}
 
-	return showConsent(ctx, consent, stream)
+	reason, ended := showConsent(ctx, consent, stream)
+	if !ended || !switcher.resume || ctx.Err() != nil {
+		return reason
+	}
+
+	consent.Close()
+	position.Generation++
+	return s.resumeConsent(ctx, consentResume{consent: consent, stream: stream, screen: screen, call: call})
 }
 
 type showing struct {
 	apply         func(input.Event)
 	local         string
 	notify        func(string, string)
-	enableConsent func()
+	enableConsent func(bool)
+	position      *coordinates
+	resumed       bool
 }
 
 func (s *Session) show(ctx context.Context, stream streaming, screen showing) string {
 	deadline := time.NewTimer(connectTimeout)
 	defer deadline.Stop()
 	view := s.firstScreen(screen.local, initialView{screens: stream.screens, deadline: deadline, notify: screen.notify})
+	if screen.position != nil {
+		view.Index, view.Generation = screen.position.Screen, screen.position.Generation
+		defer func() {
+			screen.position.Screen, screen.position.Generation = view.Index, view.Generation
+		}()
+	}
 	defer shareAudio(ctx, stream.sound)()
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
@@ -163,6 +183,9 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 
 	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
 	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker, enableConsent: screen.enableConsent})
+	if screen.resumed {
+		handle = discardPriorCommands(view.Generation, handle)
+	}
 
 	for {
 		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}); reason != "" {
@@ -199,7 +222,7 @@ func (call sharing) inputHandler(gate *input.Gate, desktopLost func() bool) func
 type frameOptions struct {
 	channel       *webrtc.DataChannel
 	ticker        *time.Ticker
-	enableConsent func()
+	enableConsent func(bool)
 }
 
 func (frames *output) handle(ctx context.Context, target controls, params frameOptions) func(command) string {
@@ -208,9 +231,9 @@ func (frames *output) handle(ctx context.Context, target controls, params frameO
 			return end
 		}
 
-		if cmd.Kind == "consent-ready" {
+		if cmd.Kind == "consent-ready" || cmd.Kind == "consent-resume-ready" {
 			if params.enableConsent != nil {
-				params.enableConsent()
+				params.enableConsent(cmd.Kind == "consent-resume-ready")
 			}
 			return ""
 		}
