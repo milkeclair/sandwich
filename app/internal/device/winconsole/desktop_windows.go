@@ -33,8 +33,7 @@ func OnPhysicalSignInDesktop() bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
-	if err != nil || user == nil || user.User.Sid == nil || !user.User.Sid.IsWellKnown(windows.WinLocalSystemSid) {
+	if !localSystem(windows.GetCurrentProcessToken()) {
 		return false
 	}
 	active := consoleDesktop("Winlogon")
@@ -43,6 +42,11 @@ func OnPhysicalSignInDesktop() bool {
 	}
 	present, known := SessionHasUser(active)
 	return known && !present && consoleDesktop("Winlogon") == active
+}
+
+func localSystem(token windows.Token) bool {
+	user, err := token.GetTokenUser()
+	return err == nil && user != nil && user.User.Sid != nil && user.User.Sid.IsWellKnown(windows.WinLocalSystemSid)
 }
 
 func consoleDesktop(name string) uint32 {

@@ -6,10 +6,15 @@ import (
 )
 
 const pipePrefix = `\\.\pipe\sandwich-console-`
+const signInPipePrefix = `\\.\pipe\sandwich-signin-`
 const pipeNonceSize = 16
 
 func IsLocalConsolePipePath(path string) bool {
-	nonce, ok := strings.CutPrefix(path, pipePrefix)
+	return validPipePath(path, pipePrefix)
+}
+
+func validPipePath(path, prefix string) bool {
+	nonce, ok := strings.CutPrefix(path, prefix)
 	if !ok || len(nonce) != hex.EncodedLen(pipeNonceSize) {
 		return false
 	}

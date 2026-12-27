@@ -22,9 +22,14 @@ type ConsolePeer struct {
 	mu       sync.Mutex
 	process  windows.Handle
 	expected pipePeer
+	identify func(windows.Handle) (pipePeer, error)
 }
 
 func PinConsolePeer(process windows.Handle) (*ConsolePeer, error) {
+	return pinPipePeer(process, processPeer)
+}
+
+func pinPipePeer(process windows.Handle, identify func(windows.Handle) (pipePeer, error)) (*ConsolePeer, error) {
 	self := windows.CurrentProcess()
 	var pinned windows.Handle
 	const access = windows.PROCESS_QUERY_LIMITED_INFORMATION | windows.SYNCHRONIZE
@@ -32,14 +37,14 @@ func PinConsolePeer(process windows.Handle) (*ConsolePeer, error) {
 		return nil, err
 	}
 
-	identity, err := processPeer(pinned)
+	identity, err := identify(pinned)
 	if err != nil {
 		_ = windows.CloseHandle(pinned)
 
 		return nil, err
 	}
 
-	return &ConsolePeer{process: pinned, expected: identity}, nil
+	return &ConsolePeer{process: pinned, expected: identity, identify: identify}, nil
 }
 
 func (peer *ConsolePeer) Close() error {
@@ -63,7 +68,7 @@ func (peer *ConsolePeer) activeLogon() string {
 		return ""
 	}
 
-	current, err := processPeer(peer.process)
+	current, err := peer.identify(peer.process)
 	if err != nil || !peer.expected.matches(current, windows.WTSGetActiveConsoleSessionId()) {
 		return ""
 	}
@@ -73,15 +78,15 @@ func (peer *ConsolePeer) activeLogon() string {
 
 // CheckClient はローカル専用に作った接続済みパイプのクライアントを確認する。
 func (peer *ConsolePeer) CheckClient(pipe windows.Handle) bool {
-	return peer.check(pipe, windows.GetNamedPipeClientProcessId, namedPipeClientScope)
+	return peer.check(pipe, windows.GetNamedPipeClientProcessId, namedPipeClientScope, pipePeer.matches)
 }
 
 // CheckServer はローカル専用パイプに接続したときにサーバーを確認する。
 func (peer *ConsolePeer) CheckServer(pipe windows.Handle) bool {
-	return peer.check(pipe, windows.GetNamedPipeServerProcessId, namedPipeServerScope)
+	return peer.check(pipe, windows.GetNamedPipeServerProcessId, namedPipeServerScope, pipePeer.matches)
 }
 
-func (peer *ConsolePeer) check(pipe windows.Handle, lookup func(windows.Handle, *uint32) error, scope *windows.LazyProc) bool {
+func (peer *ConsolePeer) check(pipe windows.Handle, lookup func(windows.Handle, *uint32) error, scope *windows.LazyProc, matches func(pipePeer, pipePeer, uint32) bool) bool {
 	peer.mu.Lock()
 	defer peer.mu.Unlock()
 
@@ -100,11 +105,15 @@ func (peer *ConsolePeer) check(pipe windows.Handle, lookup func(windows.Handle, 
 		return false
 	}
 
-	current, err := processPeer(peer.process)
-	return err == nil && peer.expected.matches(current, windows.WTSGetActiveConsoleSessionId()) && processAlive(peer.process)
+	current, err := peer.identify(peer.process)
+	return err == nil && matches(peer.expected, current, windows.WTSGetActiveConsoleSessionId()) && processAlive(peer.process)
 }
 
 func processPeer(process windows.Handle) (pipePeer, error) {
+	return processIdentity(process, processLogon)
+}
+
+func processIdentity(process windows.Handle, identify func(windows.Handle) (string, error)) (pipePeer, error) {
 	if !processAlive(process) {
 		return pipePeer{}, os.ErrPermission
 	}
@@ -119,7 +128,7 @@ func processPeer(process windows.Handle) (pipePeer, error) {
 		return pipePeer{}, err
 	}
 
-	logon, err := processLogon(process)
+	logon, err := identify(process)
 	return pipePeer{pid: pid, session: session, logon: logon}, err
 }
 
