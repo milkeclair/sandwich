@@ -3,6 +3,7 @@
 package winconsole
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,7 +12,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var isSystemFileProtected = windows.NewLazySystemDLL("sfc.dll").NewProc("SfcIsFileProtected")
+var (
+	isSystemFileProtected = windows.NewLazySystemDLL("sfc.dll").NewProc("SfcIsFileProtected")
+	getWindowAttribute    = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
+)
 
 // CurrentPhysicalLogon reads the current console identity without keeping a user name.
 func CurrentPhysicalLogon() (PhysicalLogon, bool) {
@@ -74,6 +78,25 @@ func (scope *ConsentDesktop) Active() bool {
 	}
 	window := windows.GetForegroundWindow()
 	return window == scope.window && consentWindowPID(window) == scope.pid
+}
+
+// Bounds returns the visible bounds of the pinned confirmation window in physical pixels.
+func (scope *ConsentDesktop) Bounds() (image.Rectangle, bool) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if !scope.Active() || getWindowAttribute.Find() != nil {
+		return image.Rectangle{}, false
+	}
+
+	const extendedFrameBounds = 9 // DWMWA_EXTENDED_FRAME_BOUNDS
+	var rect struct{ left, top, right, bottom int32 }
+	result, _, _ := getWindowAttribute.Call(uintptr(scope.window), extendedFrameBounds, uintptr(unsafe.Pointer(&rect)), unsafe.Sizeof(rect))
+	if int32(result) < 0 || !scope.Active() {
+		return image.Rectangle{}, false
+	}
+
+	bounds := image.Rectangle{Min: image.Pt(int(rect.left), int(rect.top)), Max: image.Pt(int(rect.right), int(rect.bottom))}
+	return bounds, !bounds.Empty()
 }
 
 func (scope *ConsentDesktop) Close() error {
