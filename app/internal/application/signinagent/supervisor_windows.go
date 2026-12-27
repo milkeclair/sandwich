@@ -93,6 +93,10 @@ func launchDesktopCapture(ctx context.Context, capture desktopCapture) (io.ReadW
 
 	defer func() { _ = listener.Close() }()
 
+	return startDesktopStream(ctx, capture, listener)
+}
+
+func startDesktopStream(ctx context.Context, capture desktopCapture, listener *winconsole.PhysicalDesktopListener) (io.ReadWriteCloser, error) {
 	worker, err := winconsole.OpenPhysicalSignInCaptureImage()
 	if err != nil {
 		return nil, err
@@ -114,6 +118,10 @@ func launchDesktopCapture(ctx context.Context, capture desktopCapture) (io.ReadW
 
 	defer func() { _ = windows.CloseHandle(process) }()
 
+	return attachDesktopStream(ctx, capture.active, listener, process, job)
+}
+
+func attachDesktopStream(ctx context.Context, active func() bool, listener *winconsole.PhysicalDesktopListener, process, job windows.Handle) (io.ReadWriteCloser, error) {
 	pipe, err := listener.Accept(ctx, process)
 	if err != nil {
 		_ = windows.CloseHandle(job)
@@ -121,14 +129,14 @@ func launchDesktopCapture(ctx context.Context, capture desktopCapture) (io.ReadW
 		return nil, err
 	}
 
-	stream := &captureStream{pipe: pipe, job: job, active: capture.active, closed: make(chan struct{})}
+	stream := &captureStream{pipe: pipe, job: job, active: active, closed: make(chan struct{})}
 	if err := ctx.Err(); err != nil {
 		_ = stream.Close()
 
 		return nil, err
 	}
 
-	if !capture.active() {
+	if !active() {
 		_ = stream.Close()
 
 		return nil, os.ErrPermission

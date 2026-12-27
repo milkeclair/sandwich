@@ -28,62 +28,19 @@ func startCaptureProcess(ctx context.Context, capture desktopCapture, path strin
 }
 
 func spawnCaptureProcess(ctx context.Context, capture desktopCapture, path string, args []string, job windows.Handle) (windows.Handle, error) {
-	if err := ctx.Err(); err != nil {
+	if err := checkCaptureScope(ctx, capture.active); err != nil {
 		return 0, err
 	}
 
-	if !capture.active() {
-		return 0, os.ErrPermission
-	}
-
-	var source windows.Token
-	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_DUPLICATE|windows.TOKEN_QUERY, &source); err != nil {
-		return 0, err
-	}
-
-	defer func() { _ = source.Close() }()
-	var token windows.Token
-
-	const access = windows.TOKEN_QUERY | windows.TOKEN_DUPLICATE | windows.TOKEN_ASSIGN_PRIMARY | windows.TOKEN_ADJUST_SESSIONID
-	if err := windows.DuplicateTokenEx(source, access, nil, windows.SecurityImpersonation, windows.TokenPrimary, &token); err != nil {
+	token, err := captureToken(capture.session)
+	if err != nil {
 		return 0, err
 	}
 
 	defer func() { _ = token.Close() }()
 
-	session := capture.session
-	if err := windows.SetTokenInformation(token, windows.TokenSessionId, (*byte)(unsafe.Pointer(&session)), uint32(unsafe.Sizeof(session))); err != nil {
-		return 0, err
-	}
-
-	var env *uint16
-	if err := windows.CreateEnvironmentBlock(&env, token, false); err != nil {
-		return 0, err
-	}
-
-	defer func() { _ = windows.DestroyEnvironmentBlock(env) }()
-
-	image, err := windows.UTF16PtrFromString(path)
+	process, err := createSuspendedCapture(token, path, args)
 	if err != nil {
-		return 0, err
-	}
-
-	command, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{path}, args...)))
-	if err != nil {
-		return 0, err
-	}
-
-	directory, err := windows.UTF16PtrFromString(filepath.Dir(path))
-	if err != nil {
-		return 0, err
-	}
-
-	startup := windows.StartupInfo{Desktop: windows.StringToUTF16Ptr(`WinSta0\Winlogon`)}
-	startup.Cb = uint32(unsafe.Sizeof(startup))
-	var process windows.ProcessInformation
-
-	const flags = windows.CREATE_SUSPENDED | windows.CREATE_UNICODE_ENVIRONMENT
-	if err := windows.CreateProcessAsUser(token, image, command, nil, nil, false, flags, env, directory, &startup, &process); err != nil {
 		return 0, err
 	}
 
@@ -96,25 +53,107 @@ func spawnCaptureProcess(ctx context.Context, capture desktopCapture, path strin
 		return 0, err
 	}
 
-	if err := ctx.Err(); err != nil {
-		_ = windows.CloseHandle(process.Process)
-
-		return 0, err
-	}
-
-	if !capture.active() {
-		_ = windows.CloseHandle(process.Process)
-
-		return 0, os.ErrPermission
-	}
-
-	if _, err := windows.ResumeThread(process.Thread); err != nil {
+	if err := resumeCapture(ctx, capture.active, process.Thread); err != nil {
 		_ = windows.CloseHandle(process.Process)
 
 		return 0, err
 	}
 
 	return process.Process, nil
+}
+
+func captureToken(session uint32) (windows.Token, error) {
+	var source windows.Token
+	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_DUPLICATE|windows.TOKEN_QUERY, &source); err != nil {
+		return 0, err
+	}
+
+	defer func() { _ = source.Close() }()
+
+	var token windows.Token
+
+	const access = windows.TOKEN_QUERY | windows.TOKEN_DUPLICATE | windows.TOKEN_ASSIGN_PRIMARY | windows.TOKEN_ADJUST_SESSIONID
+	if err := windows.DuplicateTokenEx(source, access, nil, windows.SecurityImpersonation, windows.TokenPrimary, &token); err != nil {
+		return 0, err
+	}
+
+	if err := windows.SetTokenInformation(token, windows.TokenSessionId, (*byte)(unsafe.Pointer(&session)), uint32(unsafe.Sizeof(session))); err != nil {
+		_ = token.Close()
+
+		return 0, err
+	}
+
+	return token, nil
+}
+
+type captureCommand struct {
+	image, command, directory *uint16
+}
+
+func captureCommandLine(path string, args []string) (captureCommand, error) {
+	image, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return captureCommand{}, err
+	}
+
+	command, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{path}, args...)))
+	if err != nil {
+		return captureCommand{}, err
+	}
+
+	directory, err := windows.UTF16PtrFromString(filepath.Dir(path))
+	if err != nil {
+		return captureCommand{}, err
+	}
+
+	return captureCommand{image: image, command: command, directory: directory}, nil
+}
+
+func createSuspendedCapture(token windows.Token, path string, args []string) (windows.ProcessInformation, error) {
+	var environment *uint16
+	if err := windows.CreateEnvironmentBlock(&environment, token, false); err != nil {
+		return windows.ProcessInformation{}, err
+	}
+
+	defer func() { _ = windows.DestroyEnvironmentBlock(environment) }()
+
+	command, err := captureCommandLine(path, args)
+	if err != nil {
+		return windows.ProcessInformation{}, err
+	}
+
+	startup := windows.StartupInfo{Desktop: windows.StringToUTF16Ptr(`WinSta0\Winlogon`)}
+	startup.Cb = uint32(unsafe.Sizeof(startup))
+	var process windows.ProcessInformation
+
+	const flags = windows.CREATE_SUSPENDED | windows.CREATE_UNICODE_ENVIRONMENT
+	if err := windows.CreateProcessAsUser(token, command.image, command.command, nil, nil, false, flags, environment, command.directory, &startup, &process); err != nil {
+		return windows.ProcessInformation{}, err
+	}
+
+	return process, nil
+}
+
+func checkCaptureScope(ctx context.Context, active func() bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if !active() {
+		return os.ErrPermission
+	}
+
+	return nil
+}
+
+func resumeCapture(ctx context.Context, active func() bool, thread windows.Handle) error {
+	if err := checkCaptureScope(ctx, active); err != nil {
+		return err
+	}
+
+	_, err := windows.ResumeThread(thread)
+
+	return err
 }
 
 func newCaptureJob() (windows.Handle, error) {

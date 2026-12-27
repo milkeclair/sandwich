@@ -13,6 +13,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
+const consentRequestTimeout = 2 * time.Second
+
 // OpenConsentReceiver is called by the elevated console helper for its already approved share.
 func OpenConsentReceiver(ctx context.Context, logon winconsole.PhysicalLogon, share string) (*winconsole.ConsolePipe, error) {
 	if err := ctx.Err(); err != nil {
@@ -27,7 +29,7 @@ func OpenConsentReceiver(ctx context.Context, logon winconsole.PhysicalLogon, sh
 	stop := context.AfterFunc(ctx, func() { _ = pipe.Close() })
 	defer stop()
 
-	if err := pipe.SetWriteDeadline(time.Now().Add(2 * time.Second)); err != nil {
+	if err := pipe.SetWriteDeadline(time.Now().Add(consentRequestTimeout)); err != nil {
 		_ = pipe.Close()
 
 		return nil, err
@@ -81,22 +83,19 @@ func (service *signInService) serveConsent(ctx context.Context) error {
 
 func serveConsentReceiver(ctx context.Context, receiver *winconsole.PhysicalDesktopPipe, logon winconsole.PhysicalLogon) {
 	defer func() { _ = receiver.Close() }()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	stop := context.AfterFunc(ctx, func() { _ = receiver.Close() })
 	defer stop()
 
-	if err := receiver.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+	if err := acceptConsentRequest(receiver); err != nil {
 		return
 	}
 
-	if _, err := ReadConsentRequest(receiver); err != nil {
-		return
-	}
+	streamConsentReceiver(ctx, receiver, logon)
+}
 
-	if err := receiver.SetDeadline(time.Time{}); err != nil {
-		return
-	}
+func streamConsentReceiver(ctx context.Context, receiver *winconsole.PhysicalDesktopPipe, logon winconsole.PhysicalLogon) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 
 	ready := make(chan io.Writer, 1)
 	finished := make(chan struct{})
@@ -115,6 +114,22 @@ func serveConsentReceiver(ctx context.Context, receiver *winconsole.PhysicalDesk
 	defer func() { _ = stream.Close() }()
 	ready <- stream
 	_, _ = io.Copy(signInReceiverWriter{receiver}, stream)
+}
+
+func acceptConsentRequest(receiver *winconsole.PhysicalDesktopPipe) error {
+	if err := receiver.SetDeadline(time.Now().Add(consentRequestTimeout)); err != nil {
+		return err
+	}
+
+	if _, err := ReadConsentRequest(receiver); err != nil {
+		return err
+	}
+
+	if err := receiver.SetDeadline(time.Time{}); err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func forwardConsentInput(receiver io.Reader, ready <-chan io.Writer) {
