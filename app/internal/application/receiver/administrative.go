@@ -27,7 +27,8 @@ type administrativeSlot struct {
 // PrepareAdministrative は現地で指定した登録端末の次の共有にだけ補助チャネルを準備する。
 // 失敗時のチャネルの所有者は呼び出し側。
 func (h *Host) PrepareAdministrative(ctx context.Context, device pairing.Device, channel input.AdministrativeChannel) bool {
-	if ctx.Err() != nil || h.admin == nil || channel == nil || h.Busy() || !h.Devices.KnownAdministrativePeer(ctx, device) {
+	if ctx.Err() != nil || h.admin == nil || channel == nil || !h.Stopped() || h.Busy() ||
+		!h.Devices.KnownAdministrativePeer(ctx, device) {
 		return false
 	}
 
@@ -109,6 +110,14 @@ func (slot *administrativeSlot) expire(offer *administrativeOffer) {
 func (slot *administrativeSlot) close() {
 	slot.mu.Lock()
 	slot.closed = true
+	offer := slot.pending
+	slot.pending = nil
+	slot.mu.Unlock()
+	closeAdministrative(offer)
+}
+
+func (slot *administrativeSlot) cancelPending() {
+	slot.mu.Lock()
 	offer := slot.pending
 	slot.pending = nil
 	slot.mu.Unlock()

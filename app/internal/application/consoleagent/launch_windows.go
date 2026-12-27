@@ -9,9 +9,20 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
 )
+
+// Prepare はホスト画面から許可した操作チャネルを準備する。
+func Prepare(ctx context.Context, approved func() bool) (input.AdministrativeChannel, error) {
+	channel, err := Launch(ctx, approved)
+	if err != nil {
+		return nil, err
+	}
+
+	return channel, nil
+}
 
 type Channel struct {
 	pipe     *winconsole.ConsolePipe

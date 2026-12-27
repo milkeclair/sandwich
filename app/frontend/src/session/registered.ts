@@ -2,6 +2,7 @@ import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 import type { Change, Device } from "../sessionTypes";
 
+import { administrativeButton } from "./administrative";
 import { peerNames } from "./peerNames";
 import { query } from "./query";
 import { statusText } from "./status";
@@ -96,7 +97,10 @@ function entry(
 }
 
 export function bindRegistered(
-	connection: Pick<Connection, "current" | "deferredCheck" | "opening">,
+	connection: Pick<
+		Connection,
+		"current" | "deferredCheck" | "opening" | "administrative"
+	>,
 	{ clear, request, connect, change }: BindRegisteredOptions,
 ) {
 	const available = () => !connection.current || connection.current.waiting;
@@ -118,9 +122,24 @@ export function bindRegistered(
 			return;
 		}
 
-		const rows = devices.map((device) =>
-			entry(device, { name: device.name, change, connect, available, list }),
-		);
+		const rows = devices.map((device) => {
+			const item = entry(device, {
+				name: device.name,
+				change,
+				connect,
+				available,
+				list,
+			});
+
+			if (connection.administrative && device.binding) {
+				item.row.insertBefore(
+					administrativeButton(device, { change, available }),
+					item.row.lastChild,
+				);
+			}
+
+			return item;
+		});
 		peers.append(...rows.map(({ row }) => row));
 		void peerNames(request, rows);
 	}

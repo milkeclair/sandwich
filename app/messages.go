@@ -18,6 +18,7 @@ func (desktop *runtimeState) windowMessage(win application.Window, msg string) b
 	}
 
 	if msg == "sandwich:logout" {
+		desktop.cancelAdministrativeSetup()
 		desktop.closePanel()
 		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
 		saved := desktop.host.SetPaused(true) == nil
@@ -47,6 +48,12 @@ func (desktop *runtimeState) windowMessage(win application.Window, msg string) b
 }
 
 func (desktop *runtimeState) deviceMessage(win application.Window, msg string) bool {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:administrative:"); ok {
+		desktop.prepareAdministrative(win, raw)
+
+		return true
+	}
+
 	if raw, ok := strings.CutPrefix(msg, "sandwich:recovery:"); ok {
 		if (runtime.GOOS == "windows" || runtime.GOOS == osLinux) && desktop.window != nil && desktop.window == win {
 			local := desktop.host.Stopped() && !desktop.host.Busy() && input.CanGrant()

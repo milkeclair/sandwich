@@ -45,13 +45,15 @@ type runtimeState struct {
 	windowSet
 	services
 	configuration
-	handoffViewer *viewerHandoff
-	lock          sync.Mutex
+	handoffViewer       *viewerHandoff
+	administrativeSetup *administrativeSetup
+	lock                sync.Mutex
 }
 
 func (desktop *runtimeState) shutdown() {
 	desktop.lock.Lock()
 	defer desktop.lock.Unlock()
+	desktop.cancelAdministrativeSetup()
 	desktop.closeHandoffViewer()
 	desktop.updates.stop()
 	desktop.pulse.stop()

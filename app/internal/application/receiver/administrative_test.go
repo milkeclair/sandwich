@@ -1,6 +1,7 @@
 package receiver
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -73,5 +74,28 @@ func TestAdministrativePreparationClosesWithHost(t *testing.T) {
 	}
 	if slot.waiting() || slot.prepare(pairing.Device{}, channel, time.Minute) {
 		t.Fatal("停止済みホストが管理操作を再準備できた")
+	}
+}
+
+func TestStopReceivingCancelsAdministrativePreparation(t *testing.T) {
+	var host Host
+	host.Configure(Config{File: filepath.Join(t.TempDir(), "endpoint"), Origin: origin})
+	defer host.Close()
+
+	channel := &administrativeTestChannel{closed: make(chan struct{})}
+	device := pairing.Device{ID: "test-device"}
+	if !host.admin.prepare(device, channel, time.Minute) {
+		t.Fatal("管理操作を準備できない")
+	}
+	if err := host.SetPaused(true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-channel.closed:
+	default:
+		t.Fatal("受信停止で準備中のチャネルが残った")
+	}
+	if host.admin.take(device) != nil {
+		t.Fatal("受信停止前の許可を使用できた")
 	}
 }
