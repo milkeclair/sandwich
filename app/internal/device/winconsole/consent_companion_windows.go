@@ -5,9 +5,20 @@ package winconsole
 import (
 	"context"
 	"os"
+	"strings"
 
 	"golang.org/x/sys/windows"
 )
+
+const consentCompanionPrefix = `\\.\pipe\sandwich-console-consent-`
+
+func consentCompanionPath(normal string) (string, bool) {
+	if !IsLocalConsolePipePath(normal) {
+		return "", false
+	}
+
+	return consentCompanionPrefix + strings.TrimPrefix(normal, pipePrefix), true
+}
 
 type ConsentCompanionListener struct {
 	listener *ConsoleListener

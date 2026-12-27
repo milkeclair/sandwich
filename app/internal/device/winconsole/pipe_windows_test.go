@@ -30,6 +30,25 @@ func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 
 	t.Cleanup(func() { _ = server.Close() })
 
+	checkConsoleRoundTrip(t, client, server)
+
+	if err := peer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := client.Write([]byte("no")); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("相手の監視を閉じた後も送信できた: %v", err)
+	}
+
+	var data [2]byte
+	if _, err := server.Read(data[:]); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("相手の監視を閉じた後も読み取れた: %v", err)
+	}
+}
+
+func checkConsoleRoundTrip(t *testing.T, client, server *ConsolePipe) {
+	t.Helper()
+
 	if err := server.SetDeadline(time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -41,18 +60,6 @@ func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 	var data [2]byte
 	if _, err := io.ReadFull(server, data[:]); err != nil || string(data[:]) != "ok" {
 		t.Fatalf("照合済みの相手と通信できなかった: %q, %v", data, err)
-	}
-
-	if err := peer.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := client.Write([]byte("no")); !errors.Is(err, os.ErrPermission) {
-		t.Fatalf("相手の監視を閉じた後も送信できた: %v", err)
-	}
-
-	if _, err := server.Read(data[:]); !errors.Is(err, os.ErrPermission) {
-		t.Fatalf("相手の監視を閉じた後も読み取れた: %v", err)
 	}
 }
 
