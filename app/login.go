@@ -18,6 +18,7 @@ func (desktop *runtimeState) launch(args []string, preset string) bool {
 			return false
 		}
 
+		desktop.consoleHandoff = prepareConsole(saved)
 		desktop.useEndpoint(saved)
 
 		if !desktop.host.Signals.Resume() {

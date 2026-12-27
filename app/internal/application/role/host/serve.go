@@ -31,7 +31,7 @@ func (s *Session) stream(ctx context.Context, call sharing, stream broadcast) en
 	ctx, interrupt := context.WithCancelCause(ctx)
 	defer interrupt(nil)
 
-	events := listen(controlPath{conn: stream.conn, channel: stream.channel}, interrupt)
+	events := listen(controlPath{conn: stream.conn, channel: stream.channel, waiting: s.Handoff != nil}, interrupt)
 
 	reason := s.negotiate(ctx, call.local, handshake{conn: stream.conn, opened: events.opened, answer: call.answer})
 	if reason != "" {
@@ -39,11 +39,8 @@ func (s *Session) stream(ctx context.Context, call sharing, stream broadcast) en
 	}
 
 	// 操作経路を開いた後は、画面の準備に失敗した場合も終了を伝えて再試行を止める。
-	if err := stream.video.selectEncoder(stream.screens); err != nil {
-		return ending{kind: eventEnd, reason: "映像方式を設定できませんでした。"}
-	}
-
-	if reason = stream.desk.activate(ctx, stream.screens); reason == "" {
+	if reason = s.activateDesktop(ctx, call.local, &stream); reason == "" {
+		events.enable()
 		reason = s.serve(ctx, call, streaming{mediaTracks: stream.mediaTracks, display: stream.display, incoming: events.incoming})
 	}
 
@@ -52,6 +49,34 @@ func (s *Session) stream(ctx context.Context, call sharing, stream broadcast) en
 	notifyViewer(stopNotice{send: stream.channel.SendText, result: result, stopped: events.stopped})
 
 	return ending{kind: result, reason: reason}
+}
+
+func (s *Session) activateDesktop(ctx context.Context, local string, stream *broadcast) string {
+	screen := &stream.display
+
+	if s.Handoff != nil {
+		if len(stream.video.tracks) == 0 {
+			return "通常共有の映像が準備できませんでした。"
+		}
+
+		if err := s.Handoff(ctx, local); err != nil {
+			return "Windows のデスクトップを引き継げませんでした。"
+		}
+
+		screens := screen.desk.screens()
+		if len(screens) == 0 {
+			return "モニターを取得できません。"
+		}
+
+		// 移行前に確立したトラック数を超える画面には、この接続で切り替えない。
+		screen.screens = screens[:min(len(screens), len(screen.screens))]
+	}
+
+	if err := stream.video.selectEncoder(screen.screens); err != nil {
+		return "映像方式を設定できませんでした。"
+	}
+
+	return screen.desk.activate(ctx, screen.screens)
 }
 
 type streaming struct {

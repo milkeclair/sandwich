@@ -2,6 +2,7 @@
 package receiver
 
 import (
+	"context"
 	"path/filepath"
 	"runtime"
 
@@ -26,14 +27,14 @@ type Config struct {
 	Clipboard       clipboard.Port
 	File, Origin    string
 	Status, Sharing func(string)
+	Handoff         func(context.Context) error
 }
 
 // Configure は接続先を変えても保存に失敗した停止指示を維持する。
 func (h *Host) Configure(config Config) {
 	h.Close()
 	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
-	devices := wailsapi.NewHostDevices(config.Origin, h.marker)
-	signals := signaling.WithVault(config.Origin, devices)
+	devices, signals := config.connect(h.marker)
 	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
 	current := &host.Session{
 		Clipboard: config.Clipboard,
@@ -59,6 +60,7 @@ func (h *Host) Configure(config Config) {
 	signals.CancelPending = current.CancelPending
 	signals.Answer = current.Answer
 	bindDevices(signals, devices)
+	config.bindHandoff(handoffBinding{signals, devices, current})
 	signals.SetPaused(h.Stopped())
 	signals.Registration = current.Renew
 	signals.ViewerRevoked = current.ViewerRevoked

@@ -40,7 +40,12 @@ func (d *Devices) reserve(ctx context.Context) error {
 
 	defer func() { _ = dir.Close() }()
 
-	file, err := dir.OpenFile("receiver.lock", os.O_RDWR|os.O_CREATE, privateFile)
+	name := "receiver.lock"
+	if d.ownership.parallel {
+		name = "handoff.lock"
+	}
+
+	file, err := dir.OpenFile(name, os.O_RDWR|os.O_CREATE, privateFile)
 	if err != nil {
 		return err
 	}

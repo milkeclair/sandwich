@@ -10,7 +10,7 @@ import (
 const recoveryFile = "standby.lock"
 
 // 強制終了後もファイルは残るため、存在だけでは復旧受付の稼働を判定できない。
-// このロックは待機時間の判断だけに使い、受付の排他は常に receiver.lock で行う。
+// 通常受付と復旧受付の排他には receiver.lock、引き継ぎの準備には handoff.lock を使う。
 func recovering(dir *os.Root) bool {
 	file, err := dir.OpenFile(recoveryFile, os.O_RDWR, 0)
 	if err != nil {
