@@ -8,6 +8,7 @@ import (
 const pipePrefix = `\\.\pipe\sandwich-console-`
 const signInPipePrefix = `\\.\pipe\sandwich-signin-`
 const consentPipePrefix = `\\.\pipe\sandwich-consent-`
+const consentCompanionPrefix = `\\.\pipe\sandwich-console-consent-`
 const pipeNonceSize = 16
 
 func IsLocalConsolePipePath(path string) bool {
@@ -22,4 +23,11 @@ func validPipePath(path, prefix string) bool {
 
 	_, err := hex.DecodeString(nonce)
 	return err == nil
+}
+
+func consentCompanionPath(normal string) (string, bool) {
+	if !IsLocalConsolePipePath(normal) {
+		return "", false
+	}
+	return consentCompanionPrefix + strings.TrimPrefix(normal, pipePrefix), true
 }
