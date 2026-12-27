@@ -19,9 +19,28 @@ type startup struct {
 	file string
 }
 
+const standbyFlag = "--standby"
+const physicalStandbyFlag = "--standby-physical-signin"
+
+func launchStandby(start startup) bool {
+	var run func(context.Context, string, string) error
+	switch {
+	case slices.Contains(start.args, physicalStandbyFlag):
+		run = standby.RunPhysicalSignIn
+	case slices.Contains(start.args, standbyFlag):
+		run = standby.Run
+	default:
+		return false
+	}
+	if err := runStandby(start, run); err != nil {
+		log.Fatal("復旧の受付を開始または継続できませんでした。")
+	}
+	return true
+}
+
 func runStandby(start startup, run func(context.Context, string, string) error) error {
 	args, file := start.args, start.file
-	if len(args) != 2 || args[1] != "--standby" || !filepath.IsAbs(file) || os.Getenv("SANDWICH_RESTART") == "1" {
+	if len(args) != 2 || (args[1] != standbyFlag && args[1] != physicalStandbyFlag) || !filepath.IsAbs(file) || os.Getenv("SANDWICH_RESTART") == "1" {
 		return os.ErrInvalid
 	}
 

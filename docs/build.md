@@ -110,6 +110,8 @@ CGO_ENABLED=0 bash build/serial.sh go build -p 1 -trimpath -ldflags '-s -w -H wi
     -o ../dist/SandwichSignInService.exe ./cmd/sandwich-signin-service
 ```
 
+署名済みの監督サービスと取得プログラムを導入し、監督サービスを同じ受信アカウントの SID で登録した検証機では、[Windows の起動時復旧登録](#windows-で起動時に復旧を受け付ける)に `-PhysicalSignIn` を指定できます。この指定は起動時のタスクを物理サインイン用に切り替えます。サインイン後の通常受付は引き続き `--on-login` で開始します。
+
 ### Windows への復旧接続
 
 OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。
