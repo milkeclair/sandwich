@@ -49,6 +49,7 @@ func (d *Devices) labels(ctx context.Context, owned []signaling.Owned) error {
 	if err != nil {
 		return err
 	}
+
 	for _, entry := range entries {
 		for _, other := range owned {
 			if entry.ID == other.ID && entry.Key == other.Key && entry.Name != other.Name && entry.Bound() {
@@ -58,5 +59,6 @@ func (d *Devices) labels(ctx context.Context, owned []signaling.Owned) error {
 			}
 		}
 	}
+
 	return nil
 }
