@@ -40,8 +40,7 @@ func OnPhysicalSignInDesktop() bool {
 	if active == 0 {
 		return false
 	}
-	present, known := SessionHasUser(active)
-	return known && !present && consoleDesktop("Winlogon") == active
+	return IsPhysicalSignInSession(active) && consoleDesktop("Winlogon") == active
 }
 
 func localSystem(token windows.Token) bool {

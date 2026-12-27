@@ -24,3 +24,13 @@ func SessionHasUser(session uint32) (present, known bool) {
 	}
 	return sessionUserState(unsafe.Slice(name, size/unit))
 }
+
+// IsPhysicalSignInSession は指定した現地セッションにユーザーがログオンしていないかを調べる。
+// 前面の Winlogon デスクトップかどうかは取得プロセスが別途照合する。
+func IsPhysicalSignInSession(session uint32) bool {
+	if !sameConsole(session, windows.WTSGetActiveConsoleSessionId()) {
+		return false
+	}
+	present, known := SessionHasUser(session)
+	return known && !present && session == windows.WTSGetActiveConsoleSessionId()
+}
