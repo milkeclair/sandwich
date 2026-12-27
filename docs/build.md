@@ -82,6 +82,20 @@ Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地で�
 
 このコマンドで起動時とサインイン時のタスクを停止して、登録を解除します。
 
+### Windows の物理コンソールでサインイン画面の取得を検証する
+
+検証用 Windows x64 と上記の Windows ビルド環境を使い、`app/` で専用テストをコンパイルします。
+
+```bash
+bash build/nvenc.sh
+bash build/serial.sh go test -p 1 -c -tags physicalsignin \
+    -o ../dist/SandwichPhysicalSignIn.test.exe ./internal/device/capture/platform
+```
+
+テストの実行には、サインイン待ちの物理コンソールで Windows が `WinSta0\Winlogon` に割り当てた LocalSystem の検証プロセスが必要です。その条件を満たす環境で `SandwichPhysicalSignIn.test.exe -test.run '^TestPhysicalSignInDesktopCapture$' -test.v` を実行します。テストは取得の前後でサインイン待ちを照合し、DXGI が返した画面数と寸法だけを報告します。ピクセルはメモリ内で破棄します。
+
+これは物理コンソールの映像取得を個別に判定するテストです。Sandwich の接続受付、遠隔認証、入力とログイン後の切り替えは別途実機で検証します。
+
 ### Windows への復旧接続
 
 OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。
