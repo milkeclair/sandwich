@@ -18,6 +18,7 @@ type identification struct {
 // Incoming は着信した通信から読み取った照合情報。
 type Incoming struct {
 	identification
+	Name       *string
 	Type       string
 	SDP        string
 	Commitment string

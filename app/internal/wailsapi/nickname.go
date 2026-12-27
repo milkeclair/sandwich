@@ -3,6 +3,9 @@ package wailsapi
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 )
 
 const actionNickname = "nickname"
@@ -38,4 +41,22 @@ func (d *Devices) nameReply(seq int, value *string) string {
 	payload, _ := json.Marshal(result{Seq: seq, Nickname: name, Failed: err != nil})
 
 	return string(payload)
+}
+
+// 同じ所有者の既存端末にも、次の接続を待たずに表示名を反映する。
+func (d *Devices) labels(ctx context.Context, owned []signaling.Owned) error {
+	entries, err := d.profile.store.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		for _, other := range owned {
+			if entry.ID == other.ID && entry.Key == other.Key && entry.Name != other.Name && entry.Bound() {
+				if err := d.profile.store.SavePeerName(ctx, pairing.Label{Device: entry.Device, Name: other.Name}); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }

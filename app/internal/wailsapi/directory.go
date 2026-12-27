@@ -111,6 +111,10 @@ func (d *Devices) updateDirectory(ctx context.Context, change directoryChange) e
 	var err error
 
 	reply.Owned, err = directory.Manage(ctx, req.Device)
+	if err == nil && req.Action == "names" {
+		return d.labels(ctx, reply.Owned)
+	}
+
 	if err != nil || req.Action != "owned" {
 		return err
 	}
@@ -137,7 +141,7 @@ func (req management) enrolling() bool {
 
 func (req management) valid() bool {
 	switch req.Action {
-	case "owned", actionEnroll, actionEnrollHost:
+	case "names", "owned", actionEnroll, actionEnrollHost:
 		return req.Device == (signaling.Owned{})
 	case "disable", actionEnableHost, "disable-host":
 		return req.Device != (signaling.Owned{})

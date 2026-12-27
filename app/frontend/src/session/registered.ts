@@ -2,10 +2,12 @@ import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 import type { Change, Device } from "../sessionTypes";
 
+import { peerNames } from "./peerNames";
 import { query } from "./query";
 import { statusText } from "./status";
 
 type EntryOptions = {
+	name?: string;
 	change: Change;
 	connect: Services["connect"];
 	available: () => boolean | undefined;
@@ -65,14 +67,14 @@ function permission(
 
 function entry(
 	device: Device,
-	{ change, connect, available, list }: EntryOptions,
+	{ name, change, connect, available, list }: EntryOptions,
 ) {
 	const row = document.createElement("article");
 	const join = document.createElement("button");
 	join.textContent = device.id;
 	join.onclick = () => connect("viewer", { id: device.id });
 	const label = document.createElement("small");
-	label.textContent = device.key;
+	label.textContent = name || "名前未設定";
 	const remove = document.createElement("button");
 	remove.textContent = "登録解除";
 	remove.onclick = async () => {
@@ -90,7 +92,7 @@ function entry(
 
 	row.append(join, label, permission(device, { change, available }), remove);
 
-	return row;
+	return { row, device, label };
 }
 
 export function bindRegistered(
@@ -116,9 +118,11 @@ export function bindRegistered(
 			return;
 		}
 
-		for (const device of devices) {
-			peers.append(entry(device, { change, connect, available, list }));
-		}
+		const rows = devices.map((device) =>
+			entry(device, { name: device.name, change, connect, available, list }),
+		);
+		peers.append(...rows.map(({ row }) => row));
+		void peerNames(request, rows);
 	}
 	query("#devices").onclick = async () => {
 		try {
