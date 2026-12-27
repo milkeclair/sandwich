@@ -156,7 +156,7 @@ export function bindDesktop(
 		}
 
 		if (msg.kind === "end" && session.desktop) {
-			return end(session, { msg, retry, finish });
+			return end(session, { msg, retry, finish, video: options.video });
 		}
 	};
 }

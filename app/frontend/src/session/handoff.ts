@@ -2,9 +2,11 @@ import { playback } from "../audio";
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 import type { Bridge, Resume } from "../sessionTypes";
+import { prepareHandoff } from "./prepareHandoff";
 import { query } from "./query";
 
-type HandoffControls = Pick<Services, "connect">;
+type Handoff = Resume & { wait?: boolean };
+type HandoffControls = Pick<Services, "bridge" | "connect" | "request">;
 
 function take() {
 	const handoff = window.sandwichHandoff;
@@ -25,10 +27,10 @@ function tray(bridge?: Bridge) {
 
 function bind(
 	connection: Pick<Connection, "sound">,
-	{ handoff, connect }: HandoffControls & { handoff: Resume },
+	{ handoff, ...controls }: HandoffControls & { handoff: Handoff },
 ) {
 	connection.sound = playback(query("#sound"));
-	connect("viewer", { id: handoff.device.id, resume: handoff });
+	void prepareHandoff(handoff, controls);
 }
 
 export const handoffWindow = { take, tray, bind };

@@ -9,7 +9,8 @@ declare global {
 	interface Window
 		extends Partial<Record<"MediaStreamTrackProcessor", FrameProcessor>> {
 		sandwichAndroid?: Bridge;
-		sandwichHandoff?: Resume;
+		sandwichHandoff?: Resume & { wait?: boolean };
+		startSandwichHandoff?: () => void;
 		chrome?: { webview?: Bridge };
 		webkit?: { messageHandlers?: { external?: Bridge } };
 		scheduleUpdate?: (hasRestarted: boolean, hasAccess?: boolean) => void;

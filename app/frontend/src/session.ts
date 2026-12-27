@@ -180,7 +180,7 @@ export function startApp(token = "", platform = "") {
 	window.startListening = actions.startListening;
 
 	if (handoff) {
-		handoffWindow.bind(connection, { handoff, connect });
+		handoffWindow.bind(connection, { handoff, bridge, connect, request });
 	} else {
 		bindUpdates(connection, { token, home, bridge, finish, connect });
 	}

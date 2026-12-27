@@ -1,17 +1,22 @@
+import { cancelMove } from "../pointer/cancelMove";
 import type { Services } from "../sessionActions";
 import type { Session } from "../sessionState";
 import type { DesktopEvent } from "../sessionTypes";
+import { query } from "./query";
+import { statusText } from "./status";
 
 export function end(
-	session: Pick<Session, "active" | "channel" | "protocol" | "system">,
+	session: Session,
 	{
 		msg,
 		retry,
 		finish,
+		video,
 	}: {
 		msg: Pick<DesktopEvent, "reason">;
 		retry: Services["retry"];
 		finish: Services["finish"];
+		video: HTMLCanvasElement;
 	},
 ) {
 	if (session.channel?.readyState !== "open") {
@@ -27,6 +32,8 @@ export function end(
 	}
 
 	switch (msg.reason) {
+		case "switching":
+			return switching(session, video);
 		case "certificate_name":
 			return finish(
 				"接続先の名前と証明書が一致しません。Windows側のRDP証明書を確認してください。",
@@ -44,4 +51,14 @@ export function end(
 		default:
 			return finish(`${session.system}の復旧接続が終了しました。`);
 	}
+}
+
+function switching(session: Session, video: HTMLCanvasElement) {
+	session.enabled = false;
+	session.desktop?.close();
+	cancelMove(session);
+	session.keys?.clear();
+	session.drag = session.wheel = undefined;
+	video.hidden = query("#tools").hidden = true;
+	statusText("通常の画面共有に切り替えています…");
 }
