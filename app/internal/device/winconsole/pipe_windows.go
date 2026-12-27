@@ -1,0 +1,169 @@
+//go:build windows && amd64
+
+package winconsole
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"runtime"
+	"sync"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+const pipeClientAccess = windows.FILE_READ_DATA | windows.FILE_WRITE_DATA | windows.FILE_READ_ATTRIBUTES | windows.SYNCHRONIZE
+
+// ConsoleListener は承認済みの相手を一度だけ待ち受ける。
+type ConsoleListener struct {
+	mu     sync.Mutex
+	handle windows.Handle
+	peer   *ConsolePeer
+	path   string
+}
+
+func ListenConsolePipe(peer *ConsolePeer) (*ConsoleListener, error) {
+	if peer == nil || !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
+		return nil, os.ErrPermission
+	}
+
+	logon := peer.activeLogon()
+	if logon == "" {
+		return nil, os.ErrPermission
+	}
+
+	var nonce [pipeNonceSize]byte
+	rand.Read(nonce[:])
+	path := pipePrefix + hex.EncodeToString(nonce[:])
+	handle, err := createLocalPipe(path, logon)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ConsoleListener{handle: handle, peer: peer, path: path}, nil
+}
+
+func createLocalPipe(path, logon string) (windows.Handle, error) {
+	// クライアントには FILE_CREATE_PIPE_INSTANCE を含む GENERIC_WRITE を与えない。
+	dacl := fmt.Sprintf("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;%#x;;;%s)", pipeClientAccess, logon)
+	descriptor, err := windows.SecurityDescriptorFromString(dacl)
+	if err != nil {
+		return 0, err
+	}
+
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+
+	attributes := windows.SecurityAttributes{SecurityDescriptor: descriptor}
+	attributes.Length = uint32(unsafe.Sizeof(attributes))
+	const mode = windows.PIPE_TYPE_BYTE | windows.PIPE_READMODE_BYTE | windows.PIPE_REJECT_REMOTE_CLIENTS
+	const access = windows.PIPE_ACCESS_DUPLEX | windows.FILE_FLAG_FIRST_PIPE_INSTANCE | windows.FILE_FLAG_OVERLAPPED
+	return windows.CreateNamedPipe(name, access, mode, 1, 4096, 4096, 0, &attributes)
+}
+
+func (listener *ConsoleListener) Path() string { return listener.path }
+
+func (listener *ConsoleListener) Close() error {
+	handle := listener.take()
+	if handle == 0 {
+		return nil
+	}
+
+	return windows.CloseHandle(handle)
+}
+
+func (listener *ConsoleListener) take() windows.Handle {
+	listener.mu.Lock()
+	defer listener.mu.Unlock()
+
+	handle := listener.handle
+	listener.handle = 0
+	return handle
+}
+
+func (listener *ConsoleListener) Accept(ctx context.Context) (*ConsolePipe, error) {
+	handle := listener.take()
+	if handle == 0 {
+		return nil, os.ErrClosed
+	}
+
+	if err := acceptLocalPipe(ctx, handle); err != nil {
+		_ = windows.CloseHandle(handle)
+
+		return nil, err
+	}
+
+	return bindConsolePipe(handle, listener.peer.CheckClient)
+}
+
+func acceptLocalPipe(ctx context.Context, handle windows.Handle) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	event, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(event)
+
+	operation := &windows.Overlapped{HEvent: event}
+	var pin runtime.Pinner
+	pin.Pin(operation)
+	defer pin.Unpin()
+
+	switch err := windows.ConnectNamedPipe(handle, operation); err {
+	case nil, windows.ERROR_PIPE_CONNECTED:
+		return ctx.Err()
+	case windows.ERROR_IO_PENDING:
+		return waitPipeConnect(ctx, handle, operation)
+	default:
+		return err
+	}
+}
+
+func waitPipeConnect(ctx context.Context, handle windows.Handle, operation *windows.Overlapped) error {
+	cancelled := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		_ = windows.CancelIoEx(handle, operation)
+		close(cancelled)
+	})
+
+	var count uint32
+	err := windows.GetOverlappedResult(handle, operation, &count, true)
+	if !stop() {
+		<-cancelled
+	}
+
+	if failure := ctx.Err(); failure != nil {
+		return failure
+	}
+
+	return err
+}
+
+func DialConsolePipe(path string, peer *ConsolePeer) (*ConsolePipe, error) {
+	if peer == nil || !localPipePath(path) || !OnDefaultDesktop() {
+		return nil, os.ErrPermission
+	}
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+
+	const flags = windows.FILE_FLAG_OVERLAPPED | windows.SECURITY_SQOS_PRESENT | windows.SECURITY_IDENTIFICATION
+	handle, err := windows.CreateFile(name, pipeClientAccess, 0, nil, windows.OPEN_EXISTING, flags, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	return bindConsolePipe(handle, peer.CheckServer)
+}
