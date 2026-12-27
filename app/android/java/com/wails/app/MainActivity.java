@@ -99,6 +99,15 @@ public final class MainActivity extends Activity {
         else bridge.receive(body);
     }
 
+    // 回転でWebViewを読み直すと、接続中のGo側に二度目の初期化を要求してしまう。
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (view != null) {
+            view.requestLayout();
+            view.postInvalidateOnAnimation();
+        }
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (sharing != null) sharing.resumed(true);
@@ -181,6 +190,7 @@ public final class MainActivity extends Activity {
     }
 
     private void open(SharedPreferences prefs, String url) {
+        String failure = "Android System WebViewを初期化できません。";
         try {
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
                 throw new IllegalStateException();
@@ -190,12 +200,16 @@ public final class MainActivity extends Activity {
             view.getSettings().setDomStorageEnabled(true);
             view.getSettings().setAllowFileAccess(false);
             view.getSettings().setAllowContentAccess(false);
+            failure = "アプリの画面ファイルを読み込めません。";
             String origin = "https://appassets.androidplatform.net";
             String html = asset("screen.html").replace("<style>", "<style>" + asset("screen.css"));
             String script = "(()=>{" + asset("screen.js") + ";sandwichUI.local()})()";
+            failure = "端末鍵を開けません。画面ロックを解除してから開き直してください。";
             byte[] seed = DeviceKey.load(prefs, url, getFilesDir().getAbsolutePath());
+            failure = "接続処理を初期化できません。Sandwichを開き直してください。";
             try { bridge = new WailsBridge(view,url,getFilesDir().getAbsolutePath(),seed); }
             finally { Arrays.fill(seed,(byte)0); }
+            failure = "操作画面を準備できません。";
             if (android.os.Build.VERSION.SDK_INT >= 31 &&
                     checkSelfPermission(android.Manifest.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION)
                         == android.content.pm.PackageManager.PERMISSION_GRANTED &&
@@ -228,7 +242,7 @@ public final class MainActivity extends Activity {
             view.loadDataWithBaseURL(WailsBridge.PAGE, html, "text/html", "UTF-8", WailsBridge.PAGE);
         } catch (Exception e) {
             TextView error = new TextView(this);
-            error.setText("Android System WebView と端末鍵を確認してください。");
+            error.setText(failure);
             setContentView(error);
         }
     }
