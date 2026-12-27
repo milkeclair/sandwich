@@ -14,6 +14,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
+	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"golang.org/x/sys/windows"
 )
 
@@ -88,7 +89,7 @@ func readSignInInput(ctx context.Context, pipe *winconsole.PhysicalSignInPipe, d
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	for ctx.Err() == nil {
-		action, err := input.ReadSignInAction(pipe)
+		action, err := signininput.Read(pipe)
 		if err != nil {
 			return err
 		}

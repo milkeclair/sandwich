@@ -12,13 +12,14 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
+	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"golang.org/x/sys/windows"
 )
 
 // ApplyPhysicalSignIn は Windows の物理サインイン画面に単発の操作を渡す。
 // display は取得プロセスが実際に配信した画面を使用する。
-func ApplyPhysicalSignIn(ctx context.Context, display capture.Display, action SignInAction) error {
-	if !action.valid() || display.Bounds.Empty() {
+func ApplyPhysicalSignIn(ctx context.Context, display capture.Display, action signininput.Action) error {
+	if !action.Valid() || display.Bounds.Empty() {
 		return os.ErrInvalid
 	}
 	runtime.LockOSThread()
@@ -51,7 +52,7 @@ func ApplyPhysicalSignIn(ctx context.Context, display capture.Display, action Si
 	return nil
 }
 
-func applySignInPointer(layout capture.Layout, action SignInAction, active func() bool) bool {
+func applySignInPointer(layout capture.Layout, action signininput.Action, active func() bool) bool {
 	point, ok := layout.Point(0, image.Pt(int(*action.Point.X), int(*action.Point.Y)))
 	if !ok || !active() {
 		return false
