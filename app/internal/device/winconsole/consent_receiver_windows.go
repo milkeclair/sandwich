@@ -41,7 +41,7 @@ func AcceptConsentReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDe
 
 	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;BA)", signInReceiverAccess)
 
-	handle, err := createProtectedPipe(consentReceiverPath, dacl, windows.PIPE_ACCESS_DUPLEX)
+	handle, err := createProtectedPipe(consentReceiverPath, dacl)
 	if err != nil {
 		return nil, PhysicalLogon{}, err
 	}

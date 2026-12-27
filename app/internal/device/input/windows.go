@@ -3,6 +3,7 @@
 package input
 
 import (
+	"math"
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
@@ -117,16 +118,21 @@ const (
 )
 
 func typeSymbol(value rune) bool {
-	pair := unicodePair(uint16(value))
-	count, _, _ := send.Call(2, uintptr(unsafe.Pointer(&pair[0])), unsafe.Sizeof(pair[0]))
+	if value < 0 || value > math.MaxUint16 {
+		return false
+	}
 
-	return count == 2
+	pair := unicodePair(uint16(value))
+	count, _, _ := send.Call(uintptr(len(pair)), uintptr(unsafe.Pointer(&pair[0])), unsafe.Sizeof(pair[0]))
+
+	return count == uintptr(len(pair))
 }
 
 func unicodePair(value uint16) [2]packet {
 	const unicodeKey = 4
 	const keyUp = 2
-	scan := uint32(value) << 16
+	const scanOffset = 16
+	scan := uint32(value) << scanOffset
 
 	return [2]packet{
 		{kind: 1, fields: [4]uint32{scan, unicodeKey}},

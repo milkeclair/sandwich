@@ -119,7 +119,7 @@ func (scope *ConsentDesktop) Bounds() (image.Rectangle, bool) {
 	var rect struct{ left, top, right, bottom int32 }
 
 	result, _, _ := getWindowAttribute.Call(uintptr(scope.window), extendedFrameBounds, uintptr(unsafe.Pointer(&rect)), unsafe.Sizeof(rect))
-	if int32(result) < 0 || !scope.Active() {
+	if HRESULT(result).Failed() || !scope.Active() {
 		return image.Rectangle{}, false
 	}
 
