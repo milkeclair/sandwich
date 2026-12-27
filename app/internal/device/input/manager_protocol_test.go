@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+const beginAdministrative = `{"kind":"begin","share":"12345678-1234-1234-1234-123456789012"}` + "\n"
+
 func TestManagerReadsScopedActions(t *testing.T) {
 	for _, raw := range []string{
 		`{"kind":"keepalive"}`,
@@ -47,12 +49,12 @@ func TestManagerRejectsOtherOperations(t *testing.T) {
 }
 
 func TestManagerStopsOnRevocation(t *testing.T) {
-	channel := &testManagerChannel{Reader: strings.NewReader("{\"kind\":\"key\",\"code\":\"KeyA\"}\n")}
+	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + "{\"kind\":\"key\",\"code\":\"KeyA\"}\n")}
 	checks := 0
 	err := serveManager(t.Context(), channel, managerSession{
 		approved: func() bool {
 			checks++
-			return checks == 1
+			return checks < 4
 		},
 		apply: func(managerAction) bool {
 			t.Error("許可の撤回後に入力した")
@@ -61,6 +63,37 @@ func TestManagerStopsOnRevocation(t *testing.T) {
 	})
 	if !errors.Is(err, os.ErrPermission) || !channel.closed || channel.deadline.IsZero() {
 		t.Fatal("許可の撤回時に操作チャネルを停止しなかった", err)
+	}
+}
+
+func TestManagerDropsInputBeforeShare(t *testing.T) {
+	channel := &testManagerChannel{Reader: strings.NewReader("{\"kind\":\"key\",\"code\":\"KeyA\"}\n")}
+	err := serveManager(t.Context(), channel, managerSession{
+		approved: func() bool { return true },
+		apply: func(managerAction) bool {
+			t.Error("共有開始前に入力を受け付けた")
+			return false
+		},
+	})
+	if !errors.Is(err, os.ErrPermission) || !channel.closed {
+		t.Fatal("開始前の入力を拒否しなかった", err)
+	}
+	if time.Until(channel.deadline) <= inputTimeout {
+		t.Fatal("共有開始を待つ時間が短すぎる")
+	}
+}
+
+func TestManagerRejectsSecondShare(t *testing.T) {
+	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + beginAdministrative)}
+	err := serveManager(t.Context(), channel, managerSession{
+		approved: func() bool { return true },
+		apply: func(managerAction) bool {
+			t.Error("同じチャネルで別の共有を開始した")
+			return false
+		},
+	})
+	if !errors.Is(err, os.ErrPermission) || !channel.closed {
+		t.Fatal("チャネルの再利用を拒否しなかった", err)
 	}
 }
 

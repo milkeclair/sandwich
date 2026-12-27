@@ -11,14 +11,18 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 )
 
 type managerPoint struct{ X, Y *int32 }
 
 const managerWheelStep = 120
+const administrativeArmTimeout = 30 * time.Second
 
 type managerAction struct {
 	Kind   string
+	Share  string
 	Point  *managerPoint
 	Code   string
 	Text   string
@@ -38,13 +42,17 @@ type managerSession struct {
 func serveManager(ctx context.Context, channel managerChannel, session managerSession) error {
 	defer channel.Close()
 
-	if session.approved == nil || session.apply == nil {
+	if session.approved == nil || session.apply == nil || !session.approved() {
 		return os.ErrPermission
 	}
 	stop := context.AfterFunc(ctx, func() { _ = channel.Close() })
 	defer stop()
 
 	reader := bufio.NewReaderSize(channel, 512)
+	if err := waitForShare(channel, reader, session.approved); err != nil {
+		return err
+	}
+
 	for ctx.Err() == nil && session.approved() {
 		if err := channel.SetDeadline(time.Now().Add(inputTimeout)); err != nil {
 			return err
@@ -57,12 +65,28 @@ func serveManager(ctx context.Context, channel managerChannel, session managerSe
 		if err != nil {
 			return err
 		}
-		if ctx.Err() != nil || !session.approved() || !session.apply(action) {
+		if ctx.Err() != nil || !session.approved() || action.Kind == "begin" || !session.apply(action) {
 			return os.ErrPermission
 		}
 	}
 
 	return os.ErrPermission
+}
+
+func waitForShare(channel managerChannel, reader *bufio.Reader, approved func() bool) error {
+	if err := channel.SetDeadline(time.Now().Add(administrativeArmTimeout)); err != nil {
+		return err
+	}
+
+	action, err := readManagerAction(reader)
+	if err != nil {
+		return err
+	}
+	if action.Kind != "begin" || !approved() {
+		return os.ErrPermission
+	}
+
+	return nil
 }
 
 func readManagerAction(reader *bufio.Reader) (managerAction, error) {
@@ -83,6 +107,15 @@ func readManagerAction(reader *bufio.Reader) (managerAction, error) {
 }
 
 func (action managerAction) valid() bool {
+	if action.Kind == "begin" {
+		share, err := uuid.Parse(action.Share)
+		return err == nil && share != uuid.Nil && share.String() == action.Share &&
+			action.Point == nil && action.Code == "" && action.Text == "" && action.Scroll == 0
+	}
+	if action.Share != "" {
+		return false
+	}
+
 	if action.Kind == "text" {
 		return action.Point == nil && action.Code == "" && action.Scroll == 0 && managerText(action.Text)
 	}

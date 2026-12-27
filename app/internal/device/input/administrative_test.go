@@ -51,6 +51,10 @@ func TestAdministrativeInputUsesOnlyTheAuthorizedChannel(t *testing.T) {
 
 	var event managerAction
 	decoder := json.NewDecoder(relay)
+	if decoder.Decode(&event) != nil || event.Kind != "begin" || event.Share != sample {
+		t.Fatal("共有開始通知が入力より先に送られなかった")
+	}
+	event = managerAction{}
 	if decoder.Decode(&event) != nil || event.Kind != "key" || event.Code != "KeyA" {
 		t.Fatal("管理操作のチャネルにキーが届かなかった")
 	}
@@ -67,10 +71,11 @@ func TestAdministrativeInputUsesOnlyTheAuthorizedChannel(t *testing.T) {
 func TestFailedAdministrativeInputDoesNotReplayQueuedEvents(t *testing.T) {
 	normal := &recorder{}
 	gate := active(normal)
-	relay := &recordingAdministrativeChannel{fail: true}
+	relay := &recordingAdministrativeChannel{}
 	if !gate.ArmAdministrative(sample, relay, func() bool { return true }) {
 		t.Fatal("許可済みチャネルを採用できなかった")
 	}
+	relay.fail = true
 
 	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":2,"monitor":1,"code":"KeyB","down":true}`, ignore)
 	gate.Receive(press, ignore)
@@ -92,6 +97,7 @@ func TestAdministrativeInputStopsWhenApprovalIsRevoked(t *testing.T) {
 	if !gate.ArmAdministrative(sample, relay, func() bool { return approved }) {
 		t.Fatal("許可済みチャネルを採用できなかった")
 	}
+	relay.Reset()
 
 	approved = false
 	gate.Receive(press, ignore)
