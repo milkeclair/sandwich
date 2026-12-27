@@ -74,6 +74,7 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 		if !f.sender.load.start.IsZero() {
 			f.sender.load.idle++
 		}
+
 		return ""
 	}
 

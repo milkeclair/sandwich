@@ -23,6 +23,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/application/update"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/capture/projection"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
@@ -136,7 +137,7 @@ func Java_com_wails_app_Share_frame(env *C.JNIEnv, cls C.jclass, data C.jobject,
 	if n <= 0 || n > 1<<29 || ptr == nil {
 		return 0
 	}
-	if !platform.Projection.PublishSize(unsafe.Slice((*byte)(ptr), int(n)), int(stride), image.Pt(int(width), int(height))) {
+	if !platform.Projection.PublishSize(unsafe.Slice((*byte)(ptr), int(n)), projection.Plane{Stride: int(stride), Size: image.Pt(int(width), int(height))}) {
 		return 0
 	}
 	return 1

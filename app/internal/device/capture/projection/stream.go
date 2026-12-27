@@ -109,6 +109,7 @@ func (s *Stream) Start(ctx context.Context) bool {
 func (s *Stream) Publish(pixels []byte, stride int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	return s.publish(pixels, stride)
 }
 
