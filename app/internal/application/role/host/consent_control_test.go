@@ -17,6 +17,7 @@ type consentInputTestPipe struct {
 
 func (pipe *consentInputTestPipe) SetWriteDeadline(deadline time.Time) error {
 	pipe.deadline = deadline
+
 	return nil
 }
 
@@ -42,6 +43,7 @@ func TestConsentInputRequiresShownFrame(t *testing.T) {
 		input("previous", 2),
 		input("current", 2),
 	}
+
 	queue := make(chan command, len(events))
 	for _, cmd := range events {
 		queue <- cmd
@@ -50,6 +52,7 @@ func TestConsentInputRequiresShownFrame(t *testing.T) {
 	if err := control.forward(t.Context(), &pipe, queue); err != nil {
 		t.Fatal(err)
 	}
+
 	got, err := signininput.Read(&pipe)
 	if err != nil || got != want || pipe.Len() != 0 || pipe.deadline.IsZero() {
 		t.Fatalf("表示済みの確認画面だけに制限した入力を送れなかった: %v, %v", got, err)
@@ -58,6 +61,7 @@ func TestConsentInputRequiresShownFrame(t *testing.T) {
 	control.shownUntil = time.Now().Add(-time.Second)
 	queue <- shown("current", 2)
 	queue <- input("current", 2)
+
 	if err := control.forward(t.Context(), &pipe, queue); err != nil || pipe.Len() != 0 {
 		t.Fatal("期限切れの画像の再通知で操作を再開した", err)
 	}
@@ -65,6 +69,7 @@ func TestConsentInputRequiresShownFrame(t *testing.T) {
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 	queue <- input("current", 2)
+
 	if err := control.forward(cancelled, &pipe, queue); !errors.Is(err, context.Canceled) || pipe.Len() != 0 {
 		t.Fatal("終了した確認画面へ入力した", err)
 	}

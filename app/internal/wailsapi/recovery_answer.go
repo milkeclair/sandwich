@@ -92,6 +92,7 @@ func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local stri
 		physical, confirmed, matched := link.PhysicalSignInTarget(local)
 		target, ok = physical, confirmed && matched
 	}
+
 	if !ok || d.closed || ctx.Err() != nil {
 		return false
 	}

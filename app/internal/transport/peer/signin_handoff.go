@@ -20,14 +20,18 @@ func (s *Stream) NotifyPhysicalSignInComplete(ctx context.Context) error {
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil || !link.signIn.notifying.CompareAndSwap(false, true) {
 		return pairing.ErrKey
 	}
+
 	if err := link.Recheck(ctx); err != nil {
 		return err
 	}
+
 	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
 	defer stop()
+
 	if _, err := s.Write([]byte{signInDone}); err != nil {
 		return err
 	}
+
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -44,23 +48,31 @@ func (s *Stream) WaitPhysicalSignInComplete(ctx context.Context) error {
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.receiver == nil {
 		return pairing.ErrKey
 	}
+
 	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
 	defer stop()
+
 	if err := s.readSignInNotice(signInDone); err != nil {
 		return err
 	}
+
 	if err := link.Recheck(ctx); err != nil {
 		return err
 	}
+
 	link.signIn.control.Lock()
+
 	_, err := s.Write([]byte{signInAcknowledged})
 	if err == nil {
 		link.signIn.completed.Store(true)
 	}
+
 	link.signIn.control.Unlock()
+
 	if err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -70,23 +82,30 @@ func (s *Stream) SendPhysicalSignInAction(ctx context.Context, action signininpu
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.receiver == nil {
 		return pairing.ErrKey
 	}
+
 	var message bytes.Buffer
 	_ = message.WriteByte(signInAction)
 	defer func() { clear(message.Bytes()) }()
+
 	if err := signininput.Write(&message, action); err != nil {
 		return err
 	}
+
 	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
 	defer stop()
 	link.signIn.control.Lock()
 	defer link.signIn.control.Unlock()
+
 	if link.signIn.completed.Load() {
 		return ErrClosed
 	}
+
 	if err := link.Recheck(ctx); err != nil {
 		return err
 	}
+
 	_, err := s.Write(message.Bytes())
+
 	return err
 }
 
@@ -96,25 +115,31 @@ func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(sign
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil {
 		return pairing.ErrKey
 	}
+
 	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
 	defer stop()
+
 	for {
 		var kind [1]byte
 		if _, err := io.ReadFull(s, kind[:]); err != nil {
 			return err
 		}
+
 		switch kind[0] {
 		case signInAction:
 			action, err := signininput.Read(s)
 			if err != nil {
 				return err
 			}
+
 			if link.signIn.notifying.Load() {
 				continue
 			}
+
 			if err := link.Recheck(ctx); err != nil {
 				return err
 			}
+
 			if err := apply(action); err != nil {
 				return err
 			}
@@ -122,7 +147,9 @@ func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(sign
 			if !link.signIn.notifying.Load() {
 				return pairing.ErrKey
 			}
+
 			close(link.signIn.ack)
+
 			return nil
 		default:
 			return pairing.ErrKey
@@ -135,9 +162,11 @@ func (s *Stream) readSignInNotice(want byte) error {
 	if _, err := io.ReadFull(s, notice[:]); err != nil {
 		return err
 	}
+
 	if notice[0] != want {
 		return pairing.ErrKey
 	}
+
 	return nil
 }
 
@@ -147,5 +176,6 @@ func (link *Link) PhysicalSignInTarget(local string) (target pairing.Device, con
 		link.signIn.receiver == nil || local != link.recovery.Local {
 		return pairing.Device{}, false, false
 	}
+
 	return link.recovery.Target, link.signIn.completed.Load(), true
 }

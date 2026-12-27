@@ -22,21 +22,26 @@ func WritePhysicalSignInFrames(ctx context.Context, local interface {
 	defer local.Close()
 	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
 	defer stop()
+
 	err := StreamPhysicalSignIn(ctx, func(display capture.Display, frame *image.RGBA) error {
 		if err := local.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 			return err
 		}
+
 		if err := capture.WriteLocalFrame(local, display, frame); err != nil {
 			return err
 		}
+
 		if delivered != nil {
 			delivered(display)
 		}
+
 		return nil
 	})
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+
 	return err
 }
 
@@ -50,10 +55,13 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 	if err := checkPhysicalSignIn(ctx, active); err != nil {
 		return err
 	}
+
 	screens := Screens()
+
 	if err := checkPhysicalSignIn(ctx, active); err != nil {
 		return err
 	}
+
 	if len(screens) == 0 {
 		return os.ErrNotExist
 	}
@@ -65,6 +73,7 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 			if desktop.pixels != nil {
 				clear(desktop.pixels.Pix)
 			}
+
 			desktop.Close()
 		}
 	}()
@@ -72,24 +81,30 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 	const interval = time.Second / capture.PhysicalSignInFPS
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+
 	for {
 		for i, screen := range screens {
 			desktop := &desktops[i]
+
 			frame, err := physicalSignInFrame(ctx, active, func() *image.RGBA {
 				previous := desktop.pixels
+
 				frame := desktop.BGRA(screen, screen.Bounds.Size())
 				if previous != nil && previous != desktop.pixels {
 					clear(previous.Pix)
 				}
+
 				return frame
 			})
 			if err != nil {
 				return err
 			}
+
 			if err := receive(screen, frame); err != nil {
 				return err
 			}
 		}
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

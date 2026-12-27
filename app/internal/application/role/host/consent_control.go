@@ -23,6 +23,7 @@ func (control *consentControl) accept(cmd command) bool {
 	if cmd.Kind == "consent-shown" && cmd.ConsentFrame > control.shown && cmd.ConsentFrame <= control.sent {
 		control.shown = cmd.ConsentFrame
 		control.shownUntil = time.Now().Add(4 * time.Second)
+
 		return false
 	}
 
@@ -47,12 +48,15 @@ func (control *consentControl) forward(ctx context.Context, local io.Writer, inc
 		if !ok {
 			return os.ErrInvalid
 		}
+
 		if err := writer.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 			return err
 		}
+
 		if err := signininput.Write(local, cmd.ConsentAction); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }

@@ -14,13 +14,16 @@ func TestConsentViewportCropsAcrossMonitors(t *testing.T) {
 		{ID: 2, Bounds: image.Rect(0, 3, 2, 5)},
 		{ID: 3, Bounds: image.Rect(2, 3, 4, 5)},
 	}
+
 	region := cropConsentFrame(image.Rect(-1, 3, 1, 4), screens, func(i int, screen capture.Display) *image.RGBA {
 		if i > 1 {
 			t.Fatal("read an unrelated monitor")
 		}
+
 		frame := image.NewRGBA(image.Rectangle{Max: screen.Bounds.Size()})
 		frame.SetRGBA(0, 0, color.RGBA{B: uint8(i + 1), A: 255})
 		frame.SetRGBA(1, 0, color.RGBA{B: uint8(i + 11), A: 255})
+
 		return frame
 	})
 	if region == nil || region.Rect != image.Rect(0, 0, 2, 1) || region.RGBAAt(0, 0).B != 11 || region.RGBAAt(1, 0).B != 2 {

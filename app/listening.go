@@ -20,11 +20,13 @@ func (desktop *runtimeState) listeningMessage(msg string, win application.Window
 		}
 	case "sandwich:stopListening":
 		desktop.cancelAdministrativeSetup()
+
 		if desktop.host.SetPaused(true) != nil {
 			win.ExecJS("window.listeningError?.(true)")
 		}
 	case "sandwich:enableListening", "sandwich:verifyListening":
 		desktop.cancelAdministrativeSetup()
+
 		if desktop.host.SetPaused(false) != nil {
 			win.ExecJS("window.listeningError?.(false)")
 		} else if msg == "sandwich:verifyListening" {

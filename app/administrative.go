@@ -61,6 +61,7 @@ func (desktop *runtimeState) runAdministrativeSetup(ctx context.Context, win app
 		desktop.administrativeIdle() && desktop.host.PrepareAdministrative(ctx, request.Device, channel)
 	if !prepared {
 		setup.cancel()
+
 		if channel != nil {
 			_ = channel.Close()
 		}

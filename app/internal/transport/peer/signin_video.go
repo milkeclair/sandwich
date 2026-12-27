@@ -29,16 +29,19 @@ func (link *Link) offerSignInVideo() error {
 	if link.signIn.sender != nil {
 		return pairing.ErrKey
 	}
+
 	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{
 		MimeType: webrtc.MimeTypeVP9, ClockRate: 90000, SDPFmtpLine: signInProfile,
 	}, signInTrackID, signInStreamID)
 	if err != nil {
 		return err
 	}
+
 	transceiver, err := link.conn.AddTransceiverFromTrack(track, webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionSendonly})
 	if err != nil {
 		return err
 	}
+
 	link.signIn.sender = track
 	link.signIn.ack = make(chan struct{})
 	link.conn.OnTrack(func(*webrtc.TrackRemote, *webrtc.RTPReceiver) { go link.Close() })
@@ -49,6 +52,7 @@ func (link *Link) offerSignInVideo() error {
 			}
 		}
 	}()
+
 	return nil
 }
 
@@ -61,8 +65,10 @@ func (link *Link) receiveSignInVideo() {
 		if track.ID() != signInTrackID || track.StreamID() != signInStreamID ||
 			codec.MimeType != webrtc.MimeTypeVP9 || codec.SDPFmtpLine != signInProfile || seen.Swap(true) {
 			go link.Close()
+
 			return
 		}
+
 		tracks <- track
 	})
 }
@@ -70,14 +76,18 @@ func (link *Link) receiveSignInVideo() {
 // SendPhysicalSignInFrame は照合済みの物理サインイン接続に、圧縮した画面を送る。
 func (s *Stream) SendPhysicalSignInFrame(ctx context.Context, frame []byte, duration time.Duration) error {
 	link := s.link
+
 	const frameLimit = 1 << 24
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil || len(frame) == 0 || len(frame) > frameLimit || duration <= 0 {
 		return pairing.ErrKey
 	}
+
 	if err := link.Recheck(ctx); err != nil {
 		link.Close()
+
 		return err
 	}
+
 	select {
 	case <-link.done:
 		return ErrClosed
@@ -92,6 +102,7 @@ func (s *Stream) PhysicalSignInTrack(ctx context.Context) (*webrtc.TrackRemote, 
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.receiver == nil {
 		return nil, pairing.ErrKey
 	}
+
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -100,8 +111,10 @@ func (s *Stream) PhysicalSignInTrack(ctx context.Context) (*webrtc.TrackRemote, 
 	case track := <-link.signIn.receiver:
 		if err := link.Recheck(ctx); err != nil {
 			link.Close()
+
 			return nil, err
 		}
+
 		select {
 		case <-link.done:
 			return nil, ErrClosed
