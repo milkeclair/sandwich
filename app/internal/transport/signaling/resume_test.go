@@ -34,10 +34,10 @@ func receiverAttempt(t *testing.T, handler http.HandlerFunc) event {
 			return "signed", nil
 		}}, nil
 	}
-	app.login = func(context.Context, string, func(string) error) (string, error) {
+	app.login = func(context.Context, string, func(string) error) (loginResult, error) {
 		t.Error("受信再開に本人確認が要求された")
 
-		return "", ErrAccess
+		return loginResult{}, ErrAccess
 	}
 	events := make(chan event, 8)
 	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/host/`+device.ID+`"}`, Window{Reply: func(raw string) {
@@ -56,7 +56,7 @@ func TestResumeHeaders(t *testing.T) {
 	received := make(chan struct{}, 1)
 
 	result := receiverAttempt(t, func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/v2/resume" || request.Header.Get("Cookie") != "" || request.Header.Get("X-Device-Key") == "" {
+		if request.URL.Path != "/v2/resume" || request.Header.Get("Authorization") != "" || request.Header.Get("Cookie") != "" || request.Header.Get("X-Device-Key") == "" {
 			t.Error("受信専用の送信先またはヘッダーが不正")
 		}
 

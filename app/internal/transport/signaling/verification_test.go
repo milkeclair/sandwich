@@ -14,7 +14,7 @@ const verification = `{"ID":"12345678-1234-4234-9234-123456789012","Action":"con
 
 func TestManualVerification(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/v2/host/ABCD-EFGH-JKMN" || request.Header.Get("Cookie") != "CF_Authorization="+ticket {
+		if request.URL.Path != "/v2/host/ABCD-EFGH-JKMN" || request.Header.Get("Authorization") != "Bearer "+ticket {
 			t.Error("所有者の本人確認付き受付を使用していない")
 		}
 

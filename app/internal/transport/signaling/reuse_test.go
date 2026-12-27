@@ -30,7 +30,9 @@ func attempt(t *testing.T, trial loginTrial) <-chan event {
 	app := WithVault(trial.server.URL+"/", trial.store)
 	t.Cleanup(app.Close)
 	app.transport = trial.server.Client().Transport
-	app.login = func(context.Context, string, func(string) error) (string, error) { return ticket, nil }
+	app.login = func(context.Context, string, func(string) error) (loginResult, error) {
+		return loginResult{token: ticket, record: ticket}, nil
+	}
 	events := make(chan event, 8)
 	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/ABCD-EFGH-JKMN"}`, Window{Reply: func(raw string) {
 		var e event
@@ -90,13 +92,14 @@ func TestExpiration(t *testing.T) {
 
 func TestAccessLogin(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Cookie") == "CF_Authorization="+ticket {
+		if request.Header.Get("Authorization") == "Bearer "+ticket {
 			http.NotFound(writer, request)
 
 			return
 		}
 
-		http.Redirect(writer, request, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1?test=1", http.StatusFound)
+		writer.Header().Set("WWW-Authenticate", "Bearer")
+		writer.WriteHeader(http.StatusUnauthorized)
 	}))
 	t.Cleanup(srv.Close)
 	store := &memory{"previous"}
@@ -134,15 +137,16 @@ func TestLogout(t *testing.T) {
 
 func TestInterruptedLogin(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login/127.0.0.1", http.StatusFound)
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	t.Cleanup(srv.Close)
 	store := &memory{ticket}
 	app := WithVault(srv.URL+"/", store)
 	t.Cleanup(app.Close)
 	app.transport = srv.Client().Transport
-	app.login = func(context.Context, string, func(string) error) (string, error) {
-		return "", context.Canceled
+	app.login = func(context.Context, string, func(string) error) (loginResult, error) {
+		return loginResult{}, context.Canceled
 	}
 	events := make(chan event, 4)
 	app.Handle(`{"ID":"12345678-1234-1234-1234-123456789012","Action":"connect","Path":"/v2/viewer/ABCD-EFGH-JKMN"}`, Window{Reply: func(raw string) {

@@ -16,8 +16,7 @@ type negotiation struct {
 }
 
 func (c *Client) exchangeLoop(ctx context.Context, request negotiation) string {
-	link := request.link
-	reason := reasonFailed
+	link, reason := request.link, reasonFailed
 	flow := session.New(strings.HasPrefix(request.path, "/v2/host/"))
 	canRenew := request.key != ""
 
@@ -28,7 +27,10 @@ func (c *Client) exchangeLoop(ctx context.Context, request negotiation) string {
 
 		reason = c.exchange(ctx, request, flow)
 		if reason == reasonLogin && canRenew {
-			request.key = ""
+			if err := c.retryLogin(&request); err != nil {
+				return reasonStorage
+			}
+
 			canRenew = false
 			continue
 		}
@@ -57,7 +59,7 @@ func (c *Client) authenticate(ctx context.Context, request *negotiation) string 
 
 	request.notify(reasonLogin, "")
 
-	key, err := c.login(ctx, c.origin, request.open)
+	result, err := c.login(ctx, c.origin, request.open)
 	if err != nil || ctx.Err() != nil {
 		return reasonLogin
 	}
@@ -66,12 +68,17 @@ func (c *Client) authenticate(ctx context.Context, request *negotiation) string 
 	defer c.mu.Unlock()
 
 	if c.active == request.link {
+		key := result.record
+		if c.store == nil {
+			key = result.token
+		}
+
 		if err = c.save(key); err != nil {
 			return reasonStorage
 		}
 	}
 
-	request.key = key
+	request.key = result.token
 
 	return ""
 }
@@ -116,4 +123,19 @@ func closeReason(err error) string {
 	}
 
 	return reasonFailed
+}
+
+func (c *Client) retryLogin(request *negotiation) error {
+	next, err := c.restoreLogin()
+	if err != nil {
+		return err
+	}
+
+	if next == request.key {
+		next = ""
+	}
+
+	request.key = next
+
+	return nil
 }

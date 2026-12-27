@@ -27,7 +27,7 @@ func (c *Client) dial(ctx context.Context, target dialTarget) (*websocket.Conn, 
 
 		target.path = resumePath
 	} else {
-		headers.Set("Cookie", "CF_Authorization="+target.key)
+		headers.Set("Authorization", "Bearer "+target.key)
 	}
 
 	url := "wss://" + strings.TrimPrefix(origin, "https://") + c.socketPath(target.path)

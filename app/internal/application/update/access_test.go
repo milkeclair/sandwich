@@ -2,8 +2,6 @@ package update
 
 import (
 	"context"
-	"errors"
-	"net/http"
 	"testing"
 )
 
@@ -15,7 +13,7 @@ func protected() Feed {
 
 func ticket() (string, error) { return "test.ticket.value", nil }
 
-func TestUpdateCookie(t *testing.T) {
+func TestUpdateBearer(t *testing.T) {
 	f := protected().WithAccess(testOrigin, ticket)
 
 	req, err := f.request(context.Background(), target()+".txt")
@@ -23,12 +21,12 @@ func TestUpdateCookie(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if req.Header.Get("Cookie") != "CF_Authorization=test.ticket.value" {
+	if req.Header.Get("Authorization") != "Bearer test.ticket.value" {
 		t.Fatal("認証を確認できません")
 	}
 }
 
-func TestBinaryCookie(t *testing.T) {
+func TestBinaryBearer(t *testing.T) {
 	f := protected().WithAccess(testOrigin, ticket)
 
 	req, err := f.request(context.Background(), target()+".bin")
@@ -36,8 +34,8 @@ func TestBinaryCookie(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := req.Cookie("CF_Authorization"); err != nil {
-		t.Fatal(err)
+	if req.Header.Get("Authorization") != "Bearer test.ticket.value" {
+		t.Fatal("更新ファイルに認証がありません")
 	}
 }
 
@@ -79,7 +77,7 @@ func TestPublicFeed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := req.Cookie("CF_Authorization"); !errors.Is(err, http.ErrNoCookie) {
+	if req.Header.Get("Authorization") != "" {
 		t.Fatal("不要な認証を付けました")
 	}
 }

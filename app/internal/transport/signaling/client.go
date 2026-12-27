@@ -16,7 +16,7 @@ import (
 type account struct {
 	origin     string
 	transport  http.RoundTripper
-	login      func(context.Context, string, func(string) error) (string, error)
+	login      func(context.Context, string, func(string) error) (loginResult, error)
 	credential string
 	store      Vault
 	enrollment string
