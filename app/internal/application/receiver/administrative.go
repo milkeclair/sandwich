@@ -50,8 +50,8 @@ func (slot *administrativeSlot) attach(viewer administrativeViewer) func(context
 			return nil
 		}
 
-		device, ok := viewer.AdministrativeViewer(ctx, local)
-		if !ok || ctx.Err() != nil {
+		device, matched := viewer.AdministrativeViewer(ctx, local)
+		if !matched || ctx.Err() != nil {
 			return nil
 		}
 
