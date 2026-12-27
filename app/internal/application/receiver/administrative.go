@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
@@ -39,21 +40,38 @@ type administrativeViewer interface {
 	AdministrativeViewer(context.Context, string) (pairing.Device, bool)
 }
 
-func (slot *administrativeSlot) attach(viewer administrativeViewer) func(context.Context, string, *input.Gate) {
-	return func(ctx context.Context, local string, gate *input.Gate) {
+type consentRelaySource interface {
+	TakeConsentRelay() consoleagent.ConsentRelay
+}
+
+func (slot *administrativeSlot) attach(viewer administrativeViewer) func(context.Context, string, *input.Gate) *consoleagent.ShareConsent {
+	return func(ctx context.Context, local string, gate *input.Gate) *consoleagent.ShareConsent {
 		if !slot.waiting() || ctx.Err() != nil {
-			return
+			return nil
 		}
 
 		device, ok := viewer.AdministrativeViewer(ctx, local)
 		if !ok || ctx.Err() != nil {
-			return
+			return nil
 		}
 
 		channel := slot.take(device)
-		if channel != nil && !gate.ArmAdministrative(local, channel, func() bool { return ctx.Err() == nil }) {
-			_ = channel.Close()
+		if channel == nil {
+			return nil
 		}
+
+		if !gate.ArmAdministrative(local, channel, func() bool { return ctx.Err() == nil }) {
+			_ = channel.Close()
+
+			return nil
+		}
+
+		source, ok := channel.(consentRelaySource)
+		if !ok {
+			return nil
+		}
+
+		return consoleagent.BindShareConsent(ctx, local, source.TakeConsentRelay())
 	}
 }
 
