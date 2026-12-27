@@ -58,7 +58,7 @@ func (s selection) event(cmd command) (input.Event, bool) {
 
 	event := input.Event{Monitor: s.Layout[s.Index].ID, Kind: cmd.Kind, Code: cmd.Code, Down: cmd.Down, Y: cmd.Y}
 	switch cmd.Kind {
-	case "move", "button":
+	case moveInput, buttonInput:
 		p, ok := s.Layout.Point(s.Index, image.Pt(cmd.X, cmd.Y))
 		if !ok {
 			return input.Event{}, false
@@ -85,7 +85,7 @@ func (f *output) control(cmd command, target controls) string {
 		target.apply(input.Event{Kind: "alive"})
 
 		return ""
-	case "shown":
+	case shownInput:
 		return f.confirm(cmd.coordinates, target)
 	case "select":
 		return f.selectScreen(screenChange{position: cmd.coordinates, limit: cmd.Limit}, target)
@@ -168,8 +168,8 @@ func (target controls) dispatch(cmd command) string {
 		return "画面構成が変わりました。再接続してください。"
 	}
 
-	if event.Kind == "button" && event.Down {
-		apply(input.Event{Kind: "move", Monitor: event.Monitor, X: event.X, Y: event.Y})
+	if event.Kind == buttonInput && event.Down {
+		apply(input.Event{Kind: moveInput, Monitor: event.Monitor, X: event.X, Y: event.Y})
 	}
 
 	apply(event)

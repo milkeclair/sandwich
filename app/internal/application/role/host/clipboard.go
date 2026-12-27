@@ -58,7 +58,7 @@ func (f *output) command(cmd command, target controls) string {
 		return ""
 	}
 
-	initial := cmd.Kind == "shown" && !target.view.shown && cmd.Sync
+	initial := cmd.Kind == shownInput && !target.view.shown && cmd.Sync
 
 	reason := f.control(cmd, target)
 	if initial && target.view.shown && reason == "" {

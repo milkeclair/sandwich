@@ -26,10 +26,10 @@ func TestConsentInputRequiresShownFrame(t *testing.T) {
 	var pipe consentInputTestPipe
 	want := signininput.Action{Kind: "key", Code: "Tab"}
 	input := func(id string, frame uint32) command {
-		return command{Kind: "consent-input", consentCommand: consentCommand{ConsentID: id, ConsentFrame: frame, ConsentAction: want}}
+		return command{Kind: "consent-input", ConsentID: id, ConsentFrame: frame, ConsentAction: want}
 	}
 	shown := func(id string, frame uint32) command {
-		return command{Kind: "consent-shown", consentCommand: consentCommand{ConsentID: id, ConsentFrame: frame}}
+		return command{Kind: "consent-shown", ConsentID: id, ConsentFrame: frame}
 	}
 
 	events := []command{
@@ -58,19 +58,25 @@ func TestConsentInputRequiresShownFrame(t *testing.T) {
 		t.Fatalf("表示済みの確認画面だけに制限した入力を送れなかった: %v, %v", got, err)
 	}
 
-	control.shownUntil = time.Now().Add(-time.Second)
-	queue <- shown("current", 2)
-	queue <- input("current", 2)
+	checkExpiredConsent(t, &control, &pipe, queue, shown("current", 2), input("current", 2))
+}
 
-	if err := control.forward(t.Context(), &pipe, queue); err != nil || pipe.Len() != 0 {
+func checkExpiredConsent(t *testing.T, control *consentControl, pipe *consentInputTestPipe, queue chan command, shown, input command) {
+	t.Helper()
+
+	control.shownUntil = time.Now().Add(-time.Second)
+	queue <- shown
+	queue <- input
+
+	if err := control.forward(t.Context(), pipe, queue); err != nil || pipe.Len() != 0 {
 		t.Fatal("期限切れの画像の再通知で操作を再開した", err)
 	}
 
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	queue <- input("current", 2)
+	queue <- input
 
-	if err := control.forward(cancelled, &pipe, queue); !errors.Is(err, context.Canceled) || pipe.Len() != 0 {
+	if err := control.forward(cancelled, pipe, queue); !errors.Is(err, context.Canceled) || pipe.Len() != 0 {
 		t.Fatal("終了した確認画面へ入力した", err)
 	}
 }
