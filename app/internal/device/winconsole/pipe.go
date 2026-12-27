@@ -31,3 +31,8 @@ func consentCompanionPath(normal string) (string, bool) {
 	}
 	return consentCompanionPrefix + strings.TrimPrefix(normal, pipePrefix), true
 }
+
+// ConsoleRoundPath returns the local pipe name for a round negotiated on a verified companion pipe.
+func ConsoleRoundPath(nonce [pipeNonceSize]byte) string {
+	return pipePrefix + hex.EncodeToString(nonce[:])
+}

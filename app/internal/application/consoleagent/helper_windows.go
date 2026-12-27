@@ -89,16 +89,16 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 		return err == nil && event == uint32(windows.WAIT_TIMEOUT)
 	}
 	if consent == nil {
-		return input.ServeAdministrativeWindow(ctx, pipe, approved, nil)
+		return input.ServeAdministrativeWindow(ctx, pipe, approved, "", nil)
 	}
 
 	share := make(chan string, 1)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		serveConsentCompanion(ctx, consent, logon, share)
+		serveConsentCompanion(ctx, consent, peer, logon, share)
 	}()
-	err = input.ServeAdministrativeWindow(ctx, pipe, approved, func(id string) { share <- id })
+	err = input.ServeAdministrativeWindow(ctx, pipe, approved, "", func(id string) { share <- id })
 	close(share)
 	<-done
 	return err

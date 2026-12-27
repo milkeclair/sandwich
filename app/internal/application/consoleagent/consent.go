@@ -3,10 +3,9 @@ package consoleagent
 import (
 	"context"
 	"io"
-	"os"
 	"sync"
 
-	"github.com/milkeclair/sandwich/app/internal/application/signinagent"
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 )
 
 // ConsentRelay is independent of the normal-desktop input pipe but belongs to the same approved share.
@@ -70,13 +69,18 @@ func (consent *ShareConsent) closeRelay() {
 	consent.closed.Do(func() { _ = consent.relay.Close() })
 }
 
-func verifyConsentShare(src io.Reader, share string) error {
-	requested, err := signinagent.ReadConsentRequest(src)
-	if err != nil {
-		return err
+// OpenAdministrative reopens the signed helper for the same approved share on Default.
+func (consent *ShareConsent) OpenAdministrative() (input.AdministrativeChannel, error) {
+	if err := consent.ctx.Err(); err != nil {
+		return nil, err
 	}
-	if requested.String() != share {
-		return os.ErrPermission
+
+	scope, ok := consent.relay.(interface {
+		OpenAdministrative(context.Context, string) (input.AdministrativeChannel, error)
+	})
+	if !ok {
+		return nil, nil
 	}
-	return nil
+
+	return scope.OpenAdministrative(consent.ctx, consent.share)
 }
