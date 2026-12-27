@@ -134,7 +134,7 @@ func printDigest(content []byte) error {
 }
 
 func (list *inputs) linuxPackages() error {
-	if err := list.file("/etc/os-release"); err != nil {
+	if err := list.file("/usr/lib/os-release"); err != nil {
 		return err
 	}
 
