@@ -4,7 +4,6 @@ package recovery
 
 import (
 	"context"
-	"errors"
 	"os"
 	"sync/atomic"
 	"time"
@@ -49,15 +48,40 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 
 		return nil
 	})
-	if ctx.Err() != nil || errors.Is(err, capture.ErrLocalStop) || !winconsole.IsPhysicalConsoleUserSignedIn(session) {
-		return err
+	return notifyPhysicalSignIn(ctx, stream, session, err)
+}
+
+func notifyPhysicalSignIn(ctx context.Context, stream *peer.Stream, session uint32, captureErr error) error {
+	if !waitForPhysicalLogon(ctx, captureErr, func() (same, unlocked bool) {
+		return unlockedPhysicalSession(session)
+	}) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		return captureErr
 	}
 
 	const completionTimeout = 3 * time.Second
 	notify, stop := context.WithTimeout(ctx, completionTimeout)
 	defer stop()
 
+	same, unlocked := unlockedPhysicalSession(session)
+	if !same || !unlocked {
+		return os.ErrPermission
+	}
+
 	return stream.NotifyPhysicalSignInComplete(notify)
+}
+
+func unlockedPhysicalSession(session uint32) (same, unlocked bool) {
+	if windows.WTSGetActiveConsoleSessionId() != session {
+		return false, false
+	}
+
+	logon, known := winconsole.CurrentPhysicalLogon()
+
+	return windows.WTSGetActiveConsoleSessionId() == session, known && logon.Session == session
 }
 
 func openPhysicalSignIn(ctx context.Context, link *peer.Link) (*peer.Stream, error) {

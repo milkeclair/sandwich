@@ -37,27 +37,8 @@ func (h *Host) Configure(config Config) {
 	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
 	devices, signals := config.connect(h.marker)
 	admin := &administrativeSlot{}
-	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
-	current := &host.Session{
-		Clipboard: config.Clipboard,
-		Restore:   devices.Restore,
-		Register:  devices.RegisterViewer,
-		Displayed: devices.Displayed,
-		Offer: func(local, sdp string) bool {
-			signature, err := devices.SignOffer(local, sdp)
-
-			return err == nil && signals.SendOffer(local, signaling.Offer{SDP: sdp, Signature: signature})
-		},
-	}
-	if runtime.GOOS != "android" {
-		current.Sharing = config.Sharing
-		signals.StartupStatus = config.Status
-		signals.CanApprove = input.CanApprove
-		signals.CanShare = input.CanApprove
-		signals.Start = func(local string, reply func(string)) {
-			current.Begin(local, host.Callbacks{Start: devices.StartHost, Reply: reply})
-		}
-	}
+	current := config.newSession(devices, signals)
+	config.bindSharing(signals, devices, current)
 
 	signals.CancelPending = current.CancelPending
 	signals.Answer = current.Answer
@@ -68,6 +49,33 @@ func (h *Host) Configure(config Config) {
 	signals.Registration = current.Renew
 	signals.ViewerRevoked = current.ViewerRevoked
 	h.Devices, h.Signals, h.Session, h.admin = devices, signals, current, admin
+}
+
+// newSession は変更前の通信の通知を新しい共有に反映させない。
+func (config Config) newSession(devices *wailsapi.Devices, signals *signaling.Client) *host.Session {
+	return &host.Session{
+		Clipboard: config.Clipboard,
+		Restore:   devices.Restore,
+		Register:  devices.RegisterViewer,
+		Displayed: devices.Displayed,
+		Offer: func(local, sdp string) bool {
+			signature, err := devices.SignOffer(local, sdp)
+
+			return err == nil && signals.SendOffer(local, signaling.Offer{SDP: sdp, Signature: signature})
+		},
+	}
+}
+
+func (config Config) bindSharing(signals *signaling.Client, devices *wailsapi.Devices, current *host.Session) {
+	if runtime.GOOS != "android" {
+		current.Sharing = config.Sharing
+		signals.StartupStatus = config.Status
+		signals.CanApprove = input.CanApprove
+		signals.CanShare = input.CanApprove
+		signals.Start = func(local string, reply func(string)) {
+			current.Begin(local, host.Callbacks{Start: devices.StartHost, Reply: reply})
+		}
+	}
 }
 
 func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {

@@ -1,15 +1,8 @@
 package main
 
 import (
-	"time"
-
-	"github.com/milkeclair/sandwich/app/internal/transport/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
-
-func (desktop *runtimeState) limitHandoffViewer(handoff *viewerHandoff) {
-	handoff.timer = time.AfterFunc(session.LoginTimeout, func() { desktop.endHandoffViewer(handoff) })
-}
 
 func (desktop *runtimeState) confirmHandoffPrepared(handoff *viewerHandoff) {
 	desktop.lock.Lock()
