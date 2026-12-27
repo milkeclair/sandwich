@@ -87,13 +87,13 @@ func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local stri
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	target, ok := link.VNCTarget(local)
+	target, allowed := link.VNCTarget(local)
 	if link.Purpose() == authentication.PhysicalSignIn {
 		physical, confirmed, matched := link.PhysicalSignInTarget(local)
-		target, ok = physical, confirmed && matched
+		target, allowed = physical, confirmed && matched
 	}
 
-	if !ok || d.closed || ctx.Err() != nil {
+	if !allowed || d.closed || ctx.Err() != nil {
 		return false
 	}
 
