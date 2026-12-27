@@ -13,6 +13,10 @@ import (
 const signInServiceImage = "SandwichSignInService.exe"
 const signInCaptureImage = "SandwichSignInCapture.exe"
 
+func OpenPhysicalSignInCaptureImage() (*ConsoleImage, error) {
+	return openConsoleImage(signInCaptureImage)
+}
+
 // PhysicalSignInListener はセッション0の監督サービスが用意する、映像受信専用の待ち受け。
 type PhysicalSignInListener struct{ listener *ConsoleListener }
 

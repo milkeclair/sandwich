@@ -69,11 +69,11 @@ func Launch(ctx context.Context, approved func() bool) (*Channel, error) {
 	}
 	defer helper.Close()
 
-	started, err := startedAt(windows.CurrentProcess())
+	started, err := winconsole.ProcessStartTime(windows.CurrentProcess())
 	if err != nil {
 		return nil, err
 	}
-	offer := launchOffer{pid: windows.GetCurrentProcessId(), started: started, pipe: winconsole.NewConsolePipePath()}
+	offer := winconsole.PipeLaunch{PID: windows.GetCurrentProcessId(), Started: started, Path: winconsole.NewConsolePipePath()}
 
 	if ctx.Err() != nil || !approved() {
 		return nil, os.ErrPermission
@@ -105,7 +105,7 @@ func openLaunchImages() (*winconsole.ConsoleImage, error) {
 	return winconsole.OpenConsoleHelper()
 }
 
-func connectHelper(ctx context.Context, offer launchOffer, process windows.Handle, approved func() bool) (*Channel, error) {
+func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process windows.Handle, approved func() bool) (*Channel, error) {
 	peer, err := winconsole.PinConsolePeer(process)
 	if err != nil {
 		return nil, err
@@ -113,7 +113,7 @@ func connectHelper(ctx context.Context, offer launchOffer, process windows.Handl
 
 	dial, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	pipe, err := dialHelper(dial, offer.pipe, peer, approved)
+	pipe, err := dialHelper(dial, offer.Path, peer, approved)
 	if err != nil {
 		_ = peer.Close()
 		return nil, err
