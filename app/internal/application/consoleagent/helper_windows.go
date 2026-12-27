@@ -17,7 +17,7 @@ func Serve(ctx context.Context, args []string) error {
 		return os.ErrPermission
 	}
 
-	offer, err := parseOffer(args)
+	offer, err := winconsole.ParseConsoleLaunch(args)
 	if err != nil {
 		return err
 	}
@@ -39,18 +39,18 @@ func Serve(ctx context.Context, args []string) error {
 	return serveHost(ctx, offer, process)
 }
 
-func approvedHost(offer launchOffer) (windows.Handle, error) {
+func approvedHost(offer winconsole.PipeLaunch) (windows.Handle, error) {
 	host, err := winconsole.OpenConsoleHost()
 	if err != nil {
 		return 0, err
 	}
 	defer host.Close()
 
-	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, offer.pid)
+	process, err := winconsole.OpenLauncher(offer)
 	if err != nil {
 		return 0, err
 	}
-	if started, err := startedAt(process); err != nil || started != offer.started || !host.MatchesProcess(process) {
+	if !host.MatchesProcess(process) {
 		_ = windows.CloseHandle(process)
 		return 0, os.ErrPermission
 	}
@@ -58,14 +58,14 @@ func approvedHost(offer launchOffer) (windows.Handle, error) {
 	return process, nil
 }
 
-func serveHost(ctx context.Context, offer launchOffer, process windows.Handle) error {
+func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows.Handle) error {
 	peer, err := winconsole.PinConsolePeer(process)
 	if err != nil {
 		return err
 	}
 	defer peer.Close()
 
-	listener, err := winconsole.ListenConsolePipeAt(offer.pipe, peer)
+	listener, err := winconsole.ListenConsolePipeAt(offer.Path, peer)
 	if err != nil {
 		return err
 	}
