@@ -9,7 +9,10 @@ import { bindInput } from "./input";
 import { peer } from "./peer";
 
 type ScreensOptions = Readonly<
-	Pick<Services, "bridge" | "finish" | "platform" | "request" | "tray"> & {
+	Pick<
+		Services,
+		"bridge" | "finish" | "platform" | "request" | "tray" | "handoff"
+	> & {
 		view: Services["view"];
 	}
 >;
@@ -46,7 +49,7 @@ function answer(
 
 function screens(
 	connection: Pick<Connection, "current" | "sound">,
-	{ view, request, finish, tray, bridge, platform }: ScreensOptions,
+	{ view, request, finish, tray, bridge, platform, handoff }: ScreensOptions,
 ) {
 	const { video } = view;
 	const transmit = bindInput(connection, { video, finish, platform });
@@ -67,6 +70,7 @@ function screens(
 		finish,
 		updateStats,
 		restore,
+		handoff,
 	});
 
 	return { transmit, scale, adapt, output };
@@ -142,6 +146,7 @@ export function bindMedia(
 		| "finish"
 		| "tray"
 		| "retry"
+		| "handoff"
 	>,
 ) {
 	const { transmit, scale, adapt, output } = screens(connection, options);

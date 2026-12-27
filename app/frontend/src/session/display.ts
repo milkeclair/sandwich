@@ -38,11 +38,12 @@ type PlaybackOptions = {
 		| "metrics"
 		| "lastDrawn"
 		| "lastRefresh"
+		| "active"
 	>;
 	index: number;
 	track: MediaStreamTrack;
 	paint: Paint;
-	play: Services["play"];
+	controls: { play: Services["play"]; isHandoff?: boolean };
 };
 
 function read(
@@ -76,7 +77,7 @@ function read(
 
 function playback(
 	connection: Pick<Connection, "current">,
-	{ session, index, track, paint, play }: PlaybackOptions,
+	{ session, index, track, paint, controls }: PlaybackOptions,
 ) {
 	const player = document.createElement("video");
 	player.playsInline = true;
@@ -96,7 +97,18 @@ function playback(
 		});
 	};
 	player.requestVideoFrameCallback(draw);
-	play(session);
+
+	if (controls.isHandoff) {
+		const preview = () => {
+			if (connection.current === session && !session.active) {
+				paint(player, { width: player.videoWidth, height: player.videoHeight });
+			}
+		};
+		player.addEventListener("loadeddata", preview);
+		player.addEventListener("timeupdate", preview);
+	}
+
+	controls.play(session);
 }
 
 export function display(
@@ -112,11 +124,13 @@ export function display(
 			| "finish"
 			| "updateStats"
 			| "restore"
+			| "handoff"
 		>
 	>,
 ) {
 	const { video, finish } = options;
 	const activate = activation(connection, options);
+	const play = playing(connection, finish);
 	function watch(
 		session: Pick<Session, "players" | "readers">,
 		event: Pick<RTCTrackEvent, "track" | "streams">,
@@ -144,30 +158,28 @@ export function display(
 		if (typeof window.MediaStreamTrackProcessor === "function") {
 			read(connection, { session, index, track, paint, finish });
 		} else {
-			playback(connection, { session, index, track, paint, play });
+			playback(connection, {
+				session,
+				index,
+				track,
+				paint,
+				controls: { play, isHandoff: options.handoff },
+			});
 		}
 	}
 
-	function play(
-		session: Pick<
-			Session,
-			| "header"
-			| "screen"
-			| "generation"
-			| "playing"
-			| "players"
-			| "readers"
-			| "metrics"
-			| "lastDrawn"
-			| "lastRefresh"
-		>,
-	) {
+	return { activate, watch, play };
+}
+
+function playing(
+	connection: Pick<Connection, "current">,
+	finish: Services["finish"],
+) {
+	return (session: PlaybackOptions["session"]) => {
 		playMonitor(session, () => {
 			if (connection.current === session) {
 				finish("映像を再生できません。");
 			}
 		});
-	}
-
-	return { activate, watch, play };
+	};
 }

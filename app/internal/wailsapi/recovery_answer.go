@@ -96,3 +96,17 @@ func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local stri
 
 	return true
 }
+
+// ExpectDesktop は準備中の操作画面を、照合済みの登録端末の通常共有に限定する。
+func (d *Devices) ExpectDesktop(target pairing.Device, nonce string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.closed || !target.Bound() || !receiverNonce.MatchString(nonce) {
+		return false
+	}
+
+	d.connection.recovery.Handoff(target, nonce)
+
+	return true
+}

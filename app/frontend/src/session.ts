@@ -1,8 +1,8 @@
 import { bindRecovery } from "./bindRecovery";
 import { devices } from "./devices";
-import { bindJoin } from "./session/bindJoin";
 import { bindDevices } from "./session/devices";
 import { ending } from "./session/finish";
+import { handoffWindow } from "./session/handoff";
 import { bindHome } from "./session/home";
 import { bindHost } from "./session/host";
 import { bindMedia } from "./session/media";
@@ -11,10 +11,9 @@ import { opening } from "./session/open";
 import { query } from "./session/query";
 import { recovery } from "./session/retry";
 import { socket } from "./session/socket";
-import { statusText } from "./session/status";
 import { bindTray } from "./session/tray";
+import { bindUnavailable } from "./session/unavailable";
 import { bindUpdates } from "./session/updates";
-import { bindViewport } from "./session/viewport";
 import type { FinishOptions, Services, Target, View } from "./sessionActions";
 import type { Connection } from "./sessionState";
 
@@ -52,6 +51,7 @@ function bind(
 		| "connect"
 		| "view"
 		| "home"
+		| "handoff"
 	>,
 ) {
 	const { token, platform, bridge, request, finish, tray, connect } = options;
@@ -98,7 +98,14 @@ function session(
 	connection: Connection,
 	options: Pick<
 		Services,
-		"token" | "platform" | "bridge" | "request" | "home" | "tray" | "view"
+		| "token"
+		| "platform"
+		| "bridge"
+		| "request"
+		| "home"
+		| "tray"
+		| "view"
+		| "handoff"
 	>,
 ) {
 	const { home, tray, request, view } = options;
@@ -133,6 +140,8 @@ function session(
 }
 
 export function startApp(token = "", platform = "") {
+	const handoff = handoffWindow.take();
+
 	const view: View = {
 		video: query("canvas"),
 		monitor: query("#monitor"),
@@ -140,22 +149,12 @@ export function startApp(token = "", platform = "") {
 		zoom: query("#zoom"),
 	};
 	const bridge = nativeBridge(token);
-
-	const tray = bindTray(token ? bridge : undefined);
+	const tray = handoff
+		? handoffWindow.tray(bridge)
+		: bindTray(token ? bridge : undefined);
 
 	if (!bridge) {
-		bindJoin(() => statusText("アプリとの接続を確認してください。"));
-		bindViewport(
-			{ current: null },
-			{
-				video: view.video,
-				zoom: view.zoom,
-				transmit: () => {},
-				finish: () => {},
-			},
-		);
-
-		return;
+		return bindUnavailable(view);
 	}
 
 	const request = devices(bridge);
@@ -165,14 +164,7 @@ export function startApp(token = "", platform = "") {
 	}
 
 	const home = query("#home");
-	const connection: Connection = {
-		current: null,
-		opening: undefined,
-		cancelled: undefined,
-		pendingRetry: undefined,
-		sound: undefined,
-		deferredCheck: undefined,
-	};
+	const connection: Connection = { current: null };
 
 	const { finish, connect, actions } = session(connection, {
 		view,
@@ -182,10 +174,16 @@ export function startApp(token = "", platform = "") {
 		request,
 		tray,
 		home,
+		handoff: Boolean(handoff),
 	});
 	bindDevices(connection, { bridge, home, request, connect, finish });
 	window.startListening = actions.startListening;
-	bindUpdates(connection, { token, home, bridge, finish, connect });
+
+	if (handoff) {
+		handoffWindow.bind(connection, { handoff, connect });
+	} else {
+		bindUpdates(connection, { token, home, bridge, finish, connect });
+	}
 
 	if (window.sandwichAndroid) {
 		bridge?.postMessage("sandwich:startup");

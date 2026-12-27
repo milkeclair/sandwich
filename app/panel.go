@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/viewer"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
@@ -74,7 +75,7 @@ func (w desktopWindow) display(ctx context.Context, session panelSession) error 
 		return rdp.ErrStream
 	}
 
-	err := w.show(ctx, panel, link)
+	err := w.show(ctx, panel, session)
 	end := desktopEvent{Kind: "end"}
 	desktop.lock.Lock()
 	if desktop.panel == panel {
@@ -88,18 +89,29 @@ func (w desktopWindow) display(ctx context.Context, session panelSession) error 
 	desktop.lock.Unlock()
 
 	end.classify(err)
-	w.send(end)
+
+	if !desktop.holdHandoffEnd(w.id, func() { w.send(end) }) {
+		w.send(end)
+	}
 
 	return err
 }
 
-func (w desktopWindow) show(ctx context.Context, panel *viewer.Panel, link *peer.Link) error {
+func (w desktopWindow) show(ctx context.Context, panel *viewer.Panel, session panelSession) error {
+	link := session.link
 	w.send(desktopEvent{Kind: "start", Protocol: link.Purpose()})
 	prompt := panel.Prompt(func(host, token string) {
 		w.send(desktopEvent{Kind: "login", Host: host, Token: token})
 	})
 
+	var prepare sync.Once
+
 	return panel.Run(ctx, link, viewer.PanelView{Prompt: prompt, Draw: func(pic viewer.Picture) {
+		prepare.Do(func() {
+			if target, ok := link.RDPTarget(w.id); ok {
+				session.desktop.beginHandoffViewer(w.id, target)
+			}
+		})
 		w.send(desktopEvent{Kind: "picture", Picture: &pic})
 	}})
 }

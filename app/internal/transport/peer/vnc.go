@@ -106,3 +106,12 @@ func (link *Link) VNCTarget(local string) (pairing.Device, bool) {
 
 	return link.recovery.Target, true
 }
+
+// RDPTarget は認証済みの RDP 接続と同じ登録端末を引き継ぎ先として返す。
+func (link *Link) RDPTarget(local string) (pairing.Device, bool) {
+	if !link.accepted || !link.taken || link.Purpose() != authentication.RDP || local != link.recovery.Local {
+		return pairing.Device{}, false
+	}
+
+	return link.recovery.Target, true
+}

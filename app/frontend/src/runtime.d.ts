@@ -3,12 +3,13 @@ type FrameProcessor = new (init: {
 	maxBufferSize: number;
 }) => { readable: ReadableStream<VideoFrame> };
 
-import type { Bridge, DesktopEvent } from "./sessionTypes";
+import type { Bridge, DesktopEvent, Resume } from "./sessionTypes";
 
 declare global {
 	interface Window
 		extends Partial<Record<"MediaStreamTrackProcessor", FrameProcessor>> {
 		sandwichAndroid?: Bridge;
+		sandwichHandoff?: Resume;
 		chrome?: { webview?: Bridge };
 		webkit?: { messageHandlers?: { external?: Bridge } };
 		scheduleUpdate?: (hasRestarted: boolean, hasAccess?: boolean) => void;

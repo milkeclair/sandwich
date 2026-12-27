@@ -81,17 +81,13 @@ type Media = {
 	prepareLinux: (session: Session, sdp: string) => void;
 	send: (session: Session) => Promise<void>;
 };
+type Lifecycle = {
+	start: Start;
+	listen: (session: Session, id: string) => void;
+	reconnecting: boolean;
+	macCursor?: Bridge;
+	handoff?: boolean;
+};
 export type Services = Readonly<
-	View &
-		Signals &
-		Environment &
-		Rendering &
-		Media &
-		Host &
-		Handlers & {
-			start: Start;
-			listen: (session: Session, id: string) => void;
-			reconnecting: boolean;
-			macCursor?: Bridge;
-		}
+	View & Signals & Environment & Rendering & Media & Host & Handlers & Lifecycle
 >;
