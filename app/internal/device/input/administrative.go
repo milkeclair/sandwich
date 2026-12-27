@@ -16,7 +16,12 @@ type AdministrativeChannel interface {
 type administrativeRelay struct {
 	channel  AdministrativeChannel
 	approved func() bool
+	target   func(Event) *managerTarget
 	routed   bool
+}
+
+type administrativeTargeter interface {
+	administrativeTarget(Event) *managerTarget
 }
 
 // ArmAdministrative はローカルで管理操作を許可した共有に補助チャネルを割り当てる。
@@ -29,8 +34,12 @@ func (g *Gate) ArmAdministrative(session string, channel AdministrativeChannel, 
 		g.stopped || time.Now().After(g.deadline) || !g.driver.safe() || !approved() {
 		return false
 	}
+	targeter, ok := g.driver.(administrativeTargeter)
+	if !ok {
+		return false
+	}
 
-	relay := &administrativeRelay{channel: channel, approved: approved}
+	relay := &administrativeRelay{channel: channel, approved: approved, target: targeter.administrativeTarget}
 	start := managerAction{Kind: "begin", Share: session}
 	if !start.valid() || !relay.write(start) {
 		return false
@@ -63,8 +72,10 @@ func (g *Gate) relay(event Event) bool {
 		return true
 	}
 
+	var target *managerTarget
 	if event.Kind != "alive" {
-		if target, ok := g.driver.(interface{ administrativeTarget(Event) bool }); ok && !target.administrativeTarget(event) {
+		target = g.admin.target(event)
+		if target == nil {
 			return false
 		}
 		if !g.admin.routed {
@@ -73,20 +84,20 @@ func (g *Gate) relay(event Event) bool {
 		}
 	}
 
-	if !g.admin.forward(event) {
+	if !g.admin.forward(event, target) {
 		g.disarmAdministrative()
 	}
 
 	return true
 }
 
-func (relay administrativeRelay) forward(event Event) bool {
-	action, ok := administrativeAction(event)
+func (relay administrativeRelay) forward(event Event, target *managerTarget) bool {
+	action, ok := administrativeAction(event, target)
 	if !ok {
 		return true
 	}
 
-	return relay.write(action)
+	return action.valid() && relay.write(action)
 }
 
 func (relay administrativeRelay) write(action managerAction) bool {
@@ -100,7 +111,7 @@ func (relay administrativeRelay) write(action managerAction) bool {
 	return err == nil && count == len(frame)
 }
 
-func administrativeAction(event Event) (managerAction, bool) {
+func administrativeAction(event Event, target *managerTarget) (managerAction, bool) {
 	switch event.Kind {
 	case "alive":
 		return managerAction{Kind: "keepalive"}, true
@@ -109,18 +120,18 @@ func administrativeAction(event Event) (managerAction, bool) {
 			return managerAction{}, false
 		}
 		if character, ok := punctuation(event.Code); ok {
-			return managerAction{Kind: "text", Text: string(character)}, true
+			return managerAction{Kind: "text", Text: string(character), Target: target}, true
 		}
-		return managerAction{Kind: "key", Code: event.Code}, managerKey(event.Code)
+		return managerAction{Kind: "key", Code: event.Code, Target: target}, managerKey(event.Code)
 	case buttonEvent:
 		if !event.Down {
 			return managerAction{}, false
 		}
-		return administrativePointer("click", event)
+		return administrativePointer("click", event, target)
 	case "move":
-		return administrativePointer(event.Kind, event)
+		return administrativePointer(event.Kind, event, target)
 	case "wheel":
-		action := managerAction{Kind: "wheel", Scroll: event.Y}
+		action := managerAction{Kind: "wheel", Scroll: event.Y, Target: target}
 		if event.Code != "pixel" && event.Y != managerWheelStep && event.Y != -managerWheelStep {
 			return managerAction{}, false
 		}
@@ -131,13 +142,13 @@ func administrativeAction(event Event) (managerAction, bool) {
 	return managerAction{}, false
 }
 
-func administrativePointer(kind string, event Event) (managerAction, bool) {
+func administrativePointer(kind string, event Event, target *managerTarget) (managerAction, bool) {
 	if event.X < math.MinInt32 || event.X > math.MaxInt32 || event.Y < math.MinInt32 || event.Y > math.MaxInt32 {
 		return managerAction{}, false
 	}
 
 	x, y := int32(event.X), int32(event.Y)
-	action := managerAction{Kind: kind, Point: &managerPoint{X: &x, Y: &y}}
+	action := managerAction{Kind: kind, Point: &managerPoint{X: &x, Y: &y}, Target: target}
 
 	if kind == "click" {
 		action.Code = event.Code

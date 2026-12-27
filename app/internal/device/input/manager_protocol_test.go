@@ -11,13 +11,15 @@ import (
 
 const beginAdministrative = `{"kind":"begin","share":"12345678-1234-1234-1234-123456789012"}` + "\n"
 
+const sampleAdministrativeKey = `{"kind":"key","code":"KeyA","target":{"window":42,"pid":9}}` + "\n"
+
 func TestManagerReadsScopedActions(t *testing.T) {
 	for _, raw := range []string{
 		`{"kind":"keepalive"}`,
-		`{"kind":"click","code":"left","point":{"x":10,"y":20}}`,
-		`{"kind":"key","code":"Tab"}`,
-		`{"kind":"text","text":"設定🧪"}`,
-		`{"kind":"wheel","scroll":-120}`,
+		`{"target":{"window":42,"pid":9},"kind":"click","code":"left","point":{"x":10,"y":20}}`,
+		`{"target":{"window":42,"pid":9},"kind":"key","code":"Tab"}`,
+		`{"target":{"window":42,"pid":9},"kind":"text","text":"設定🧪"}`,
+		`{"target":{"window":42,"pid":9},"kind":"wheel","scroll":-120}`,
 	} {
 		reader := bufio.NewReaderSize(strings.NewReader(raw+"\n"), 512)
 		if _, err := readManagerAction(reader); err != nil {
@@ -29,17 +31,21 @@ func TestManagerReadsScopedActions(t *testing.T) {
 func TestManagerRejectsOtherOperations(t *testing.T) {
 	for _, raw := range []string{
 		`{"kind":"allow"}`,
-		`{"kind":"key","code":"MetaLeft"}`,
-		`{"kind":"text","text":"a\nb"}`,
-		`{"kind":"text","text":"` + strings.Repeat("a", 33) + `"}`,
-		`{"kind":"key","code":"KeyZ","down":true}`,
-		`{"kind":"click","code":"left","point":{"x":10}}`,
-		`{"kind":"click","code":"middle","point":{"x":10,"y":10}}`,
-		`{"kind":"wheel","scroll":120,"point":{"x":10,"y":10}}`,
-		`{"kind":"move","point":{"x":10,"y":10},"window":42}`,
+		`{"kind":"key","code":"KeyA"}`,
+		`{"kind":"key","code":"KeyA","target":{"window":0,"pid":9}}`,
+		`{"kind":"key","code":"KeyA","target":{"window":42,"pid":0}}`,
+		`{"kind":"keepalive","target":{"window":42,"pid":9}}`,
+		`{"target":{"window":42,"pid":9},"kind":"key","code":"MetaLeft"}`,
+		`{"target":{"window":42,"pid":9},"kind":"text","text":"a\nb"}`,
+		`{"target":{"window":42,"pid":9},"kind":"text","text":"` + strings.Repeat("a", 33) + `"}`,
+		`{"target":{"window":42,"pid":9},"kind":"key","code":"KeyZ","down":true}`,
+		`{"target":{"window":42,"pid":9},"kind":"click","code":"left","point":{"x":10}}`,
+		`{"target":{"window":42,"pid":9},"kind":"click","code":"middle","point":{"x":10,"y":10}}`,
+		`{"target":{"window":42,"pid":9},"kind":"wheel","scroll":120,"point":{"x":10,"y":10}}`,
+		`{"target":{"window":42,"pid":9},"kind":"move","point":{"x":10,"y":10},"window":42}`,
 		`{"kind":"keepalive"}{}`,
 		`{"kind":"keepalive"}]`,
-		`{"kind":"key","code":"` + strings.Repeat("a", 512) + `"}`,
+		`{"target":{"window":42,"pid":9},"kind":"key","code":"` + strings.Repeat("a", 512) + `"}`,
 	} {
 		reader := bufio.NewReaderSize(strings.NewReader(raw+"\n"), 512)
 		if _, err := readManagerAction(reader); err == nil {
@@ -49,7 +55,7 @@ func TestManagerRejectsOtherOperations(t *testing.T) {
 }
 
 func TestManagerStopsOnRevocation(t *testing.T) {
-	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + "{\"kind\":\"key\",\"code\":\"KeyA\"}\n")}
+	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + sampleAdministrativeKey)}
 	checks := 0
 	err := serveManager(t.Context(), channel, managerSession{
 		approved: func() bool {
@@ -67,7 +73,7 @@ func TestManagerStopsOnRevocation(t *testing.T) {
 }
 
 func TestManagerDropsInputBeforeShare(t *testing.T) {
-	channel := &testManagerChannel{Reader: strings.NewReader("{\"kind\":\"key\",\"code\":\"KeyA\"}\n")}
+	channel := &testManagerChannel{Reader: strings.NewReader(sampleAdministrativeKey)}
 	err := serveManager(t.Context(), channel, managerSession{
 		approved: func() bool { return true },
 		apply: func(managerAction) bool {
