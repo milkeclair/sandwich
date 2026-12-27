@@ -19,8 +19,10 @@ type startup struct {
 	file string
 }
 
-const standbyFlag = "--standby"
-const physicalStandbyFlag = "--standby-physical-signin"
+const (
+	standbyFlag         = "--standby"
+	physicalStandbyFlag = "--standby-physical-signin"
+)
 
 func launchStandby(start startup) bool {
 	var run func(context.Context, string, string) error
