@@ -178,6 +178,22 @@ jobs:
         run: bash build/package.sh dist
       - if: runner.os != 'Windows'
         run: bash build/package.sh dist
+      - name: 署名と導入、監督サービスの起動を検査
+        if: runner.os == 'Windows' && github.ref_name == 'test/windows-console-current-probe' && github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark'
+        shell: pwsh
+        run: |
+          $kit = './dist/sandwich-windows-console-unsigned.zip'
+          $hash = (Get-FileHash -LiteralPath $kit -Algorithm SHA256).Hash
+          Write-Output "Unsigned console kit SHA256: $hash"
+          ./build/test-windows-console-signing.ps1 -Archive $kit -ExpectedSha256 $hash
+      - name: 署名前の実機検証 ZIP を保存
+        if: runner.os == 'Windows' && github.ref_name == 'test/windows-console-current-probe' && github.event_name == 'workflow_dispatch' && inputs.target == 'Windows cache benchmark'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-console-test-unsigned
+          path: app/dist/sandwich-windows-console-unsigned.zip
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v7.0.2
         if: github.event_name != 'workflow_dispatch' || inputs.target != 'Windows cache benchmark'
         with:
