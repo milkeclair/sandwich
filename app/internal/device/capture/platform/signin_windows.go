@@ -16,14 +16,10 @@ import (
 
 // WritePhysicalSignInFrames は認証済みのローカル通信路に限り、画面の生データを渡す。
 func WritePhysicalSignInFrames(ctx context.Context, local interface {
-	io.WriteCloser
+	io.Writer
 	SetWriteDeadline(time.Time) error
 }, delivered func(capture.Display)) error {
-	defer local.Close()
-	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
-	defer stop()
-
-	err := StreamPhysicalSignIn(ctx, func(display capture.Display, frame *image.RGBA) error {
+	return StreamPhysicalSignIn(ctx, func(display capture.Display, frame *image.RGBA) error {
 		if err := local.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 			return err
 		}
@@ -38,11 +34,6 @@ func WritePhysicalSignInFrames(ctx context.Context, local interface {
 
 		return nil
 	})
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
-	return err
 }
 
 // StreamPhysicalSignIn はサインイン待ちの物理コンソールだけを取得する。
@@ -52,13 +43,14 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 	defer runtime.UnlockOSThread()
 
 	active := winconsole.OnPhysicalSignInDesktop
-	if err := checkPhysicalSignIn(ctx, active); err != nil {
+	stopped := winconsole.PhysicalStopRequested
+	if err := checkPhysicalSignIn(ctx, active, stopped); err != nil {
 		return err
 	}
 
 	screens := Screens()
 
-	if err := checkPhysicalSignIn(ctx, active); err != nil {
+	if err := checkPhysicalSignIn(ctx, active, stopped); err != nil {
 		return err
 	}
 
@@ -86,7 +78,7 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 		for i, screen := range screens {
 			desktop := &desktops[i]
 
-			frame, err := physicalSignInFrame(ctx, active, func() *image.RGBA {
+			frame, err := physicalSignInFrame(ctx, active, stopped, func() *image.RGBA {
 				previous := desktop.pixels
 
 				frame := desktop.BGRA(screen, screen.Bounds.Size())

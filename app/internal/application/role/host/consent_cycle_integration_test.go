@@ -30,6 +30,13 @@ func (relay consentTestRelay) Open(ctx context.Context, share string) (io.ReadWr
 }
 
 func TestConsentCycleOverWebRTC(t *testing.T) {
+	t.Run("closed window", func(t *testing.T) { checkConsentCycle(t, false) })
+	t.Run("local stop", func(t *testing.T) { checkConsentCycle(t, true) })
+}
+
+func checkConsentCycle(t *testing.T, localStop bool) {
+	t.Helper()
+
 	const timeout = 5 * time.Second
 	ctx, cancel := context.WithTimeout(t.Context(), timeout)
 	defer cancel()
@@ -48,15 +55,29 @@ func TestConsentCycleOverWebRTC(t *testing.T) {
 	prompt := readConsentPrompt(t, worker, link)
 	confirmConsentInput(t, ctx, link, worker, prompt)
 
+	finishConsentCycle(t, ctx, link, worker, closed, localStop)
+}
+
+func finishConsentCycle(t *testing.T, ctx context.Context, link clipPair, worker net.Conn, closed <-chan bool, localStop bool) {
+	t.Helper()
+
+	if localStop {
+		if err := capture.WriteLocalStop(worker); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	if err := worker.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	if !waitValue(t, closed) {
-		t.Fatal("a closed, displayed UAC window did not permit the return check")
+	if resumed := waitValue(t, closed); resumed == localStop {
+		t.Fatalf("unexpected UAC return: local stop=%t resumed=%t", localStop, resumed)
 	}
 
-	confirmConsentReturn(t, ctx, link)
+	if !localStop {
+		confirmConsentReturn(t, ctx, link)
+	}
 }
 
 type consentPrompt struct {

@@ -4,6 +4,7 @@ package recovery
 
 import (
 	"context"
+	"errors"
 	"os"
 	"sync/atomic"
 	"time"
@@ -25,10 +26,7 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 		return os.ErrPermission
 	}
 
-	start, cancel := context.WithTimeout(ctx, 15*time.Second)
-	stream, err := link.Open(start, authentication.PhysicalSignIn)
-	cancel()
-
+	stream, err := openPhysicalSignIn(ctx, link)
 	if err != nil {
 		return err
 	}
@@ -39,30 +37,7 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 	}
 
 	var sent atomic.Bool
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-
-		if err := stream.ReceivePhysicalSignInInput(ctx, func(action signininput.Action) error {
-			if !sent.Load() || !winconsole.IsPhysicalSignInSession(session) {
-				return nil
-			}
-
-			err := local.SetWriteDeadline(time.Now().Add(time.Second))
-			if err == nil {
-				err = signininput.Write(local, action)
-			}
-
-			if err != nil && !winconsole.IsPhysicalSignInSession(session) {
-				return nil
-			}
-
-			return err
-		}); err != nil {
-			_ = local.Close()
-			link.Close()
-		}
-	}()
+	done := receiveSignInInput(ctx, link, stream, local, signInInput(session, sent.Load, local))
 	defer func() { link.Close(); <-done }()
 
 	err = EncodePhysicalSignInVideo(ctx, local, capture.Display{}, func(encoded []byte) error {
@@ -74,12 +49,54 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 
 		return nil
 	})
-	if ctx.Err() != nil || !winconsole.IsPhysicalConsoleUserSignedIn(session) {
+	if ctx.Err() != nil || errors.Is(err, capture.ErrLocalStop) || !winconsole.IsPhysicalConsoleUserSignedIn(session) {
 		return err
 	}
 
-	notify, stop := context.WithTimeout(ctx, 3*time.Second)
+	const completionTimeout = 3 * time.Second
+	notify, stop := context.WithTimeout(ctx, completionTimeout)
 	defer stop()
 
 	return stream.NotifyPhysicalSignInComplete(notify)
+}
+
+func openPhysicalSignIn(ctx context.Context, link *peer.Link) (*peer.Stream, error) {
+	const connectTimeout = 15 * time.Second
+	start, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
+
+	return link.Open(start, authentication.PhysicalSignIn)
+}
+
+func receiveSignInInput(ctx context.Context, link *peer.Link, stream *peer.Stream, local *winconsole.ConsolePipe, apply func(signininput.Action) error) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+
+		if err := stream.ReceivePhysicalSignInInput(ctx, apply); err != nil {
+			_ = local.Close()
+			link.Close()
+		}
+	}()
+
+	return done
+}
+
+func signInInput(session uint32, shown func() bool, local *winconsole.ConsolePipe) func(signininput.Action) error {
+	return func(action signininput.Action) error {
+		if !shown() || !winconsole.IsPhysicalSignInSession(session) {
+			return nil
+		}
+
+		err := local.SetWriteDeadline(time.Now().Add(time.Second))
+		if err == nil {
+			err = signininput.Write(local, action)
+		}
+
+		if err != nil && !winconsole.IsPhysicalSignInSession(session) {
+			return nil
+		}
+
+		return err
+	}
 }
