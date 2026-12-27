@@ -14,7 +14,7 @@ if (!$principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Adminis
     throw 'The Windows probe needs a hosted administrator session.'
 }
 
-$expected = '4e5b32ef104fe69768fbbaeb1c99f37688798609d6c7447d3c93ccc7bdf84114'
+$expected = '006b56138a4cb64eaf5dba8e8387947ad22a51f9ecefaaa38645010618ab3f9b'
 if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $expected) {
     throw 'The previously verified unsigned Windows bundle does not match.'
 }
@@ -30,6 +30,9 @@ $kit = Join-Path $temp 'kit'
 $cert = $null
 $installer = Join-Path $kit 'install-windows-console-input.ps1'
 $installAttempted = $false
+
+$publisherPolicyPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$uacBefore = (Get-ItemProperty -LiteralPath $publisherPolicyPath | Select-Object EnableLUA, PromptOnSecureDesktop, ConsentPromptBehaviorAdmin) | ConvertTo-Json -Compress
 
 try {
     New-Item -ItemType Directory -Path $temp | Out-Null
@@ -102,6 +105,13 @@ using Microsoft.Win32.SafeHandles;
 
 public static class ConsolePipeProbe
 {
+    [DllImport("sfc.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SfcIsFileProtected(IntPtr reserved, string name);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint WTSGetActiveConsoleSessionId();
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string name, uint access, uint share,
         IntPtr attributes, uint disposition, uint flags, IntPtr template);
@@ -149,6 +159,16 @@ public static class ConsolePipeProbe
 }
 '@
 
+    $consentImage = Join-Path ([Environment]::SystemDirectory) 'consent.exe'
+    if (!(Test-Path -LiteralPath $consentImage -PathType Leaf) -or
+        ![ConsolePipeProbe]::SfcIsFileProtected([IntPtr]::Zero, $consentImage)) {
+        throw 'Windows did not report the UAC executable as a protected system file.'
+    }
+    Write-Output 'System32 consent.exe is protected by Windows.'
+    $consoleSession = [ConsolePipeProbe]::WTSGetActiveConsoleSessionId()
+    $probeSession = (Get-Process -Id $PID).SessionId
+    Write-Output ("Console session: {0}; probe process session: {1}" -f $consoleSession, $probeSession)
+
     foreach ($pipe in 'sandwich-signin-receiver', 'sandwich-consent-receiver') {
         $result = [ConsolePipeProbe]::ReadUnapproved("\\.\pipe\$pipe")
         Write-Output ("Unapproved process on {0}: {1}" -f $pipe, $result)
@@ -178,3 +198,9 @@ public static class ConsolePipeProbe
         }
     }
 }
+
+$uacAfter = (Get-ItemProperty -LiteralPath $publisherPolicyPath | Select-Object EnableLUA, PromptOnSecureDesktop, ConsentPromptBehaviorAdmin) | ConvertTo-Json -Compress
+if ($uacBefore -cne $uacAfter) {
+    throw 'UAC settings changed during installation or cleanup.'
+}
+Write-Output "UAC settings unchanged: $uacAfter"
