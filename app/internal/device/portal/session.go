@@ -31,6 +31,9 @@ type (
 		desktop dbus.BusObject
 		handle  dbus.ObjectPath
 		events  chan *dbus.Signal
+		extra   []*Session
+		all     capture.Layout
+		current *Session
 		projection
 	}
 	projection struct {
@@ -51,6 +54,21 @@ func Open(parent context.Context, resume Resume) (*Session, string) {
 	ctx, cancel := context.WithTimeout(parent, startTimeout)
 	defer cancel()
 
+	session, failure := connect(ctx)
+	if session == nil {
+		return nil, failure
+	}
+
+	if reason := session.start(ctx, resume); reason != "" {
+		session.Close()
+
+		return nil, reason
+	}
+
+	return session, ""
+}
+
+func connect(ctx context.Context) (*Session, string) {
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return nil, noBus
@@ -71,12 +89,6 @@ func Open(parent context.Context, resume Resume) (*Session, string) {
 		return nil, noBus
 	}
 
-	if reason := session.start(ctx, resume); reason != "" {
-		session.Close()
-
-		return nil, reason
-	}
-
 	return session, ""
 }
 
@@ -88,14 +100,10 @@ func (s *Session) start(ctx context.Context, resume Resume) string {
 		serviceName = cast
 	}
 
-	created := s.request(ctx, call{method: serviceName + "CreateSession", opts: options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())}})
-
-	name, ok := created["session_handle"].Value().(string)
-	if !ok || !strings.HasPrefix(name, root+"/session/") || !dbus.ObjectPath(name).IsValid() {
-		return noSession
+	if failure := s.create(ctx, serviceName); failure != "" {
+		return failure
 	}
 
-	s.handle = dbus.ObjectPath(name)
 	if !virtual && s.request(ctx, call{method: remote + "SelectDevices", opts: options{"types": dbus.MakeVariant(keyboardPointer)}, args: []any{s.handle}}) == nil {
 		return noInput
 	}
@@ -111,7 +119,23 @@ func (s *Session) start(ctx context.Context, resume Resume) string {
 		}
 	}
 
-	return s.share(ctx, share{selection: selection, service: serviceName})
+	if virtual {
+		return s.shareOutputs(ctx, selection)
+	}
+
+	return s.share(ctx, share{service: serviceName})
+}
+
+func (s *Session) create(ctx context.Context, serviceName string) string {
+	created := s.request(ctx, call{method: serviceName + "CreateSession", opts: options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())}})
+	name, ok := created["session_handle"].Value().(string)
+	if !ok || !strings.HasPrefix(name, root+"/session/") || !dbus.ObjectPath(name).IsValid() {
+		return noSession
+	}
+
+	s.handle = dbus.ObjectPath(name)
+
+	return ""
 }
 
 func (resume Resume) selection(ctx context.Context) (Selection, string) {
