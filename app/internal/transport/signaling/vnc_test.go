@@ -10,6 +10,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
+const physicalOffer = `{"type":"offer","sdp":"v=0\r\na=sandwich-signin\r\nm=application 9\r\n","signature":"proof"}`
+
 const vncOffer = `{"type":"offer","sdp":"v=0\r\na=sandwich-vnc\r\nm=application 9\r\n","signature":"proof"}`
 
 func TestUnsupportedVNC(t *testing.T) {
@@ -40,7 +42,6 @@ func TestMixedRecovery(t *testing.T) {
 
 func TestUnsupportedPhysicalSignInDoesNotOpenOldRecovery(t *testing.T) {
 	var owner Owner
-	const raw = `{"type":"offer","sdp":"v=0\r\na=sandwich-signin\r\nm=application 9\r\n","signature":"proof"}`
 	other := func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
 		t.Error("物理サインインを別の復旧方式として処理しました")
 
@@ -50,36 +51,79 @@ func TestUnsupportedPhysicalSignInDoesNotOpenOldRecovery(t *testing.T) {
 	client.AnswerRDP, client.AnswerVNC = other, other
 	client.ViewRDP, client.ViewVNC = func(string, *peer.Link) {}, func(string, *peer.Link) {}
 
-	msg, reason := owner.receive(t.Context(), client, packet{link: &connection{}, payload: []byte(raw)})
+	msg, reason := owner.receive(t.Context(), client, packet{link: &connection{}, payload: []byte(physicalOffer)})
 	if msg != "" || reason != reasonUnsupported {
 		t.Fatal("未対応の物理サインインを別方式に引き渡しました", reason)
 	}
 }
 
-func TestVNCReply(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+type recoveryReplyTest struct {
+	purpose authentication.Purpose
+	raw     string
+}
+
+func TestRecoveryReplyUsesRequestedPurpose(t *testing.T) {
+	for _, test := range []recoveryReplyTest{
+		{purpose: authentication.VNC, raw: vncOffer},
+		{purpose: authentication.PhysicalSignIn, raw: physicalOffer},
+	} {
+		t.Run(string(test.purpose), func(t *testing.T) { checkRecoveryReply(t, test) })
+	}
+}
+
+func checkRecoveryReply(t *testing.T, test recoveryReplyTest) {
+	t.Helper()
+
+	const wait = 5 * time.Second
+	ctx, cancel := context.WithTimeout(t.Context(), wait)
 	defer cancel()
 	socket, received := replySocket(ctx, t)
-	desktop := purposeLink(t, linkPolicy{purpose: authentication.VNC, allowed: func(context.Context, pairing.Device) (bool, error) { return true, nil }})
-	var owner Owner
+	desktop := purposeLink(t, linkPolicy{purpose: test.purpose, allowed: func(context.Context, pairing.Device) (bool, error) { return true, nil }})
 	link := &connection{cancel: cancel, notify: func(string, string) {}}
 	client := &Client{active: link}
 	defer client.Close()
-	client.AnswerVNC = func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
-		return desktop, authentication.Description{Type: "answer", SDP: "reply", Signature: "signed"}, nil
-	}
-	opened := make(chan *peer.Link, 1)
-	client.ViewVNC = func(_ string, got *peer.Link) { opened <- got }
 
-	msg, reason := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, vncOffer), payload: []byte(vncOffer)})
+	opened := make(chan *peer.Link, 1)
+	setReplyTestRoute(t, client, test.purpose, desktop, opened)
+
+	var owner Owner
+
+	msg, reason := owner.receive(ctx, client, packet{link: link, socket: socket, flow: pendingOffer(t, test.raw), payload: []byte(test.raw)})
 	if msg != "" || reason != "" {
-		t.Fatal("VNCの要求に応答できません", reason)
+		t.Fatal("復旧要求に応答できません", reason)
 	}
 
 	awaitReply(ctx, t, received)
 
 	if awaitReply(ctx, t, opened) != desktop {
 		t.Fatal("別の通信を渡しました")
+	}
+}
+
+func setReplyTestRoute(t *testing.T, client *Client, purpose authentication.Purpose, desktop *peer.Link, opened chan<- *peer.Link) {
+	t.Helper()
+
+	reject := func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
+		t.Error("復旧要求を別の方式で処理しました")
+
+		return nil, authentication.Description{}, pairing.ErrKey
+	}
+	rejectView := func(string, *peer.Link) { t.Error("別の復旧画面を開きました") }
+	client.AnswerRDP, client.AnswerVNC, client.AnswerPhysicalSignIn = reject, reject, reject
+	client.ViewRDP, client.ViewVNC, client.ViewPhysicalSignIn = rejectView, rejectView, rejectView
+
+	answer := func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
+		return desktop, authentication.Description{Type: "answer", SDP: "reply", Signature: "signed"}, nil
+	}
+	view := func(_ string, got *peer.Link) { opened <- got }
+
+	switch purpose {
+	case authentication.VNC:
+		client.AnswerVNC, client.ViewVNC = answer, view
+	case authentication.PhysicalSignIn:
+		client.AnswerPhysicalSignIn, client.ViewPhysicalSignIn = answer, view
+	case authentication.RDP, authentication.Desktop:
+		t.Fatal("試験対象外の接続方式", purpose)
 	}
 }
 
