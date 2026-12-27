@@ -1,6 +1,8 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
+
 import { expect, it, vi } from "vitest";
 import { open } from "./tests/panel";
+import { wheelEvent } from "./tests/wheel";
 
 const id = "11111111-2222-4333-8444-555555555555";
 
@@ -46,9 +48,7 @@ it("復旧画面でもスクロール前に映像上の座標を送る", async (
 	} = open(id);
 	receive({ id, kind: "start" });
 	await show(2);
-	video.dispatchEvent(
-		new WheelEvent("wheel", { clientX: 50, clientY: 50, deltaY: 1 }),
-	);
+	video.dispatchEvent(wheelEvent({ clientX: 50, clientY: 50, deltaY: 1 }));
 	expect(events.slice(-2)).toEqual([
 		{ id, seq: 3, kind: "move", generation: 2, x: 32768, y: 32768 },
 		{ id, seq: 4, kind: "wheel", generation: 2, y: -120 },
@@ -135,7 +135,7 @@ it("復旧画面の切り替え前に発生したスクロールが遅れて届�
 	} = open(id);
 	receive({ id, kind: "start", protocol: "vnc" });
 	await show(1);
-	const pending = new WheelEvent("wheel", {
+	const pending = wheelEvent({
 		clientX: 50,
 		clientY: 50,
 		deltaY: 1,

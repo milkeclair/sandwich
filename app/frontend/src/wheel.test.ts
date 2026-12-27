@@ -1,6 +1,8 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
+
 import { afterEach, expect, it, vi } from "vitest";
 import { bindInput } from "./session/input";
+import { wheelEvent } from "./tests/wheel";
 
 const step = 120;
 const line = 40;
@@ -38,7 +40,7 @@ function viewer(hasFineWheel = true) {
 	);
 	function wheel(deltaY: number, deltaMode = 0) {
 		video.dispatchEvent(
-			new WheelEvent("wheel", {
+			wheelEvent({
 				clientX: half,
 				clientY: half,
 				deltaY,

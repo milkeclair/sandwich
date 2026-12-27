@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { JSDOM } from "jsdom";
+import { Window } from "happy-dom";
 import { test } from "vitest";
 
 function openLicenses(page: string) {
-	const { document } = new JSDOM(readFileSync(`../ui/${page}`, "utf8")).window;
-	const summary = document.querySelector<HTMLElement>("details summary");
-	assert.ok(summary);
+	const view = new Window();
+	const document = new view.DOMParser().parseFromString(
+		readFileSync(`../ui/${page}`, "utf8"),
+		"text/html",
+	);
+	const summary = document.querySelector("details summary");
+	assert.ok(summary instanceof view.HTMLElement);
 	assert.equal(summary.textContent, "ライセンス");
 	summary.click();
 
 	const text = document.querySelector("details[open] pre")?.textContent;
 	assert.ok(text);
+
+	view.close();
 
 	return text;
 }
