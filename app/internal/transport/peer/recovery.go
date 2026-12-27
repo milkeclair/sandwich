@@ -96,7 +96,7 @@ func (r Recovery) check(ctx context.Context) error {
 		return err
 	}
 
-	if r.Purpose != authentication.RDP && r.Purpose != authentication.VNC {
+	if !r.Purpose.IsRecovery() {
 		return pairing.ErrKey
 	}
 

@@ -17,9 +17,13 @@ func (c *Client) respond(ctx context.Context, wire transport, offer response) st
 	purpose := offer.purpose
 
 	respond, view := c.AnswerRDP, c.ViewRDP
-	if purpose == authentication.VNC {
+	switch purpose {
+	case authentication.RDP:
+	case authentication.VNC:
 		respond, view = c.AnswerVNC, c.ViewVNC
-	} else if purpose != authentication.RDP {
+	case authentication.PhysicalSignIn:
+		respond, view = c.AnswerPhysicalSignIn, c.ViewPhysicalSignIn
+	default:
 		return reasonInvalid
 	}
 

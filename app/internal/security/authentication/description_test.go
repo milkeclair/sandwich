@@ -58,6 +58,21 @@ func TestChangedSDP(t *testing.T) {
 	}
 }
 
+func TestPhysicalSignInSignatureHasSeparateScope(t *testing.T) {
+	desc, pair := signedFor(t, PhysicalSignIn)
+	recipient := Recipient{Purpose: PhysicalSignIn, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}
+	if err := desc.Verify(recipient); err != nil {
+		t.Fatal("物理サインインの署名が有効にならない", err)
+	}
+
+	for _, purpose := range []Purpose{Desktop, RDP, VNC} {
+		recipient.Purpose = purpose
+		if desc.Verify(recipient) == nil {
+			t.Fatalf("物理サインインの署名を %s で使い回せた", purpose)
+		}
+	}
+}
+
 func TestReplay(t *testing.T) {
 	desc, pair := signed(t)
 
