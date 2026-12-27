@@ -98,3 +98,12 @@ func (d *Devices) viewerSettings(ctx context.Context, call operation) error {
 
 	return err
 }
+
+// Viewing は通常の接続で最初の画面が届いて登録が確定した相手だけを対象にする。
+func (d *Devices) Viewing(local string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	c := &d.connection.comparison
+
+	return !d.closed && local != "" && c.side.local == local && c.side.viewer && c.consent.known && c.proof.verified && c.live()
+}

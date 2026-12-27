@@ -92,6 +92,7 @@ type Activity = {
 	stop?: string;
 };
 type Lifecycle = {
+	stopText?: () => void;
 	pulse?: Timer;
 	stats?: Timer;
 	timer?: Timer;

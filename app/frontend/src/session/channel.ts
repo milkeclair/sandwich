@@ -2,10 +2,10 @@ import { receivePreview } from "../monitor/receivePreview";
 import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Channel, Header } from "../sessionTypes";
-
 import { closeMessage } from "./closeMessage";
 import { pictures } from "./pictures";
 import { readDisplay } from "./readDisplay";
+import { syncText } from "./syncText";
 import { videoInfo } from "./videoInfo";
 
 type ChannelOptions = Pick<
@@ -113,6 +113,10 @@ function messages(
 		try {
 			if (typeof event.data === "string") {
 				const header = JSON.parse(event.data);
+
+				if (header?.clipboard !== undefined) {
+					return syncText(session, header);
+				}
 
 				if (header?.previewId !== undefined) {
 					return receivePreview(session, { header, length: event.data.length });

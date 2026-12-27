@@ -40,6 +40,12 @@ function bindReply(
 		}
 
 		switch (reply.kind) {
+			case "clipboard":
+				if (session.active) {
+					document.querySelector("#textSync")?.removeAttribute("hidden");
+				}
+
+				break;
 			case "blocked":
 				session.blockReason = reply.value;
 				break;

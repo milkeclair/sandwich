@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"sync"
@@ -147,7 +146,7 @@ func listen(path controlPath, cancel context.CancelCauseFunc) channelsIn {
 	})
 	channel.OnMessage(func(msg webrtc.DataChannelMessage) {
 		var cmd command
-		if !msg.IsString || len(msg.Data) > 512 || json.Unmarshal(msg.Data, &cmd) != nil {
+		if !msg.IsString || !parseCommand(msg.Data, &cmd) {
 			cancel(nil)
 
 			return

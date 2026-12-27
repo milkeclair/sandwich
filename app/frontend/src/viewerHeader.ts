@@ -9,6 +9,7 @@ export function headers(
 
 		if (
 			meta.previewId !== undefined ||
+			meta.clipboard !== undefined ||
 			(meta.stop === true && meta.expired === true)
 		) {
 			return notify(raw);

@@ -14,14 +14,15 @@ import (
 
 const fineWheel = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
 
-type lastFrame struct {
+type delivery struct {
+	text    sharingText
 	last    []byte
 	sent    time.Time
 	pending bool
 }
 
 type output struct {
-	lastFrame
+	delivery
 	size    resolution
 	sender  pacer
 	video   *video
@@ -49,6 +50,7 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 		return "画面構成が変わりました。再接続してください。"
 	}
 
+	f.text.publish(target)
 	f.publishPreview(ctx, target)
 
 	if target.channel.BufferedAmount() > maxBuffer {

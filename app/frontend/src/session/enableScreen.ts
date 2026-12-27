@@ -1,3 +1,4 @@
+import { requests } from "../copyRequests";
 import { arrive } from "../monitor/arrive";
 import { recordSwitch } from "../monitor/recordSwitch";
 import { showTabs } from "../monitor/showTabs";
@@ -81,6 +82,7 @@ export function enableScreen({
 			session.channel.send(
 				JSON.stringify({
 					kind: "shown",
+					sync: requests.desktop ? true : undefined,
 					screen,
 					generation: session.generation,
 				}),

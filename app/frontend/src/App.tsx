@@ -2,6 +2,7 @@ import styles from "./App.module.css";
 import { Diagnostics } from "./Diagnostics";
 import { Header } from "./Header";
 import { Login } from "./Login";
+import { Partner } from "./Partner";
 import { Reception } from "./Reception";
 import { Recovery } from "./Recovery";
 import { Resolution } from "./Resolution";
@@ -117,7 +118,7 @@ export function App() {
 					<h2>遠隔操作の要求</h2>
 					<p id="identity"></p>
 					<small>
-						許可すると相手は全モニターを切り替えて端末を操作でき、再生音も聞こえます。
+						許可すると相手は全モニターを操作でき、再生音が共有されます。対応PC間では新しくコピーしたテキストも双方向に共有されます。
 					</small>
 				</div>
 				<button type="button" id="reject" className={styles.stop}>
@@ -177,12 +178,7 @@ export function App() {
 							</button>
 						</section>
 					</details>
-					<section hidden id="partner">
-						<span id="remote"></span>
-						<button type="button" id="revoke">
-							切断して登録解除
-						</button>
-					</section>
+					<Partner />
 				</div>
 				<p id="metrics" hidden></p>
 				<div className={viewer.viewport}>

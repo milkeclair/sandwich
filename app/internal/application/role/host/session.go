@@ -8,6 +8,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/clipboard"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/portal"
 	"github.com/milkeclair/sandwich/app/internal/transport/session"
@@ -27,6 +28,7 @@ type desktop struct {
 }
 
 type hooks struct {
+	Clipboard clipboard.Port
 	Restore   portal.Restore
 	Sharing   func(string)
 	Displayed func(string)
