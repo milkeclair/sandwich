@@ -21,7 +21,11 @@ function monitor() {
 		header: { generation: 1, encode: -1 },
 		metrics,
 	};
-	const canvas = { getContext: () => ({ drawImage: vi.fn() }) };
+	const canvas = {
+		width: 0,
+		height: 0,
+		getContext: () => ({ drawImage: vi.fn() }),
+	};
 	const media = linuxMedia(
 		{ current: session },
 		{ session, video: canvas, activate: vi.fn() },

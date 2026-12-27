@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export GOMAXPROCS=2 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
+export RAYON_NUM_THREADS=1 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
+source app/build/serial.sh
 actionlint .github/workflows/*.yml
 GH_ACTIONS_LOCK_REPO_ROOT="$PWD" gh actions-lock --verify-local --fail-on-warning
 for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
-node --test app/build/edition.test.mjs app/build/native-cache.test.mjs
+go -C app test -p 1 -count=1 ./build
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
 npm --prefix app/frontend run build
@@ -12,15 +13,19 @@ npm --prefix app/frontend run build
   cd app
   bash build/vp9.sh
   go mod verify
-  node build/notices.mjs --check
-  node --test build/notices.test.mjs
+  go run -p 1 ./build notices --check
+  go test -p 1 -tags integration -count=1 ./build
   go test -count=1 -p 1 ./...
-  go test -count=1 -tags integration ./internal/media/vp9 ./internal/application/update
+  go test -count=1 -p 1 -tags integration ./internal/media/vp9 ./internal/application/update
 )
 (
   cd signaling
   npm run check
-  npm test
+  # ファイル間で台帳の状態を共有しないよう、各テストファイルを1ワーカーで順番に実行する。
+  for file in src/*.test.ts; do
+    node_modules/.bin/vitest run --maxWorkers=1 --no-file-parallelism --no-isolate "$file"
+  done
+  go test -count=1 -p 1 -parallel 1 ./deploy
   npm run build
   node_modules/.bin/wrangler dev -c local.json --ip 127.0.0.1 --port 0 --inspector-port 0 > worker.log 2>&1 &
   pid=$!
@@ -28,7 +33,7 @@ npm --prefix app/frontend run build
   for ((i=0;i<60;i++)); do
     PORT=$(sed -n 's@.*Ready on http://127\.0\.0\.1:\([0-9]*\).*@\1@p' worker.log | head -1)
     if [[ -n "$PORT" ]]; then
-      PORT="$PORT" node --test --test-concurrency=1 tests/*.mjs
+      PORT="$PORT" node --test --test-concurrency=1 tests/*.test.ts
       exit 0
     fi
     kill -0 "$pid" 2>/dev/null || break
@@ -38,4 +43,4 @@ npm --prefix app/frontend run build
   exit 1
 )
 cd app
-GOFLAGS=-tags=integration frontend/node_modules/.bin/forme check go
+GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go

@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { record } from "./record";
 import { replies } from "./replies";
+import { startApp } from "./session";
 import { closeMessage } from "./session/closeMessage";
 import { parseId } from "./session/parseId";
-import { startApp } from "./session.js";
 
 afterEach(cleanup);
 

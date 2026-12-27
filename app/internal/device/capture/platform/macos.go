@@ -66,3 +66,8 @@ func (r *reader) frame(display capture.Display) *image.RGBA {
 	}
 	return frame
 }
+
+// NewReader は配信ごとに作る。画像は次の取得までに圧縮を終える。
+func NewReader() func(capture.Display) *image.RGBA {
+	return new(reader).frame
+}

@@ -14,7 +14,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
-func startupServer(attempts *atomic.Int32, request chan<- struct{}) *httptest.Server {
+func startupServer(attempts *atomic.Int32, request chan<- string) *httptest.Server {
 	return httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 		if req.Method == http.MethodPost {
 			attempts.Add(1)
@@ -33,7 +33,9 @@ func startupServer(attempts *atomic.Int32, request chan<- struct{}) *httptest.Se
 		defer cancel()
 
 		_ = socket.Write(ctx, websocket.MessageText, []byte(hostChallenge))
-		if _, _, err := socket.Read(ctx); err != nil {
+
+		name, err := registrationName(ctx, socket)
+		if err != nil {
 			return
 		}
 
@@ -44,7 +46,7 @@ func startupServer(attempts *atomic.Int32, request chan<- struct{}) *httptest.Se
 			return
 		}
 
-		request <- struct{}{}
+		request <- name
 		_, _, _ = socket.Read(ctx)
 	}))
 }
@@ -118,7 +120,7 @@ type startupFixture struct {
 	client   *Client
 	device   pairing.Device
 	attempts *atomic.Int32
-	request  <-chan struct{}
+	request  <-chan string
 }
 
 func startupClient(t *testing.T) startupFixture {
@@ -131,7 +133,7 @@ func startupClient(t *testing.T) startupFixture {
 
 	device := pairing.FromKey(public)
 	attempts := new(atomic.Int32)
-	request := make(chan struct{}, 1)
+	request := make(chan string, 1)
 	server := startupServer(attempts, request)
 	t.Cleanup(server.Close)
 	app := New(server.URL + "/")

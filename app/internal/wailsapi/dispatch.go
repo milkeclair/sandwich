@@ -30,7 +30,9 @@ func (d *Devices) dispatch(ctx context.Context, call operation) error {
 		reply.Devices, err = d.profile.store.List(ctx)
 	case "invite", actionAccept, actionCompare, "matched", actionChecked, actionConsent, "discard":
 		err = d.compare(ctx, req, reply)
-	case "seal", "verify", "sign":
+	case "sign":
+		return d.signViewer(ctx, call)
+	case "seal", "verify":
 		return d.authenticate(call)
 	case "known", "retry":
 		return d.lookup(ctx, call)
@@ -95,15 +97,27 @@ func (d *Devices) authenticate(call operation) error {
 
 		err = req.Description.Verify(authentication.Recipient{Purpose: authentication.Desktop, Origin: d.profile.origin, Self: reply.Self, Peer: req.Device})
 		d.connection.comparison.proof.verified = err == nil
-	case "sign":
-		if !strings.HasPrefix(req.Challenge, "viewer/") {
-			return pairing.ErrKey
-		}
-
-		reply.Signature, err = authentication.Sign(authentication.Registration{Key: d.profile.key, Origin: d.profile.origin, Request: req.Challenge})
 	default:
 		return pairing.ErrKey
 	}
+
+	return err
+}
+
+func (d *Devices) signViewer(ctx context.Context, call operation) error {
+	req, reply := call.req, call.reply
+	var err error
+
+	if !strings.HasPrefix(req.Challenge, "viewer/") {
+		return pairing.ErrKey
+	}
+
+	reply.Nickname, err = d.profile.store.Nickname(ctx)
+	if err != nil {
+		return err
+	}
+
+	reply.Signature, err = authentication.Sign(authentication.Registration{Key: d.profile.key, Origin: d.profile.origin, Request: req.Challenge})
 
 	return err
 }

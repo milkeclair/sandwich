@@ -1,0 +1,41 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+func client() *http.Client {
+	return &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+var paths = []string{"/v2/resume", "/", "/v2/resume/", "/v2/host/ABCD-EFGH-JKMN", "/v2/viewer/ABCD-EFGH-JKMN", "/v2/devices", "/v2/devices/challenge", "/v2/devices/enrollment", "/updates/windows-amd64.txt"}
+
+func login(r *http.Response, domain string) bool {
+	u, err := url.Parse(r.Header.Get("Location"))
+	return err == nil && r.StatusCode == 302 && u.Scheme == "https" && u.User == nil && (u.Port() == "" || u.Port() == "443") && strings.HasSuffix(strings.ToLower(u.Hostname()), ".cloudflareaccess.com") && u.EscapedPath() == "/cdn-cgi/access/login/"+domain
+}
+func verify(raw string, h *http.Client) error {
+	domain, err := hostname(raw)
+	if err != nil {
+		return err
+	}
+	for _, path := range paths {
+		r, err := h.Get("https://" + domain + path)
+		if err != nil {
+			return err
+		}
+		r.Body.Close()
+		if path == "/v2/resume" {
+			if r.StatusCode != 400 || r.Header.Get("Sandwich-Resume") != "v1" {
+				return fmt.Errorf("%s で受信再開を確認できません", path)
+			}
+		} else if !login(r, domain) {
+			return fmt.Errorf("%s で Access のログイン要求を確認できません", path)
+		}
+	}
+	return nil
+}

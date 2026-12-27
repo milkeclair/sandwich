@@ -20,6 +20,7 @@ type participant struct {
 	done          <-chan struct{}
 	local, remote string
 	device        pairing.Device
+	name          *string
 	viewer        bool
 }
 

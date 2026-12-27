@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { App } from "../App";
 import { replies } from "../replies";
-import { startApp } from "../session.js";
+import { startApp } from "../session";
 import { bridge, type Current } from "./receiver";
 
 afterEach(() => {
@@ -92,7 +92,11 @@ export async function listening({
 }
 declare global {
 	interface Window {
-		sandwichReply?: (reply: { id: string; kind: string }) => void;
+		sandwichReply?: (reply: {
+			id: string;
+			kind: string;
+			value?: string;
+		}) => void;
 		stopSession?: () => void;
 		listeningStopped?: () => void;
 	}

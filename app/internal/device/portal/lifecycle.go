@@ -10,6 +10,20 @@ import (
 )
 
 func (s *Session) Active() bool {
+	if !s.active() {
+		return false
+	}
+
+	for _, other := range s.extra {
+		if !other.active() {
+			return false
+		}
+	}
+
+	return true
+}
+
+func (s *Session) active() bool {
 	if !s.bus.Connected() {
 		return false
 	}
@@ -33,6 +47,14 @@ func (s *Session) Screens() capture.Layout {
 		return nil
 	}
 
+	return s.screens()
+}
+
+func (s *Session) screens() capture.Layout {
+	if s.all != nil {
+		return s.all
+	}
+
 	return s.layout
 }
 
@@ -44,13 +66,15 @@ func (s *Session) Notify(method string, args ...any) bool {
 }
 
 func (s *Session) Close() {
+	for _, other := range s.extra {
+		other.Close()
+	}
+
 	if s.handle != "" && s.bus.Connected() {
 		s.bus.Object(service, s.handle).Call("org.freedesktop.portal.Session.Close", dbus.FlagNoReplyExpected)
 	}
 
 	_ = s.bus.Close()
 
-	if s.video != nil {
-		s.video.close()
-	}
+	s.closeVideo()
 }

@@ -20,7 +20,7 @@ jobs:
           go-version-file: app/go.mod
           cache-dependency-path: |
             app/go.sum
-            app/build/native-cache.mjs
+            app/build/*.go
             app/build/native-cache.sh
             app/build/cache-key.sh
             app/build/rdp-*.sh

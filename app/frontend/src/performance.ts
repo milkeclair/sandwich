@@ -87,6 +87,7 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 		intervalMs: interval,
 		fps: interval > 0 ? (drawn * milliseconds) / interval : undefined,
 		drawn,
+		efficientDecoder: video?.efficient,
 		framesReceived: video?.interval?.framesReceived,
 		framesDropped: video?.interval?.framesDropped,
 		decoded,

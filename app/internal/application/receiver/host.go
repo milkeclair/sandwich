@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"github.com/milkeclair/sandwich/app/internal/application/role/host"
+	"github.com/milkeclair/sandwich/app/internal/device/clipboard"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
@@ -23,6 +24,7 @@ type Host struct {
 }
 
 type Config struct {
+	Clipboard       clipboard.Port
 	File, Origin    string
 	Status, Sharing func(string)
 	Handoff         func(context.Context) error
@@ -35,6 +37,7 @@ func (h *Host) Configure(config Config) {
 	devices, signals := config.connect(h.marker)
 	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
 	current := &host.Session{
+		Clipboard: config.Clipboard,
 		Restore:   devices.Restore,
 		Register:  devices.RegisterViewer,
 		Displayed: devices.Displayed,
@@ -70,6 +73,7 @@ func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
 	signals.AnswerRDP = devices.RecoveryAnswer(authentication.RDP)
 	signals.AnswerVNC = devices.RecoveryAnswer(authentication.VNC)
 	signals.SignHost = devices.SignHost
+	signals.Nickname = devices.Nickname
 	signals.Receiver = devices.Receiver
 }
 

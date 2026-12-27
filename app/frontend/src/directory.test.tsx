@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { bindDevices } from "./session/devices.js";
+import { bindDevices } from "./session/devices";
+import { query } from "./session/query";
 import { device } from "./tests/device";
 import { self } from "./tests/self";
 import { trustedClick } from "./tests/trustedClick";
@@ -13,6 +15,8 @@ afterEach(cleanup);
 it("登録済み端末ごとに現在の許可設定を表示する", async () => {
 	render(<App />);
 	const request = async () => ({
+		seq: 1,
+		failed: false,
 		self,
 		devices: [
 			{ ...device, binding: "a".repeat(bindingLength), automatic: true },
@@ -37,7 +41,7 @@ it("登録済み端末ごとに現在の許可設定を表示する", async () =
 
 it("自分の端末では他の端末だけに失効操作を表示する", async () => {
 	render(<App />);
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	const request = vi.fn().mockResolvedValue({
 		self,
 		owned: [
@@ -59,6 +63,8 @@ it("自分の端末では他の端末だけに失効操作を表示する", asyn
 it("旧版の登録は再照合するまで自動許可を選べない", async () => {
 	render(<App />);
 	const request = async () => ({
+		seq: 1,
+		failed: false,
 		self,
 		devices: [{ ...device, automatic: false }],
 	});
@@ -81,7 +87,7 @@ it("旧版の登録は再照合するまで自動許可を選べない", async (
 
 it("自分の端末一覧を閉じた後は古い失効ボタンを押しても失効しない", async () => {
 	render(<App />);
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	const request = vi
 		.fn()
 		.mockResolvedValue({ self, owned: [{ ...device, seen: 0 }], devices: [] });
@@ -100,7 +106,7 @@ it("自分の端末一覧を閉じた後は古い失効ボタンを押しても�
 
 it("確認した端末だけの登録を失効する", async () => {
 	render(<App />);
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	const remote = { ...device, seen: 0 };
 	const request = vi.fn().mockResolvedValue({ self, owned: [remote] });
 	bindDevices(
@@ -118,7 +124,7 @@ it("確認した端末だけの登録を失効する", async () => {
 
 it("登録済み端末の読み込み中に自分の端末へ切り替えたら古い一覧を表示しない", async () => {
 	render(<App />);
-	const home = document.querySelector("#home");
+	const home = query("#home");
 	const request = vi
 		.fn()
 		.mockImplementationOnce(async () => {

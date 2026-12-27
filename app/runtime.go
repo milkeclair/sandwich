@@ -28,6 +28,7 @@ type windowSet struct {
 }
 
 type services struct {
+	board   clipboardSession
 	updates updater
 	pulse   heartbeat
 	host    receiver.Host

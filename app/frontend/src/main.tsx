@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { startApp } from "./session.js";
+import { startApp } from "./session";
 
 export function local(token = "", platform = "") {
 	if (window.top !== window) {

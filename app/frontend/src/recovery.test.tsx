@@ -157,3 +157,19 @@ it("設定を開き直したら前回のWindowsの判定を残さない", async 
 	await again;
 	expect(screen.queryByText(notice)).toBeNull();
 });
+
+it("許可画面は設定の取得を待たず操作直後に開く", () => {
+	const { reply } = setup();
+	const dialog = document.querySelector("dialog");
+
+	if (!dialog) {
+		throw Error();
+	}
+
+	dialog.showModal = () => {
+		throw Error("unavailable");
+	};
+	fireEvent.click(screen.getByText("復旧の許可"));
+	expect(dialog.open).toBe(true);
+	reply(1);
+});

@@ -28,12 +28,14 @@ type refreshRate struct {
 }
 
 type encodings struct {
+	senders  []*webrtc.RTPSender
 	tracks   []*videoTrack
 	requests []atomic.Bool
 	codec    string
 }
 
 type video struct {
+	preview preview
 	refreshRate
 	encodings
 	rate bitrate
@@ -70,6 +72,7 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 			return nil, err
 		}
 
+		senderVideo.senders = append(senderVideo.senders, sender)
 		senderVideo.tracks = append(senderVideo.tracks, newTrack(track))
 		go feedback(sender, &senderVideo.requests[index])
 	}

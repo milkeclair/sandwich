@@ -24,7 +24,7 @@ func standbyDevices(ctx context.Context, origin string) (*Devices, error) {
 		return NewDevices(origin), nil
 	}
 
-	if !filepath.IsAbs(directory) || directory != os.Getenv("XDG_CONFIG_HOME") || !privateState(directory) {
+	if !filepath.IsAbs(directory) || directory != os.Getenv("XDG_CONFIG_HOME") || !configState(directory) {
 		return nil, keystore.ErrLocked
 	}
 
@@ -52,6 +52,13 @@ func verifyReceiver(parent context.Context) error {
 	defer cancel()
 
 	return systemd.VerifySelf(ctx)
+}
+
+func configState(dir string) bool {
+	var stat unix.Stat_t
+
+	return unix.Lstat(dir, &stat) == nil && stat.Mode&unix.S_IFMT == unix.S_IFDIR &&
+		stat.Mode&0o022 == 0 && int64(stat.Uid) == int64(os.Geteuid())
 }
 
 func privateState(dir string) bool {

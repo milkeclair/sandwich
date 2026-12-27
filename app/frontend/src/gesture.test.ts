@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { position } from "./pointer/position.mjs";
-import { bindInput } from "./session/input.js";
+import { position } from "./pointer/position";
+import { bindInput } from "./session/input";
 
 const size = 100;
 beforeEach(() => {

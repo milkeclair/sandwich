@@ -30,5 +30,5 @@ export type Channel = {
 	readyState: string;
 	bufferedAmount: number;
 	send: (raw: string) => void;
-	onmessage?: (event: Record<"data", string>) => void;
+	onmessage?: (event: Record<"data", string | ArrayBuffer>) => void;
 };

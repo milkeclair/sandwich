@@ -27,7 +27,7 @@ func (d *Devices) inspect(ctx context.Context, local string, msg signaling.Incom
 	req := request{Device: d.connection.comparison.side.device, Exchange: exchange{Local: local, Proof: msg.Proof}}
 	switch msg.Type {
 	case "request":
-		req.Action = actionAccept
+		req.Action, req.Nickname = actionAccept, msg.Name
 		req.Device = msg.Device
 		req.Exchange.Remote = msg.Nonce
 		req.Exchange.Commitment = msg.Commitment
@@ -57,6 +57,7 @@ func (d *Devices) decide(ctx context.Context, req request) (authentication.Proof
 	}
 
 	if req.Action == actionAccept {
+		d.connection.comparison.side.name = req.Nickname
 		d.trackInvite(ctx)
 	}
 

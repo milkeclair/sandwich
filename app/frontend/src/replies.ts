@@ -2,6 +2,7 @@ import type { DeviceReply } from "./deviceReply";
 import type { Reply } from "./viewerTypes";
 
 type Replies = {
+	textReply?: (nonce: string, value: string) => void;
 	copyReply?: (seq: number, isSuccessful: boolean) => void;
 	saveReply?: (result: "saved" | "cancelled" | "failed") => void;
 	endpointReply?: (url: string, saved: boolean | null) => void;

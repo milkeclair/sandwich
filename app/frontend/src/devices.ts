@@ -4,12 +4,14 @@ import { replies } from "./replies";
 type Device = DeviceReply["self"];
 type Bridge = { postMessage: (raw: string) => void };
 type Action =
+	| "nickname"
 	| "recovery-list"
 	| "recovery-save"
 	| "enroll"
 	| "enroll-host"
 	| "enable-host"
 	| "disable-host"
+	| "names"
 	| "owned"
 	| "disable"
 	| "matched"
@@ -35,17 +37,19 @@ type Description = {
 	sdp: string;
 	signature?: string;
 };
-type Options = {
+type Options = { nickname: string } | DeviceOptions;
+type DeviceOptions = {
 	device?: Device | { self: Device; selected: Device[] };
 	challenge?: string;
 	description?: Description;
-	exchange?: { local: string; reason?: string };
+	exchange?: { local?: string; reason?: string };
 	video?: { resolution: string; fps: number };
 };
 type Pending = Map<number, (reply: DeviceReply) => void>;
 const loginTimeout = 180000;
 const timeout = 20000;
 const directory = new Set<Action>([
+	"names",
 	"owned",
 	"disable",
 	"enable-host",
@@ -83,6 +87,16 @@ function deliver(
 				resolve(reply);
 			}
 		});
+
+		if ("nickname" in options) {
+			bridge.postMessage(
+				prefix(action) +
+					JSON.stringify({ action, seq, nickname: options.nickname }),
+			);
+
+			return;
+		}
+
 		const { device, challenge, description, exchange, video } = options;
 		bridge.postMessage(
 			prefix(action) +
@@ -114,7 +128,13 @@ export function devices(bridge: Bridge) {
 		const send = () =>
 			deliver({ bridge, pending }, { action, seq: ++queue.sequence, options });
 
-		if (action === "sign" || action === "seal" || action === "verify") {
+		if (
+			action === "names" ||
+			action === "nickname" ||
+			action === "sign" ||
+			action === "seal" ||
+			action === "verify"
+		) {
 			return send();
 		}
 

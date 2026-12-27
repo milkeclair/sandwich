@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { replies } from "./replies";
 import { messages } from "./session/messages";
+import { query } from "./session/query";
 import { socket } from "./session/socket";
 import { registered } from "./tests/registered";
 
@@ -53,7 +54,7 @@ function viewer(isResuming = false) {
 	const finish = vi.fn();
 	const tray = vi.fn();
 	const listen = messages(connection, {
-		updates: document.querySelector("#updates"),
+		updates: query("#updates"),
 		platform: "windows",
 		request,
 		tray,
