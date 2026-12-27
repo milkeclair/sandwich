@@ -106,6 +106,10 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 		return reason
 	}
 
+	if s.Administrative != nil {
+		s.Administrative(ctx, call.local, gate)
+	}
+
 	if s.Sharing != nil {
 		defer s.Sharing("")
 	}

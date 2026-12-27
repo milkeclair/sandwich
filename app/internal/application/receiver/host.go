@@ -21,6 +21,7 @@ type Host struct {
 	Session *host.Session
 	marker  string
 	paused  bool
+	admin   *administrativeSlot
 }
 
 type Config struct {
@@ -35,6 +36,7 @@ func (h *Host) Configure(config Config) {
 	h.Close()
 	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
 	devices, signals := config.connect(h.marker)
+	admin := &administrativeSlot{}
 	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
 	current := &host.Session{
 		Clipboard: config.Clipboard,
@@ -61,10 +63,11 @@ func (h *Host) Configure(config Config) {
 	signals.Answer = current.Answer
 	bindDevices(signals, devices)
 	config.bindHandoff(handoffBinding{signals, devices, current})
+	current.Administrative = admin.attach(devices)
 	signals.SetPaused(h.Stopped())
 	signals.Registration = current.Renew
 	signals.ViewerRevoked = current.ViewerRevoked
-	h.Devices, h.Signals, h.Session = devices, signals, current
+	h.Devices, h.Signals, h.Session, h.admin = devices, signals, current, admin
 }
 
 func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
@@ -86,6 +89,10 @@ func (h *Host) Busy() bool {
 func (h *Host) Close() {
 	if h.Session == nil {
 		return
+	}
+	if h.admin != nil {
+		h.admin.close()
+		h.admin = nil
 	}
 
 	h.Session.Stop()
