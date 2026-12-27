@@ -13,6 +13,7 @@ func TestRotation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	var config struct {
 		Activity struct {
 			Changes string `xml:"http://schemas.android.com/apk/res/android configChanges,attr"`
@@ -21,6 +22,7 @@ func TestRotation(t *testing.T) {
 	if err := xml.Unmarshal(raw, &config); err != nil {
 		t.Fatal(err)
 	}
+
 	values := strings.Split(config.Activity.Changes, "|")
 	for _, change := range []string{"orientation", "screenSize", "screenLayout", "smallestScreenSize", "keyboardHidden", "keyboard", "density"} {
 		if !slices.Contains(values, change) {
