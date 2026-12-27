@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
+import { consentKey } from "./sessionTypes";
 import { testChannel } from "./tests/channel";
 
 const { frame, image, incoming, message, metadata, resetChannel } = testChannel;
@@ -8,7 +9,15 @@ afterEach(resetChannel);
 
 const pulseMs = 900;
 
-const consentFrame = { consent: 1, width: 1, height: 1, size: 2 };
+const consentId = "12345678-1234-1234-1234-123456789012";
+const consentFrame = {
+	consent: 1,
+	[consentKey]: consentId,
+	consentFrame: 1,
+	width: 1,
+	height: 1,
+	size: 2,
+};
 
 function consentControls() {
 	document.body.innerHTML = [
@@ -73,4 +82,32 @@ it("UACの画像寸法が通知と異なる場合は表示せず接続を止め�
 	expect(view.drawImage).not.toHaveBeenCalled();
 	expect(secure.close).toHaveBeenCalledOnce();
 	expect(finish).toHaveBeenCalledWith("画面の受信に失敗しました。");
+});
+
+it("描画前はUAC操作を送らず、描画を通知したフレームにだけ入力を送る", async () => {
+	consentControls();
+	vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(image()));
+	const { wire, view } = incoming({ viewer: { active: true, enabled: true } });
+	const { video } = view;
+	video.tabIndex = 0;
+	document.body.append(video);
+	video.focus();
+	const press = () =>
+		video.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+
+	wire.onmessage(message(consentFrame));
+	press();
+	expect(wire.send).not.toHaveBeenCalled();
+
+	await wire.onmessage(message(new ArrayBuffer(consentFrame.size)));
+	press();
+	expect(wire.send.mock.calls.map(([raw]) => JSON.parse(raw))).toEqual([
+		{ kind: "consent-shown", [consentKey]: consentId, consentFrame: 1 },
+		{
+			kind: "consent-input",
+			[consentKey]: consentId,
+			consentFrame: 1,
+			consentAction: { kind: "key", code: "Tab" },
+		},
+	]);
 });

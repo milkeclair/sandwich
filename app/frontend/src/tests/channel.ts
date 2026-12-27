@@ -63,7 +63,13 @@ function incoming({
 	};
 	receive(current, wire);
 
-	return { wire, retry, finish, current, view: { activate, play, drawImage } };
+	return {
+		wire,
+		retry,
+		finish,
+		current,
+		view: { activate, play, drawImage, video },
+	};
 }
 
 const metadata = {
