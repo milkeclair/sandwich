@@ -13,7 +13,6 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
-	"golang.org/x/sys/windows"
 )
 
 // ApplyPhysicalSignIn は Windows の物理サインイン画面に単発の操作を渡す。
@@ -48,11 +47,25 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
+	stopped := false
 	active := func() bool {
-		stop, _, _ := keyState.Call(windows.VK_F12)
+		if winconsole.PhysicalStopRequested() {
+			stopped = true
+			return false
+		}
 
-		return ctx.Err() == nil && stop&0x8000 == 0 && permitted() && ctx.Err() == nil
+		return ctx.Err() == nil && permitted() && ctx.Err() == nil
 	}
+
+	err := sendSecureDesktopAction(bounds, action, active, hit)
+	if stopped {
+		return capture.ErrLocalStop
+	}
+
+	return err
+}
+
+func sendSecureDesktopAction(bounds image.Rectangle, action signininput.Action, active func() bool, hit func(image.Point) bool) error {
 	if !active() || !managerModifiersReleased() {
 		return os.ErrPermission
 	}
