@@ -1,5 +1,6 @@
-// go:build windows && amd64 && cgo
+//go:build windows && amd64 && cgo
 
+#include "nvenc.h"
 #include "processor.h"
 #include <d3d11.h>
 #include <dxgi1_2.h>
@@ -15,7 +16,8 @@ struct Desktop {
   ComPtr<ID3D11Texture2D> staging;
   Processor scale;
   DXGI_MODE_ROTATION rotation;
-  UINT width, height;
+  UINT width, height, fps;
+  Hardware encoder;
 };
 
 extern "C" void closeScreen(Desktop *s) { delete s; }
@@ -43,16 +45,20 @@ static bool create(Desktop &s, IDXGIAdapter1 *adapter, IDXGIOutput *output,
   tex.Height = s.height;
   tex.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
   tex.MipLevels = tex.ArraySize = tex.SampleDesc.Count = 1;
-  tex.Usage = D3D11_USAGE_STAGING;
-  tex.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+  tex.Usage = s.fps ? D3D11_USAGE_DEFAULT : D3D11_USAGE_STAGING;
+  tex.CPUAccessFlags = s.fps ? 0 : D3D11_CPU_ACCESS_READ;
   if (FAILED(s.device->CreateTexture2D(&tex, nullptr, &s.staging)))
+    return false;
+  if (s.fps &&
+      (s.rotation != DXGI_MODE_ROTATION_IDENTITY ||
+       !s.encoder.start(s.device.Get(), s.staging.Get(), s.fps, 4000000)))
     return false;
   return (w == s.width && h == s.height) ||
          s.scale.init(s.device.Get(), s.context.Get(), w, h, tex);
 }
 
 extern "C" Desktop *openScreen(unsigned id, int x, int y, int w, int h,
-                               int width, int height) {
+                               int width, int height, unsigned fps) {
   ComPtr<IDXGIFactory1> factory;
   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))
     return nullptr;
@@ -75,6 +81,7 @@ extern "C" Desktop *openScreen(unsigned id, int x, int y, int w, int h,
       std::unique_ptr<Desktop> s(new (std::nothrow) Desktop{});
       if (!s)
         return nullptr;
+      s->fps = fps;
       s->width = width;
       s->height = height;
       if (!create(*s, adapter.Get(), output.Get(), w, h))
@@ -122,6 +129,8 @@ extern "C" int readScreen(Desktop *s, void *pixels, unsigned timeout) {
             s->scale.copy(s->context.Get(), texture.Get(), s->staging.Get());
   if (FAILED(s->duplication->ReleaseFrame()) || !ok)
     return -1;
+  if (s->fps)
+    return 1;
   D3D11_MAPPED_SUBRESOURCE mapped{};
   if (FAILED(s->context->Map(s->staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
     return -1;
@@ -129,3 +138,10 @@ extern "C" int readScreen(Desktop *s, void *pixels, unsigned timeout) {
   s->context->Unmap(s->staging.Get(), 0);
   return 1;
 }
+
+extern "C" int encodeScreen(Desktop *s, unsigned bps, int force, void **data) {
+  if (!s->fps || !s->encoder.update(bps))
+    return -1;
+  return s->encoder.encode(force != 0, data);
+}
+extern "C" void releaseScreen(Desktop *s) { s->encoder.release(); }
