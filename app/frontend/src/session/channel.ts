@@ -40,6 +40,7 @@ function heartbeat(
 			!support.announced &&
 			typeof createImageBitmap === "function"
 		) {
+			wire.send('{"kind":"consent-resume-ready"}');
 			wire.send('{"kind":"consent-ready"}');
 			support.announced = true;
 		}

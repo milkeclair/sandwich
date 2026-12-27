@@ -111,3 +111,46 @@ it("描画前はUAC操作を送らず、描画を通知したフレームにだ�
 		},
 	]);
 });
+
+it("通常画面の再描画が済むまで復帰を通知せずUAC操作も停止する", async () => {
+	consentControls();
+	const normal = image();
+	const pending = new Promise<typeof normal>((resolve) =>
+		setTimeout(() => resolve(normal), 1),
+	);
+	vi.stubGlobal(
+		"createImageBitmap",
+		vi.fn().mockResolvedValueOnce(image()).mockReturnValueOnce(pending),
+	);
+	const { wire, current, view } = incoming({
+		viewer: { active: true, enabled: true },
+	});
+	view.video.tabIndex = 0;
+	document.body.append(view.video);
+	wire.onmessage(message(consentFrame));
+	await wire.onmessage(message(new ArrayBuffer(consentFrame.size)));
+	wire.send.mockClear();
+
+	const restoring = wire.onmessage(
+		message({
+			consentResume: 1,
+			generation: 2,
+			screen: 0,
+			image: "/9j/2Q==",
+		}),
+	);
+	view.video.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+	expect(wire.send).not.toHaveBeenCalled();
+
+	await vi.advanceTimersByTimeAsync(1);
+	await restoring;
+	expect(view.drawImage).toHaveBeenLastCalledWith(normal, 0, 0);
+	expect(wire.send).toHaveBeenCalledExactlyOnceWith(
+		'{"kind":"consent-resumed","screen":0,"generation":2}',
+	);
+	expect(current).toMatchObject({
+		generation: 2,
+		consent: false,
+		enabled: false,
+	});
+});
