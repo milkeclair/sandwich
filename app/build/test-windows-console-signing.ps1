@@ -47,6 +47,9 @@ $temp = Join-Path $env:RUNNER_TEMP ('sandwich-console-probe-' + [guid]::NewGuid(
 $kit = Join-Path $temp 'kit'
 $cert = $null
 $installer = Join-Path $kit 'install-windows-console-input.ps1'
+$recoverySetup = Join-Path $kit 'windows-recovery.ps1'
+$installedHost = Join-Path $destination 'Sandwich.exe'
+$recoveryTasks = "Sandwich Recovery $($identity.User.Value)", "Sandwich Desktop $($identity.User.Value)"
 $installAttempted = $false
 
 try {
@@ -93,12 +96,36 @@ try {
     }
 
     & $installer @installArguments -PublisherCertificateSha256 $publisher
+    if (Get-ScheduledTask -TaskName $recoveryTasks -TaskPath '\' -ErrorAction SilentlyContinue) {
+        throw 'Existing Sandwich recovery tasks were found on the temporary runner.'
+    }
+
+    $missingSupervisor = $false
+    try {
+        & $recoverySetup -PhysicalSignIn -Account $identity.Name -Executable $installedHost -WhatIf
+    } catch {
+        if ($_.Exception.Message -ne 'Register the SandwichSignIn supervisor service for the selected recovery account first.') {
+            throw
+        }
+        $missingSupervisor = $true
+    }
+    if (!$missingSupervisor) {
+        throw 'Physical sign-in setup accepted a missing supervisor service.'
+    }
+
     & $installer -RegisterPhysicalSignInService -ReceiverAccount $identity.Name -PublisherCertificateSha256 $publisher
     $configuration = Get-CimInstance -ClassName Win32_Service -Filter "Name='$serviceName'"
     if ($configuration.StartMode -ne 'Auto' -or $configuration.StartName -ne 'LocalSystem') {
         throw 'The supervisor must be configured for automatic startup as LocalSystem.'
     }
     Write-Output 'Windows service manager reports automatic startup as LocalSystem.'
+
+    & $recoverySetup -PhysicalSignIn -Account $identity.Name -Executable $installedHost -WhatIf
+    & $recoverySetup -Account $identity.Name -Executable $installedHost -WhatIf
+    if (Get-ScheduledTask -TaskName $recoveryTasks -TaskPath '\' -ErrorAction SilentlyContinue) {
+        throw 'The WhatIf recovery preflight changed scheduled tasks.'
+    }
+    Write-Output 'Physical sign-in and standard RDP setup passed WhatIf; scheduled tasks were unchanged.'
 
     Start-Service -Name $serviceName
     Wait-SupervisorListeners -Expected $true
