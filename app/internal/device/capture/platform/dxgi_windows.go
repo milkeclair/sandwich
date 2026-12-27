@@ -5,7 +5,9 @@ package platform
 /*
 #cgo LDFLAGS: -ld3d11 -ldxgi -ldxguid
 typedef struct Desktop Desktop;
-Desktop *openScreen(unsigned id, int x, int y, int w, int h, int width, int height);
+Desktop *openScreen(unsigned id, int x, int y, int w, int h, int width, int height, unsigned fps);
+int encodeScreen(Desktop *, unsigned, int, void **);
+void releaseScreen(Desktop *);
 int readScreen(Desktop *screen, void *pixels, unsigned timeout);
 void closeScreen(Desktop *screen);
 */
@@ -21,6 +23,8 @@ import (
 type Desktop struct {
 	handle  *C.Desktop
 	display capture.Display
+	size    image.Point
+	fps     int
 	pixels  *image.RGBA
 	ready   bool
 }
@@ -32,37 +36,91 @@ func (d *Desktop) Close() {
 	*d = Desktop{}
 }
 
-// BGRA のバッファは次の取得まで有効。静止中のタイムアウトでは直前の内容を維持する。
-func (d *Desktop) BGRA(display capture.Display, size image.Point) *image.RGBA {
+func (d *Desktop) open(display capture.Display, size image.Point, fps int) bool {
 	b := display.Bounds
 	if b.Empty() || size.X < 1 || size.Y < 1 || size.X > b.Dx() || size.Y > b.Dy() || b.Dx() > 8192 || b.Dy() > 8192 {
-		return nil
+		return false
 	}
-	if d.display != display || d.pixels == nil || d.pixels.Rect.Size() != size {
+	if d.display != display || d.size != size || d.fps != fps {
 		d.Close()
 	}
+	if d.handle != nil {
+		return true
+	}
+	d.handle = C.openScreen(C.uint(display.ID), C.int(b.Min.X), C.int(b.Min.Y), C.int(b.Dx()), C.int(b.Dy()), C.int(size.X), C.int(size.Y), C.uint(fps))
+	if d.handle == nil {
+		return false
+	}
+	d.display, d.size, d.fps = display, size, fps
+	if fps == 0 {
+		d.pixels = new(reader).destination(capture.Display{ID: display.ID, Bounds: image.Rectangle{Max: size}})
+	}
+	return true
+}
+
+// 静止中は直前の画像を使う。複製が失効した場合は同じ画面を再取得する。
+func (d *Desktop) read(display capture.Display, size image.Point, fps int) bool {
 	for range 2 {
-		if d.handle == nil {
-			d.handle = C.openScreen(C.uint(display.ID), C.int(b.Min.X), C.int(b.Min.Y), C.int(b.Dx()), C.int(b.Dy()), C.int(size.X), C.int(size.Y))
-			if d.handle == nil {
-				return nil
-			}
-			d.pixels = new(reader).destination(capture.Display{ID: display.ID, Bounds: image.Rectangle{Max: size}})
-			d.display = display
+		if !d.open(display, size, fps) {
+			return false
 		}
 		var wait C.uint
 		if !d.ready {
 			wait = 100
 		}
-		result := C.readScreen(d.handle, unsafe.Pointer(&d.pixels.Pix[0]), wait)
+		var pixels unsafe.Pointer
+		if d.pixels != nil {
+			pixels = unsafe.Pointer(&d.pixels.Pix[0])
+		}
+		result := C.readScreen(d.handle, pixels, wait)
 		if result > 0 || result == 0 && d.ready {
 			d.ready = true
-			return d.pixels
+			return true
 		}
-		// スリープ復帰などで複製が失効した場合、同じモニターから取り直す。
 		d.Close()
 	}
-	return nil
+	return false
+}
+
+func (d *Desktop) BGRA(display capture.Display, size image.Point) *image.RGBA {
+	if !d.read(display, size, 0) {
+		return nil
+	}
+	return d.pixels
+}
+
+// SupportsAV1 は切替先を含めて同じ方式で全画面を送れる場合に限る。
+func SupportsAV1(screens capture.Layout) bool {
+	for _, display := range screens {
+		var d Desktop
+		size := display.Bounds.Size()
+		if size.X%2 != 0 || size.Y%2 != 0 || !d.open(display, size, 60) {
+			return false
+		}
+		d.Close()
+	}
+	return len(screens) > 0
+}
+
+func (d *Desktop) Acquire(display capture.Display, size image.Point, fps int) bool {
+	return (fps == 30 || fps == 60) && d.read(display, size, fps)
+}
+
+func (d *Desktop) Encode(bps int, key bool) []byte {
+	if !d.ready || d.fps == 0 {
+		return nil
+	}
+	var force C.int
+	if key {
+		force = 1
+	}
+	var data unsafe.Pointer
+	length := C.encodeScreen(d.handle, C.uint(bps), force, &data)
+	if length <= 0 {
+		return nil
+	}
+	defer C.releaseScreen(d.handle)
+	return C.GoBytes(data, length)
 }
 
 func NewReader() func(capture.Display) *image.RGBA {

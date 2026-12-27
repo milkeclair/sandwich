@@ -23,11 +23,16 @@ type packetCost struct {
 	bps  int64
 }
 
-func (b *budget) reserve(now time.Time, packet packetCost) time.Duration {
-	const second = int64(time.Second)
+func byteRate(bps int64) int64 {
 	const rateFactor = 5
 	const divisor = 2 * 8
-	rate := packet.bps * rateFactor / divisor
+
+	return bps * rateFactor / divisor
+}
+
+func (b *budget) reserve(now time.Time, packet packetCost) time.Duration {
+	const second = int64(time.Second)
+	rate := byteRate(packet.bps)
 	delta := min(now.Sub(b.last), time.Second)
 	b.last = now
 	b.credit = min(burstBytes*second, b.credit+int64(delta)*rate)
@@ -43,10 +48,11 @@ func (b *budget) reserve(now time.Time, packet packetCost) time.Duration {
 }
 
 type schedule struct {
-	bps    int64
-	budget budget
-	wait   <-chan time.Time
-	timer  *time.Timer
+	estimate func() int
+	bps      int64
+	budget   budget
+	wait     <-chan time.Time
+	timer    *time.Timer
 }
 
 type transmission struct {
@@ -102,6 +108,11 @@ func (p *pacer) flush(ctx context.Context) error {
 	}
 
 	p.wait = nil
+	// 大きいキーフレームの送信途中でも、帯域低下を次の画像まで持ち越さない。
+	if p.estimate != nil {
+		p.bps = min(p.bps, int64(p.estimate()))
+	}
+
 	for len(p.packets) > 0 {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -137,7 +148,7 @@ func (p *pacer) complete() {
 
 	// 送出中に画面やFPSが変わると、次のヘッダーを送るまで集計区間がない。
 	if !p.load.start.IsZero() {
-		p.load.record(time.Since(p.captured))
+		p.load.recordFrame(p.captured, time.Now())
 	}
 
 	if p.metrics != nil {

@@ -18,6 +18,10 @@ func (call *stream) answer(ctx context.Context, sdp string) error {
 		return err
 	}
 
+	if err := restrictVideo(call.peer); err != nil {
+		return err
+	}
+
 	answer, err := call.peer.CreateAnswer(nil)
 	if err != nil {
 		return err

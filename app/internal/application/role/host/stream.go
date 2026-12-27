@@ -35,7 +35,7 @@ func (s *Session) connect(ctx context.Context, call sharing, screen display) end
 		video.source = desk.video
 	}
 
-	defer video.reset()
+	defer func() { video.reset() }()
 
 	sound, channel, err := channels(conn)
 	if err != nil {

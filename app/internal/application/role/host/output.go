@@ -177,7 +177,7 @@ func (f *output) report() map[string]int64 {
 	report["estimatedBps"] = int64(f.video.rate.estimate.Target())
 
 	report["videoLimit"] = int64(f.size.limit)
-	if f.video.codec == "AV1" {
+	if f.video.codec == av1Codec {
 		report["av1Encoder"] = 1
 	} else {
 		report["av1Encoder"] = 0

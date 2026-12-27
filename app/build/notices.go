@@ -32,7 +32,8 @@ func text(file string) (string, error) {
 
 func (list licenses) bundled() error {
 	files := map[string]string{
-		"Sandwich": "../LICENSE", "libopus 1.6.1": "build/licenses/opus.txt", "AppImage": "build/licenses/appimage.txt",
+		"NVIDIA NVENC API header": "build/licenses/nvenc.txt",
+		"Sandwich":                "../LICENSE", "libopus 1.6.1": "build/licenses/opus.txt", "AppImage": "build/licenses/appimage.txt",
 		"libvpx and libyuv": "build/licenses/vp9.txt", "winpthreads (MinGW-w64)": "build/licenses/winpthreads.txt",
 	}
 	for name, file := range files {

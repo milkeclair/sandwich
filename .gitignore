@@ -13,3 +13,4 @@ node_modules/
 /app/ui/THIRD_PARTY_NOTICES.txt
 /app/internal/media/vp9/native/
 /app/internal/media/opus/native/
+/app/internal/device/capture/platform/native/
