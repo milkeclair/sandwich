@@ -1,6 +1,4 @@
-//go:build windows && amd64
-
-package input
+package winconsole
 
 import "testing"
 

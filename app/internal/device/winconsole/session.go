@@ -1,6 +1,4 @@
-//go:build windows && amd64
-
-package input
+package winconsole
 
 func sameConsole(process, active uint32) bool {
 	// 切替中はコンソールのセッションIDが 0xffffffff になる。

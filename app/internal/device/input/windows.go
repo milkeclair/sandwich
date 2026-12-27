@@ -5,6 +5,7 @@ package input
 import (
 	"unsafe"
 
+	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
 )
 
@@ -15,9 +16,6 @@ var (
 	monitorFromWindow = user.NewProc("MonitorFromWindow")
 	cursor            = user.NewProc("SetPhysicalCursorPos")
 	keyState          = user.NewProc("GetAsyncKeyState")
-	desktop           = user.NewProc("OpenInputDesktop")
-	closeDesktop      = user.NewProc("CloseDesktop")
-	desktopInfo       = user.NewProc("GetUserObjectInformationW")
 )
 
 type keyboard struct {
@@ -40,28 +38,7 @@ func (*keyboard) safe() bool {
 
 // CanApprove は通常のデスクトップで承認画面を操作できるか確認する。
 func CanApprove() bool {
-	handle, _, _ := desktop.Call(0, 0, 1)
-	if handle == 0 {
-		return false
-	}
-
-	defer func() { _, _, _ = closeDesktop.Call(handle) }()
-	var name [128]uint16
-	var size uint32
-	const objectName = 2
-
-	ok, _, _ := desktopInfo.Call(handle, objectName, uintptr(unsafe.Pointer(&name[0])), unsafe.Sizeof(name), uintptr(unsafe.Pointer(&size)))
-	if ok == 0 || windows.UTF16ToString(name[:]) != "Default" {
-		return false
-	}
-
-	// 切断されたセッションでも OpenInputDesktop は復帰先を返すことがある。
-	var session uint32
-	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil {
-		return false
-	}
-
-	return sameConsole(session, windows.WTSGetActiveConsoleSessionId())
+	return winconsole.OnDefaultDesktop()
 }
 
 // 64ビット版 INPUT の共用体は8バイト境界から始まる。
