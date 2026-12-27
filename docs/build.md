@@ -131,7 +131,16 @@ $account = 'PC\user'
 
 監督サービスと復旧受付は Windows の次の起動時に開始し、サインイン後は `--on-login` で通常受付を開始します。復旧接続を利用する操作端末は、Sandwich の「復旧の許可」で指定します。
 
-検証を終えたら、同じアカウントを指定して起動タスクと監督サービスの登録を解除できます。導入済みファイルは管理操作補助にも使えるよう残ります。
+起動時に受け付ける復旧方式は、Windows アカウントごとに一つです。同じアカウントで `-PhysicalSignIn` を指定すると、すでに登録済みの標準 RDP の起動タスクを物理サインイン用に置き換えます。既存の受付を残す必要がある場合は、別の検証用 Windows を使います。導入と監督サービスの登録後、タスクを変更する前に `windows-recovery.ps1` に `-WhatIf` を付けて実行すると、実行ファイルの配置先とサービスの登録先を確認できます。
+
+標準 RDP に戻す場合は、導入前に使用していた本体のパスと同じアカウントを指定し、`-PhysicalSignIn` を付けずに起動タスクを再登録してから、物理サインイン用の監督サービスを登録解除します。
+
+```powershell
+.\app\build\windows-recovery.ps1 -Account $account -Executable '<標準 RDP に使用する Sandwich.exe の絶対パス>'
+.\app\build\install-windows-console-input.ps1 -UnregisterPhysicalSignInService -ReceiverAccount $account
+```
+
+起動時の復旧受付とサインイン時の通常受付を両方終了する場合は、次のコマンドで両タスクと監督サービスを登録解除できます。導入済みファイルは管理操作補助にも使えるよう残ります。
 
 ```powershell
 .\app\build\windows-recovery.ps1 -Disable -Account $account

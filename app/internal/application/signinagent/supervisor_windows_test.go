@@ -47,3 +47,66 @@ func TestCaptureJobEndsWhenSupervisorHandleCloses(t *testing.T) {
 		t.Fatal("監督サービスがハンドルを閉じた後も取得が継続する設定になっている")
 	}
 }
+
+func TestClosingCaptureJobTerminatesAssignedProcess(t *testing.T) {
+	job, err := newCaptureJob()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		if job != 0 {
+			_ = windows.CloseHandle(job)
+		}
+	})
+
+	process := suspendedTestProcess(t)
+	if err := windows.AssignProcessToJobObject(job, process); err != nil {
+		t.Fatal(err)
+	}
+
+	if status, err := windows.WaitForSingleObject(process, 0); err != nil || status != uint32(windows.WAIT_TIMEOUT) {
+		t.Fatalf("ジョブを閉じる前に子プロセスが終了した: %d, %v", status, err)
+	}
+
+	if err := windows.CloseHandle(job); err != nil {
+		t.Fatal(err)
+	}
+
+	job = 0
+
+	const waitMillis = 5000
+	if status, err := windows.WaitForSingleObject(process, waitMillis); err != nil || status != windows.WAIT_OBJECT_0 {
+		t.Fatalf("ジョブを閉じた後に子プロセスが終了しなかった: %d, %v", status, err)
+	}
+}
+
+func suspendedTestProcess(t *testing.T) windows.Handle {
+	t.Helper()
+
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	image, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	startup := windows.StartupInfo{Cb: uint32(unsafe.Sizeof(windows.StartupInfo{}))}
+	var process windows.ProcessInformation
+
+	const flags = windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW
+	if err := windows.CreateProcess(image, nil, nil, nil, false, flags, nil, nil, &startup, &process); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		_ = windows.TerminateProcess(process.Process, 1)
+		_ = windows.CloseHandle(process.Thread)
+		_ = windows.CloseHandle(process.Process)
+	})
+
+	return process.Process
+}
