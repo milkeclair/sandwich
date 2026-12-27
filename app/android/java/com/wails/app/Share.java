@@ -17,7 +17,8 @@ import java.nio.ByteBuffer;
 public final class Share extends Service {
     private static native boolean prepare(int w, int h);
     private static native boolean started();
-    private static native boolean frame(ByteBuffer data, int stride);
+    private static native int size();
+    private static native boolean frame(ByteBuffer data, int stride, int width, int height);
     private static native String poll(boolean busy);
     private static native void halt();
     private static Share current;
@@ -117,6 +118,12 @@ public final class Share extends Service {
             try { startVideo(); }
             catch (RuntimeException error) { finish(); return; }
         }
+        if (reader != null) {
+            int target = size();
+            if (target == 0) { finish(); return; }
+            try { resize(target >>> 16, target & 0xffff); }
+            catch (RuntimeException error) { finish(); return; }
+        }
         String event = poll(Gestures.busy());
         if (!event.isEmpty() && !Gestures.dispatch(event,width,height)) { finish(); return; }
         main.postDelayed(heartbeat, Gestures.busy() ? 32 : 8);
@@ -136,13 +143,29 @@ public final class Share extends Service {
         if (display == null) throw new IllegalStateException();
     }
 
+    private synchronized void resize(int w, int h) {
+        if (reader.getWidth() == w && reader.getHeight() == h) return;
+        ImageReader next = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 3);
+        ImageReader old = reader;
+        try {
+            next.setOnImageAvailableListener(this::publish, new Handler(worker.getLooper()));
+            display.setSurface(null);
+            display.resize(w, h, density);
+            display.setSurface(next.getSurface());
+            reader = next;
+        } finally {
+            if (reader == next) old.close();
+            else next.close();
+        }
+    }
+
     private synchronized void publish(ImageReader source) {
         if (!running || reader != source) return;
         try (Image image = source.acquireLatestImage()) {
             if (image == null) return;
             Image.Plane plane = image.getPlanes()[0];
-            if (image.getWidth() != width || image.getHeight() != height ||
-                plane.getPixelStride() != 4 || !frame(plane.getBuffer().slice(), plane.getRowStride())) {
+            if (image.getWidth() != source.getWidth() || image.getHeight() != source.getHeight() ||
+                plane.getPixelStride() != 4 || !frame(plane.getBuffer().slice(), plane.getRowStride(), image.getWidth(), image.getHeight())) {
                 main.post(this::finish);
             }
         } catch (RuntimeException error) { main.post(this::finish); }

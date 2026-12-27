@@ -5,6 +5,7 @@ import "time"
 type pressure struct {
 	start      time.Time
 	frames     int
+	idle       int
 	busy       time.Duration
 	finished   time.Time
 	slow, fast int
@@ -34,7 +35,7 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 
 	const low, high, spare = 0.85, 0.90, 0.65
 
-	ratio := float64(p.frames) / (span.Seconds() * float64(fps))
+	ratio := float64(p.frames+p.idle) / (span.Seconds() * float64(fps))
 	if ratio < low {
 		p.slow++
 		p.fast = 0
@@ -45,7 +46,7 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 		p.fast, p.slow = 0, 0
 	}
 
-	p.start, p.frames, p.busy = now, 0, 0
+	p.start, p.frames, p.busy, p.idle = now, 0, 0, 0
 
 	return p.choose(setting, ratio)
 }
