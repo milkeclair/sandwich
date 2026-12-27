@@ -28,7 +28,7 @@ type administrativeWindow struct {
 
 // ServeAdministrativeWindow は共有開始後の最初の操作で、前面の管理者ウィンドウを固定する。
 // approved は通信路の照合とは別に、監督側で確認した操作の許可を返す。
-func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool, started func(string)) error {
+func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool, share string, started func(string)) error {
 	if pipe == nil {
 		return os.ErrInvalid
 	}
@@ -45,6 +45,7 @@ func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe
 		approved: func() bool { return approved() && window.active() },
 		apply:    window.apply,
 		started:  started,
+		share:    share,
 	})
 }
 

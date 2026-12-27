@@ -124,3 +124,17 @@ func (channel *testManagerChannel) SetDeadline(deadline time.Time) error {
 	channel.deadline = deadline
 	return nil
 }
+
+func TestReopenedManagerRequiresOriginalShare(t *testing.T) {
+	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + sampleAdministrativeKey)}
+
+	err := serveManager(t.Context(), channel, managerSession{
+		share:    "12345678-1234-1234-1234-123456789013",
+		approved: func() bool { return true },
+		apply:    func(managerAction) bool { t.Error("別の共有で入力した"); return false },
+		started:  func(string) { t.Error("別の共有を開始できた") },
+	})
+	if !errors.Is(err, os.ErrPermission) || !channel.closed {
+		t.Fatal("再開時の共有IDを照合しなかった", err)
+	}
+}
