@@ -92,7 +92,7 @@ bash build/serial.sh go test -p 1 -c -tags physicalsignin \
     -o ../dist/SandwichPhysicalSignIn.test.exe ./internal/device/capture/platform
 ```
 
-テストの実行には、サインイン待ちの物理コンソールで Windows が `WinSta0\Winlogon` に割り当てた LocalSystem の検証プロセスが必要です。その条件を満たす環境で `SandwichPhysicalSignIn.test.exe -test.run '^TestPhysicalSignInDesktopCapture$' -test.v` を実行します。テストは RDP の受付条件とは独立に、物理コンソールの前面が Winlogon で、ユーザーがサインインしていないことを取得前後で照合します。DXGI が返した画面数と寸法だけを報告し、ピクセルはメモリ内で破棄します。
+テストの実行には、サインイン待ちの物理コンソールで Windows が `WinSta0\Winlogon` に割り当てた LocalSystem の検証プロセスが必要です。その条件を満たす環境で `SandwichPhysicalSignIn.test.exe -test.run '^TestPhysicalSignInDesktopCapture$' -test.v` を実行します。テストは RDP の受付条件とは独立に、物理コンソールの前面が Winlogon で、ユーザーがサインインしていないことをフレーム取得の前後で照合します。各画面を2回取得し、成功回数と寸法を報告します。ピクセルはメモリ内で破棄します。
 
 これは物理コンソールの映像取得を個別に判定するテストです。Sandwich の接続受付、遠隔認証、入力とログイン後の切り替えは別途実機で検証します。
 
