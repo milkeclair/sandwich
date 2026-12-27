@@ -44,8 +44,9 @@ type sequence struct {
 }
 
 type queuedInput struct {
-	event Event
-	route uint64
+	event  Event
+	route  uint64
+	target *managerTarget
 }
 
 type ownership struct {
@@ -125,7 +126,7 @@ func (g *Gate) ordered(event Event) bool {
 		return false
 	}
 
-	g.queue[event.Seq] = queuedInput{event: event, route: g.route}
+	g.queue[event.Seq] = queuedInput{event: event, route: g.route, target: g.administrativeTarget(event)}
 	for {
 		item, ok := g.queue[g.next]
 		if !ok {
@@ -139,20 +140,33 @@ func (g *Gate) ordered(event Event) bool {
 		}
 
 		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
-		if item.event.Seq != event.Seq && !g.driver.safe() {
-			return false
+		if item.event.Seq != event.Seq {
+			if !g.driver.safe() {
+				return false
+			}
+			if !sameManagerTarget(item.target, g.administrativeTarget(item.event)) {
+				g.driver.release()
+				continue
+			}
 		}
-		if !g.process(item.event) {
+		if !g.process(item.event, item.target) {
 			return false
 		}
 	}
 }
 
-func (g *Gate) process(msg Event) bool {
+func sameManagerTarget(expected, current *managerTarget) bool {
+	if expected == nil || current == nil {
+		return expected == current
+	}
+	return *expected == *current
+}
+
+func (g *Gate) process(msg Event, target *managerTarget) bool {
 	switch msg.Kind {
 	case "alive":
 		g.deadline = time.Now().Add(inputTimeout)
-		g.relay(msg)
+		g.relay(msg, nil)
 		return true
 	case "reset":
 		g.disarmAdministrative()
@@ -175,9 +189,9 @@ func (g *Gate) process(msg Event) bool {
 			return true
 		}
 
-		return g.relay(msg) || g.driver.apply(msg)
+		return g.relay(msg, target) || g.driver.apply(msg)
 	case "move", buttonEvent, "wheel":
-		return g.relay(msg) || g.driver.apply(msg)
+		return g.relay(msg, target) || g.driver.apply(msg)
 	}
 
 	return false
