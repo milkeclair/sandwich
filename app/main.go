@@ -87,11 +87,7 @@ func allowed(input webMessage, source sender) bool {
 }
 
 func main() {
-	if slices.Contains(os.Args, "--check-seat") {
-		if err := checkSeat(os.Args); err != nil {
-			log.Fatal("ログイン画面と登録サービスの対応を確認できませんでした。")
-		}
-
+	if launchSeat(os.Args) {
 		return
 	}
 

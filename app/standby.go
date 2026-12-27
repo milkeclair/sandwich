@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
+	"syscall"
 
 	"github.com/milkeclair/sandwich/app/internal/application/receiver/standby"
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
@@ -39,13 +42,35 @@ func runStandby(start startup, run func(context.Context, string, string) error) 
 	return err
 }
 
-func checkSeat(args []string) error {
-	if len(args) < 3 || args[1] != "--check-seat" {
-		return os.ErrInvalid
+func launchSeat(args []string) bool {
+	var (
+		flag, failure string
+		run           func(context.Context, []string) error
+	)
+
+	switch {
+	case slices.Contains(args, "--check-seat"):
+		flag = "--check-seat"
+		failure = "ログイン画面と登録サービスの対応を確認できませんでした。"
+		run = standby.CheckSeat
+	case slices.Contains(args, "--recovery-seat"):
+		flag = "--recovery-seat"
+		failure = "ログイン画面の復旧を準備または継続できませんでした。"
+		run = standby.RunSeat
+	default:
+		return false
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	if len(args) < 3 || args[1] != flag {
+		log.Fatal(failure)
+	}
+
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	return standby.CheckSeat(ctx, args[2:])
+	if err := run(ctx, args[2:]); err != nil {
+		log.Fatal(failure)
+	}
+
+	return true
 }
