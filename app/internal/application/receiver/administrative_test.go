@@ -46,7 +46,7 @@ func TestAdministrativeConsentStaysUnclaimedUntilGateIsArmed(t *testing.T) {
 	defer slot.close()
 
 	channel := &administrativeConsentTestChannel{
-		administrativeTestChannel: administrativeTestChannel{closed: make(chan struct{})},
+		closed: make(chan struct{}),
 	}
 	device := pairing.Device{ID: "test-device", Key: "test-key", Binding: "first"}
 
