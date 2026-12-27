@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -42,6 +43,7 @@ type ConsentDesktop struct {
 	logon   PhysicalLogon
 	window  windows.HWND
 	pid     uint32
+	mu      sync.Mutex
 	process windows.Handle
 }
 
@@ -54,7 +56,7 @@ func OpenConsentDesktop(expected PhysicalLogon) (*ConsentDesktop, error) {
 		return nil, os.ErrPermission
 	}
 	window := windows.GetForegroundWindow()
-	pid := consentWindowPID(window)
+	pid := windowPID(window)
 	if pid == 0 {
 		return nil, os.ErrPermission
 	}
@@ -73,11 +75,20 @@ func OpenConsentDesktop(expected PhysicalLogon) (*ConsentDesktop, error) {
 func (scope *ConsentDesktop) Active() bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	scope.mu.Lock()
+	defer scope.mu.Unlock()
 	if scope.process == 0 || !localSystem(windows.GetCurrentProcessToken()) || !consentLogon(scope.logon) || !processAlive(scope.process) {
 		return false
 	}
 	window := windows.GetForegroundWindow()
-	return window == scope.window && consentWindowPID(window) == scope.pid
+	return window == scope.window && windowPID(window) == scope.pid
+}
+
+// HitTest confirms the physical point belongs to the pinned confirmation window.
+func (scope *ConsentDesktop) HitTest(point image.Point) bool {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	return scope.Active() && PhysicalPointInWindow(scope.window, scope.pid, point) && scope.Active()
 }
 
 // Bounds returns the visible bounds of the pinned confirmation window in physical pixels.
@@ -100,6 +111,8 @@ func (scope *ConsentDesktop) Bounds() (image.Rectangle, bool) {
 }
 
 func (scope *ConsentDesktop) Close() error {
+	scope.mu.Lock()
+	defer scope.mu.Unlock()
 	if scope.process == 0 {
 		return nil
 	}
@@ -116,7 +129,7 @@ func consentLogon(expected PhysicalLogon) bool {
 	return ok && current == expected && consoleDesktop("Winlogon") == expected.Session
 }
 
-func consentWindowPID(window windows.HWND) uint32 {
+func windowPID(window windows.HWND) uint32 {
 	var pid uint32
 	if window == 0 {
 		return 0
