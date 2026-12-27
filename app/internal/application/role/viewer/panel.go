@@ -81,19 +81,24 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error 
 	if link.Purpose() == authentication.PhysicalSignIn {
 		p.signIn = make(chan signininput.Action, inputWindow)
 	}
+
 	controls := p.signIn
 	p.mu.Unlock()
+
 	if controls != nil {
 		defer p.Close()
 		defer link.Close()
+
 		return registration(link.Recheck).watch(ctx, func(run context.Context) error {
 			return readPhysicalSignIn(run, link, p.request, controls, func(frame []byte) {
 				const generation = 1
 				p.mu.Lock()
+
 				closed := p.closed
 				if !closed {
 					p.sent = generation
 				}
+
 				p.mu.Unlock()
 
 				if !closed {
@@ -160,12 +165,16 @@ func (p *Panel) stop() {
 	if p.cancel != nil {
 		p.cancel()
 	}
+
 	if p.signIn != nil {
 		close(p.signIn)
+
 		for range p.signIn {
 		}
+
 		p.signIn = nil
 	}
+
 	clear(p.pending)
 }
 

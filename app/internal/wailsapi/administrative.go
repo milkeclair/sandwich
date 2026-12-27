@@ -34,6 +34,7 @@ func (d *Devices) AdministrativeViewer(ctx context.Context, local string) (pairi
 
 	check, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
+
 	if d.recheck(check) != nil || !current.live() {
 		return pairing.Device{}, false
 	}

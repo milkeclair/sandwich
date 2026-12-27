@@ -91,6 +91,7 @@ func (h *Host) Close() {
 	if h.Session == nil {
 		return
 	}
+
 	if h.admin != nil {
 		h.admin.close()
 		h.admin = nil

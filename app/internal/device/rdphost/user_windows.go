@@ -9,6 +9,7 @@ func consoleUser(sessionID uint32) error {
 	if !known {
 		return ErrUnavailable
 	}
+
 	if present {
 		return ErrSignedIn
 	}

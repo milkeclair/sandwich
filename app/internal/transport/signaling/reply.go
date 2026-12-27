@@ -17,6 +17,7 @@ func (c *Client) respond(ctx context.Context, wire transport, offer response) st
 	purpose := offer.purpose
 
 	respond, view := c.AnswerRDP, c.ViewRDP
+
 	switch purpose {
 	case authentication.RDP:
 	case authentication.VNC:

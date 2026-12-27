@@ -23,6 +23,7 @@ func TestConsentSwitchRequiresViewerSupport(t *testing.T) {
 
 	change.enable(true)
 	change.enable(false)
+
 	if !change.resume {
 		t.Fatal("同じ操作端末の復帰対応を維持できなかった")
 	}
@@ -58,6 +59,7 @@ func TestConsentPublisherPinsFirstViewport(t *testing.T) {
 
 func consentFrame(t *testing.T, display capture.Display) *bytes.Buffer {
 	t.Helper()
+
 	frame := image.NewRGBA(image.Rectangle{Max: display.Bounds.Size()})
 	for i := 0; i < len(frame.Pix); i += 4 {
 		copy(frame.Pix[i:i+4], []byte{17, 42, 195, 0})
@@ -67,5 +69,6 @@ func consentFrame(t *testing.T, display capture.Display) *bytes.Buffer {
 	if err := capture.WriteLocalFrame(&wire, display, frame); err != nil {
 		t.Fatal(err)
 	}
+
 	return &wire
 }

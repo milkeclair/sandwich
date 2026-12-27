@@ -13,9 +13,11 @@ func TestPhysicalStandbyRequiresUnchangedSignedOutConsole(t *testing.T) {
 	if err := physicalSignInState(3, 3, false, true); err != nil {
 		t.Fatal("サインイン待ちの物理コンソールを拒否した", err)
 	}
+
 	if err := physicalSignInState(3, 3, true, true); !errors.Is(err, rdphost.ErrSignedIn) {
 		t.Fatal("サインイン完了を検出できなかった", err)
 	}
+
 	for _, err := range []error{
 		physicalSignInState(3, 4, false, true),
 		physicalSignInState(3, 3, false, false),
