@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 )
 
@@ -16,7 +15,7 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if !winconsole.OnPhysicalWinlogonDesktop() || rdphost.Console() != nil {
+	if !winconsole.OnPhysicalSignInDesktop() {
 		t.Fatal("ローカルシステムが物理コンソールのサインイン待ち画面にいる必要があります")
 	}
 	screens := Screens()
@@ -25,7 +24,7 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 	}
 
 	for i, screen := range screens {
-		if !winconsole.OnPhysicalWinlogonDesktop() || rdphost.Console() != nil {
+		if !winconsole.OnPhysicalSignInDesktop() {
 			t.Fatal("取得前にサインイン画面を離れました")
 		}
 		var desktop Desktop
@@ -36,7 +35,7 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 			t.Fatalf("画面 %d を DXGI で取得できません", i+1)
 		}
 		clear(frame.Pix)
-		if !winconsole.OnPhysicalWinlogonDesktop() || rdphost.Console() != nil {
+		if !winconsole.OnPhysicalSignInDesktop() {
 			t.Fatal("取得中にサインイン画面を離れました")
 		}
 		if frame.Rect.Size() != size {
