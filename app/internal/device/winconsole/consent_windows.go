@@ -126,7 +126,7 @@ func consentLogon(expected PhysicalLogon) bool {
 		return false
 	}
 	current, ok := CurrentPhysicalLogon()
-	return ok && current == expected && consoleDesktop("Winlogon") == expected.Session
+	return expected.Matches(current, ok) && consoleDesktop("Winlogon") == expected.Session
 }
 
 func windowPID(window windows.HWND) uint32 {

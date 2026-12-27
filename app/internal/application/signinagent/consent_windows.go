@@ -4,6 +4,7 @@ package signinagent
 
 import (
 	"context"
+	"errors"
 	"image"
 	"os"
 	"runtime"
@@ -34,7 +35,9 @@ func captureConsent(ctx context.Context, args []string) error {
 	}
 	defer windows.CloseHandle(service)
 
-	consent, err := winconsole.OpenConsentDesktop(launch.Logon)
+	wait, cancel := context.WithTimeout(ctx, 5*time.Second)
+	consent, err := waitForConsent(wait, launch.Logon)
+	cancel()
 	if err != nil {
 		return err
 	}
@@ -44,6 +47,27 @@ func captureConsent(ctx context.Context, args []string) error {
 		return err
 	}
 	return serveConsent(ctx, pipe, consent)
+}
+
+func waitForConsent(ctx context.Context, logon winconsole.PhysicalLogon) (*winconsole.ConsentDesktop, error) {
+	ticker := time.NewTicker(80 * time.Millisecond)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		current, known := winconsole.CurrentPhysicalLogon()
+		if !logon.Matches(current, known) {
+			return nil, os.ErrPermission
+		}
+		consent, err := winconsole.OpenConsentDesktop(logon)
+		if !errors.Is(err, os.ErrPermission) {
+			return consent, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-ticker.C:
+		}
+	}
+	return nil, ctx.Err()
 }
 
 func serveConsent(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, consent *winconsole.ConsentDesktop) error {
