@@ -37,7 +37,7 @@ export function recoverVideo(
 		screen === undefined ||
 		generation === undefined ||
 		!session.enabled ||
-		header?.codec !== "VP9" ||
+		(header?.codec !== "VP9" && header?.codec !== "AV1") ||
 		header.screen !== screen ||
 		header.generation !== generation ||
 		(!playback.players?.has(screen) && !playback.readers?.has(screen)) ||

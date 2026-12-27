@@ -158,3 +158,7 @@ OS・CPU ごとに本体（`.bin`）、署名済み情報（`.txt`）の順で�
 同等なら MIT を優先し、BSD・ISC も採用します。直接・間接依存と生成物の原文、Apache の NOTICE・変更表示、LGPL のリンク方法・差し替え・ソース提供、映像特許の条件を確認します。GPL・AGPL の追加は原則避けます。
 
 配布する通知はアプリに同梱します。[通知のハッシュ一覧](../app/build/licenses/hashes.json)の差分を原文と照合してから更新します。AppImage の `sources/` には起動部の再ビルドに必要なソースも含めます。起動部変更時は [runtime.sh](../app/build/runtime.sh) の検証値も更新します。
+
+### Windows の映像処理
+
+`bash build/vp9.sh` は Windows で NVENC の MIT ヘッダーも取得し、SHA-256 を照合します。DLL は配布物に含めません。DXGI で各モニターを取得し、縮小は D3D11 で行います。接続時に全モニターで NVENC の AV1 が初期化でき、相手も AV1 を受け取れる場合に利用します。それ以外は VP9 を使います。Windows の縦回転画面は VP9 で回転を補正します。

@@ -39,6 +39,10 @@ func (s *Session) stream(ctx context.Context, call sharing, stream broadcast) en
 	}
 
 	// 操作経路を開いた後は、画面の準備に失敗した場合も終了を伝えて再試行を止める。
+	if err := stream.video.selectEncoder(stream.screens); err != nil {
+		return ending{kind: eventEnd, reason: "映像方式を設定できませんでした。"}
+	}
+
 	if reason = stream.desk.activate(ctx, stream.screens); reason == "" {
 		reason = s.serve(ctx, call, streaming{mediaTracks: stream.mediaTracks, display: stream.display, incoming: events.incoming})
 	}

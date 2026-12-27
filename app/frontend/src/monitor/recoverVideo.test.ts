@@ -122,3 +122,14 @@ test("生存通知だけが送出待ちでも映像の復旧を要求する", ()
 
 	assert.equal(messages.length, 1);
 });
+
+test("AV1の映像が止まった場合も復旧を要求する", () => {
+	const { session, messages } = viewer();
+	session.header.codec = "AV1";
+	recoverVideo(session, {
+		playback: session,
+		now: firstRequest,
+		visible: true,
+	});
+	assert.deepEqual(messages, [{ kind: "refresh", screen: 2, generation: 4 }]);
+});
