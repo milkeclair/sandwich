@@ -101,7 +101,10 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	defer shareAudio(ctx, stream.sound)()
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
-	frames := output{video: stream.video}
+	frames := output{
+		video: stream.video,
+		text:  sharingText{port: s.Clipboard, channel: stream.channel, notify: screen.notify},
+	}
 	frames.sender.estimate = stream.video.rate.estimate.Target
 	defer frames.sender.stop()
 	defer frames.video.preview.close()
@@ -159,6 +162,6 @@ func (frames *output) handle(ctx context.Context, target controls, params frameO
 			return ""
 		}
 
-		return frames.control(cmd, target)
+		return frames.command(cmd, target)
 	}
 }

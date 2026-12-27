@@ -22,6 +22,7 @@ function release(session: Pick<Session, "players" | "readers">) {
 function close(
 	session: Pick<
 		Session,
+		| "stopText"
 		| "pulse"
 		| "stats"
 		| "token"
@@ -40,6 +41,7 @@ function close(
 	>,
 	{ host, reconnecting }: { host: Services["host"]; reconnecting: boolean },
 ) {
+	session.stopText?.();
 	cancelPreview(session, { shouldNotify: false });
 	cancelMove(session);
 	clearInterval(session.pulse);
@@ -108,6 +110,7 @@ function detach(
 	connection.opening = undefined;
 	query("#remote").textContent = "";
 	query("#partner").hidden = true;
+	document.querySelector("#textSync")?.setAttribute("hidden", "");
 	const session = connection.current;
 	connection.current = null;
 	query("#comparison").hidden = true;

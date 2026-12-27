@@ -9,28 +9,6 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 )
 
-type videoOptions struct {
-	Enabled               bool
-	FPS, Limit, PreviewID int
-}
-
-type coordinates struct {
-	Screen, Generation, X, Y int
-}
-
-type keyState struct {
-	Code string
-	Down bool
-}
-
-type command struct {
-	videoOptions
-	coordinates
-	keyState
-	Kind    string
-	Expired bool
-}
-
 type visibility struct {
 	shown, focus bool
 	first        func()
