@@ -2,6 +2,7 @@ package peer
 
 import (
 	"context"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,6 +20,9 @@ type signInVideo struct {
 	sender    *webrtc.TrackLocalStaticSample
 	receiver  chan *webrtc.TrackRemote
 	completed atomic.Bool
+	notifying atomic.Bool
+	control   sync.Mutex
+	ack       chan struct{}
 }
 
 func (link *Link) offerSignInVideo() error {
@@ -36,6 +40,7 @@ func (link *Link) offerSignInVideo() error {
 		return err
 	}
 	link.signIn.sender = track
+	link.signIn.ack = make(chan struct{})
 	link.conn.OnTrack(func(*webrtc.TrackRemote, *webrtc.RTPReceiver) { go link.Close() })
 	go func() {
 		for {
