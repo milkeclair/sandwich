@@ -6,6 +6,22 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Wait-SupervisorListeners([bool] $Expected) {
+    $deadline = (Get-Date).AddSeconds(10)
+    do {
+        $pipes = [System.IO.Directory]::GetFiles('\\.\pipe\')
+        $signIn = $pipes -contains '\\.\pipe\sandwich-signin-receiver'
+        $consent = $pipes -contains '\\.\pipe\sandwich-consent-receiver'
+        if (($signIn -eq $Expected) -and ($consent -eq $Expected)) {
+            return
+        }
+        Start-Sleep -Milliseconds 200
+    } until ((Get-Date) -ge $deadline)
+
+    throw "The supervisor listeners did not reach the expected state: $Expected."
+}
+
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:GITHUB_REF_NAME -ne 'test/windows-console-current-probe' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Run this probe only in its isolated GitHub-hosted Windows job.'
@@ -78,22 +94,30 @@ try {
 
     & $installer @installArguments -PublisherCertificateSha256 $publisher
     & $installer -RegisterPhysicalSignInService -ReceiverAccount $identity.Name -PublisherCertificateSha256 $publisher
+    $configuration = Get-CimInstance -ClassName Win32_Service -Filter "Name='$serviceName'"
+    if ($configuration.StartMode -ne 'Auto' -or $configuration.StartName -ne 'LocalSystem') {
+        throw 'The supervisor must be configured for automatic startup as LocalSystem.'
+    }
+    Write-Output 'Windows service manager reports automatic startup as LocalSystem.'
+
     Start-Service -Name $serviceName
-
-    $deadline = (Get-Date).AddSeconds(10)
-    do {
-        $pipes = [System.IO.Directory]::GetFiles('\\.\pipe\')
-        $available = $pipes -contains '\\.\pipe\sandwich-signin-receiver' -and
-            $pipes -contains '\\.\pipe\sandwich-consent-receiver'
-        if (!$available) {
-            Start-Sleep -Milliseconds 200
-        }
-    } until ($available -or (Get-Date) -ge $deadline)
-
-    if (!$available -or (Get-Service -Name $serviceName).Status -ne 'Running') {
+    Wait-SupervisorListeners -Expected $true
+    if ((Get-Service -Name $serviceName).Status -ne 'Running') {
         throw 'The supervisor did not keep both protected listeners available.'
     }
     Write-Output 'Windows accepted the signed bundle and both supervisor listeners started.'
+
+    Stop-Service -Name $serviceName
+    Wait-SupervisorListeners -Expected $false
+    if ((Get-Service -Name $serviceName).Status -ne 'Stopped') {
+        throw 'The supervisor did not stop.'
+    }
+    Start-Service -Name $serviceName
+    Wait-SupervisorListeners -Expected $true
+    if ((Get-Service -Name $serviceName).Status -ne 'Running') {
+        throw 'The supervisor did not restart.'
+    }
+    Write-Output 'Both supervisor listeners closed on stop and returned on restart.'
 } finally {
     try {
         if ($installAttempted) {
