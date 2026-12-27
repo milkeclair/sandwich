@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from "vitest";
+import { testChannel } from "./tests/channel";
+
+const { frame, image, incoming, message, metadata, resetChannel } = testChannel;
+
+afterEach(resetChannel);
+
+const pulseMs = 900;
+
+const consentFrame = { consent: 1, width: 1, height: 1, size: 2 };
+
+function consentControls() {
+	document.body.innerHTML = [
+		'<p id="status"></p>',
+		'<p id="monitor"></p>',
+		'<p id="size"></p>',
+		'<select id="fps"></select>',
+		'<select id="resolution"></select>',
+	].join("");
+}
+
+it("通常画面が有効なときだけUAC画像の対応を一度通知する", async () => {
+	vi.stubGlobal("createImageBitmap", vi.fn());
+	const { wire, current } = incoming();
+	await vi.advanceTimersByTimeAsync(pulseMs);
+	expect(wire.send).not.toHaveBeenCalledWith('{"kind":"consent-ready"}');
+
+	Object.assign(current, { active: true });
+	await vi.advanceTimersByTimeAsync(pulseMs * 2);
+	const ready = wire.send.mock.calls.filter(
+		([raw]) => raw === '{"kind":"consent-ready"}',
+	);
+	expect(ready).toHaveLength(1);
+});
+
+it("確認画像の受信時に通常入力と描画を停止し、確認画像だけを描画する", async () => {
+	consentControls();
+	const first = image();
+	const secure = image();
+	const pending = new Promise<typeof first>((resolve) =>
+		setTimeout(() => resolve(first), 1),
+	);
+	vi.stubGlobal(
+		"createImageBitmap",
+		vi.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(secure),
+	);
+	const { wire, current, view } = incoming({
+		viewer: { active: true, enabled: true },
+	});
+	wire.onmessage(message(frame));
+	const normal = wire.onmessage(message(new ArrayBuffer(frame.size)));
+	wire.onmessage(message(consentFrame));
+	wire.onmessage(message(metadata));
+	await wire.onmessage(message(new ArrayBuffer(consentFrame.size)));
+	await vi.advanceTimersByTimeAsync(1);
+	await normal;
+
+	expect(current).toMatchObject({ consent: true, enabled: false });
+	expect(view.drawImage).toHaveBeenCalledExactlyOnceWith(secure, 0, 0);
+	expect(first.close).toHaveBeenCalledOnce();
+	expect(view.play).not.toHaveBeenCalled();
+	expect(view.activate).not.toHaveBeenCalled();
+});
+
+it("UACの画像寸法が通知と異なる場合は表示せず接続を止める", async () => {
+	consentControls();
+	const secure = image();
+	vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(secure));
+	const { wire, view, finish } = incoming({ viewer: { active: true } });
+	wire.onmessage(message({ ...consentFrame, width: 2 }));
+	await wire.onmessage(message(new ArrayBuffer(consentFrame.size)));
+	expect(view.drawImage).not.toHaveBeenCalled();
+	expect(secure.close).toHaveBeenCalledOnce();
+	expect(finish).toHaveBeenCalledWith("画面の受信に失敗しました。");
+});
