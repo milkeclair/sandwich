@@ -4,7 +4,7 @@ param([Parameter(Mandatory)] [string] $Archive)
 
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
-    $env:GITHUB_REF_NAME -ne 'test/windows-console-publisher-pin' -or $env:RUNNER_OS -ne 'Windows') {
+    $env:GITHUB_REF_NAME -ne 'test/windows-console-pipe-denials' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Run this probe only in its isolated GitHub-hosted Windows job.'
 }
 
@@ -92,6 +92,71 @@ try {
         throw 'The supervisor did not keep both protected listeners available.'
     }
     Write-Output 'Windows accepted the signed bundle and both supervisor listeners started.'
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+public static class ConsolePipeProbe
+{
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share,
+        IntPtr attributes, uint disposition, uint flags, IntPtr template);
+
+    public static string ReadUnapproved(string name)
+    {
+        const uint readDataAndSynchronize = 0x00100001;
+        const uint openExisting = 3;
+        const uint overlappedAndIdentification = 0x40110000;
+        using (SafeFileHandle handle = CreateFileW(name, readDataAndSynchronize, 0,
+            IntPtr.Zero, openExisting, overlappedAndIdentification, IntPtr.Zero))
+        {
+            if (handle.IsInvalid)
+            {
+                int error = Marshal.GetLastWin32Error();
+                if (error == 5)
+                    return "access denied before opening";
+
+                throw new Win32Exception(error);
+            }
+
+            using (var stream = new FileStream(handle, FileAccess.Read, 1, true))
+            using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
+            {
+                int received;
+                try
+                {
+                    received = stream.ReadAsync(new byte[1], 0, 1, limit.Token).GetAwaiter().GetResult();
+                }
+                catch (IOException error) when (
+                    (error.HResult & 0xffff) == 109 ||
+                    (error.HResult & 0xffff) == 232 ||
+                    (error.HResult & 0xffff) == 233)
+                {
+                    return "connection closed without receiving data";
+                }
+
+                if (received != 0)
+                    throw new InvalidOperationException("Recovery data was exposed to an unapproved process.");
+
+                return "end of stream without receiving data";
+            }
+        }
+    }
+}
+'@
+
+    foreach ($pipe in 'sandwich-signin-receiver', 'sandwich-consent-receiver') {
+        $result = [ConsolePipeProbe]::ReadUnapproved("\\.\pipe\$pipe")
+        Write-Output ("Unapproved process on {0}: {1}" -f $pipe, $result)
+    }
+    if ((Get-Service -Name $serviceName).Status -ne 'Running') {
+        throw 'Supervisor stopped after rejecting the test process.'
+    }
+
 } finally {
     try {
         if ($installAttempted) {
