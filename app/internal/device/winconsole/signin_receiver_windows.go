@@ -97,7 +97,7 @@ func inReceiverSession() bool {
 }
 
 // AcceptSignInReceiver は管理者が指定した受信アカウントのバッチプロセスに映像を渡す。
-func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalSignInPipe, error) {
+func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDesktopPipe, error) {
 	if !InPhysicalSignInServiceSession() || owner == nil || !owner.IsValid() {
 		return nil, os.ErrPermission
 	}
@@ -115,7 +115,7 @@ func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalSig
 		_ = windows.CloseHandle(handle)
 		return nil, err
 	}
-	return bindPhysicalSignInPipe(handle, peer, InPhysicalSignInServiceSession, func(pipe windows.Handle) bool {
+	return bindPhysicalDesktopPipe(handle, peer, InPhysicalSignInServiceSession, func(pipe windows.Handle) bool {
 		return peer.check(pipe, windows.GetNamedPipeClientProcessId, namedPipeClientScope, pipePeer.matchesService)
 	})
 }
