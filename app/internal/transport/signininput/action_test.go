@@ -2,6 +2,7 @@ package signininput
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"os"
 	"testing"
@@ -47,9 +48,11 @@ func TestPhysicalSignInRejectsInvalidWireAction(t *testing.T) {
 		t.Fatal("入力サイズの上限を適用しなかった", err)
 	}
 
-	data := []byte(`{"kind":"key","code":"Enter","down":true}`)
+	const invalid = `{"kind":"key","code":"Enter","down":true}`
 
-	packet = append([]byte{0, byte(len(data))}, data...)
+	packet = binary.BigEndian.AppendUint16(nil, uint16(len(invalid)))
+
+	packet = append(packet, invalid...)
 	if _, err := Read(bytes.NewReader(packet)); !errors.Is(err, os.ErrInvalid) {
 		t.Fatal("操作の押下状態を別に指定できた", err)
 	}
