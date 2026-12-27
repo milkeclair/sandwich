@@ -23,6 +23,23 @@ func OnDefaultDesktop() bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
+	return onConsoleDesktop("Default")
+}
+
+// OnPhysicalWinlogonDesktop はローカルシステムが前面の Winlogon と同じデスクトップで
+// 動作していることだけを確認する。サインインや UAC の状態は別に照合する。
+// 呼び出し側は検査と保護画面の処理を同じ OS スレッドで行う。
+func OnPhysicalWinlogonDesktop() bool {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	return err == nil && user != nil && user.User.Sid != nil && user.User.Sid.IsWellKnown(windows.WinLocalSystemSid) &&
+		onConsoleDesktop("Winlogon")
+}
+
+func onConsoleDesktop(name string) bool {
+	active := windows.WTSGetActiveConsoleSessionId()
 	station, _, _ := windowStation.Call()
 	current, _, _ := threadDesktop.Call(uintptr(windows.GetCurrentThreadId()))
 
@@ -34,7 +51,7 @@ func OnDefaultDesktop() bool {
 	defer func() { _, _, _ = closeDesktop.Call(handle) }()
 
 	scope := desktopScope{station: objectName(station), thread: objectName(current), input: objectName(handle)}
-	if !scope.interactive() {
+	if !scope.onDesktop(name) {
 		return false
 	}
 
@@ -44,7 +61,7 @@ func OnDefaultDesktop() bool {
 		return false
 	}
 
-	return sameConsole(session, windows.WTSGetActiveConsoleSessionId())
+	return sameConsole(session, active) && active == windows.WTSGetActiveConsoleSessionId()
 }
 
 func objectName(handle uintptr) string {
