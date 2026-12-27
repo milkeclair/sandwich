@@ -130,8 +130,15 @@ func execute(name string, args ...string) error {
 
 func pack(output layout, intermediate bool) error {
 	dest, flags := output.dest, output.flags
-	if runtime.GOOS == "windows" {
+
+	switch runtime.GOOS {
+	case "linux":
+		return shell("rdp-linux", filepath.Join(dest, "sandwich"), flags)
+	case "windows":
 		return shell("rdp-windows", filepath.Join(dest, "sandwich.exe"), flags+" -H windowsgui")
+	case macOS:
+	default:
+		return errArguments
 	}
 
 	root, err := os.MkdirTemp("", "sandwich-")
@@ -141,18 +148,7 @@ func pack(output layout, intermediate bool) error {
 
 	defer func() { _ = os.RemoveAll(root) }()
 
-	switch runtime.GOOS {
-	case macOS:
-		return macBundle(layout{dest: dest, flags: flags, root: root}, intermediate)
-	case "linux":
-		if err := shell("rdp-linux", filepath.Join(root, "AppRun"), flags); err != nil {
-			return err
-		}
-
-		return shell("appimage", dest, root)
-	default:
-		return errArguments
-	}
+	return macBundle(layout{dest: dest, flags: flags, root: root}, intermediate)
 }
 
 type layout struct{ dest, flags, root string }
