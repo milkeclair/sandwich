@@ -14,10 +14,7 @@ func (p *pacer) nearEnd() bool {
 		return false
 	}
 
-	const bits = 8
-	const multiplier = 5
-
-	quota := p.bps * multiplier * int64(maxLead) / (2 * bits * int64(time.Second))
+	quota := byteRate(p.bps) * int64(maxLead) / int64(time.Second)
 	for _, packet := range p.packets {
 		quota -= int64(packet.MarshalSize())
 		if quota < 0 {

@@ -81,3 +81,32 @@ func TestPendingTail(t *testing.T) {
 		t.Fatal("保留した取得が再開されない")
 	})
 }
+
+func TestCongestedFrame(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := pacedOutput()
+		defer f.sender.stop()
+		f.send(t, 10*mtu)
+		f.sender.estimate = func() int { return targetBPS / 2 }
+		<-f.sender.wait
+
+		if err := f.sender.flush(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		if f.sender.bps != targetBPS/2 {
+			t.Fatal("送出待ちの間に帯域の低下を反映できません")
+		}
+	})
+}
+
+func TestOverlapTime(t *testing.T) {
+	now := time.Now()
+	var p pressure
+	p.recordFrame(now, now.Add(12*time.Millisecond))
+	p.recordFrame(now.Add(8*time.Millisecond), now.Add(20*time.Millisecond))
+
+	if p.busy != 20*time.Millisecond {
+		t.Fatal(p.busy)
+	}
+}

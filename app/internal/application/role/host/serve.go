@@ -102,6 +102,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
 	frames := output{video: stream.video}
+	frames.sender.estimate = stream.video.rate.estimate.Target
 	defer frames.sender.stop()
 	defer frames.video.preview.close()
 

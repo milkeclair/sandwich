@@ -6,6 +6,7 @@ type pressure struct {
 	start      time.Time
 	frames     int
 	busy       time.Duration
+	finished   time.Time
 	slow, fast int
 }
 
@@ -69,4 +70,14 @@ func (p *pressure) choose(setting quality, ratio float64) int {
 	}
 
 	return size.limit
+}
+
+// 前の送出と次の圧縮が重なった時間を二重に集計しない。
+func (p *pressure) recordFrame(start, end time.Time) {
+	if start.Before(p.finished) {
+		start = p.finished
+	}
+
+	p.finished = end
+	p.record(end.Sub(start))
 }
