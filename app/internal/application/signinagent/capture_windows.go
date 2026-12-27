@@ -4,10 +4,15 @@ package signinagent
 
 import (
 	"context"
+	"errors"
 	"os"
 	"runtime"
+	"slices"
+	"sync"
 
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
+	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
 )
@@ -45,5 +50,54 @@ func Capture(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return platform.WritePhysicalSignInFrames(ctx, pipe)
+	return captureAndInput(ctx, pipe)
+}
+
+func captureAndInput(ctx context.Context, pipe *winconsole.PhysicalSignInPipe) error {
+	parent := ctx
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	ready := make(chan capture.Display, 1)
+	inputDone := make(chan error, 1)
+	go func() {
+		defer cancel()
+		select {
+		case display := <-ready:
+			inputDone <- readSignInInput(ctx, pipe, display)
+		case <-ctx.Done():
+			inputDone <- ctx.Err()
+		}
+	}()
+
+	var first sync.Once
+	videoErr := platform.WritePhysicalSignInFrames(ctx, pipe, func(display capture.Display) {
+		first.Do(func() { ready <- display })
+	})
+	cancel()
+	inputErr := <-inputDone
+	if parent.Err() != nil {
+		return parent.Err()
+	}
+	if videoErr != nil && !errors.Is(videoErr, context.Canceled) {
+		return videoErr
+	}
+	return inputErr
+}
+
+func readSignInInput(ctx context.Context, pipe *winconsole.PhysicalSignInPipe, display capture.Display) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	for ctx.Err() == nil {
+		action, err := input.ReadSignInAction(pipe)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(platform.Screens(), display) {
+			return os.ErrPermission
+		}
+		if err := input.ApplyPhysicalSignIn(ctx, display, action); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
 }
