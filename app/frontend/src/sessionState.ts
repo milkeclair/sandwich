@@ -124,6 +124,7 @@ type ConnectionState = {
 	sound: Sound;
 	current?: Session | null;
 	deferredCheck?: () => void;
+	administrative?: boolean;
 };
 type Reception = {
 	pendingRetry?: Pending;

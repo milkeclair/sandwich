@@ -16,6 +16,7 @@ type AdministrativeChannel interface {
 type administrativeRelay struct {
 	channel  AdministrativeChannel
 	approved func() bool
+	routed   bool
 }
 
 // ArmAdministrative はローカルで管理操作を許可した共有に補助チャネルを割り当てる。
@@ -56,7 +57,23 @@ func (g *Gate) relay(event Event) bool {
 		return false
 	}
 
-	if !g.admin.approved() || !g.admin.forward(event) {
+	if !g.admin.approved() {
+		g.disarmAdministrative()
+
+		return true
+	}
+
+	if event.Kind != "alive" {
+		if target, ok := g.driver.(interface{ administrativeTarget(Event) bool }); ok && !target.administrativeTarget(event) {
+			return false
+		}
+		if !g.admin.routed {
+			g.driver.release()
+			g.admin.routed = true
+		}
+	}
+
+	if !g.admin.forward(event) {
 		g.disarmAdministrative()
 	}
 

@@ -112,3 +112,34 @@ func TestAdministrativeWheelUsesTheCurrentCursor(t *testing.T) {
 		t.Fatalf("スクロール量をポインター座標として転送した: %+v", action)
 	}
 }
+
+type administrativeTargetRecorder struct {
+	recorder
+	elevated bool
+}
+
+func (driver *administrativeTargetRecorder) administrativeTarget(Event) bool {
+	return driver.elevated
+}
+
+func TestAdministrativeRelayPreservesNormalWindowInput(t *testing.T) {
+	normal := &administrativeTargetRecorder{}
+	gate := active(normal)
+	defer gate.Stop()
+
+	channel := &recordingAdministrativeChannel{}
+	if !gate.ArmAdministrative(sample, channel, func() bool { return true }) {
+		t.Fatal("許可済みチャネルを採用できなかった")
+	}
+	channel.Reset()
+	gate.Receive(press, ignore)
+	if len(normal.events) != 1 || channel.Len() != 0 || channel.closed {
+		t.Fatal("通常アプリを操作したときに管理操作へ転送した")
+	}
+
+	normal.elevated = true
+	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":2,"monitor":1,"code":"KeyB","down":true}`, ignore)
+	if len(normal.events) != 1 || channel.Len() == 0 || normal.releases != 2 {
+		t.Fatal("昇格済みアプリへの切替時に通常入力を解放し、管理操作へ転送できなかった")
+	}
+}

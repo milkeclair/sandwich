@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"runtime"
+
+	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
+	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/wailsapi"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+type administrativeSetup struct {
+	devices *wailsapi.Devices
+	cancel  context.CancelFunc
+}
+
+type administrativeRequest struct {
+	Action string
+	Seq    int
+	Device pairing.Device
+}
+
+func (desktop *runtimeState) prepareAdministrative(win application.Window, raw string) {
+	if desktop.window == nil || desktop.window != win {
+		return
+	}
+
+	var request administrativeRequest
+	if len(raw) > 512 || json.Unmarshal([]byte(raw), &request) != nil || request.Seq <= 0 {
+		return
+	}
+
+	if request.Action != "administrative-prepare" || runtime.GOOS != "windows" ||
+		desktop.administrativeSetup != nil || !desktop.administrativeIdle() || !input.CanGrant() {
+		replyAdministrative(win, request.Seq, false)
+
+		return
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	setup := &administrativeSetup{devices: desktop.host.Devices, cancel: cancel}
+	desktop.administrativeSetup = setup
+
+	go desktop.runAdministrativeSetup(ctx, win, request, setup)
+}
+
+func (desktop *runtimeState) runAdministrativeSetup(ctx context.Context, win application.Window, request administrativeRequest, setup *administrativeSetup) {
+	var channel input.AdministrativeChannel
+	if setup.devices.KnownAdministrativePeer(ctx, request.Device) {
+		channel, _ = consoleagent.Prepare(ctx, func() bool { return ctx.Err() == nil })
+	}
+
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
+	defer desktop.finishAdministrativeSetup(setup)
+
+	prepared := desktop.administrativeSetup == setup && desktop.window == win &&
+		desktop.administrativeIdle() && desktop.host.PrepareAdministrative(ctx, request.Device, channel)
+	if !prepared {
+		setup.cancel()
+		if channel != nil {
+			_ = channel.Close()
+		}
+	}
+
+	if desktop.window == win {
+		replyAdministrative(win, request.Seq, prepared)
+	}
+}
+
+func (desktop *runtimeState) finishAdministrativeSetup(setup *administrativeSetup) {
+	if desktop.administrativeSetup == setup {
+		desktop.administrativeSetup = nil
+	}
+}
+
+func (desktop *runtimeState) cancelAdministrativeSetup() {
+	if setup := desktop.administrativeSetup; setup != nil {
+		setup.cancel()
+		desktop.finishAdministrativeSetup(setup)
+	}
+}
+
+func (desktop *runtimeState) administrativeIdle() bool {
+	return desktop.host.Devices != nil && desktop.host.Stopped() && !desktop.host.Busy()
+}
+
+func replyAdministrative(win application.Window, seq int, prepared bool) {
+	notice := "準備できませんでした。受信停止と補助プログラムの導入状況を確認してください。"
+	if prepared {
+		notice = "管理操作を準備しました。受信を開始し、25秒以内にこの端末から接続してください。"
+	}
+
+	payload, _ := json.Marshal(struct {
+		Seq    int    `json:"seq"`
+		Notice string `json:"notice"`
+	}{Seq: seq, Notice: notice})
+	win.ExecJS("window.deviceReply?.(" + string(payload) + ")")
+}
