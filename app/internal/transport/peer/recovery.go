@@ -36,6 +36,7 @@ type Link struct {
 	recovery Recovery
 	conn     *webrtc.PeerConnection
 	ready    chan *Stream
+	signIn   signInVideo
 }
 
 // NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。

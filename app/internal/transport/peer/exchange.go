@@ -15,6 +15,11 @@ func (link *Link) Offer(ctx context.Context, key ed25519.PrivateKey) (authentica
 	if link.conn.LocalDescription() != nil {
 		return authentication.Description{}, pairing.ErrKey
 	}
+	if link.Purpose() == authentication.PhysicalSignIn {
+		if err := link.offerSignInVideo(); err != nil {
+			return authentication.Description{}, err
+		}
+	}
 
 	offer, err := Offer(ctx, link.conn)
 	if err != nil {
@@ -47,6 +52,9 @@ func (link *Link) Answer(ctx context.Context, key ed25519.PrivateKey, offer auth
 
 	if err := link.accept(ctx, offer, webrtc.SDPTypeOffer); err != nil {
 		return authentication.Description{}, err
+	}
+	if link.Purpose() == authentication.PhysicalSignIn {
+		link.receiveSignInVideo()
 	}
 
 	answer, err := link.conn.CreateAnswer(nil)

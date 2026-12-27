@@ -31,6 +31,9 @@ func EncodePhysicalSignInVideo(ctx context.Context, local io.ReadCloser, screen 
 		if err != nil {
 			return err
 		}
+		if screen == (capture.Display{}) {
+			screen = display
+		}
 		if display != screen {
 			continue
 		}
