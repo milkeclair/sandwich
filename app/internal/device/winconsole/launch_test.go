@@ -40,3 +40,29 @@ func TestPhysicalSignInLaunchUsesOnlyItsPipe(t *testing.T) {
 		t.Fatal("通常の管理操作のパイプを物理サインインに使った")
 	}
 }
+
+func TestPhysicalConsentLaunchRequiresSeparateScope(t *testing.T) {
+	const nonce = "0123456789abcdef0123456789abcdef"
+	want := ConsentLaunch{
+		Logon: PhysicalLogon{Session: 4, Started: 1234},
+		Pipe:  PipeLaunch{PID: 10, Started: 42, Path: consentPipePrefix + nonce},
+	}
+	if got, err := ParsePhysicalConsentLaunch(want.Args()); err != nil || got != want {
+		t.Fatalf("UAC capture launch did not match: %+v, %v", got, err)
+	}
+
+	if _, err := ParsePhysicalSignInLaunch(want.Pipe.Args()); err == nil {
+		t.Fatal("consent pipe was accepted for pre-login capture")
+	}
+
+	want.Pipe.Path = signInPipePrefix + nonce
+	if _, err := ParsePhysicalConsentLaunch(want.Args()); err == nil {
+		t.Fatal("pre-login pipe was accepted for consent capture")
+	}
+
+	want.Pipe.Path = consentPipePrefix + nonce
+	want.Logon.Started = 0
+	if _, err := ParsePhysicalConsentLaunch(want.Args()); err == nil {
+		t.Fatal("consent launch was accepted without a specific logon")
+	}
+}

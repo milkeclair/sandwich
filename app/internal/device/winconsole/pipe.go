@@ -7,6 +7,7 @@ import (
 
 const pipePrefix = `\\.\pipe\sandwich-console-`
 const signInPipePrefix = `\\.\pipe\sandwich-signin-`
+const consentPipePrefix = `\\.\pipe\sandwich-consent-`
 const pipeNonceSize = 16
 
 func IsLocalConsolePipePath(path string) bool {

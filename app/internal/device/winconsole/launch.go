@@ -28,6 +28,38 @@ func ParsePhysicalSignInLaunch(args []string) (PipeLaunch, error) {
 	return parsePipeLaunch(args, signInPipePrefix)
 }
 
+// ConsentLaunch binds a distinct capture worker to the approved physical logon.
+type ConsentLaunch struct {
+	Logon PhysicalLogon
+	Pipe  PipeLaunch
+}
+
+func (launch ConsentLaunch) Args() []string {
+	return append([]string{
+		strconv.FormatUint(uint64(launch.Logon.Session), 10),
+		strconv.FormatUint(launch.Logon.Started, 10),
+	}, launch.Pipe.Args()...)
+}
+
+func ParsePhysicalConsentLaunch(args []string) (ConsentLaunch, error) {
+	if len(args) != 5 {
+		return ConsentLaunch{}, os.ErrInvalid
+	}
+	session, err := strconv.ParseUint(args[0], 10, 32)
+	if err != nil || !attachedConsole(uint32(session)) {
+		return ConsentLaunch{}, os.ErrInvalid
+	}
+	started, err := strconv.ParseUint(args[1], 10, 63)
+	if err != nil || started == 0 {
+		return ConsentLaunch{}, os.ErrInvalid
+	}
+	pipe, err := parsePipeLaunch(args[2:], consentPipePrefix)
+	if err != nil {
+		return ConsentLaunch{}, err
+	}
+	return ConsentLaunch{Logon: PhysicalLogon{Session: uint32(session), Started: started}, Pipe: pipe}, nil
+}
+
 func parsePipeLaunch(args []string, prefix string) (PipeLaunch, error) {
 	if len(args) != 3 || !validPipePath(args[2], prefix) {
 		return PipeLaunch{}, os.ErrInvalid

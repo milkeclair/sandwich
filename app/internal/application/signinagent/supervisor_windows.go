@@ -82,7 +82,7 @@ func LaunchCapture(ctx context.Context) (io.ReadWriteCloser, error) {
 }
 
 type captureStream struct {
-	pipe     *winconsole.PhysicalSignInPipe
+	pipe     *winconsole.PhysicalDesktopPipe
 	job      windows.Handle
 	session  uint32
 	closed   chan struct{}
