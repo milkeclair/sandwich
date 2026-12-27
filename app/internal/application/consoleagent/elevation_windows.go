@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
 )
 
@@ -37,7 +38,7 @@ type shellExecuteInfo struct {
 	process    windows.Handle
 }
 
-func elevate(path string, offer launchOffer) (windows.Handle, error) {
+func elevate(path string, offer winconsole.PipeLaunch) (windows.Handle, error) {
 	verb, err := windows.UTF16PtrFromString("runas")
 	if err != nil {
 		return 0, err
@@ -46,7 +47,7 @@ func elevate(path string, offer launchOffer) (windows.Handle, error) {
 	if err != nil {
 		return 0, err
 	}
-	arguments, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(offer.args()))
+	arguments, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(offer.Args()))
 	if err != nil {
 		return 0, err
 	}

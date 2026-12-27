@@ -94,6 +94,15 @@ bash build/serial.sh go test -p 1 -c -tags physicalsignin \
 
 これは物理コンソールの映像取得を個別に判定するテストです。Sandwich の接続受付、遠隔認証、入力とログイン後の切り替えは別途実機で検証します。
 
+監督サービスが起動する取得専用の実行ファイルをビルドする場合は、同じ Windows x64 の UCRT64 環境の `app/` で次を実行します。配置と実行には、保護された導入先と、Windows が検証できる署名を付けた監督サービス・取得プログラムの組が必要です。
+
+```bash
+bash build/nvenc.sh
+CGO_LDFLAGS="$(go env CGO_LDFLAGS) -static" bash build/serial.sh \
+    go build -p 1 -trimpath -ldflags '-s -w -H windowsgui' \
+    -o ../dist/SandwichSignInCapture.exe ./cmd/sandwich-signin-capture
+```
+
 ### Windows への復旧接続
 
 OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。
