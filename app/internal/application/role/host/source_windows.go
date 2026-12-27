@@ -17,9 +17,9 @@ type hardware struct {
 	key     bool
 }
 
-func (v *video) selectEncoder(screens capture.Layout) error {
-	if v.acceptsAV1() && platform.SupportsAV1(screens) {
-		return v.useAV1(&hardware{key: true})
+func hardwareSource(screens capture.Layout) source {
+	if platform.SupportsAV1(screens) {
+		return &hardware{key: true}
 	}
 	return nil
 }

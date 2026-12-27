@@ -4,4 +4,4 @@ package host
 
 import "github.com/milkeclair/sandwich/app/internal/device/capture"
 
-func (*video) selectEncoder(_ capture.Layout) error { return nil }
+func hardwareSource(_ capture.Layout) source { return nil }

@@ -3,6 +3,7 @@ package host
 import (
 	"strings"
 
+	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
 	"github.com/pion/webrtc/v4"
@@ -71,4 +72,17 @@ func (v *video) useAV1(src source) error {
 	v.codec = av1Codec
 
 	return nil
+}
+
+func (v *video) selectEncoder(screens capture.Layout) error {
+	if !v.acceptsAV1() {
+		return nil
+	}
+
+	encoder := hardwareSource(screens)
+	if encoder == nil {
+		return nil
+	}
+
+	return v.useAV1(encoder)
 }
