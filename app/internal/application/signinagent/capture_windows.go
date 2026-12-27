@@ -4,6 +4,7 @@ package signinagent
 
 import (
 	"context"
+	"errors"
 	"os"
 	"runtime"
 	"slices"
@@ -39,24 +40,40 @@ func Capture(ctx context.Context, args []string) error {
 		return err
 	}
 
+	return withCaptureService(launch, func(service windows.Handle) error {
+		pipe, err := winconsole.DialPhysicalSignInPipe(launch.Path, service)
+		if err != nil {
+			return err
+		}
+
+		return captureAndInput(ctx, pipe)
+	})
+}
+
+func withCaptureService(launch winconsole.PipeLaunch, serve func(windows.Handle) error) (result error) {
 	image, err := checkCaptureImage()
 	if err != nil {
 		return err
 	}
-	defer image.Close()
+
+	defer func() {
+		if closeErr := image.Close(); closeErr != nil {
+			result = errors.Join(result, closeErr)
+		}
+	}()
 
 	service, err := winconsole.OpenLauncher(launch)
 	if err != nil {
 		return err
 	}
-	defer windows.CloseHandle(service)
 
-	pipe, err := winconsole.DialPhysicalSignInPipe(launch.Path, service)
-	if err != nil {
-		return err
-	}
+	defer func() {
+		if closeErr := windows.CloseHandle(service); closeErr != nil {
+			result = errors.Join(result, closeErr)
+		}
+	}()
 
-	return captureAndInput(ctx, pipe)
+	return serve(service)
 }
 
 func checkCaptureImage() (*winconsole.ConsoleImage, error) {
