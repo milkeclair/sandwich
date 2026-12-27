@@ -87,3 +87,39 @@ func TestWrongStream(t *testing.T) {
 		t.Fatal("別の用途で照合した接続を開きました")
 	}
 }
+
+func TestPhysicalSignInStream(t *testing.T) {
+	host, viewer := devices(t)
+	host.setup.Purpose, viewer.setup.Purpose = authentication.PhysicalSignIn, authentication.PhysicalSignIn
+	first, second := host.exchange(t, viewer)
+	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() {
+		first.Close()
+		second.Close()
+	})
+	defer stop()
+
+	if _, err := first.Open(ctx, authentication.RDP); !errors.Is(err, pairing.ErrKey) {
+		t.Fatal("物理サインインの通信を RDP として開いた", err)
+	}
+
+	sender, err := first.Open(ctx, authentication.PhysicalSignIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	receiver, err := second.Open(ctx, authentication.PhysicalSignIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := sender.Write([]byte{7}); err != nil {
+		t.Fatal(err)
+	}
+
+	var frame [1]byte
+	if _, err := io.ReadFull(receiver, frame[:]); err != nil || frame[0] != 7 {
+		t.Fatal("認証済みの相手に物理サインインの通信が届かなかった", err)
+	}
+}

@@ -38,6 +38,22 @@ func TestMixedRecovery(t *testing.T) {
 	}
 }
 
+func TestUnsupportedPhysicalSignInDoesNotOpenOldRecovery(t *testing.T) {
+	var owner Owner
+	const raw = `{"type":"offer","sdp":"v=0\r\na=sandwich-signin\r\nm=application 9\r\n","signature":"proof"}`
+	other := func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
+		t.Error("物理サインインを別の復旧方式として処理しました")
+		return nil, authentication.Description{}, pairing.ErrKey
+	}
+	client := &Client{}
+	client.AnswerRDP, client.AnswerVNC = other, other
+	client.ViewRDP, client.ViewVNC = func(string, *peer.Link) {}, func(string, *peer.Link) {}
+	msg, reason := owner.receive(t.Context(), client, packet{link: &connection{}, payload: []byte(raw)})
+	if msg != "" || reason != reasonUnsupported {
+		t.Fatal("未対応の物理サインインを別方式に引き渡しました", reason)
+	}
+}
+
 func TestVNCReply(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
