@@ -22,6 +22,90 @@ function Wait-SupervisorListeners([bool] $Expected) {
     throw "The supervisor listeners did not reach the expected state: $Expected."
 }
 
+function Test-RecoveryTaskRegistration([string] $Setup, [string] $Installer, [string] $InstalledHost, [string] $Publisher) {
+    $name = 'sw-ci-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+    $password = ConvertTo-SecureString ('Probe!7-' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+    $user = $null
+    $account = $null
+    try {
+        $user = New-LocalUser -Name $name -Password $password
+        $account = $user.SID.Translate([System.Security.Principal.NTAccount]).Value
+        $credential = [pscredential]::new($account, $password)
+        $recoveryTask = "Sandwich Recovery $($user.SID.Value)"
+        $desktopTask = "Sandwich Desktop $($user.SID.Value)"
+        $names = $recoveryTask, $desktopTask
+
+        function Get-Credential([string] $UserName, [string] $Message) {
+            if ($UserName -ne $account) {
+                throw 'Recovery setup requested credentials for a different account.'
+            }
+            return $credential
+        }
+
+        function Confirm-Tasks([string] $Argument) {
+            $recovery = Get-ScheduledTask -TaskName $recoveryTask -TaskPath '\'
+            $desktop = Get-ScheduledTask -TaskName $desktopTask -TaskPath '\'
+            foreach ($task in $recovery, $desktop) {
+                $principalName = $task.Principal.UserId
+                if ($principalName -ne $user.SID.Value -and
+                    [System.Security.Principal.NTAccount]::new($principalName).Translate([System.Security.Principal.SecurityIdentifier]).Value -ne $user.SID.Value) {
+                    throw 'The recovery tasks were assigned to a different Windows account.'
+                }
+            }
+            if ($recovery.Actions.Count -ne 1 -or $recovery.Actions[0].Execute -ne $InstalledHost -or
+                $recovery.Actions[0].Arguments -ne $Argument -or $recovery.Principal.LogonType -ne 'Password' -or
+                $recovery.Principal.RunLevel -ne 'Limited' -or $recovery.Triggers.Count -ne 1 -or
+                $recovery.Triggers[0].CimClass.CimClassName -ne 'MSFT_TaskBootTrigger') {
+                throw 'The startup task did not register the requested recovery mode with limited privileges.'
+            }
+            if ($desktop.Actions.Count -ne 1 -or $desktop.Actions[0].Execute -ne $InstalledHost -or
+                $desktop.Actions[0].Arguments -ne '--on-login' -or $desktop.Principal.LogonType -ne 'Interactive' -or
+                $desktop.Principal.RunLevel -ne 'Limited' -or $desktop.Triggers.Count -ne 1 -or
+                $desktop.Triggers[0].CimClass.CimClassName -ne 'MSFT_TaskLogonTrigger') {
+                throw 'The normal sign-in task did not register with limited interactive privileges.'
+            }
+        }
+
+        & $Setup -Account $account -Executable $InstalledHost
+        Confirm-Tasks '--standby'
+        & $Installer -RegisterPhysicalSignInService -ReceiverAccount $account -PublisherCertificateSha256 $Publisher
+        & $Setup -PhysicalSignIn -Account $account -Executable $InstalledHost
+        Confirm-Tasks '--standby-physical-signin'
+        & $Setup -Account $account -Executable $InstalledHost
+        Confirm-Tasks '--standby'
+        Write-Output 'Registered actual tasks for standard RDP, physical sign-in, and restored standard RDP.'
+    } finally {
+        try {
+            if ($null -ne $user) {
+                try {
+                    if ($account) {
+                        & $Setup -Disable -Account $account
+                        if (Get-ScheduledTask -TaskName $names -TaskPath '\' -ErrorAction SilentlyContinue) {
+                            throw 'The temporary recovery tasks were not removed.'
+                        }
+                    }
+                } finally {
+                    try {
+                        if ($account) {
+                            & $Installer -UnregisterPhysicalSignInService -ReceiverAccount $account
+                        }
+                    } finally {
+                        Remove-LocalUser -SID $user.SID
+                    }
+                }
+            }
+        } finally {
+            $password.Dispose()
+        }
+    }
+
+    if ((Get-LocalUser -Name $name -ErrorAction SilentlyContinue) -or
+        (Get-Service -Name 'SandwichSignIn' -ErrorAction SilentlyContinue)) {
+        throw 'Temporary recovery account or supervisor remained after the task test.'
+    }
+    Write-Output 'Removed the temporary Windows account, tasks, and supervisor used for registration.'
+}
+
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $env:GITHUB_REF_NAME -ne 'test/windows-console-current-probe' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Run this probe only in its isolated GitHub-hosted Windows job.'
@@ -145,6 +229,10 @@ try {
         throw 'The supervisor did not restart.'
     }
     Write-Output 'Both supervisor listeners closed on stop and returned on restart.'
+
+    & $installer -UnregisterPhysicalSignInService -ReceiverAccount $identity.Name
+    Wait-SupervisorListeners -Expected $false
+    Test-RecoveryTaskRegistration -Setup $recoverySetup -Installer $installer -InstalledHost $installedHost -Publisher $publisher
 } finally {
     try {
         if ($installAttempted) {
