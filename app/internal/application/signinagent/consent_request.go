@@ -9,7 +9,7 @@ import (
 
 const consentRequestVersion = 1
 
-func writeConsentRequest(dst io.Writer, share string) error {
+func WriteConsentRequest(dst io.Writer, share string) error {
 	id, err := uuid.Parse(share)
 	if err != nil || id == uuid.Nil || id.String() != share {
 		return os.ErrInvalid
@@ -24,7 +24,7 @@ func writeConsentRequest(dst io.Writer, share string) error {
 	return err
 }
 
-func readConsentRequest(src io.Reader) (uuid.UUID, error) {
+func ReadConsentRequest(src io.Reader) (uuid.UUID, error) {
 	var request [17]byte
 	if _, err := io.ReadFull(src, request[:]); err != nil {
 		return uuid.Nil, err

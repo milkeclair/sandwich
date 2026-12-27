@@ -43,6 +43,7 @@ type managerChannel interface {
 type managerSession struct {
 	approved func() bool
 	apply    func(managerAction) bool
+	started  func(string)
 }
 
 func serveManager(ctx context.Context, channel managerChannel, session managerSession) error {
@@ -55,8 +56,12 @@ func serveManager(ctx context.Context, channel managerChannel, session managerSe
 	defer stop()
 
 	reader := bufio.NewReaderSize(channel, 512)
-	if err := waitForShare(channel, reader, session.approved); err != nil {
+	share, err := waitForShare(channel, reader, session.approved)
+	if err != nil {
 		return err
+	}
+	if session.started != nil {
+		session.started(share)
 	}
 
 	for ctx.Err() == nil && session.approved() {
@@ -79,20 +84,20 @@ func serveManager(ctx context.Context, channel managerChannel, session managerSe
 	return os.ErrPermission
 }
 
-func waitForShare(channel managerChannel, reader *bufio.Reader, approved func() bool) error {
+func waitForShare(channel managerChannel, reader *bufio.Reader, approved func() bool) (string, error) {
 	if err := channel.SetDeadline(time.Now().Add(administrativeArmTimeout)); err != nil {
-		return err
+		return "", err
 	}
 
 	action, err := readManagerAction(reader)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if action.Kind != "begin" || !approved() {
-		return os.ErrPermission
+		return "", os.ErrPermission
 	}
 
-	return nil
+	return action.Share, nil
 }
 
 func readManagerAction(reader *bufio.Reader) (managerAction, error) {
