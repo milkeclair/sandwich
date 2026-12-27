@@ -23,22 +23,27 @@ func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	count := 0
-	err := EncodePhysicalSignInVideo(t.Context(), io.NopCloser(&wire), secondary, func(encoded []byte) error {
-		if len(encoded) == 0 {
-			t.Error("圧縮フレームが空です")
-		}
-		if count == 0 {
-			var header vp9.Header
-			if header.Unmarshal(encoded) != nil || header.NonKeyFrame || header.Profile != 0 || header.FrameSize == nil ||
-				header.FrameSize.FrameWidthMinus1 != 63 || header.FrameSize.FrameHeightMinus1 != 63 {
-				t.Error("選択画面の寸法に対応する VP9 プロファイル0のキーフレームを取得できません")
+	check := func(screen capture.Display, expected int) {
+		t.Helper()
+		count := 0
+		err := EncodePhysicalSignInVideo(t.Context(), io.NopCloser(bytes.NewReader(wire.Bytes())), screen, func(encoded []byte) error {
+			if len(encoded) == 0 {
+				t.Error("圧縮フレームが空です")
 			}
+			if count == 0 {
+				var header vp9.Header
+				if header.Unmarshal(encoded) != nil || header.NonKeyFrame || header.Profile != 0 || header.FrameSize == nil ||
+					header.FrameSize.FrameWidthMinus1 != 63 || header.FrameSize.FrameHeightMinus1 != 63 {
+					t.Error("選択画面の寸法に対応する VP9 プロファイル0のキーフレームを取得できません")
+				}
+			}
+			count++
+			return nil
+		})
+		if !errors.Is(err, io.EOF) || count != expected {
+			t.Fatalf("対象画面の %d 枚を圧縮できなかった: %d, %v", expected, count, err)
 		}
-		count++
-		return nil
-	})
-	if !errors.Is(err, io.EOF) || count != 2 {
-		t.Fatalf("選択した画面の2枚を圧縮できなかった: %d, %v", count, err)
 	}
+	check(secondary, 2)
+	check(capture.Display{}, 3)
 }
