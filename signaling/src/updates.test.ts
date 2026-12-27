@@ -12,7 +12,7 @@ it("配布設定がない場合は更新ファイルを公開しない", async (
 
 it("配布先にAccessの認証情報を渡さない", async () => {
 	const headers = {
-		Cookie: "CF_Authorization=test",
+		Authorization: "Bearer test",
 		"X-Verified-Email": "test@example.org",
 	};
 	const result = await download(new Request(binary, { headers }), {

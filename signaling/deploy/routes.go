@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
-	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -14,9 +14,16 @@ func client() *http.Client {
 
 var paths = []string{"/v2/resume", "/", "/v2/resume/", "/v2/host/ABCD-EFGH-JKMN", "/v2/viewer/ABCD-EFGH-JKMN", "/v2/devices", "/v2/devices/challenge", "/v2/devices/enrollment", "/updates/windows-amd64.txt"}
 
+var resourceURL = regexp.MustCompile(`(?i)(?:^Bearer +|, *)resource_metadata="([^"]+)"`)
+
 func login(r *http.Response, domain string) bool {
-	u, err := url.Parse(r.Header.Get("Location"))
-	return err == nil && r.StatusCode == 302 && u.Scheme == "https" && u.User == nil && (u.Port() == "" || u.Port() == "443") && strings.HasSuffix(strings.ToLower(u.Hostname()), ".cloudflareaccess.com") && u.EscapedPath() == "/cdn-cgi/access/login/"+domain
+	header := r.Header.Get("WWW-Authenticate")
+	scheme, _, _ := strings.Cut(header, " ")
+	fields := resourceURL.FindStringSubmatch(header)
+	if r.Header.Get("Location") != "" || r.StatusCode != http.StatusUnauthorized || !strings.EqualFold(scheme, "Bearer") || len(fields) != 2 {
+		return false
+	}
+	return fields[1] == "https://"+domain+"/.well-known/oauth-protected-resource"
 }
 func verify(raw string, h *http.Client) error {
 	domain, err := hostname(raw)
