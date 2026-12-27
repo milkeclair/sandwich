@@ -46,8 +46,11 @@ if ($PhysicalSignIn) {
     if (![string]::Equals($app.FullName, $installed, [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Physical sign-in requires Sandwich.exe installed in Program Files\Sandwich.'
     }
-    if (!(Get-Service -Name 'SandwichSignIn' -ErrorAction SilentlyContinue)) {
-        throw 'Install the SandwichSignIn supervisor service before choosing physical sign-in.'
+    $servicePath = Join-Path $app.DirectoryName 'SandwichSignInService.exe'
+    $command = '"{0}" {1}' -f $servicePath, $sid.Value
+    $service = Get-CimInstance -ClassName Win32_Service -Filter "Name = 'SandwichSignIn'"
+    if (!$service -or $service.PathName -ne $command -or $service.StartName -ne 'LocalSystem' -or $service.StartMode -ne 'Auto') {
+        throw 'Register the SandwichSignIn supervisor service for the selected recovery account first.'
     }
     $standbyArgument = '--standby-physical-signin'
 }
