@@ -3,6 +3,7 @@ import { replies } from "../replies";
 import type { Session } from "../sessionState";
 
 const pollMs = 200;
+const backlogLimit = 16384;
 const limit = 12288;
 
 type Screen = Pick<
@@ -60,7 +61,11 @@ function start(session: Screen, { notify, wire, id }: Transfer) {
 	}
 
 	const read = setInterval(() => {
-		if (session.enabled && wire.readyState === "open" && !wire.bufferedAmount) {
+		if (
+			session.enabled &&
+			wire.readyState === "open" &&
+			wire.bufferedAmount <= backlogLimit
+		) {
 			notify("read");
 		}
 	}, pollMs);

@@ -36,7 +36,7 @@ func (s *sharingText) begin() {
 }
 
 func (s *sharingText) publish(target frameTarget) {
-	if s.mirror == nil || !target.view.shown || time.Now().Before(s.next) || target.channel.BufferedAmount() != 0 {
+	if s.mirror == nil || !target.view.shown || time.Now().Before(s.next) || target.channel.BufferedAmount() > maxBuffer/4 {
 		return
 	}
 
