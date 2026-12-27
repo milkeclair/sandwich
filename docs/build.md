@@ -147,6 +147,18 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 - Linux は `bash build/rdp-linux.sh` で実行ファイルの共有ライブラリを通知一覧と照合します。
 - Android は `bash android/build.sh --check-rdp` で APK を作らず、arm64 版の共有ライブラリの依存と 16 KB ページ境界を検査します。
 
+### Windows の UAC 確認画面の取得を検証する
+
+同じ Windows x64 の UCRT64 環境の `app/` で、UAC 確認画面を読む専用テストをコンパイルします。
+
+```bash
+bash build/nvenc.sh
+bash build/serial.sh go test -p 1 -c -tags physicalconsent \
+    -o ../dist/SandwichPhysicalConsent.test.exe ./internal/device/capture/platform
+```
+
+実行には、サインイン済みでロックされていない検証機の物理コンソールと、Windows から `WinSta0\Winlogon` に割り当てられた LocalSystem の検証プロセスが必要です。本人が UAC 確認を表示している間に `SandwichPhysicalConsent.test.exe -test.run '^TestPhysicalConsentDesktopCapture$' -test.v` を実行します。テストは前面のプロセスが Windows の保護された `System32\consent.exe` であることを照合し、DXGI で取得した画面の寸法だけを報告します。入力・承認や設定変更を行うテストは別途検証します。
+
 ### Windows の管理操作補助を検証用に導入する
 
 通常デスクトップの管理操作を検証するには、同じ発行元の Authenticode 署名付き `Sandwich.exe` と `SandwichConsoleInput.exe`、および信頼できる配布元から照合した発行元証明書の SHA-256 フィンガープリントが必要です。
