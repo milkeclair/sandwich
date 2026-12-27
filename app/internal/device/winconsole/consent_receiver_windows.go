@@ -52,6 +52,10 @@ func AcceptConsentReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDe
 		return nil, PhysicalLogon{}, err
 	}
 
+	return bindConsentReceiver(handle, owner)
+}
+
+func bindConsentReceiver(handle windows.Handle, owner *windows.SID) (*PhysicalDesktopPipe, PhysicalLogon, error) {
 	logon, known := CurrentPhysicalLogon()
 	if !known {
 		_ = windows.CloseHandle(handle)

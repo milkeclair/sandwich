@@ -44,7 +44,8 @@ func (launch ConsentLaunch) Args() []string {
 }
 
 func ParsePhysicalConsentLaunch(args []string) (ConsentLaunch, error) {
-	if len(args) != 5 {
+	const consentArgumentCount = 5
+	if len(args) != consentArgumentCount {
 		return ConsentLaunch{}, os.ErrInvalid
 	}
 
