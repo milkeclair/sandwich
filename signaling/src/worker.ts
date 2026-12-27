@@ -3,6 +3,7 @@ import { allowed } from "./access";
 import type { Room } from "./index";
 import { management } from "./management";
 import { resume } from "./resume";
+import { roomRoute } from "./roomRoute";
 import { download } from "./updates";
 
 export type Env = Record<"EMAIL", string> &
@@ -81,7 +82,9 @@ async function route(
 	forwarded.headers.delete("X-Receiver-Permission");
 	forwarded.headers.set("X-Verified-Email", email);
 
-	return env.ROOMS.getByName(`v2:${target}`).fetch(forwarded);
+	const room = roomRoute({ target, handoff: url.search === "?handoff=1" });
+
+	return env.ROOMS.getByName(`v2:${room}`).fetch(forwarded);
 }
 
 export const worker = {

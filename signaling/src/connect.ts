@@ -41,7 +41,13 @@ export function connect({ ctx, get }: Pick<Channel, "ctx" | "get">) {
 		const ws = pair[1];
 
 		const session: State = {
-			endpoint: { role, target, email, origin: `${url.origin}/` },
+			endpoint: {
+				role,
+				target,
+				email,
+				origin: `${url.origin}/`,
+				...(url.search === "?handoff=1" ? { handoff: true } : {}),
+			},
 			phase: {
 				stage: "challenge",
 				nonce: crypto.randomUUID(),
@@ -61,6 +67,17 @@ export function connect({ ctx, get }: Pick<Channel, "ctx" | "get">) {
 			permissions: true,
 		});
 
-		return new Response(null, { status: 101, webSocket: pair[0] });
+		return upgrade(pair[0], session.endpoint);
 	};
+}
+
+function upgrade(
+	webSocket: WebSocket,
+	{ handoff }: Pick<State["endpoint"], "handoff">,
+) {
+	return new Response(null, {
+		status: 101,
+		webSocket,
+		headers: handoff ? { "Sandwich-Handoff": "v1" } : {},
+	});
 }

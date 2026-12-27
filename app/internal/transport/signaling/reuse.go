@@ -14,6 +14,14 @@ func WithVault(origin string, store Vault) *Client {
 	return c
 }
 
+// WithHandoff は既存のRDP接続を保ったまま通常共有を準備する独立したClientを作る。
+func WithHandoff(origin string, store Vault) *Client {
+	client := WithVault(origin, store)
+	client.handoff = true
+
+	return client
+}
+
 func (c *Client) restore() (string, error) {
 	if c.store == nil {
 		return c.credential, nil

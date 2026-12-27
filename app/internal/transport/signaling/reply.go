@@ -24,7 +24,7 @@ func (c *Client) respond(ctx context.Context, wire transport, offer response) st
 	}
 
 	if respond == nil || view == nil {
-		return "unsupported"
+		return reasonUnsupported
 	}
 
 	desktop, answer, err := respond(ctx, offer.description)

@@ -30,7 +30,7 @@ func (c *Client) dial(ctx context.Context, target dialTarget) (*websocket.Conn, 
 		headers.Set("Cookie", "CF_Authorization="+target.key)
 	}
 
-	url := "wss://" + strings.TrimPrefix(origin, "https://") + target.path
+	url := "wss://" + strings.TrimPrefix(origin, "https://") + c.socketPath(target.path)
 	socket, response, err := websocket.Dial(dial, url, &websocket.DialOptions{
 		HTTPHeader: headers,
 		HTTPClient: &http.Client{CheckRedirect: client.CheckRedirect, Transport: c.transport},
@@ -44,7 +44,25 @@ func (c *Client) dial(ctx context.Context, target dialTarget) (*websocket.Conn, 
 		return nil, c.dialFailure(target, response)
 	}
 
+	if !c.acceptSocket(response) {
+		_ = socket.CloseNow()
+
+		return nil, reasonUnsupported
+	}
+
 	return socket, ""
+}
+
+func (c *Client) socketPath(path string) string {
+	if c.handoff {
+		return path + "?handoff=1"
+	}
+
+	return path
+}
+
+func (c *Client) acceptSocket(response *http.Response) bool {
+	return !c.handoff || (response != nil && response.Header.Get("Sandwich-Handoff") == "v1")
 }
 
 func (c *Client) dialFailure(target dialTarget, response *http.Response) string {

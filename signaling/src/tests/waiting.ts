@@ -1,4 +1,5 @@
 import { exports } from "cloudflare:workers";
+import { closed } from "./closed";
 import { credentials } from "./credentials";
 import { receive } from "./receive";
 
@@ -15,7 +16,7 @@ async function ready(
 	const signature = await sign(
 		["sandwich/registration/v1", origin, "host", id, nonce].join("/"),
 	);
-	const response = receive(ws);
+	const response = Promise.race([receive(ws), closed(ws).then(() => null)]);
 	ws.send(
 		JSON.stringify({
 			type: "proof",
@@ -27,7 +28,9 @@ async function ready(
 		}),
 	);
 
-	if (JSON.parse(await response).type !== "ready") {
+	const received = await response;
+
+	if (!received || JSON.parse(received).type !== "ready") {
 		throw Error("署名を確認できない");
 	}
 
@@ -101,6 +104,7 @@ export async function waiting() {
 		room,
 		id,
 		answer,
+		ready: (socket: WebSocket) => ready(socket, client),
 		ws,
 		key,
 		nonce,

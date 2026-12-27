@@ -1,5 +1,6 @@
 import { encoded } from "./encoded";
 import type { Room } from "./index";
+import { roomRoute } from "./roomRoute";
 
 export async function resume(
 	request: Request,
@@ -24,7 +25,8 @@ export async function resume(
 	if (
 		!ip ||
 		!key.success ||
-		url.search ||
+		(url.search &&
+			!(request.method === "GET" && url.search === "?handoff=1")) ||
 		headers.get("Origin") !== url.origin ||
 		(request.body && headers.get("Content-Length") !== "0")
 	) {
@@ -59,12 +61,22 @@ export async function resume(
 		return new Response(null, { status: 400 });
 	}
 
-	return open(rooms, { origin: url.origin, key: key.data, headers });
+	return open(rooms, {
+		origin: url.origin,
+		key: key.data,
+		headers,
+		handoff: url.search !== "",
+	});
 }
 
 async function open(
 	rooms: DurableObjectNamespace<Room>,
-	{ origin, key, headers }: { origin: string; key: string; headers: Headers },
+	{
+		origin,
+		key,
+		headers,
+		handoff,
+	}: { origin: string; key: string; headers: Headers; handoff: boolean },
 ) {
 	const registry = rooms.getByName("devices");
 	const device = await registry.redeem(origin, {
@@ -77,9 +89,11 @@ async function open(
 		return new Response(null, { status: 403 });
 	}
 
-	const room = rooms.getByName(`v2:${device.id}`);
+	const route = roomRoute({ target: device.id, handoff });
+	const room = rooms.getByName(`v2:${route}`);
+	const search = handoff ? "?handoff=1" : "";
 
-	return room.fetch(`${origin}/v2/host/${device.id}`, {
+	return room.fetch(`${origin}/v2/host/${device.id}${search}`, {
 		headers: {
 			Upgrade: "websocket",
 			"X-Verified-Email": device.owner,
