@@ -8,7 +8,11 @@ import { query } from "./query";
 import { reset } from "./reset";
 import { statusText } from "./status";
 
-function release(session: Pick<Session, "players" | "readers">) {
+function release(
+	session: Pick<Session, "players" | "readers" | "stopConsent">,
+) {
+	session.stopConsent?.();
+
 	for (const reader of session.readers?.values() ?? []) {
 		reader.cancel().catch(() => {});
 	}
@@ -22,6 +26,7 @@ function release(session: Pick<Session, "players" | "readers">) {
 function close(
 	session: Pick<
 		Session,
+		| "stopConsent"
 		| "stopText"
 		| "pulse"
 		| "stats"
