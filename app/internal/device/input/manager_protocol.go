@@ -67,8 +67,17 @@ func serveManager(ctx context.Context, channel managerChannel, session managerSe
 	stop := context.AfterFunc(ctx, func() { _ = channel.Close() })
 	defer stop()
 
-	reader := bufio.NewReaderSize(channel, 512)
+	const inputLimit = 512
+	reader := bufio.NewReaderSize(channel, inputLimit)
 
+	if err := session.arm(channel, reader); err != nil {
+		return err
+	}
+
+	return session.receive(ctx, channel, reader)
+}
+
+func (session managerSession) arm(channel managerChannel, reader *bufio.Reader) error {
 	share, err := waitForShare(channel, reader, session.approved)
 	if err != nil {
 		return err
@@ -82,6 +91,10 @@ func serveManager(ctx context.Context, channel managerChannel, session managerSe
 		session.started(share)
 	}
 
+	return nil
+}
+
+func (session managerSession) receive(ctx context.Context, channel managerChannel, reader *bufio.Reader) error {
 	for ctx.Err() == nil && session.approved() {
 		if err := channel.SetDeadline(time.Now().Add(inputTimeout)); err != nil {
 			return err
@@ -159,6 +172,10 @@ func (action managerAction) valid() bool {
 		return false
 	}
 
+	return action.validTargetAction()
+}
+
+func (action managerAction) validTargetAction() bool {
 	if action.Kind == textAction {
 		return action.Point == nil && action.Code == "" && action.Scroll == 0 && managerText(action.Text)
 	}

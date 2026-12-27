@@ -97,40 +97,43 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 		return
 	}
 
-	g.mu.Lock()
-	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
-		enabled := g.allow(msg.ID, reply)
-		g.mu.Unlock()
-		respond(reply, permission{ID: msg.ID, Enabled: enabled})
+	if status, send := g.receive(msg, reply); send {
+		respond(reply, status)
+	}
+}
 
-		return
+func (g *Gate) receive(msg Event, reply func(string)) (permission, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
+		return permission{ID: msg.ID, Enabled: g.allow(msg.ID, reply)}, true
 	}
 
 	if g.active != msg.ID {
-		g.mu.Unlock()
-
-		return
+		return permission{}, false
 	}
 
+	return g.receiveActive(msg)
+}
+
+func (g *Gate) receiveActive(msg Event) (permission, bool) {
 	safe := g.driver.safe()
 	late := time.Now().After(g.deadline)
 
 	g.expired = msg.Kind != stopEvent && safe && late
-	if msg.Kind == stopEvent || g.expired || !safe || !g.ordered(msg) {
-		lost := msg.Kind != stopEvent && !safe && !late
-		g.close()
-
-		if lost {
-			g.lost = msg.ID
-		}
-
-		g.mu.Unlock()
-		respond(reply, permission{ID: msg.ID, DesktopLost: lost})
-
-		return
+	if msg.Kind != stopEvent && !g.expired && safe && g.ordered(msg) {
+		return permission{}, false
 	}
 
-	g.mu.Unlock()
+	lost := msg.Kind != stopEvent && !safe && !late
+	g.close()
+
+	if lost {
+		g.lost = msg.ID
+	}
+
+	return permission{ID: msg.ID, DesktopLost: lost}, true
 }
 
 // Wails は受信ごとに goroutine を起動するため、到着順に実行すると解放が押下に先行し得る。
@@ -147,28 +150,33 @@ func (g *Gate) ordered(event Event) bool {
 		}
 
 		delete(g.queue, g.next)
-
 		g.next++
-		if item.route != g.route {
-			continue
-		}
 
-		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
-		if item.event.Seq != event.Seq {
-			if !g.driver.safe() {
-				return false
-			}
-
-			if !sameManagerTarget(item.target, g.administrativeTarget(item.event)) {
-				g.driver.release()
-				continue
-			}
-		}
-
-		if !g.process(item.event, item.target) {
+		if !g.applyQueued(item, event.Seq) {
 			return false
 		}
 	}
+}
+
+func (g *Gate) applyQueued(item queuedInput, receivedSeq int) bool {
+	if item.route != g.route {
+		return true
+	}
+
+	// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
+	if item.event.Seq != receivedSeq {
+		if !g.driver.safe() {
+			return false
+		}
+
+		if !sameManagerTarget(item.target, g.administrativeTarget(item.event)) {
+			g.driver.release()
+
+			return true
+		}
+	}
+
+	return g.process(item.event, item.target)
 }
 
 func sameManagerTarget(expected, current *managerTarget) bool {
@@ -200,20 +208,24 @@ func (g *Gate) process(msg Event, target *managerTarget) bool {
 
 		return true
 	case keyEvent:
-		// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
-		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
-			g.disarmAdministrative()
-			g.driver.release()
-
-			return true
-		}
-
-		return g.relay(msg, target) || g.driver.apply(msg)
+		return g.applyKey(msg, target)
 	case moveEvent, buttonEvent, wheelEvent:
 		return g.relay(msg, target) || g.driver.apply(msg)
 	}
 
 	return false
+}
+
+func (g *Gate) applyKey(msg Event, target *managerTarget) bool {
+	// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
+	if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
+		g.disarmAdministrative()
+		g.driver.release()
+
+		return true
+	}
+
+	return g.relay(msg, target) || g.driver.apply(msg)
 }
 
 func (g *Gate) allow(session string, reply func(string)) bool {
