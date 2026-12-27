@@ -86,28 +86,13 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error 
 	p.mu.Unlock()
 
 	if controls != nil {
-		defer p.Close()
-		defer link.Close()
-
-		return registration(link.Recheck).watch(ctx, func(run context.Context) error {
-			return readPhysicalSignIn(run, link, p.request, controls, func(frame []byte) {
-				const generation = 1
-				p.mu.Lock()
-
-				closed := p.closed
-				if !closed {
-					p.sent = generation
-				}
-
-				p.mu.Unlock()
-
-				if !closed {
-					view.Draw(Picture{Image: frame, Generation: generation, Codec: "VP9"})
-				}
-			})
-		})
+		return p.runPhysicalSignIn(ctx, link, controls, view.Draw)
 	}
 
+	return p.runDesktop(ctx, link, view)
+}
+
+func (p *Panel) runDesktop(ctx context.Context, link *peer.Link, view PanelView) error {
 	desk := NewDesktop()
 	done := make(chan struct{})
 	go func() {
@@ -120,6 +105,29 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error 
 	<-done
 
 	return err
+}
+
+func (p *Panel) runPhysicalSignIn(ctx context.Context, link *peer.Link, controls <-chan signininput.Action, draw func(Picture)) error {
+	defer p.Close()
+	defer link.Close()
+
+	return registration(link.Recheck).watch(ctx, func(run context.Context) error {
+		return readPhysicalSignIn(run, link, p.request, controls, func(frame []byte) {
+			const generation = 1
+			p.mu.Lock()
+
+			closed := p.closed
+			if !closed {
+				p.sent = generation
+			}
+
+			p.mu.Unlock()
+
+			if !closed {
+				draw(Picture{Image: frame, Generation: generation, Codec: "VP9"})
+			}
+		})
+	})
 }
 
 func (p *Panel) render(ctx context.Context, desk *Desktop, draw func(Picture)) {

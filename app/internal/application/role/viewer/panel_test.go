@@ -29,8 +29,10 @@ func TestPanelAcceptsSignInActionOnlyForShownFrame(t *testing.T) {
 	if len(panel.inputs) != 0 || len(queue) != 1 || (<-queue).Text != "@" {
 		t.Fatal("描画済みサインイン画面の専用入力だけを受け入れられなかった")
 	}
+
 	panel.Handle(`{"id":"` + panelID + `","seq":6,"kind":"stop"}`)
 	panel.Handle(`{"id":"` + panelID + `","seq":7,"kind":"signin","generation":1,"signIn":{"kind":"key","code":"Enter"}}`)
+
 	if _, open := <-queue; open {
 		t.Fatal("切断後もサインイン入力が残っていた")
 	}
