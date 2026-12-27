@@ -4,7 +4,7 @@ param([Parameter(Mandatory)] [string] $Archive)
 
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
-    $env:GITHUB_REF_NAME -ne 'test/windows-console-signing' -or $env:RUNNER_OS -ne 'Windows') {
+    $env:GITHUB_REF_NAME -ne 'test/windows-console-publisher-pin' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Run this probe only in its isolated GitHub-hosted Windows job.'
 }
 
@@ -14,7 +14,7 @@ if (!$principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Adminis
     throw 'The Windows probe needs a hosted administrator session.'
 }
 
-$expected = '9b95e3c5254cbdc29fb167f027cc97575a2db0b0d8e635f5e839009e23ec51ab'
+$expected = '4e5b32ef104fe69768fbbaeb1c99f37688798609d6c7447d3c93ccc7bdf84114'
 if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $expected) {
     throw 'The previously verified unsigned Windows bundle does not match.'
 }
@@ -52,12 +52,29 @@ try {
         Write-Output ("Authenticode verified: {0}" -f $image)
     }
 
+    $installArguments = @{
+        HostExecutable = Join-Path $kit 'Sandwich.exe'
+        InputExecutable = Join-Path $kit 'SandwichConsoleInput.exe'
+        SignInServiceExecutable = Join-Path $kit 'SandwichSignInService.exe'
+        SignInCaptureExecutable = Join-Path $kit 'SandwichSignInCapture.exe'
+    }
     $installAttempted = $true
-    & $installer -HostExecutable (Join-Path $kit 'Sandwich.exe') `
-        -InputExecutable (Join-Path $kit 'SandwichConsoleInput.exe') `
-        -SignInServiceExecutable (Join-Path $kit 'SandwichSignInService.exe') `
-        -SignInCaptureExecutable (Join-Path $kit 'SandwichSignInCapture.exe') `
-        -PublisherCertificateSha256 $publisher
+    $rejected = $false
+    try {
+        & $installer @installArguments -PublisherCertificateSha256 ('0' * 64)
+    } catch {
+        if ($_.Exception.Message -ne 'The publisher certificate does not match for Sandwich.exe.') {
+            throw
+        }
+        $rejected = $true
+    }
+    if (!$rejected -or (Test-Path -LiteralPath $destination) -or
+        (Get-ChildItem -LiteralPath $env:ProgramFiles -Filter '.Sandwich-console-*')) {
+        throw 'An incorrect publisher was not rejected and rolled back.'
+    }
+    Write-Output 'Valid signatures with an incorrect publisher pin were rejected and staging was removed.'
+
+    & $installer @installArguments -PublisherCertificateSha256 $publisher
     & $installer -RegisterPhysicalSignInService -ReceiverAccount $identity.Name -PublisherCertificateSha256 $publisher
     Start-Service -Name $serviceName
 

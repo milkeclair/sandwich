@@ -42,7 +42,7 @@ jobs:
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$PORT/"
           node --test --test-concurrency=1 tests/*.test.ts
   ui:
-    if: github.ref_name != 'test/windows-console-signing'
+    if: github.ref_name != 'test/windows-console-publisher-pin'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -187,7 +187,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   console-signing-probe:
-    if: github.event_name == 'workflow_dispatch' && github.ref_name == 'test/windows-console-signing'
+    if: github.event_name == 'workflow_dispatch' && github.ref_name == 'test/windows-console-publisher-pin'
     runs-on: windows-latest
     timeout-minutes: 10
     permissions:
@@ -200,10 +200,10 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           github-token: ${{ github.token }}
-          run-id: 52123164689
+          run-id: 52126230578
           name: windows-console-test-unsigned
           path: console-probe
-      - name: 署名と導入、監督サービスの起動を検査
+      - name: 発行元の拒否と、照合後の導入を検査
         shell: pwsh
         run: ./app/build/test-windows-console-signing.ps1 -Archive ./console-probe/sandwich-windows-console-unsigned.zip
   android:
