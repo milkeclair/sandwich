@@ -6,8 +6,7 @@ import (
 	"context"
 	"math"
 	"os"
-	"path/filepath"
-	"strings"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
@@ -21,15 +20,15 @@ var (
 	physicalCursor      = user.NewProc("GetPhysicalCursorPos")
 )
 
-type taskManagerWindow struct {
+type administrativeWindow struct {
 	hwnd    uintptr
 	pid     uint32
 	process windows.Handle
 }
 
-// ServeTaskManager は承認済みのローカル経路を、現在のタスクマネージャーに限定する。
+// ServeAdministrativeWindow は承認済みのローカル経路を、現在前面にある管理者ウィンドウに限定する。
 // approved は通信路の照合とは別に、監督側で確認した操作の許可を返す。
-func ServeTaskManager(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool) error {
+func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool) error {
 	if pipe == nil {
 		return os.ErrInvalid
 	}
@@ -39,7 +38,7 @@ func ServeTaskManager(ctx context.Context, pipe *winconsole.ConsolePipe, approve
 		return os.ErrPermission
 	}
 
-	target, err := currentTaskManager()
+	target, err := currentAdministrativeWindow()
 	if err != nil {
 		_ = pipe.Close()
 
@@ -53,41 +52,36 @@ func ServeTaskManager(ctx context.Context, pipe *winconsole.ConsolePipe, approve
 	})
 }
 
-func currentTaskManager() (taskManagerWindow, error) {
+func currentAdministrativeWindow() (administrativeWindow, error) {
 	hwnd, _, _ := foregroundWindow.Call()
 	pid := processForWindow(hwnd)
 	if pid == 0 {
-		return taskManagerWindow{}, os.ErrPermission
+		return administrativeWindow{}, os.ErrPermission
 	}
 
 	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, pid)
 	if err != nil {
-		return taskManagerWindow{}, err
+		return administrativeWindow{}, err
 	}
 
-	target := taskManagerWindow{hwnd: hwnd, pid: pid, process: process}
-	if !taskManagerImage(process) || !target.active() {
+	target := administrativeWindow{hwnd: hwnd, pid: pid, process: process}
+	if !elevatedProcess(process) || !target.active() {
 		_ = windows.CloseHandle(process)
 
-		return taskManagerWindow{}, os.ErrPermission
+		return administrativeWindow{}, os.ErrPermission
 	}
 
 	return target, nil
 }
 
-func taskManagerImage(process windows.Handle) bool {
-	system, err := windows.GetSystemDirectory()
-	if err != nil {
+func elevatedProcess(process windows.Handle) bool {
+	var token windows.Token
+	if windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token) != nil {
 		return false
 	}
+	defer token.Close()
 
-	var image [windows.MAX_PATH]uint16
-	size := uint32(len(image))
-	if windows.QueryFullProcessImageName(process, 0, &image[0], &size) != nil {
-		return false
-	}
-
-	return strings.EqualFold(windows.UTF16ToString(image[:]), filepath.Join(system, "Taskmgr.exe"))
+	return token.IsElevated()
 }
 
 func processForWindow(hwnd uintptr) uint32 {
@@ -100,7 +94,7 @@ func processForWindow(hwnd uintptr) uint32 {
 	return pid
 }
 
-func (target taskManagerWindow) active() bool {
+func (target administrativeWindow) active() bool {
 	if stop, _, _ := keyState.Call(windows.VK_F12); stop&0x8000 != 0 || !CanApprove() {
 		return false
 	}
@@ -110,7 +104,7 @@ func (target taskManagerWindow) active() bool {
 	return hwnd == target.hwnd && processForWindow(hwnd) == target.pid && err == nil && status == uint32(windows.WAIT_TIMEOUT)
 }
 
-func (target taskManagerWindow) apply(action managerAction) bool {
+func (target administrativeWindow) apply(action managerAction) bool {
 	if !target.active() {
 		return false
 	}
@@ -124,6 +118,8 @@ func (target taskManagerWindow) apply(action managerAction) bool {
 	switch action.Kind {
 	case "key":
 		return target.stroke(action.Code)
+	case "text":
+		return target.typeText(action.Text)
 	case "move", "click", "wheel":
 		return target.pointer(action)
 	}
@@ -142,7 +138,7 @@ func managerModifiersReleased() bool {
 	return true
 }
 
-func (target taskManagerWindow) contains(x, y int32) bool {
+func (target administrativeWindow) contains(x, y int32) bool {
 	point := uintptr(uint64(uint32(x)) | uint64(uint32(y))<<32)
 	hwnd, _, _ := physicalPointWindow.Call(point)
 	if hwnd == 0 || processForWindow(hwnd) != target.pid {
@@ -154,7 +150,7 @@ func (target taskManagerWindow) contains(x, y int32) bool {
 	return root == target.hwnd
 }
 
-func (target taskManagerWindow) pointer(action managerAction) bool {
+func (target administrativeWindow) pointer(action managerAction) bool {
 	x, y := *action.Point.X, *action.Point.Y
 	if !target.contains(x, y) {
 		return false
@@ -188,7 +184,7 @@ func (target taskManagerWindow) pointer(action managerAction) bool {
 	)
 }
 
-func (target taskManagerWindow) stroke(name string) bool {
+func (target administrativeWindow) stroke(name string) bool {
 	code := lookup(name)
 	if code == 0 {
 		return false
@@ -205,17 +201,37 @@ func (target taskManagerWindow) stroke(name string) bool {
 	)
 }
 
-func (target taskManagerWindow) pair(down, up packet) bool {
+func (target administrativeWindow) pair(down, up packet) bool {
+	return target.batch([]packet{down, up})
+}
+
+func (target administrativeWindow) typeText(text string) bool {
+	for _, character := range text {
+		var units [2]uint16
+		var packets [4]packet
+		input := packets[:0]
+		for _, code := range utf16.AppendRune(units[:0], character) {
+			pair := unicodePair(code)
+			input = append(input, pair[:]...)
+		}
+		if !target.batch(input) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func (target administrativeWindow) batch(input []packet) bool {
 	if !target.active() {
 		return false
 	}
 
 	// 押下と解放を同じ呼び出しで送り、接続越しに押下状態を保持しない。
-	input := [2]packet{down, up}
-	count, _, _ := send.Call(2, uintptr(unsafe.Pointer(&input[0])), unsafe.Sizeof(down))
-	if count == 1 && target.active() {
-		_ = inject(&up)
+	count, _, _ := send.Call(uintptr(len(input)), uintptr(unsafe.Pointer(&input[0])), unsafe.Sizeof(input[0]))
+	if count%2 != 0 && count < uintptr(len(input)) && target.active() {
+		_ = inject(&input[count])
 	}
 
-	return count == 2
+	return count == uintptr(len(input))
 }
