@@ -28,13 +28,14 @@ type desktop struct {
 }
 
 type hooks struct {
-	Clipboard clipboard.Port
-	Restore   portal.Restore
-	Sharing   func(string)
-	Displayed func(string)
-	Offer     func(string, string) bool
-	Register  func(context.Context, string) error
-	Handoff   func(context.Context, string) error
+	Clipboard      clipboard.Port
+	Restore        portal.Restore
+	Sharing        func(string)
+	Displayed      func(string)
+	Offer          func(string, string) bool
+	Register       func(context.Context, string) error
+	Handoff        func(context.Context, string) error
+	Administrative func(context.Context, string, *input.Gate)
 }
 
 type lifetime struct {
