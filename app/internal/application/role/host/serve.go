@@ -107,7 +107,9 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 	}
 
 	if s.Administrative != nil {
-		s.Administrative(ctx, call.local, gate)
+		if consent := s.Administrative(ctx, call.local, gate); consent != nil {
+			defer consent.Close()
+		}
 	}
 
 	if s.Sharing != nil {
