@@ -112,6 +112,44 @@ public static class ConsolePipeProbe
     [DllImport("kernel32.dll")]
     public static extern uint WTSGetActiveConsoleSessionId();
 
+    [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WTSQuerySessionInformationW(IntPtr server, uint session,
+        int infoClass, out IntPtr buffer, out uint bytes);
+
+    [DllImport("wtsapi32.dll")]
+    private static extern void WTSFreeMemory(IntPtr buffer);
+
+    public static string CheckAttachedLogon(uint session)
+    {
+        const int sessionInfoEx = 25;
+        const int dataOffset = 8;
+        const int logonTime = dataOffset + 160;
+        IntPtr buffer;
+        uint bytes;
+        if (!WTSQuerySessionInformationW(IntPtr.Zero, session, sessionInfoEx, out buffer, out bytes))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+
+        try
+        {
+            if (bytes < logonTime + 8 || Marshal.ReadInt32(buffer) != 1 ||
+                unchecked((uint)Marshal.ReadInt32(buffer, dataOffset)) != session ||
+                Marshal.ReadInt32(buffer, dataOffset + 4) != 0 ||
+                Marshal.ReadInt64(buffer, logonTime) <= 0)
+                throw new InvalidOperationException("Unexpected attached-console logon information.");
+
+            int flags = Marshal.ReadInt32(buffer, dataOffset + 8);
+            if (flags != 0 && flags != 1)
+                throw new InvalidOperationException("Windows did not report a known console lock state.");
+
+            return flags == 1 ? "unlocked" : "locked";
+        }
+        finally
+        {
+            WTSFreeMemory(buffer);
+        }
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFileW(string name, uint access, uint share,
         IntPtr attributes, uint disposition, uint flags, IntPtr template);
@@ -168,6 +206,12 @@ public static class ConsolePipeProbe
     $consoleSession = [ConsolePipeProbe]::WTSGetActiveConsoleSessionId()
     $probeSession = (Get-Process -Id $PID).SessionId
     Write-Output ("Console session: {0}; probe process session: {1}" -f $consoleSession, $probeSession)
+    if ($consoleSession -ne [uint32]::MaxValue -and $consoleSession -eq $probeSession) {
+        $consoleLock = [ConsolePipeProbe]::CheckAttachedLogon($consoleSession)
+        Write-Output "WTSInfoEx confirmed the same active console logon; state: $consoleLock"
+    } else {
+        Write-Output 'The runner has no matching attached console for this WTSInfoEx probe.'
+    }
 
     foreach ($pipe in 'sandwich-signin-receiver', 'sandwich-consent-receiver') {
         $result = [ConsolePipeProbe]::ReadUnapproved("\\.\pipe\$pipe")
