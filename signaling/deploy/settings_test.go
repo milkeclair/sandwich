@@ -96,8 +96,8 @@ func protected(req *http.Request) *http.Response {
 		r.Header.Set("Sandwich-Resume", "v1")
 		return r
 	}
-	r := reply(302)
-	r.Header.Set("Location", "https://team.cloudflareaccess.com/cdn-cgi/access/login/"+host)
+	r := reply(401)
+	r.Header.Set("WWW-Authenticate", `Bearer resource_metadata="https://`+host+`/.well-known/oauth-protected-resource"`)
 	return r
 }
 func probe(f transport) error { h := client(); h.Transport = f; return verify(host, h) }
@@ -138,7 +138,7 @@ func TestUpdates(t *testing.T) {
 	if probe(func(r *http.Request) *http.Response {
 		res := protected(r)
 		if strings.HasPrefix(r.URL.Path, "/updates/") {
-			res.Header.Set("Location", "https://other.example.org/")
+			res.Header.Set("WWW-Authenticate", `Bearer resource_metadata="https://other.example.org/.well-known/oauth-protected-resource"`)
 		}
 		return res
 	}) == nil {
@@ -162,5 +162,13 @@ func TestReadOnly(t *testing.T) {
 	})
 	if err := (api{"test", h}).process(sample(), false); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestOtherIssuer(t *testing.T) {
+	r := reply(http.StatusUnauthorized)
+	r.Header.Set("WWW-Authenticate", `Bearer resource_metadata="https://other.example.org/.well-known/oauth-protected-resource"`)
+	if login(r, host) {
+		t.Fatal("別ホストの認証案内を受理しました")
 	}
 }

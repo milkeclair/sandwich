@@ -79,7 +79,11 @@ func (c config) application() app {
 		r.Email.Value = email
 		p.Include = append(p.Include, r)
 	}
-	return app{Type: "self_hosted", Name: c.name, Domain: c.domain, Duration: "24h", Policies: []policy{p}}
+	var login oauth
+	login.Enabled = true
+	login.Registration.Enabled = true
+	login.Registration.Loopback = true
+	return app{OAuth: login, Type: "self_hosted", Name: c.name, Domain: c.domain, Duration: "24h", Policies: []policy{p}}
 }
 func (c config) verify(policies []policy) error {
 	mismatch := errors.New("Access の許可条件が一致しません")

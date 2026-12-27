@@ -7,7 +7,16 @@ import (
 	"strings"
 )
 
+type oauth struct {
+	Enabled      bool `json:"enabled"`
+	Registration struct {
+		Enabled  bool `json:"enabled"`
+		Loopback bool `json:"allow_any_on_loopback"`
+	} `json:"dynamic_client_registration"`
+}
+
 type app struct {
+	OAuth        oauth                  `json:"oauth_configuration"`
 	ID           string                 `json:"id,omitempty"`
 	Domain       string                 `json:"domain"`
 	Name         string                 `json:"name"`

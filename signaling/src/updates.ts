@@ -13,7 +13,7 @@ export async function download(
 	if (!service || !name || url.search || request.method !== "GET") {
 		return new Response(null, { status: 404 });
 	}
-	// 配信側にはファイル名だけを渡す。Access の Cookie やメールアドレスは仲介側で止める。
+	// 配信側にはファイル名だけを渡す。Access の認証情報やメールアドレスは仲介側で止める。
 
 	const result = await service.fetch(
 		new Request(`https://updates.invalid/${name}`, { redirect: "manual" }),
