@@ -117,13 +117,17 @@ const (
 )
 
 func typeSymbol(value rune) bool {
+	pair := unicodePair(uint16(value))
+	count, _, _ := send.Call(2, uintptr(unsafe.Pointer(&pair[0])), unsafe.Sizeof(pair[0]))
+	return count == 2
+}
+
+func unicodePair(value uint16) [2]packet {
 	const unicodeKey = 4
 	const keyUp = 2
-	scan := uint32(uint16(value)) << 16
-	pair := [2]packet{
+	scan := uint32(value) << 16
+	return [2]packet{
 		{kind: 1, fields: [4]uint32{scan, unicodeKey}},
 		{kind: 1, fields: [4]uint32{scan, unicodeKey | keyUp}},
 	}
-	count, _, _ := send.Call(2, uintptr(unsafe.Pointer(&pair[0])), unsafe.Sizeof(pair[0]))
-	return count == 2
 }
