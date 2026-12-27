@@ -4,6 +4,7 @@ import type { Connection, Session } from "../sessionState";
 import type { Header } from "../sessionTypes";
 import { closeMessage } from "./closeMessage";
 import { beginConsent } from "./consent";
+import { restoreConsent } from "./consentResume";
 import { pictures } from "./pictures";
 import { readDisplay } from "./readDisplay";
 import { syncText } from "./syncText";
@@ -100,6 +101,10 @@ export function messages(
 	const receiveHeader = (raw: string) => {
 		const header = JSON.parse(raw);
 
+		if (header?.consentResume !== undefined) {
+			return restoreConsent(connection, { session, video, header });
+		}
+
 		if (header?.consent !== undefined) {
 			return begin(beginConsent(session, { header, video }));
 		}
@@ -126,7 +131,7 @@ export function messages(
 
 		try {
 			if (typeof event.data === "string") {
-				return receiveHeader(event.data);
+				return await receiveHeader(event.data);
 			}
 
 			await append(event.data);
