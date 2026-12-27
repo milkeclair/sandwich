@@ -27,7 +27,18 @@ type ConsoleListener struct {
 }
 
 func ListenConsolePipe(peer *ConsolePeer) (*ConsoleListener, error) {
-	if peer == nil || !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
+	return ListenConsolePipeAt(NewConsolePipePath(), peer)
+}
+
+func NewConsolePipePath() string {
+	var nonce [pipeNonceSize]byte
+	rand.Read(nonce[:])
+
+	return pipePrefix + hex.EncodeToString(nonce[:])
+}
+
+func ListenConsolePipeAt(path string, peer *ConsolePeer) (*ConsoleListener, error) {
+	if peer == nil || !IsLocalConsolePipePath(path) || !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
 		return nil, os.ErrPermission
 	}
 
@@ -36,9 +47,6 @@ func ListenConsolePipe(peer *ConsolePeer) (*ConsoleListener, error) {
 		return nil, os.ErrPermission
 	}
 
-	var nonce [pipeNonceSize]byte
-	rand.Read(nonce[:])
-	path := pipePrefix + hex.EncodeToString(nonce[:])
 	handle, err := createLocalPipe(path, logon)
 	if err != nil {
 		return nil, err
@@ -151,7 +159,7 @@ func waitPipeConnect(ctx context.Context, handle windows.Handle, operation *wind
 }
 
 func DialConsolePipe(path string, peer *ConsolePeer) (*ConsolePipe, error) {
-	if peer == nil || !localPipePath(path) || !OnDefaultDesktop() {
+	if peer == nil || !IsLocalConsolePipePath(path) || !OnDefaultDesktop() {
 		return nil, os.ErrPermission
 	}
 	name, err := windows.UTF16PtrFromString(path)
