@@ -51,6 +51,7 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 	active := func() bool {
 		if winconsole.PhysicalStopRequested() {
 			stopped = true
+
 			return false
 		}
 
@@ -58,6 +59,7 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 	}
 
 	err := sendSecureDesktopAction(bounds, action, active, hit)
+
 	if stopped {
 		return capture.ErrLocalStop
 	}
