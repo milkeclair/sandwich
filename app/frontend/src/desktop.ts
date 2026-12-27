@@ -1,24 +1,32 @@
-type Picture = { generation: number; image: string };
+import { video } from "./viewerVideo";
+
+type Picture = { generation: number; image: string; codec?: string };
 
 type Display = {
+	protocol?: string;
 	next: () => void;
 	shown: (generation: number) => void;
 	failed: () => void;
 };
 
-function draw(canvas: HTMLCanvasElement, image: HTMLImageElement) {
+function draw(
+	canvas: HTMLCanvasElement,
+	image: CanvasImageSource,
+	width: number,
+	height: number,
+) {
 	const context = canvas.getContext("2d");
 
-	if (!context || !image.naturalWidth || !image.naturalHeight) {
+	if (!context || !width || !height) {
 		throw Error();
 	}
 
-	if (canvas.width !== image.naturalWidth) {
-		canvas.width = image.naturalWidth;
+	if (canvas.width !== width) {
+		canvas.width = width;
 	}
 
-	if (canvas.height !== image.naturalHeight) {
-		canvas.height = image.naturalHeight;
+	if (canvas.height !== height) {
+		canvas.height = height;
 	}
 
 	context.drawImage(image, 0, 0);
@@ -54,6 +62,10 @@ function frames(display: Display) {
 }
 
 export function desktop(canvas: HTMLCanvasElement, display: Display) {
+	if (display.protocol === "physical-signin") {
+		return signInDesktop(canvas, display);
+	}
+
 	const { frame, close, request } = frames(display);
 	async function receive(picture: Picture) {
 		if (!frame.isWaiting || frame.isClosed) {
@@ -69,7 +81,7 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 				return;
 			}
 
-			draw(canvas, image);
+			draw(canvas, image, image.naturalWidth, image.naturalHeight);
 
 			if (frame.generation !== picture.generation) {
 				frame.generation = picture.generation;
@@ -86,6 +98,70 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 
 			close();
 			display.failed();
+		}
+	}
+
+	return { receive, close };
+}
+
+function signInDesktop(canvas: HTMLCanvasElement, display: Display) {
+	const { frame, close: cancel, request } = frames(display);
+	const generation = 1;
+	const output = video(
+		{
+			draw(image) {
+				if (frame.isClosed) {
+					return;
+				}
+				try {
+					draw(canvas, image, image.displayWidth, image.displayHeight);
+					if (!frame.generation) {
+						frame.generation = generation;
+						display.shown(generation);
+					}
+				} catch {
+					failed();
+				}
+			},
+			decoded() {},
+			notify() {},
+			painted() {
+				if (!frame.isClosed) {
+					frame.animation = requestAnimationFrame(request);
+				}
+			},
+			failed,
+		},
+		() => {},
+	);
+	output.header(
+		JSON.stringify({ video: 1, generation, screen: 0, count: 1, codec: "VP9" }),
+	);
+
+	function close() {
+		cancel();
+		output.reset();
+	}
+
+	function failed() {
+		if (!frame.isClosed) {
+			close();
+			display.failed();
+		}
+	}
+
+	function receive(picture: Picture) {
+		if (!frame.isWaiting || frame.isClosed) {
+			return;
+		}
+		frame.isWaiting = false;
+		try {
+			if (picture.generation !== generation || picture.codec !== "VP9") {
+				throw Error();
+			}
+			output.receive({ screen: 0, codec: "video/VP9", value: picture.image });
+		} catch {
+			failed();
 		}
 	}
 

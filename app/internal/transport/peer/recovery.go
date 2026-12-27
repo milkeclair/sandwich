@@ -160,6 +160,9 @@ func (link *Link) Close() {
 	link.close.Do(func() { close(link.done); _ = link.conn.Close() })
 }
 
+// Done は WebRTC 接続を閉じたときに通知する。
+func (link *Link) Done() <-chan struct{} { return link.done }
+
 func (r Recovery) sign(key ed25519.PrivateKey, desc *webrtc.SessionDescription) (authentication.Description, error) {
 	if len(key) != ed25519.PrivateKeySize || authentication.Identity(key).Key != r.Self.Key {
 		return authentication.Description{}, pairing.ErrKey
