@@ -85,7 +85,7 @@ func allowed(input webMessage, source sender) bool {
 		}
 	}
 
-	return platform == "windows" || platform == osDarwin || platform == osLinux
+	return platform == osWindows || platform == osDarwin || platform == osLinux
 }
 
 func main() {
