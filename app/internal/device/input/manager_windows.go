@@ -120,8 +120,10 @@ func (target administrativeWindow) apply(action managerAction) bool {
 		return target.stroke(action.Code)
 	case "text":
 		return target.typeText(action.Text)
-	case "move", "click", "wheel":
+	case "move", "click":
 		return target.pointer(action)
+	case "wheel":
+		return target.cursorScoped() && mouse(mouseWheel, uint32(action.Scroll&math.MaxUint32))
 	}
 
 	return false
@@ -163,14 +165,8 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 		return true
 	}
 
-	var point struct{ X, Y int32 }
-	ok, _, _ := physicalCursor.Call(uintptr(unsafe.Pointer(&point)))
-	if ok == 0 || !target.contains(point.X, point.Y) || !target.active() {
+	if !target.cursorScoped() {
 		return false
-	}
-
-	if action.Kind == "wheel" {
-		return mouse(mouseWheel, uint32(action.Scroll&math.MaxUint32))
 	}
 
 	flag := leftDown
@@ -182,6 +178,12 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 		packet{fields: [4]uint32{0, 0, 0, flag}},
 		packet{fields: [4]uint32{0, 0, 0, flag * upFactor}},
 	)
+}
+
+func (target administrativeWindow) cursorScoped() bool {
+	var point struct{ X, Y int32 }
+	ok, _, _ := physicalCursor.Call(uintptr(unsafe.Pointer(&point)))
+	return ok != 0 && target.contains(point.X, point.Y) && target.active()
 }
 
 func (target administrativeWindow) stroke(name string) bool {

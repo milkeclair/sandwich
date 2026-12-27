@@ -26,6 +26,10 @@ func (g *Gate) watch(session string) {
 			return
 		}
 
+		if g.admin != nil && !g.admin.approved() {
+			g.disarmAdministrative()
+		}
+
 		g.mu.Unlock()
 	}
 }
@@ -47,6 +51,7 @@ func (g *Gate) TimedOut() bool {
 }
 
 func (g *Gate) close() {
+	g.disarmAdministrative()
 	g.driver.release()
 	g.active = ""
 	g.queue = nil

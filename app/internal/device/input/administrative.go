@@ -1,0 +1,120 @@
+package input
+
+import (
+	"encoding/json"
+	"io"
+	"math"
+	"time"
+)
+
+// AdministrativeChannel は承認済みの管理操作プロセスと通信する。
+type AdministrativeChannel interface {
+	io.WriteCloser
+	SetDeadline(time.Time) error
+}
+
+type administrativeRelay struct {
+	channel  AdministrativeChannel
+	approved func() bool
+}
+
+// ArmAdministrative はローカルで管理操作を許可した共有に補助チャネルを割り当てる。
+// approved は同じ許可が有効な間だけ true を返す。失敗時のチャネルの所有者は呼び出し側。
+func (g *Gate) ArmAdministrative(session string, channel AdministrativeChannel, approved func() bool) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if channel == nil || approved == nil || session == "" || g.active != session ||
+		g.stopped || time.Now().After(g.deadline) || !g.driver.safe() || !approved() {
+		return false
+	}
+
+	g.disarmAdministrative()
+	g.driver.release()
+	g.route++
+	g.admin = &administrativeRelay{channel: channel, approved: approved}
+	return true
+}
+
+func (g *Gate) disarmAdministrative() {
+	if g.admin != nil {
+		_ = g.admin.channel.Close()
+		g.admin = nil
+		g.route++
+	}
+}
+
+// relay が操作を受け取った後は、送出に失敗しても同じ操作を通常入力に戻さない。
+func (g *Gate) relay(event Event) bool {
+	if g.admin == nil {
+		return false
+	}
+
+	if !g.admin.approved() || !g.admin.forward(event) {
+		g.disarmAdministrative()
+	}
+
+	return true
+}
+
+func (relay administrativeRelay) forward(event Event) bool {
+	action, ok := administrativeAction(event)
+	if !ok {
+		return true
+	}
+
+	raw, err := json.Marshal(action)
+	if err != nil || relay.channel.SetDeadline(time.Now().Add(100*time.Millisecond)) != nil {
+		return false
+	}
+
+	frame := append(raw, '\n')
+	count, err := relay.channel.Write(frame)
+	return err == nil && count == len(frame)
+}
+
+func administrativeAction(event Event) (managerAction, bool) {
+	switch event.Kind {
+	case "alive":
+		return managerAction{Kind: "keepalive"}, true
+	case keyEvent:
+		if !event.Down {
+			return managerAction{}, false
+		}
+		if character, ok := punctuation(event.Code); ok {
+			return managerAction{Kind: "text", Text: string(character)}, true
+		}
+		return managerAction{Kind: "key", Code: event.Code}, managerKey(event.Code)
+	case buttonEvent:
+		if !event.Down {
+			return managerAction{}, false
+		}
+		return administrativePointer("click", event)
+	case "move":
+		return administrativePointer(event.Kind, event)
+	case "wheel":
+		action := managerAction{Kind: "wheel", Scroll: event.Y}
+		if event.Code != "pixel" && event.Y != managerWheelStep && event.Y != -managerWheelStep {
+			return managerAction{}, false
+		}
+
+		return action, action.valid()
+	}
+
+	return managerAction{}, false
+}
+
+func administrativePointer(kind string, event Event) (managerAction, bool) {
+	if event.X < math.MinInt32 || event.X > math.MaxInt32 || event.Y < math.MinInt32 || event.Y > math.MaxInt32 {
+		return managerAction{}, false
+	}
+
+	x, y := int32(event.X), int32(event.Y)
+	action := managerAction{Kind: kind, Point: &managerPoint{X: &x, Y: &y}}
+
+	if kind == "click" {
+		action.Code = event.Code
+	}
+
+	return action, action.valid()
+}

@@ -66,7 +66,7 @@ func TestBlocked(t *testing.T) {
 }
 
 func active(r device) *Gate {
-	return &Gate{driver: r, active: sample, deadline: time.Now().Add(time.Minute), next: 1, queue: make(map[int]Event)}
+	return &Gate{driver: r, active: sample, deadline: time.Now().Add(time.Minute), next: 1, queue: make(map[int]queuedInput)}
 }
 
 func TestOrdering(t *testing.T) {

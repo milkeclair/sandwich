@@ -37,10 +37,15 @@ type device interface {
 }
 
 type sequence struct {
-	queue    map[int]Event
+	queue    map[int]queuedInput
 	next     int
 	deadline time.Time
 	expired  bool
+}
+
+type queuedInput struct {
+	event Event
+	route uint64
 }
 
 type ownership struct {
@@ -56,6 +61,8 @@ type Gate struct {
 	mu     sync.Mutex
 	driver device
 	reply  func(string)
+	admin  *administrativeRelay
+	route  uint64
 }
 
 const (
@@ -118,22 +125,24 @@ func (g *Gate) ordered(event Event) bool {
 		return false
 	}
 
-	g.queue[event.Seq] = event
+	g.queue[event.Seq] = queuedInput{event: event, route: g.route}
 	for {
 		item, ok := g.queue[g.next]
 		if !ok {
 			return true
 		}
 
-		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
-		if item.Seq != event.Seq && !g.driver.safe() {
-			return false
+		delete(g.queue, g.next)
+		g.next++
+		if item.route != g.route {
+			continue
 		}
 
-		delete(g.queue, g.next)
-
-		g.next++
-		if !g.process(item) {
+		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
+		if item.event.Seq != event.Seq && !g.driver.safe() {
+			return false
+		}
+		if !g.process(item.event) {
 			return false
 		}
 	}
@@ -143,14 +152,16 @@ func (g *Gate) process(msg Event) bool {
 	switch msg.Kind {
 	case "alive":
 		g.deadline = time.Now().Add(inputTimeout)
-
+		g.relay(msg)
 		return true
 	case "reset":
+		g.disarmAdministrative()
 		g.driver.release()
 
 		return true
 	case "focus":
 		if msg.Monitor != 0 && g.driver.foreground() != msg.Monitor {
+			g.disarmAdministrative()
 			return g.driver.apply(msg)
 		}
 
@@ -158,14 +169,15 @@ func (g *Gate) process(msg Event) bool {
 	case keyEvent:
 		// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
 		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
+			g.disarmAdministrative()
 			g.driver.release()
 
 			return true
 		}
 
-		return g.driver.apply(msg)
+		return g.relay(msg) || g.driver.apply(msg)
 	case "move", buttonEvent, "wheel":
-		return g.driver.apply(msg)
+		return g.relay(msg) || g.driver.apply(msg)
 	}
 
 	return false
@@ -177,7 +189,7 @@ func (g *Gate) allow(session string, reply func(string)) bool {
 		g.expired = false
 		g.active = session
 		g.next = 1
-		g.queue = make(map[int]Event)
+		g.queue = make(map[int]queuedInput)
 		g.reply = reply
 		g.deadline = time.Now().Add(inputTimeout)
 		go g.watch(session)
