@@ -119,7 +119,7 @@ func TestAdministrativeInputStopsWhenApprovalIsRevoked(t *testing.T) {
 }
 
 func TestAdministrativeWheelUsesTheCurrentCursor(t *testing.T) {
-	action, ok := administrativeAction(Event{Kind: "wheel", action: action{Y: -44, Code: "pixel"}}, &managerTarget{Window: 42, PID: 9})
+	action, ok := administrativeAction(Event{Kind: "wheel", Y: -44, Code: "pixel"}, &managerTarget{Window: 42, PID: 9})
 	if !ok || action.Point != nil || action.Scroll != -44 {
 		t.Fatalf("スクロール量をポインター座標として転送した: %+v", action)
 	}
