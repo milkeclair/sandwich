@@ -8,16 +8,15 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
 )
 
-func startCaptureProcess(ctx context.Context, session uint32, path string, launch winconsole.PipeLaunch) (windows.Handle, windows.Handle, error) {
+func startCaptureProcess(ctx context.Context, capture desktopCapture, path string, args []string) (windows.Handle, windows.Handle, error) {
 	job, err := newCaptureJob()
 	if err != nil {
 		return 0, 0, err
 	}
-	process, err := spawnCaptureProcess(ctx, session, path, launch, job)
+	process, err := spawnCaptureProcess(ctx, capture, path, args, job)
 	if err != nil {
 		_ = windows.CloseHandle(job)
 		return 0, 0, err
@@ -25,11 +24,11 @@ func startCaptureProcess(ctx context.Context, session uint32, path string, launc
 	return process, job, nil
 }
 
-func spawnCaptureProcess(ctx context.Context, session uint32, path string, launch winconsole.PipeLaunch, job windows.Handle) (windows.Handle, error) {
+func spawnCaptureProcess(ctx context.Context, capture desktopCapture, path string, args []string, job windows.Handle) (windows.Handle, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if !winconsole.IsPhysicalSignInSession(session) {
+	if !capture.active() {
 		return 0, os.ErrPermission
 	}
 
@@ -44,6 +43,7 @@ func spawnCaptureProcess(ctx context.Context, session uint32, path string, launc
 		return 0, err
 	}
 	defer token.Close()
+	session := capture.session
 	if err := windows.SetTokenInformation(token, windows.TokenSessionId, (*byte)(unsafe.Pointer(&session)), uint32(unsafe.Sizeof(session))); err != nil {
 		return 0, err
 	}
@@ -58,7 +58,7 @@ func spawnCaptureProcess(ctx context.Context, session uint32, path string, launc
 	if err != nil {
 		return 0, err
 	}
-	command, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{path}, launch.Args()...)))
+	command, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{path}, args...)))
 	if err != nil {
 		return 0, err
 	}
@@ -83,7 +83,7 @@ func spawnCaptureProcess(ctx context.Context, session uint32, path string, launc
 		_ = windows.CloseHandle(process.Process)
 		return 0, err
 	}
-	if !winconsole.IsPhysicalSignInSession(session) {
+	if !capture.active() {
 		_ = windows.CloseHandle(process.Process)
 		return 0, os.ErrPermission
 	}
