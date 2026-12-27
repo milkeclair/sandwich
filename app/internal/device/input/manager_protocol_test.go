@@ -15,7 +15,7 @@ func TestManagerReadsScopedActions(t *testing.T) {
 		`{"kind":"click","code":"left","point":{"x":10,"y":20}}`,
 		`{"kind":"key","code":"Tab"}`,
 		`{"kind":"text","text":"設定🧪"}`,
-		`{"kind":"wheel","scroll":-120,"point":{"x":-10,"y":20}}`,
+		`{"kind":"wheel","scroll":-120}`,
 	} {
 		reader := bufio.NewReaderSize(strings.NewReader(raw+"\n"), 512)
 		if _, err := readManagerAction(reader); err != nil {
@@ -33,6 +33,7 @@ func TestManagerRejectsOtherOperations(t *testing.T) {
 		`{"kind":"key","code":"KeyZ","down":true}`,
 		`{"kind":"click","code":"left","point":{"x":10}}`,
 		`{"kind":"click","code":"middle","point":{"x":10,"y":10}}`,
+		`{"kind":"wheel","scroll":120,"point":{"x":10,"y":10}}`,
 		`{"kind":"move","point":{"x":10,"y":10},"window":42}`,
 		`{"kind":"keepalive"}{}`,
 		`{"kind":"keepalive"}]`,

@@ -32,6 +32,10 @@ func (channel *Channel) Close() error {
 	return channel.closeErr
 }
 
+func (channel *Channel) SetDeadline(deadline time.Time) error {
+	return channel.pipe.SetDeadline(deadline)
+}
+
 func (channel *Channel) Write(data []byte) (int, error) {
 	if channel.ctx.Err() != nil || !channel.approved() {
 		_ = channel.Close()

@@ -99,7 +99,8 @@ func (action managerAction) valid() bool {
 	case "click":
 		return hasPoint && action.Scroll == 0 && (action.Code == "left" || action.Code == "right")
 	case "wheel":
-		return hasPoint && action.Code == "" && (action.Scroll == managerWheelStep || action.Scroll == -managerWheelStep)
+		return action.Point == nil && action.Code == "" && action.Scroll != 0 &&
+			action.Scroll >= -managerWheelStep && action.Scroll <= managerWheelStep
 	case "key":
 		return action.Point == nil && action.Scroll == 0 && managerKey(action.Code)
 	}
