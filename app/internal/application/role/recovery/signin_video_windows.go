@@ -19,6 +19,7 @@ import (
 // ServePhysicalSignIn は照合済みの端末間接続でログイン前の映像と入力を中継する。
 func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 	defer link.Close()
+
 	session := windows.WTSGetActiveConsoleSessionId()
 	if !winconsole.IsPhysicalSignInSession(session) {
 		return os.ErrPermission
@@ -27,6 +28,7 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 	start, cancel := context.WithTimeout(ctx, 15*time.Second)
 	stream, err := link.Open(start, authentication.PhysicalSignIn)
 	cancel()
+
 	if err != nil {
 		return err
 	}
@@ -35,21 +37,26 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 	if err != nil {
 		return err
 	}
+
 	var sent atomic.Bool
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+
 		if err := stream.ReceivePhysicalSignInInput(ctx, func(action signininput.Action) error {
 			if !sent.Load() || !winconsole.IsPhysicalSignInSession(session) {
 				return nil
 			}
+
 			err := local.SetWriteDeadline(time.Now().Add(time.Second))
 			if err == nil {
 				err = signininput.Write(local, action)
 			}
+
 			if err != nil && !winconsole.IsPhysicalSignInSession(session) {
 				return nil
 			}
+
 			return err
 		}); err != nil {
 			_ = local.Close()
@@ -62,7 +69,9 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 		if err := stream.SendPhysicalSignInFrame(ctx, encoded, time.Second/capture.PhysicalSignInFPS); err != nil {
 			return err
 		}
+
 		sent.Store(true)
+
 		return nil
 	})
 	if ctx.Err() != nil || !winconsole.IsPhysicalConsoleUserSignedIn(session) {
@@ -71,5 +80,6 @@ func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
 
 	notify, stop := context.WithTimeout(ctx, 3*time.Second)
 	defer stop()
+
 	return stream.NotifyPhysicalSignInComplete(notify)
 }

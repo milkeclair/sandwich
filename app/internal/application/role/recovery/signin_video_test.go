@@ -17,19 +17,23 @@ func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
 	var wire bytes.Buffer
 	primary := capture.Display{ID: 1, Bounds: image.Rect(0, 0, 64, 64)}
 	secondary := capture.Display{ID: 2, Bounds: image.Rect(64, 0, 128, 64)}
+
 	frame := image.NewRGBA(image.Rect(0, 0, 64, 64))
 	for _, display := range []capture.Display{primary, secondary, primary, secondary, primary} {
 		if err := capture.WriteLocalFrame(&wire, display, frame); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	check := func(screen capture.Display, expected int) {
 		t.Helper()
 		count := 0
+
 		err := EncodePhysicalSignInVideo(t.Context(), io.NopCloser(bytes.NewReader(wire.Bytes())), screen, func(encoded []byte) error {
 			if len(encoded) == 0 {
 				t.Error("圧縮フレームが空です")
 			}
+
 			if count == 0 {
 				var header vp9.Header
 				if header.Unmarshal(encoded) != nil || header.NonKeyFrame || header.Profile != 0 || header.FrameSize == nil ||
@@ -37,7 +41,9 @@ func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
 					t.Error("選択画面の寸法に対応する VP9 プロファイル0のキーフレームを取得できません")
 				}
 			}
+
 			count++
+
 			return nil
 		})
 		if !errors.Is(err, io.EOF) || count != expected {

@@ -23,30 +23,39 @@ func EncodePhysicalSignInVideo(ctx context.Context, local io.ReadCloser, screen 
 	var frame image.RGBA
 	defer func() { clear(frame.Pix[:cap(frame.Pix)]) }()
 	const kbps = 4000
+
 	for ctx.Err() == nil {
 		display, err := capture.ReadLocalFrame(local, &frame)
+
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+
 		if err != nil {
 			return err
 		}
+
 		if screen == (capture.Display{}) {
 			screen = display
 		}
+
 		if display != screen {
 			continue
 		}
+
 		encoded := encoder.Compress(&frame, vp9.Options{FPS: capture.PhysicalSignInFPS, Kbps: kbps, BGRA: true})
 		if len(encoded) == 0 {
 			return os.ErrInvalid
 		}
+
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+
 		if err := send(encoded); err != nil {
 			return err
 		}
 	}
+
 	return ctx.Err()
 }

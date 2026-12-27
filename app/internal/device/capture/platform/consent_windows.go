@@ -19,9 +19,11 @@ import (
 func StreamPhysicalConsent(ctx context.Context, consent *winconsole.ConsentDesktop, receive func(image.Rectangle, *image.RGBA) error) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	if consent == nil || !consent.Active() {
 		return os.ErrPermission
 	}
@@ -32,16 +34,19 @@ func StreamPhysicalConsent(ctx context.Context, consent *winconsole.ConsentDeskt
 
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
+
 	for ctx.Err() == nil {
 		if err := captureConsentViewport(ctx, consent, screens, desktops, receive); err != nil {
 			return err
 		}
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
 		}
 	}
+
 	return ctx.Err()
 }
 
@@ -50,36 +55,46 @@ func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesk
 	if !ok {
 		return os.ErrPermission
 	}
+
 	if !slices.Equal(screens, Screens()) {
 		return os.ErrInvalid
 	}
+
 	frame := cropConsentFrame(bounds, screens, func(i int, screen capture.Display) *image.RGBA {
 		if ctx.Err() != nil || !consent.Active() {
 			return nil
 		}
+
 		desktop := &desktops[i]
 		previous := desktop.pixels
+
 		image := desktop.BGRA(screen, screen.Bounds.Size())
 		if previous != nil && previous != desktop.pixels {
 			clear(previous.Pix)
 		}
+
 		return image
 	})
 	if frame != nil {
 		defer clear(frame.Pix)
 	}
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	if current, ok := consent.Bounds(); !ok || current != bounds {
 		return os.ErrPermission
 	}
+
 	if !slices.Equal(screens, Screens()) {
 		return os.ErrInvalid
 	}
+
 	if frame == nil {
 		return os.ErrNotExist
 	}
+
 	return receive(bounds, frame)
 }
 
@@ -89,6 +104,7 @@ func closeConsentScreens(desktops []Desktop) {
 		if desktop.pixels != nil {
 			clear(desktop.pixels.Pix)
 		}
+
 		desktop.Close()
 	}
 }

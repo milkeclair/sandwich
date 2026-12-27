@@ -14,6 +14,7 @@ func cropConsentFrame(bounds image.Rectangle, screens capture.Layout, read func(
 	}
 
 	var viewport *image.RGBA
+
 	for i, screen := range screens {
 		visible := screen.Bounds.Intersect(bounds)
 		if visible.Empty() {
@@ -25,13 +26,17 @@ func cropConsentFrame(bounds image.Rectangle, screens capture.Layout, read func(
 			if viewport != nil {
 				clear(viewport.Pix)
 			}
+
 			return nil
 		}
+
 		if viewport == nil {
 			viewport = image.NewRGBA(image.Rectangle{Max: bounds.Size()})
 		}
+
 		source := visible.Min.Sub(screen.Bounds.Min).Add(frame.Rect.Min)
 		draw.Draw(viewport, visible.Sub(bounds.Min), frame, source, draw.Src)
 	}
+
 	return viewport
 }

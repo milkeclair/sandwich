@@ -127,6 +127,7 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 	defer consent.Close()
 	position := coordinates{Generation: 1}
 	screen.position = &position
+
 	return s.shareConsent(ctx, consentResume{consent: consent, stream: stream, screen: screen, call: call}, normal, switcher)
 }
 
@@ -142,6 +143,7 @@ type showing struct {
 func (s *Session) show(ctx context.Context, stream streaming, screen showing) string {
 	deadline := time.NewTimer(connectTimeout)
 	defer deadline.Stop()
+
 	view := s.firstScreen(screen.local, initialView{screens: stream.screens, deadline: deadline, notify: screen.notify})
 	if screen.position != nil {
 		view.Index, view.Generation = screen.position.Screen, screen.position.Generation
@@ -149,6 +151,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 			screen.position.Screen, screen.position.Generation = view.Index, view.Generation
 		}()
 	}
+
 	defer shareAudio(ctx, stream.sound)()
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
@@ -161,6 +164,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	defer frames.video.preview.close()
 
 	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
+
 	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker, enableConsent: screen.enableConsent})
 	if screen.resumed {
 		handle = discardPriorCommands(view.Generation, handle)
@@ -188,6 +192,7 @@ func (call sharing) inputHandler(gate *input.Gate, desktopLost func() bool) func
 			var result struct{ Enabled, DesktopLost bool }
 			if json.Unmarshal([]byte(reply), &result) != nil {
 				call.cancel()
+
 				return
 			}
 
@@ -214,6 +219,7 @@ func (frames *output) handle(ctx context.Context, target controls, params frameO
 			if params.enableConsent != nil {
 				params.enableConsent(cmd.Kind == "consent-resume-ready")
 			}
+
 			return ""
 		}
 

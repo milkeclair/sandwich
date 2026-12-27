@@ -60,6 +60,7 @@ func TestChangedSDP(t *testing.T) {
 
 func TestPhysicalSignInSignatureHasSeparateScope(t *testing.T) {
 	desc, pair := signedFor(t, PhysicalSignIn)
+
 	recipient := Recipient{Purpose: PhysicalSignIn, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}
 	if err := desc.Verify(recipient); err != nil {
 		t.Fatal("物理サインインの署名が有効にならない", err)

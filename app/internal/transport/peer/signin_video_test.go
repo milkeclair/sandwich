@@ -40,6 +40,7 @@ func TestPhysicalSignInSendsVideoUntilRevoked(t *testing.T) {
 
 	var encoder vp9.Encoder
 	defer encoder.Close()
+
 	encoded := encoder.Encode(image.NewRGBA(image.Rect(0, 0, 64, 64)), 10)
 	if err := sender.SendPhysicalSignInFrame(ctx, encoded, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
@@ -56,6 +57,7 @@ func TestPhysicalSignInSendsVideoUntilRevoked(t *testing.T) {
 	}
 
 	var payload codecs.VP9Packet
+
 	frame, err := payload.Unmarshal(rtp.Payload)
 	if err != nil || !rtp.Marker || !bytes.Equal(frame, encoded) {
 		t.Fatal("物理サインインの VP9 フレームを受信できなかった", err)

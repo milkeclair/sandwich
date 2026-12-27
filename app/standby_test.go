@@ -73,8 +73,10 @@ func TestStandbyArgs(t *testing.T) {
 func TestStandbyPhysicalSignInFlag(t *testing.T) {
 	file := standbyFile(t)
 	called := false
+
 	run := func(_ context.Context, config, origin string) error {
 		called = config == file && origin == target
+
 		return rdphost.ErrSignedIn
 	}
 	if err := runStandby(startup{args: []string{"sandwich", physicalStandbyFlag}, file: file}, run); err != nil || !called {

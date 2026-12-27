@@ -150,6 +150,7 @@ func (g *Gate) ordered(event Event) bool {
 		}
 
 		delete(g.queue, g.next)
+
 		g.next++
 
 		if !g.applyQueued(item, event.Seq) {
