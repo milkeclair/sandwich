@@ -21,9 +21,10 @@ var (
 )
 
 type administrativeWindow struct {
-	hwnd    uintptr
-	pid     uint32
-	process windows.Handle
+	hwnd      uintptr
+	ownerRoot uintptr
+	pid       uint32
+	process   windows.Handle
 }
 
 // ServeAdministrativeWindow は共有開始後の最初の操作で、前面の管理者ウィンドウを固定する。
@@ -62,7 +63,7 @@ func (window *managedWindow) active() bool {
 		return managerDesktopSafe()
 	}
 
-	return window.target.active()
+	return window.target.activeWindow() != 0
 }
 
 func (window *managedWindow) apply(action managerAction) bool {
@@ -83,7 +84,10 @@ func (window *managedWindow) apply(action managerAction) bool {
 		window.target = target
 	}
 
-	return window.target.matches(action.Target) && window.target.apply(action)
+	// 同じ親に属するダイアログでも、送出時とは別の前面に入力を移さない。
+	target := window.target
+	target.hwnd = target.activeWindow()
+	return target.hwnd != 0 && target.matches(action.Target) && target.apply(action)
 }
 
 func (target administrativeWindow) matches(expected *managerTarget) bool {
@@ -102,7 +106,8 @@ func currentAdministrativeWindow() (administrativeWindow, error) {
 		return administrativeWindow{}, err
 	}
 
-	target := administrativeWindow{hwnd: hwnd, pid: pid, process: process}
+	root := windowOwnerRoot(hwnd)
+	target := administrativeWindow{hwnd: hwnd, ownerRoot: root, pid: pid, process: process}
 	if !elevatedProcess(process) || !target.active() {
 		_ = windows.CloseHandle(process)
 
@@ -133,13 +138,32 @@ func processForWindow(hwnd uintptr) uint32 {
 }
 
 func (target administrativeWindow) active() bool {
+	return target.hwnd != 0 && target.activeWindow() == target.hwnd
+}
+
+func (target administrativeWindow) activeWindow() uintptr {
 	if !managerDesktopSafe() {
-		return false
+		return 0
 	}
 
 	hwnd, _, _ := foregroundWindow.Call()
 	status, err := windows.WaitForSingleObject(target.process, 0)
-	return hwnd == target.hwnd && processForWindow(hwnd) == target.pid && err == nil && status == uint32(windows.WAIT_TIMEOUT)
+	if err != nil || status != uint32(windows.WAIT_TIMEOUT) || !target.owns(hwnd) {
+		return 0
+	}
+
+	return hwnd
+}
+
+func (target administrativeWindow) owns(hwnd uintptr) bool {
+	return hwnd != 0 && target.ownerRoot != 0 && processForWindow(hwnd) == target.pid &&
+		windowOwnerRoot(hwnd) == target.ownerRoot && processForWindow(target.ownerRoot) == target.pid
+}
+
+func windowOwnerRoot(hwnd uintptr) uintptr {
+	const rootOwner = 3 // GA_ROOTOWNER
+	root, _, _ := ancestorWindow.Call(hwnd, rootOwner)
+	return root
 }
 
 func managerDesktopSafe() bool {
