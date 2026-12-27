@@ -50,6 +50,7 @@ type schedule struct {
 }
 
 type transmission struct {
+	timing          timings
 	start, captured time.Time
 	metrics         *measurements
 	encode, waited  time.Duration
@@ -81,7 +82,12 @@ type videoFrame struct {
 func (p *pacer) send(ctx context.Context, frame videoFrame) error {
 	p.start = time.Now()
 	p.captured = frame.captured
+
 	p.waited = 0
+	if frame.metrics != nil {
+		p.timing = frame.metrics.frame
+	}
+
 	p.metrics, p.encode, p.size = frame.metrics, frame.elapsed, len(frame.encoded)
 	p.stream = frame.stream
 	p.packets = frame.stream.split(frame.encoded, frame.captured)
@@ -135,7 +141,7 @@ func (p *pacer) complete() {
 	}
 
 	if p.metrics != nil {
-		p.metrics.record(p.metrics.frame, sample{elapsed: p.encode, write: time.Since(p.start), wait: p.waited, size: p.size})
+		p.metrics.record(p.timing, sample{elapsed: p.encode, write: time.Since(p.start), wait: p.waited, size: p.size})
 		p.metrics = nil
 	}
 }

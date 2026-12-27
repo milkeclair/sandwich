@@ -17,9 +17,33 @@ function sending(total?: number, wait?: number) {
 	return `${label}（うち待機 ${format(wait / microseconds, " ms")}）`;
 }
 
+function details(sample: Record<string, number | undefined>) {
+	const result = [
+		`取得 p95 ${format(Number(sample.captureUsP95) / microseconds, " ms")}`,
+		`圧縮 p95 ${format(Number(sample.compressUsP95) / microseconds, " ms")}`,
+		`先行取得 ${format(sample.hostOverlaps, " 枚")}`,
+		`取得見送り ${format(sample.hostBuffered, " 回")}`,
+		`帯域推定 ${format(Number(sample.estimatedBps) / mega, " Mbps")}`,
+	];
+
+	if (sample.av1Encoder !== undefined) {
+		result.push(sample.av1Encoder === 1 ? "AV1 (NVENC)" : "VP9 (libvpx)");
+	}
+
+	return result;
+}
+
 interface Display {
 	codec: string;
 	lost?: number;
+}
+
+function decoder(value: number | undefined) {
+	if (value === undefined) {
+		return "未取得";
+	}
+
+	return value === 1 ? "はい" : "いいえ";
 }
 
 export function summary(
@@ -35,6 +59,7 @@ export function summary(
 		`送信 ${format(sample.txKbps, " kbps")}`,
 		`受信バッファ待ち ${format(sample.bufferMs, " ms")}`,
 		`復号 ${format(sample.decodeMs, " ms")}`,
+		`省電力復号 ${decoder(sample.efficientDecoder)}`,
 		...(sample.hostFrames
 			? [
 					`映像目標 ${format(Number(sample.targetBps) / mega, " Mbps")}`,
@@ -43,6 +68,7 @@ export function summary(
 						format(Number(sample.convertUsMean) / microseconds, " ms"),
 					`圧縮 ${format(Number(sample.compressUsMean) / microseconds, " ms")}`,
 					sending(sample.writeUsMean, sample.paceUsMean),
+					...details(sample),
 				]
 			: [`ホスト符号化 ${format(sample.encodeMs, " ms")}`]),
 		`ジッター ${format(sample.jitterMs, " ms")}`,
