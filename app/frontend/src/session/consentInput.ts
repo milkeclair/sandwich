@@ -1,6 +1,6 @@
 import type { Connection, Session } from "../sessionState";
 import { consentKey, type Header } from "../sessionTypes";
-import { bindSignInInput } from "./signInInput";
+import { signInInput } from "./signInInput";
 
 const controlLimit = 65536;
 
@@ -18,19 +18,22 @@ export function confirmConsent(
 	}
 
 	const attach = () =>
-		bindSignInInput(video, ready, (consentAction) => {
-			const view = session.consentView;
+		signInInput(video, {
+			ready,
+			send(consentAction) {
+				const view = session.consentView;
 
-			if (ready() && view?.shown) {
-				session.channel?.send(
-					JSON.stringify({
-						kind: "consent-input",
-						[consentKey]: view.id,
-						consentFrame: view.shown,
-						consentAction,
-					}),
-				);
-			}
+				if (ready() && view?.shown) {
+					session.channel?.send(
+						JSON.stringify({
+							kind: "consent-input",
+							[consentKey]: view.id,
+							consentFrame: view.shown,
+							consentAction,
+						}),
+					);
+				}
+			},
 		});
 
 	return ({ [consentKey]: consentId, consentFrame }: Partial<Header>) => {
