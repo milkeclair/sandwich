@@ -18,6 +18,8 @@ forme 0.5.0 では Go 標準の `NewGCMWithRandomNonce` に対して G407 が報
 
 初回に `git config --local core.hooksPath .githooks` を実行します。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。actionlint と `gh actions-lock` が必要です。forme は初回に検査ツールを取得し、ハッシュを照合します。
 
+[govulncheck](https://go.dev/doc/security/vuln/) は push 前に本体と仲介の Go コードを検査します。配布用の `CHECK_RDP=1` では FreeRDP 連携も対象です。Go の脆弱性データベースへの接続が必要です。該当する呼び出しが見つかった場合と検査自体に失敗した場合は処理が止まります。
+
 ## ビルド
 
 ローカルのビルドスクリプトと push 前の検査は、Go、ネイティブビルド、Android のジョブ数を1に制限します。Go などを直接実行するときも、`bash app/build/serial.sh` をコマンドの前に付けると同じ制限が適用されます。

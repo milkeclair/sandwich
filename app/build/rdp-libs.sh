@@ -125,6 +125,7 @@ grep -Fxq 'FreeRDP / WinPR / OpenSSL' "$root/notices.txt"
 # pkg-config設定はこのビルド中だけ利用できる。
 check_go() {
     [[ ${CHECK_RDP:-0} == 1 ]] || return 0
+    bash build/vuln.sh -tags=production,freerdp
     local failed=0
     GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go || failed=1
     GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration,freerdp,freerdp_static" frontend/node_modules/.bin/forme check go || failed=1
