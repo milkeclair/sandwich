@@ -2,6 +2,13 @@ package host
 
 import "github.com/milkeclair/sandwich/app/internal/transport/signininput"
 
+const (
+	allowInput  = "allow"
+	shownInput  = "shown"
+	moveInput   = "move"
+	buttonInput = "button"
+)
+
 type videoOptions struct {
 	clipInfo
 	Enabled               bool

@@ -19,32 +19,23 @@ type consentResume struct {
 
 const resumeUnavailable = "UAC 終了後の Windows デスクトップに戻れませんでした。"
 
-func (s *Session) shareConsent(ctx context.Context, resume consentResume, normal context.Context, switcher *consentSwitch) string {
+func (s *Session) shareConsent(ctx context.Context, resume consentResume, round normalDesktop) string {
 	stream := resume.stream
 	defer func() {
-		switcher.pause()
+		round.switcher.pause()
 		stream.desk.gate.Stop()
 	}()
 
 	for ctx.Err() == nil {
-		resume.screen.enableConsent = switcher.enable
-		reason := s.show(normal, stream, resume.screen)
-		gate := stream.desk.gate
+		resume.screen.enableConsent = round.switcher.enable
 
-		// 映像取得が入力監視より先に切り替えを検出する場合がある。
-		if ctx.Err() == nil && switcher.ready.Load() && gate.CheckDesktop(resume.call.local) {
-			switcher.desktopLost()
-		}
-
-		switcher.pause()
-		gate.Stop()
-
-		if !switcher.lost.Load() || ctx.Err() != nil {
+		reason := s.pauseBeforeConsent(ctx, round.ctx, resume, round.switcher)
+		if !round.switcher.lost.Load() || ctx.Err() != nil {
 			return reason
 		}
 
 		reason, ended := showConsent(ctx, resume.consent, stream)
-		if !ended || !switcher.resume || ctx.Err() != nil {
+		if !ended || !round.switcher.resume || ctx.Err() != nil {
 			return reason
 		}
 
@@ -53,19 +44,41 @@ func (s *Session) shareConsent(ctx context.Context, resume consentResume, normal
 			return resumeUnavailable
 		}
 
-		var pause context.CancelFunc
-		normal, pause = context.WithCancel(ctx)
-		switcher = &consentSwitch{pause: pause}
-		switcher.enable(true)
+		round = desktopRound(ctx)
+		round.switcher.enable(true)
 
-		if !resume.rearm(ctx, switcher) {
-			pause()
-
+		if !resume.rearm(ctx, round.switcher) {
 			return resumeUnavailable
 		}
 	}
 
 	return end
+}
+
+type normalDesktop struct {
+	ctx      context.Context
+	switcher *consentSwitch
+}
+
+func desktopRound(ctx context.Context) normalDesktop {
+	normal, pause := context.WithCancel(ctx)
+
+	return normalDesktop{ctx: normal, switcher: &consentSwitch{pause: pause}}
+}
+
+func (s *Session) pauseBeforeConsent(ctx, normal context.Context, resume consentResume, switcher *consentSwitch) string {
+	reason := s.show(normal, resume.stream, resume.screen)
+	gate := resume.stream.desk.gate
+
+	// 映像取得が入力監視より先に切り替えを検出する場合がある。
+	if ctx.Err() == nil && switcher.ready.Load() && gate.CheckDesktop(resume.call.local) {
+		switcher.desktopLost()
+	}
+
+	switcher.pause()
+	gate.Stop()
+
+	return reason
 }
 
 func (change *consentSwitch) enable(resume bool) {
@@ -82,7 +95,7 @@ func (resume *consentResume) rearm(ctx context.Context, switcher *consentSwitch)
 	stream := resume.stream
 	gate := input.New()
 	apply := resume.call.inputHandler(gate, switcher.desktopLost)
-	apply(input.Event{Kind: "allow"})
+	apply(input.Event{Kind: allowInput})
 
 	if !gate.ArmAdministrative(resume.call.local, channel, func() bool { return ctx.Err() == nil }) {
 		_ = channel.Close()
@@ -136,7 +149,8 @@ func (resume consentResume) prepare(parent context.Context) bool {
 }
 
 func waitNormalDesktop(ctx context.Context, desktop func() (same, normal bool)) bool {
-	ticker := time.NewTicker(50 * time.Millisecond)
+	const desktopPoll = 50 * time.Millisecond
+	ticker := time.NewTicker(desktopPoll)
 	defer ticker.Stop()
 
 	for ctx.Err() == nil {
@@ -181,7 +195,7 @@ func waitResumeFrame(ctx context.Context, incoming <-chan command, position coor
 func discardPriorCommands(generation int, handle func(command) string) func(command) string {
 	return func(cmd command) string {
 		switch cmd.Kind {
-		case "select", "shown", "reset", "move", "button", "key", "wheel":
+		case "select", shownInput, "reset", moveInput, buttonInput, "key", "wheel":
 			if cmd.Generation < generation {
 				return ""
 			}
