@@ -37,7 +37,7 @@ it("登録済みの相手を現地で選んだ場合だけ管理操作を準備�
 
 	fireEvent.click(screen.getByRole("button", { name: "登録済み端末" }));
 	const button = await screen.findByRole("button", {
-		name: `${device.id} の管理操作を準備`,
+		name: `${device.id} の管理操作を準備（UAC を含む）`,
 	});
 	fireEvent.click(button);
 	expect(request).not.toHaveBeenCalledWith(

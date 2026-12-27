@@ -2,6 +2,7 @@ import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Header, Metrics } from "../sessionTypes";
 
+import { confirmConsent } from "./consentInput";
 import { draw } from "./draw";
 
 const frameLimit = 16_777_216;
@@ -37,6 +38,7 @@ function renderer(
 	},
 ) {
 	const order = { serial: 0, painted: 0 };
+	const consent = confirmConsent(connection, { session, video });
 
 	return async (header: Header, bytes: Uint8Array<ArrayBuffer>) => {
 		const { generation, screen, count } = header;
@@ -68,6 +70,7 @@ function renderer(
 			if (header.consent === 1) {
 				order.painted = number;
 				drawConsent(video, { bitmap, header });
+				consent(header);
 
 				return;
 			}
