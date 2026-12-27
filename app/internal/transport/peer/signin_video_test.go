@@ -28,16 +28,7 @@ func TestPhysicalSignInSendsVideoUntilRevoked(t *testing.T) {
 	})
 	defer stop()
 
-	sender, err := first.Open(ctx, authentication.PhysicalSignIn)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	receiver, err := second.Open(ctx, authentication.PhysicalSignIn)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	sender, receiver := openSignInTestStreams(t, ctx, first, second)
 	var encoder vp9.Encoder
 	defer encoder.Close()
 
@@ -45,6 +36,20 @@ func TestPhysicalSignInSendsVideoUntilRevoked(t *testing.T) {
 	if err := sender.SendPhysicalSignInFrame(ctx, encoded, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
+
+	checkPhysicalSignInFrame(t, ctx, receiver, encoded)
+
+	if err := host.store.Revoke(ctx, host.setup.Target); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := sender.SendPhysicalSignInFrame(ctx, encoded, 100*time.Millisecond); !errors.Is(err, pairing.ErrKey) {
+		t.Fatal("復旧を撤回した後も映像を送った", err)
+	}
+}
+
+func checkPhysicalSignInFrame(t *testing.T, ctx context.Context, receiver *Stream, encoded []byte) {
+	t.Helper()
 
 	track, err := receiver.PhysicalSignInTrack(ctx)
 	if err != nil {
@@ -61,13 +66,5 @@ func TestPhysicalSignInSendsVideoUntilRevoked(t *testing.T) {
 	frame, err := payload.Unmarshal(rtp.Payload)
 	if err != nil || !rtp.Marker || !bytes.Equal(frame, encoded) {
 		t.Fatal("物理サインインの VP9 フレームを受信できなかった", err)
-	}
-
-	if err := host.store.Revoke(ctx, host.setup.Target); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := sender.SendPhysicalSignInFrame(ctx, encoded, 100*time.Millisecond); !errors.Is(err, pairing.ErrKey) {
-		t.Fatal("復旧を撤回した後も映像を送った", err)
 	}
 }

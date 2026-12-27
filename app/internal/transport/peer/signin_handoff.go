@@ -10,9 +10,11 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
-const signInDone = 1
-const signInAcknowledged = 2
-const signInAction = 3
+const (
+	signInDone         = 1
+	signInAcknowledged = 2
+	signInAction       = 3
+)
 
 // NotifyPhysicalSignInComplete は同じ端末の物理サインインを確認した受信側が送る。
 func (s *Stream) NotifyPhysicalSignInComplete(ctx context.Context) error {
@@ -112,7 +114,7 @@ func (s *Stream) SendPhysicalSignInAction(ctx context.Context, action signininpu
 // ReceivePhysicalSignInInput は受信側で操作と完了応答を同じ順序付き通信から読む。
 func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(signininput.Action) error) error {
 	link := s.link
-	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil {
+	if apply == nil || link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil {
 		return pairing.ErrKey
 	}
 
@@ -127,20 +129,7 @@ func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(sign
 
 		switch kind[0] {
 		case signInAction:
-			action, err := signininput.Read(s)
-			if err != nil {
-				return err
-			}
-
-			if link.signIn.notifying.Load() {
-				continue
-			}
-
-			if err := link.Recheck(ctx); err != nil {
-				return err
-			}
-
-			if err := apply(action); err != nil {
+			if err := s.applySignInInput(ctx, apply); err != nil {
 				return err
 			}
 		case signInAcknowledged:
@@ -155,6 +144,23 @@ func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(sign
 			return pairing.ErrKey
 		}
 	}
+}
+
+func (s *Stream) applySignInInput(ctx context.Context, apply func(signininput.Action) error) error {
+	action, err := signininput.Read(s)
+	if err != nil {
+		return err
+	}
+
+	if s.link.signIn.notifying.Load() {
+		return nil
+	}
+
+	if err := s.link.Recheck(ctx); err != nil {
+		return err
+	}
+
+	return apply(action)
 }
 
 func (s *Stream) readSignInNotice(want byte) error {
