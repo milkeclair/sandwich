@@ -34,7 +34,7 @@ forme 0.5.0 では Go 標準の `NewGCMWithRandomNonce` に対して G407 が報
 )
 ```
 
-配布物はルートの `dist/` に生成します。Windows では VP9 と Go で同じ UCRT64 のコンパイラを使います。Linux の AppImage 作成は x64 向けです。
+配布物はルートの `dist/` に生成します。Windows では VP9 と Go で同じ UCRT64 のコンパイラを使います。Linux x64 版は単体の ELF 実行ファイルです。ダウンロード後に `chmod +x sandwich` で実行権限を付けてください。
 
 GitHub Actions のデスクトップ版では Linux で共通画面を一度検査・ビルドし、各 OS のパッケージで利用します。OpenSSL・FreeRDP・WinPR、Opus、VP9・libyuv の静的ライブラリとヘッダーを Go のキャッシュとは別に保存します。OS・CPU・SDK/NDK・コンパイラ・ビルドスクリプト・オプションが一致したキャッシュだけを検証して再利用し、壊れている場合は取得元のハッシュを照合して再ビルドします。ライセンス通知とリンク・起動の検査はキャッシュの有無にかかわらず実行します。Android の Gradle Wrapper と依存ダウンロードもキャッシュします。
 
@@ -115,7 +115,7 @@ bash build/keyring.sh
 
 greetd のログイン画面を使う端末に、WayVNC 0.10 以降、PIDFD を照合できる Linux と systemd、Sandwich の Linux 実行ファイルを用意します。登録済みの通常ユーザーで「復旧の許可」を設定し、[ログイン後の受付](#omarchy-でログイン後に受信を再開する)も登録します。
 
-1. root が管理する `/usr/local/bin/sandwich` に実行ファイルを配置します。配布 AppImage を使う場合は `--appimage-extract` で展開した `squashfs-root/AppRun` が実行ファイルです。次の操作は普段 Sandwich を使う通常ユーザーのログインセッションで実行します。資格情報には端末登録の署名専用の鍵を使い、平文のファイルを作らず systemd へ渡します。
+1. root が管理する `/usr/local/bin/sandwich` に実行ファイルを配置します。次の操作は普段 Sandwich を使う通常ユーザーのログインセッションで実行します。資格情報には端末登録の署名専用の鍵を使い、平文のファイルを作らず systemd へ渡します。
 
    ```bash
    set -o pipefail
@@ -165,13 +165,13 @@ greetd のログイン画面を使う端末に、WayVNC 0.10 以降、PIDFD を�
 
 Hyprland では、初回の共有時に使用するモニターをポータルで1台ずつ選びます。自動許可した端末からの再接続では、ポータルで選択の保存を許可したモニターが復元され、操作画面の番号タブで切り替えられます。共有するモニターを選び直す場合は、その端末の自動許可を解除してから設定し直します。
 
-`~/.config/autostart/sandwich.desktop` の例です。AppImage は本人だけが書き換えられる場所に置き、`Exec` の引用符内に絶対パスを指定します。
+`~/.config/autostart/sandwich.desktop` の例です。実行ファイルは本人だけが書き換えられる場所に置き、`Exec` の引用符内に絶対パスを指定します。
 
 ```ini
 [Desktop Entry]
 Type=Application
 Name=Sandwich
-Exec="/home/user/Applications/sandwich.AppImage" --on-login
+Exec="/home/user/Applications/sandwich" --on-login
 ```
 
 同じパスに更新すれば設定はそのまま使えます。起動を解除するにはこのログイン項目を削除します。現在の受付も止める場合はアプリの「受信を停止」を押します。
@@ -215,7 +215,7 @@ bash android/build.sh
 ```sh
 go -C app run ./build publish windows-amd64 ../dist/sandwich.exe ../dist/updates
 go -C app run ./build publish darwin-arm64 ../dist/sandwich.zip ../dist/updates
-go -C app run ./build publish linux-amd64 ../dist/sandwich.AppImage ../dist/updates
+go -C app run ./build publish linux-amd64 ../dist/sandwich ../dist/updates
 go -C app run ./build publish android-arm64 ../dist/sandwich.apk ../dist/updates
 ```
 
@@ -225,7 +225,7 @@ OS・CPU ごとに本体（`.bin`）、署名済み情報（`.txt`）の順で�
 
 同等なら MIT を優先し、BSD・ISC も採用します。直接・間接依存と生成物の原文、Apache の NOTICE・変更表示、LGPL のリンク方法・差し替え・ソース提供、映像特許の条件を確認します。GPL・AGPL の追加は原則避けます。
 
-配布する通知はアプリに同梱します。[通知のハッシュ一覧](../app/build/licenses/hashes.json)の差分を原文と照合してから更新します。AppImage の `sources/` には起動部の再ビルドに必要なソースも含めます。起動部変更時は [runtime.sh](../app/build/runtime.sh) の検証値も更新します。
+配布する通知はアプリに同梱します。[通知のハッシュ一覧](../app/build/licenses/hashes.json)の差分を原文と照合してから更新します。
 
 ### Windows の映像処理
 

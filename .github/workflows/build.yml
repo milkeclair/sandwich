@@ -209,7 +209,7 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir release
-          cp out/desktop-Windows/sandwich.exe out/desktop-Linux/sandwich.AppImage out/desktop-macOS/sandwich.dmg release/
+          cp out/desktop-Windows/sandwich.exe out/desktop-Linux/sandwich out/desktop-macOS/sandwich.dmg release/
           cp out/sandwich-android-arm64/app-debug.apk release/sandwich.apk
           notices=out/desktop-Linux/THIRD_PARTY_NOTICES.txt
           for file in out/desktop-*/THIRD_PARTY_NOTICES.txt; do cmp "$file" "$notices"; done
