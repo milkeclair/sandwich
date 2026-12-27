@@ -25,6 +25,7 @@ import (
 
 // Encoder は同一画面の差分を保持するため、同じ送信ループから使用する。
 type Encoder struct {
+	gpu accelerator
 	rates
 	codec         *C.Encoder
 	width, height C.int
@@ -34,6 +35,7 @@ type Encoder struct {
 
 // Close は切り替え前の画面を次の差分に使わないよう参照画像を破棄する。
 func (e *Encoder) Close() {
+	e.gpu.close()
 	if e.codec != nil {
 		C.stop(e.codec)
 	}
@@ -45,6 +47,12 @@ func (e *Encoder) compress(options compression) []byte {
 	size, ok := dimensions(options.frame)
 	if !ok || kbps < 500 || kbps > 50_000 || (fps != 30 && fps != 60) {
 		return nil
+	}
+	if out := options.output; out.X != 0 || out.Y != 0 {
+		if out.X < 1 || out.Y < 1 || out.X > int(size.width) || out.Y > int(size.height) || size.stride != 4*size.width || options.bgra {
+			return nil
+		}
+		size.width, size.height = C.int(out.X), C.int(out.Y)
 	}
 	if !e.configure(size, rates{fps: C.int(fps), kbps: C.uint(kbps)}) {
 		return nil
@@ -61,13 +69,20 @@ func (e *Encoder) encode(size layout, options compression) []byte {
 		bgra = 1
 	}
 	pixels := (*C.uchar)(unsafe.Pointer(&options.frame.Pix[0]))
-	if conversion := options.conversion; conversion != nil {
+	if conversion := options.conversion; conversion != nil || options.output.X != 0 {
 		start := time.Now()
-		if C.convert(e.codec, pixels, size.stride, bgra) != 0 {
+		if options.output.X != 0 {
+			if !e.gpu.convert(e, options) {
+				e.Close()
+				return nil
+			}
+		} else if C.convert(e.codec, pixels, size.stride, bgra) != 0 {
 			e.Close()
 			return nil
 		}
-		*conversion = time.Since(start)
+		if conversion != nil {
+			*conversion = time.Since(start)
+		}
 		pixels = nil
 	}
 	data := C.encode(e.codec, pixels, size.stride, bgra, e.force, &length, &keyframe)

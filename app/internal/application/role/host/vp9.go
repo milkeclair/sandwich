@@ -4,6 +4,7 @@ package host
 
 import (
 	"image"
+	"runtime"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
@@ -59,14 +60,22 @@ func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([
 		size.original = min(frame.Rect.Dx(), frame.Rect.Dy())
 	}
 
-	frame = s.scaler.Fit(frame, size.limit)
+	var output image.Point
+	if runtime.GOOS == "darwin" && frame != nil && size.limit > 0 && size.limit < size.original {
+		output = fit(frame.Rect.Size(), size.limit)
+	} else {
+		frame = s.scaler.Fit(frame, size.limit)
+	}
 	if frame == nil {
 		return nil, 0
 	}
 
 	size.pixels = frame.Rect.Size()
+	if output.X != 0 {
+		size.pixels = output
+	}
 	const kilo = 1000
-	encoded := s.encoder.Compress(frame, vp9.Options{BGRA: s.native != nil, FPS: options.fps, Kbps: options.bps / kilo, Conversion: conversion})
+	encoded := s.encoder.Compress(frame, vp9.Options{Output: output, BGRA: s.native != nil, FPS: options.fps, Kbps: options.bps / kilo, Conversion: conversion})
 
 	return encoded, time.Since(start)
 }
