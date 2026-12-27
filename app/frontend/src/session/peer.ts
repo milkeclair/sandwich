@@ -1,3 +1,4 @@
+import { lowDelay } from "../monitor/lowDelay";
 import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 
@@ -121,6 +122,7 @@ function browser(
 			if (event.track.kind === "audio") {
 				connection.sound?.attach(event.track);
 			} else {
+				lowDelay(event.receiver);
 				watch(session, event);
 			}
 		};
