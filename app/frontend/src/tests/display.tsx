@@ -12,12 +12,6 @@ function playback(video: HTMLCanvasElement, events: string[]) {
 	const frame: { callback?: VideoFrameRequestCallback } = {};
 
 	vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-	vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(
-		width,
-	);
-	vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(
-		height,
-	);
 	Object.defineProperty(video, "getContext", {
 		value: () => ({ drawImage: () => events.push("draw") }),
 	});
@@ -26,6 +20,10 @@ function playback(video: HTMLCanvasElement, events: string[]) {
 		const element = create(tag);
 
 		if (element instanceof HTMLVideoElement) {
+			Object.defineProperties(element, {
+				videoWidth: { value: width },
+				videoHeight: { value: height },
+			});
 			element.requestVideoFrameCallback = (callback) => {
 				frame.callback = callback;
 

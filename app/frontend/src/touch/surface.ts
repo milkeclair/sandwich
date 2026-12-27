@@ -1,3 +1,4 @@
+import { option } from "../option";
 import type { Point } from "../sessionTypes";
 import { constrain, type Lens } from "./constrain";
 import { follow } from "./follow";
@@ -15,7 +16,7 @@ export function surface(video: HTMLCanvasElement, zoom: HTMLSelectElement) {
 	}
 
 	const lens: Lens = { zoom: 1, x: 0, y: 0 };
-	const custom = new Option("", "pinch");
+	const custom = option("", "pinch");
 	custom.hidden = true;
 	zoom.add(custom);
 	parent.dataset.touch = "true";

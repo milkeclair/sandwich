@@ -1,7 +1,9 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { position } from "./pointer/position";
 import { bindInput } from "./session/input";
+import { wheelEvent } from "./tests/wheel";
 
 const size = 100;
 beforeEach(() => {
@@ -30,18 +32,18 @@ describe("映像のスクロール", () => {
 
 	it("横方向だけの操作を上スクロールに変換しない", () => {
 		const { video, events } = viewer();
-		video.dispatchEvent(new WheelEvent("wheel", { clientX: 100, deltaX: 4 }));
+		video.dispatchEvent(wheelEvent({ clientX: 100, deltaX: 4 }));
 		expect(events).toEqual([]);
 	});
 	it("映像の左右の余白からは送らない", () => {
 		const { video, events } = viewer();
-		video.dispatchEvent(new WheelEvent("wheel", { clientX: 20, deltaY: 1 }));
+		video.dispatchEvent(wheelEvent({ clientX: 20, deltaY: 1 }));
 		expect(events).toEqual([]);
 	});
 	it("移動の描画待ち中でもホイールの位置で操作し、古い位置に戻さない", async () => {
 		const { video, events } = viewer();
 		video.dispatchEvent(new PointerEvent("pointermove", { clientX: 60 }));
-		video.dispatchEvent(new WheelEvent("wheel", { clientX: 100, deltaY: 1 }));
+		video.dispatchEvent(wheelEvent({ clientX: 100, deltaY: 1 }));
 		await Promise.resolve();
 		vi.advanceTimersToNextFrame();
 		expect(events).toEqual([
@@ -52,7 +54,7 @@ describe("映像のスクロール", () => {
 	it("画面切替直後は同じ座標でも移動を先に送り、連続スクロール中は繰り返さない", () => {
 		const { video, events, current } = viewer();
 		const wheel = () =>
-			video.dispatchEvent(new WheelEvent("wheel", { clientX: 50, deltaY: -1 }));
+			video.dispatchEvent(wheelEvent({ clientX: 50, deltaY: -1 }));
 		wheel();
 		current.generation++;
 		events.length = 0;
