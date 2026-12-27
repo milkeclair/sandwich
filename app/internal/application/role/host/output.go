@@ -70,6 +70,11 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 	}
 
 	if len(frame.encoded) == 0 {
+		// 変化のない画像を省いた周期は、回線や圧縮の遅れに含めない。
+		if !f.sender.load.start.IsZero() {
+			f.sender.load.idle++
+		}
+
 		return ""
 	}
 

@@ -4,6 +4,7 @@ package input
 
 import (
 	"encoding/json"
+	"image"
 	"sync"
 	"time"
 
@@ -11,103 +12,64 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/input/mobile"
 )
 
-type touch struct {
-	keys  mobile.Keyboard
-	start Event
-	held  bool
-}
-type gesture struct {
-	X, Y, ToX, ToY int
-	Key            *mobile.Stroke
-}
+type touch struct{ keys mobile.Keyboard }
 
 var queue struct {
 	sync.Mutex
-	pending []gesture
+	pointer mobile.Pointer
 	last    time.Time
 }
 
-func Poll() string {
+func Poll(busy bool) string {
 	queue.Lock()
 	defer queue.Unlock()
-
 	queue.last = time.Now()
-	if len(queue.pending) == 0 {
+	if busy {
 		return ""
 	}
-
-	raw, _ := json.Marshal(queue.pending[0])
-	queue.pending = queue.pending[1:]
-
+	item, ok := queue.pointer.Next()
+	if !ok {
+		return ""
+	}
+	raw, _ := json.Marshal(item)
 	return string(raw)
 }
 
 func Halt() {
 	queue.Lock()
 	defer queue.Unlock()
-	queue.pending = nil
+	queue.pointer = mobile.Pointer{}
 	queue.last = time.Time{}
 }
 
-func newDevice() device { return &touch{} }
-
+func newDevice() device           { return &touch{} }
 func (*touch) foreground() uint32 { return 1 }
-
 func (*touch) safe() bool {
 	queue.Lock()
 	defer queue.Unlock()
-
 	return len(platform.Screens()) == 1 && time.Since(queue.last) < time.Second
 }
-
 func (t *touch) release() {
-	t.held = false
 	t.keys = mobile.Keyboard{}
 	queue.Lock()
 	defer queue.Unlock()
-	queue.pending = nil
+	queue.pointer.Reset()
 }
 
 func (t *touch) apply(event Event) bool {
-	if event.Kind == keyEvent {
-		key := t.keys.Press(mobile.Key{Code: event.Code, Down: event.Down})
-		if key == nil {
-			return true
-		}
-
-		return enqueue(gesture{Key: key})
-	}
-
-	if event.Kind != buttonEvent || event.Code != "left" {
-		return true
-	}
-
-	if event.Down {
-		t.start = event
-		t.held = true
-
-		return true
-	}
-
-	if !t.held {
-		return true
-	}
-
-	t.held = false
-
-	return enqueue(gesture{X: t.start.X, Y: t.start.Y, ToX: event.X, ToY: event.Y})
-}
-
-func enqueue(item gesture) bool {
 	queue.Lock()
 	defer queue.Unlock()
-
-	const queueLimit = 32
-	if len(queue.pending) >= queueLimit {
-		return false
+	switch event.Kind {
+	case keyEvent:
+		return queue.pointer.Key(t.keys.Press(mobile.Key{Code: event.Code, Down: event.Down}))
+	case "move":
+		return queue.pointer.Move(image.Pt(event.X, event.Y))
+	case buttonEvent:
+		if event.Code == "left" {
+			return queue.pointer.Button(image.Pt(event.X, event.Y), event.Down)
+		}
+	case "wheel":
+		return queue.pointer.Wheel(event.Y)
 	}
-
-	queue.pending = append(queue.pending, item)
-
 	return true
 }
