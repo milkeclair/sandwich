@@ -255,7 +255,7 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 		return false
 	}
 
-	if moved, _, _ := cursor.Call(uintptr(x), uintptr(y)); moved == 0 {
+	if moved, _, _ := cursor.Call(uintptr(winconsole.CoordinateBits(x)), uintptr(winconsole.CoordinateBits(y))); moved == 0 {
 		return false
 	}
 
