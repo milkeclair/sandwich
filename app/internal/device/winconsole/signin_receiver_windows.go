@@ -17,6 +17,12 @@ const signInReceiverAccess = windows.FILE_READ_DATA | windows.FILE_READ_ATTRIBUT
 // PhysicalSignInServiceName は SCM が監督サービスのプロセスを照合するための名前。
 const PhysicalSignInServiceName = "SandwichSignIn"
 
+// CheckPhysicalSignInService は接続を開かず、SCM で監督サービスの稼働を確認する。
+func CheckPhysicalSignInService() error {
+	_, err := runningSignInServicePID()
+	return err
+}
+
 // DialPhysicalSignInReceiver は通常権限で動くバッチ版 Sandwich から、映像専用パイプを開く。
 func DialPhysicalSignInReceiver() (*ConsolePipe, error) {
 	if !inReceiverSession() || !IsReceiverBatchToken(windows.GetCurrentProcessToken()) {
