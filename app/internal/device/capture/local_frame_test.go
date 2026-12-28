@@ -6,6 +6,7 @@ import (
 	"errors"
 	"image"
 	"io"
+	"math"
 	"os"
 	"testing"
 )
@@ -18,6 +19,15 @@ func TestLocalFramePreservesDisplayAndBGRA(t *testing.T) {
 	var wire bytes.Buffer
 	if err := WriteLocalFrame(&wire, display, pixels); err != nil {
 		t.Fatal(err)
+	}
+
+	wantHeader := []byte{
+		1, 0, 0, 0, 17, 0, 0, 0,
+		0xf8, 0xff, 0xff, 0xff, 0xfc, 0xff, 0xff, 0xff,
+		0xfc, 0xff, 0xff, 0xff, 0, 0, 0, 0,
+	}
+	if !bytes.Equal(wire.Bytes()[:localFrameHeader], wantHeader) {
+		t.Fatal("負の座標のワイヤ形式が変わった")
 	}
 
 	var decoded image.RGBA
@@ -47,5 +57,15 @@ func TestLocalFrameRejectsInvalidHeaderAndTruncatedImage(t *testing.T) {
 
 	if _, err := ReadLocalFrame(bytes.NewReader(wire.Bytes()[:localFrameHeader+1]), &decoded); !errors.Is(err, io.ErrUnexpectedEOF) || decoded.Pix[0] != 0 {
 		t.Fatal("途中で切れたフレームを保持した", err)
+	}
+}
+
+func TestLocalFrameRejectsReversedExtremeCoordinates(t *testing.T) {
+	bounds := image.Rectangle{Min: image.Pt(math.MaxInt, 0), Max: image.Pt(math.MinInt, 1)}
+	pixels := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	var wire bytes.Buffer
+
+	if err := WriteLocalFrame(&wire, Display{Bounds: bounds}, pixels); !errors.Is(err, os.ErrInvalid) || wire.Len() != 0 {
+		t.Fatal("座標の差がオーバーフローする画面を送った", err)
 	}
 }
