@@ -47,10 +47,15 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 	if err != nil {
 		return "Windows の UAC 確認画面を取得できませんでした。", false
 	}
-	defer local.Close()
+
+	defer func() { _ = local.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
 	defer stop()
 
+	return publishConsent(ctx, local, stream, timer)
+}
+
+func publishConsent(ctx context.Context, local io.ReadWriteCloser, stream streaming, timer *time.Timer) (string, bool) {
 	publisher := consentPublisher{channel: stream.channel, control: consentControl{id: uuid.NewString()}}
 	defer publisher.clear()
 
@@ -123,14 +128,8 @@ func (publisher *consentPublisher) send(ctx context.Context) error {
 	clear(publisher.encoded.Bytes())
 	publisher.encoded.Reset()
 
-	const quality = 85
-	if err := jpeg.Encode(&publisher.encoded, &publisher.frame, &jpeg.Options{Quality: quality}); err != nil {
+	if err := publisher.encode(); err != nil {
 		return err
-	}
-
-	const maxConsentFrame = 4 << 20
-	if publisher.encoded.Len() > maxConsentFrame {
-		return os.ErrInvalid
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -152,20 +151,42 @@ func (publisher *consentPublisher) send(ctx context.Context) error {
 		return err
 	}
 
-	for data := publisher.encoded.Bytes(); len(data) != 0; {
+	if err := sendConsentChunks(ctx, publisher.channel, publisher.encoded.Bytes()); err != nil {
+		return err
+	}
+
+	publisher.control.sent = next
+
+	return nil
+}
+
+func (publisher *consentPublisher) encode() error {
+	const quality = 85
+	if err := jpeg.Encode(&publisher.encoded, &publisher.frame, &jpeg.Options{Quality: quality}); err != nil {
+		return err
+	}
+
+	const maxConsentFrame = 4 << 20
+	if publisher.encoded.Len() > maxConsentFrame {
+		return os.ErrInvalid
+	}
+
+	return nil
+}
+
+func sendConsentChunks(ctx context.Context, channel *webrtc.DataChannel, data []byte) error {
+	for len(data) != 0 {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 
 		n := min(len(data), chunkSize)
-		if err := publisher.channel.Send(data[:n]); err != nil {
+		if err := channel.Send(data[:n]); err != nil {
 			return err
 		}
 
 		data = data[n:]
 	}
-
-	publisher.control.sent = next
 
 	return nil
 }

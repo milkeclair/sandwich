@@ -17,7 +17,7 @@ func (s *Session) Receive(raw string, callbacks Callbacks) {
 		return
 	}
 
-	if msg.Kind == "allow" && callbacks.Start != nil {
+	if msg.Kind == allowInput && callbacks.Start != nil {
 		s.Begin(msg.ID, callbacks)
 
 		return
