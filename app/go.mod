@@ -7,6 +7,7 @@ require (
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
 	github.com/mattn/go-sqlite3 v1.14.55
+	github.com/milkeclair/sandwich/signaling v0.0.0
 	github.com/pion/datachannel v1.6.4
 	github.com/pion/interceptor v0.1.53
 	github.com/pion/rtcp v1.2.21
@@ -41,3 +42,5 @@ require (
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/time v0.14.0 // indirect
 )
+
+replace github.com/milkeclair/sandwich/signaling => ../signaling

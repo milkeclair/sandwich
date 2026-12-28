@@ -31,7 +31,7 @@ func (desktop *runtimeState) configure(win application.Window, msg string) {
 	}
 
 	next := signaling.Address(raw)
-	if next == "" || save(desktop.file, next) != nil {
+	if desktop.cancelCloud != nil || next == "" || save(desktop.file, next) != nil {
 		win.ExecJS("document.querySelector('[role=alert]').textContent='HTTPSのホスト名と設定の保存先を確認してください。'")
 
 		return
@@ -69,7 +69,7 @@ func (desktop *runtimeState) useEndpoint(next string) {
 
 func (desktop *runtimeState) changeEndpoint(raw string) bool {
 	next := signaling.Address(raw)
-	if next == "" || desktop.host.Busy() {
+	if desktop.cancelCloud != nil || next == "" || desktop.host.Busy() {
 		return false
 	}
 

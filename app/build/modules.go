@@ -39,7 +39,7 @@ func (list licenses) collect(name, dir string) error {
 	return nil
 }
 
-const packages = `{{range .CgoPkgConfig}}{{if eq . "freerdp3"}}freerdp3{{"\n"}}{{end}}{{end}}{{$dir := .Dir}}{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}}{{"\t"}}{{.Dir}}{{"\t"}}{{$dir}}{{end}}{{end}}`
+const packages = `{{range .CgoPkgConfig}}{{if eq . "freerdp3"}}freerdp3{{"\n"}}{{end}}{{end}}{{$dir := .Dir}}{{with .Module}}{{if and (not .Main) (ne .Path "github.com/milkeclair/sandwich/signaling")}}{{.Path}}@{{.Version}}{{"\t"}}{{.Dir}}{{"\t"}}{{$dir}}{{end}}{{end}}`
 
 func dependencies(target string) (string, error) {
 	system, arch, _ := strings.Cut(target, "/")
