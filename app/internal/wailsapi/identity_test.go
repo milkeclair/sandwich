@@ -84,7 +84,7 @@ func TestKeepLogin(t *testing.T) {
 
 	devices.Close()
 
-	if ticket, err := openIdentity(t, identitySource{dir: dir, root: root}).Cached(); err != nil || ticket != "sample" {
+	if ticket, err := openIdentity(t, identitySource{dir: dir, root: root}).Read(); err != nil || ticket != "sample" {
 		t.Fatal("本人確認を再利用できない", err)
 	}
 }

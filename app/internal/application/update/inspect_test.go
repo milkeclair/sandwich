@@ -30,24 +30,6 @@ func TestManualTampering(t *testing.T) {
 	}
 }
 
-func TestManualAccess(t *testing.T) {
-	feed := protected().WithAccess(testOrigin, func() (string, error) { return "", nil })
-	if got := feed.Inspect(t.Context()); got.State != "access" {
-		t.Fatal(got)
-	}
-}
-
-func TestManualOrigin(t *testing.T) {
-	feed := protected().WithAccess("https://elsewhere.example.org/", func() (string, error) {
-		t.Fatal("異なる接続先で認証を読み込みました")
-
-		return "", nil
-	})
-	if got := feed.Inspect(t.Context()); got.State != "origin" {
-		t.Fatal(got)
-	}
-}
-
 func TestManualGeneric(t *testing.T) {
 	var feed Feed
 	if got := feed.Inspect(t.Context()); got.State != "releases" {

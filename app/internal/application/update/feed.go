@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
-	"net/http"
 	"os"
 	"runtime"
 	"strconv"
@@ -23,12 +22,8 @@ const (
 	downloadLimit = 2 * time.Minute
 )
 
-// Feed は専用版に固定した配布元と署名検証用の公開鍵を持ちます。
-type Feed struct {
-	URL, Key, Build string
-	accessOrigin    string
-	read            func() (string, error)
-}
+// Feed は更新署名を検証する公開鍵と現在の版番号を持ちます。
+type Feed struct{ Key, Build string }
 
 func target() string { return runtime.GOOS + "-" + runtime.GOARCH }
 
@@ -76,52 +71,6 @@ func (f Feed) newer(parts []string) (manifest, error) {
 	return manifest{number: parts[2], digest: parts[3]}, nil
 }
 
-// WithAccess は初期の仲介先を使用中のときだけ認証の読み取りを許可します。
-func (f Feed) WithAccess(current string, read func() (string, error)) Feed {
-	f.read = nil
-	if f.accessOrigin != "" && f.accessOrigin == current {
-		f.read = read
-	}
-
-	return f
-}
-
-func (f Feed) request(ctx context.Context, name string) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.URL+name, nil)
-	if err != nil || req.URL.Scheme != "https" || req.URL.User != nil {
-		return nil, errInvalid
-	}
-
-	if f.accessOrigin == "" {
-		return req, nil
-	}
-
-	if f.read == nil {
-		return nil, errOrigin
-	}
-
-	if f.accessOrigin != "https://"+req.URL.Host+"/" || f.URL != f.accessOrigin+"updates/" {
-		return nil, errInvalid
-	}
-
-	if name != target()+".txt" && name != target()+".bin" {
-		return nil, errInvalid
-	}
-
-	value, err := f.read()
-	if err != nil || value == "" {
-		return nil, errAccess
-	}
-
-	if strings.ContainsAny(value, " \r\n\t") {
-		return nil, errInvalid
-	}
-
-	req.Header.Set("Authorization", "Bearer "+value)
-
-	return req, nil
-}
-
 func (f Feed) check(ctx context.Context) (manifest, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkLimit)
 	defer cancel()
@@ -136,7 +85,7 @@ func (f Feed) check(ctx context.Context) (manifest, error) {
 
 // Download は新しい版がある場合だけ空の専用ディレクトリに保存します。
 func (f Feed) Download(ctx context.Context, path string) (string, error) {
-	if f.URL == "" {
+	if !f.Enabled() {
 		return "", nil
 	}
 
@@ -154,7 +103,7 @@ func (f Feed) Download(ctx context.Context, path string) (string, error) {
 	}
 
 	hash := sha256.New()
-	err = f.fetch(ctx, download{name: target() + ".bin", dst: io.MultiWriter(file, hash), limit: maxSize})
+	err = f.fetch(ctx, download{name: asset(target()), dst: io.MultiWriter(file, hash), limit: maxSize})
 	closeErr := file.Close()
 
 	if err != nil {

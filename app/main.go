@@ -18,7 +18,6 @@ import (
 var (
 	endpoint string
 	mobile   atomic.Pointer[runtimeState]
-	releases = "https://github.com/milkeclair/sandwich/releases"
 )
 
 //go:embed ui/screen.html

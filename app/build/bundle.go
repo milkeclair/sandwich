@@ -17,10 +17,7 @@ func updateFlags() string {
 		return ""
 	}
 
-	fields := []string{"origin=" + os.Getenv(updateKey), "publicKey=" + key, "version=" + os.Getenv(versionKey)}
-	if os.Getenv(accessKey) == "1" {
-		fields = append(fields, "accessOrigin="+os.Getenv(originKey))
-	}
+	fields := []string{"publicKey=" + key, "version=" + os.Getenv(versionKey)}
 
 	prefix := "-X " + updatePackage + "."
 
@@ -58,9 +55,6 @@ func bundle(args []string) error {
 	}
 
 	flags := "-s -w " + updateFlags()
-	if os.Getenv(editionKey) == privateEdition {
-		flags += " -X main.endpoint=" + os.Getenv(originKey) + " -X main.releases=" + os.Getenv(releasesKey)
-	}
 
 	return pack(layout{dest: dest, flags: flags}, len(args) == pairSize)
 }

@@ -1,20 +1,17 @@
 package update
 
+const Releases = "https://github.com/milkeclair/sandwich/releases"
+
 var (
-	origin       string
-	accessOrigin string
-	publicKey    string
-	version      string
+	publicKey string
+	version   string
 )
 
-// Configured はビルド時に固定した更新先だけを使用します。
+// Configured は公開鍵と版番号を持つリリースビルドでだけ更新を有効にします。
 func Configured() Feed {
-	if origin == "" || publicKey == "" || version == "" {
-		return Feed{}
-	}
-
-	return Feed{URL: origin, accessOrigin: accessOrigin, Key: publicKey, Build: version}
+	return Feed{Key: publicKey, Build: version}
 }
 
-// RequiresAccess は端末鍵の読み込みまで初回確認を待つかを返します。
-func (f Feed) RequiresAccess() bool { return f.accessOrigin != "" }
+func (f Feed) Enabled() bool {
+	return f.Key != "" && f.Build != "" && asset(target()) != ""
+}

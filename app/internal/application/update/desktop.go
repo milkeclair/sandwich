@@ -14,7 +14,7 @@ import (
 
 // Start は取得後に画面へ適用可否を問い合わせ、接続が始まっていれば見送ります。
 func (f Feed) Start(ctx context.Context, confirm func() (bool, bool)) (bool, error) {
-	if f.URL == "" || os.Getenv("SANDWICH_RESTART") == "1" {
+	if !f.Enabled() || os.Getenv("SANDWICH_RESTART") == "1" {
 		return false, nil
 	}
 

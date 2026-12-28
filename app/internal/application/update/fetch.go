@@ -15,12 +15,16 @@ type download struct {
 func (f Feed) fetch(ctx context.Context, file download) error {
 	name, dst, limit := file.name, file.dst, file.limit
 
-	req, err := f.request(ctx, name)
-	if err != nil {
-		return err
+	if !releaseAsset(name) {
+		return errInvalid
 	}
 
-	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latest+name, nil)
+	if err != nil {
+		return errInvalid
+	}
+
+	client := http.Client{CheckRedirect: releaseRedirect}
 
 	response, err := client.Do(req)
 	if err != nil {
@@ -28,10 +32,6 @@ func (f Feed) fetch(ctx context.Context, file download) error {
 	}
 
 	defer func() { _ = response.Body.Close() }()
-
-	if f.RequiresAccess() && (response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusFound) {
-		return errAccess
-	}
 
 	if response.StatusCode != http.StatusOK || response.ContentLength > limit {
 		return errFetch
