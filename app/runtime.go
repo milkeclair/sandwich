@@ -28,11 +28,12 @@ type windowSet struct {
 }
 
 type services struct {
-	board   clipboardSession
-	updates updater
-	pulse   heartbeat
-	host    receiver.Host
-	viewer  viewer.Session
+	cancelCloud context.CancelFunc
+	board       clipboardSession
+	updates     updater
+	pulse       heartbeat
+	host        receiver.Host
+	viewer      viewer.Session
 }
 
 type configuration struct {
@@ -53,6 +54,11 @@ type runtimeState struct {
 func (desktop *runtimeState) shutdown() {
 	desktop.lock.Lock()
 	defer desktop.lock.Unlock()
+
+	if desktop.cancelCloud != nil {
+		desktop.cancelCloud()
+	}
+
 	desktop.cancelAdministrativeSetup()
 	desktop.closeHandoffViewer()
 	desktop.updates.stop()
@@ -66,6 +72,10 @@ func (desktop *runtimeState) receive(win application.Window, input webMessage) {
 	msg := input.text
 	desktop.lock.Lock()
 	defer desktop.lock.Unlock()
+
+	if desktop.cloudMessage(win, input) {
+		return
+	}
 
 	if desktop.origin == "" {
 		desktop.configure(win, msg)

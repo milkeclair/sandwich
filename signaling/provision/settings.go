@@ -1,4 +1,4 @@
-package main
+package provision
 
 import (
 	"crypto/sha256"
@@ -52,8 +52,7 @@ func settings(get func(string) (string, bool)) (config, error) {
 		}
 		c.name, c.policy = name, policy
 	} else {
-		sum := sha256.Sum256([]byte(domain))
-		c.name = fmt.Sprintf("sandwich-%x", sum[:8])
+		c.name = workerName(domain)
 	}
 	return c, nil
 }
@@ -104,4 +103,9 @@ func (c config) verify(policies []policy) error {
 		}
 	}
 	return nil
+}
+
+func workerName(domain string) string {
+	sum := sha256.Sum256([]byte(domain))
+	return fmt.Sprintf("sandwich-%x", sum[:8])
 }

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { build } from "esbuild";
+import { bundleWorker } from "./worker.ts";
 
 const { outputFiles } = await build({
 	entryPoints: ["src/main.tsx"],
@@ -14,6 +15,21 @@ const { outputFiles } = await build({
 	define: { "process.env.NODE_ENV": '"production"' },
 });
 await mkdir("../ui", { recursive: true });
+await bundleWorker();
+const wizard = await build({
+	entryPoints: ["src/cloud.ts"],
+	globalName: "sandwichSetup",
+	footer: { js: "sandwichSetup.bindCloud();" },
+	bundle: true,
+	minify: true,
+	write: false,
+	format: "iife",
+});
+const dialog = await readFile("cloud.html", "utf8");
+await writeFile(
+	"../ui/cloud.html",
+	dialog.replace("CLOUD_SCRIPT", () => wizard.outputFiles[0].text),
+);
 
 for (const file of outputFiles) {
 	await writeFile(`../ui/${basename(file.path)}`, file.contents);

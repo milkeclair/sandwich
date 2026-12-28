@@ -1,4 +1,4 @@
-package main
+package provision
 
 import (
 	"bytes"
@@ -10,8 +10,9 @@ import (
 )
 
 type api struct {
-	token string
-	http  *http.Client
+	desktop *bundle
+	token   string
+	http    *http.Client
 }
 
 func (a api) request(method, path string, body, out any) error {
@@ -25,11 +26,17 @@ func (a api) request(method, path string, body, out any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+a.token)
 	req.Header.Set("Content-Type", "application/json")
+	return a.send(req, out)
+}
+func (a api) send(req *http.Request, out any) error {
+	if a.desktop != nil {
+		req = req.WithContext(a.desktop.ctx)
+	}
+	req.Header.Set("Authorization", "Bearer "+a.token)
 	r, err := a.http.Do(req)
 	if err != nil {
-		return err
+		return errors.New("Cloudflare API と通信できません")
 	}
 	defer r.Body.Close()
 	var reply struct {
@@ -40,7 +47,7 @@ func (a api) request(method, path string, body, out any) error {
 		} `json:"result_info"`
 	}
 	if r.StatusCode/100 != 2 || json.NewDecoder(r.Body).Decode(&reply) != nil || !reply.Success || reply.Info.Pages > 1 || len(reply.Result) == 0 || string(reply.Result) == "null" {
-		return fmt.Errorf("Cloudflare %s %s HTTP %d の結果を照合できません", method, strings.Split(path, "?")[0], r.StatusCode)
+		return fmt.Errorf("Cloudflare %s %s HTTP %d の結果を照合できません", req.Method, req.URL.Path, r.StatusCode)
 	}
 	if out == nil {
 		return nil

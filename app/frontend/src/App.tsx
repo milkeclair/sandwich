@@ -6,6 +6,7 @@ import { Partner } from "./Partner";
 import { Reception } from "./Reception";
 import { Recovery } from "./Recovery";
 import { Resolution } from "./Resolution";
+import { Settings } from "./Settings";
 import { TouchCursor } from "./touch/TouchCursor";
 import { TouchMode } from "./touch/TouchMode";
 import viewer from "./Viewer.module.css";
@@ -73,28 +74,7 @@ export function App() {
 					<small id="self"></small>
 				</section>
 				<div id="peers"></div>
-				<details id="settings">
-					<summary>仲介先の設定</summary>
-					<article>
-						<div>
-							<label htmlFor="endpoint">仲介先URL</label>
-							<input
-								id="endpoint"
-								placeholder="https://example.com/"
-								type="url"
-								autoComplete="off"
-								spellCheck={false}
-								maxLength={512}
-							/>
-							<small>
-								変更には受信の停止が必要です。端末登録とログイン情報は仲介先ごとに保存されます。
-							</small>
-						</div>
-						<button type="button" id="saveEndpoint">
-							仲介先を保存
-						</button>
-					</article>
-				</details>
+				<Settings />
 			</div>
 			<article hidden id="waiting">
 				<div>
