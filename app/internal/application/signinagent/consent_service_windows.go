@@ -28,7 +28,7 @@ func OpenConsentReceiver(ctx context.Context, logon winconsole.PhysicalLogon, sh
 		_ = pipe.Close()
 		return nil, err
 	}
-	if err := writeConsentRequest(pipe, share); err != nil {
+	if err := WriteConsentRequest(pipe, share); err != nil {
 		_ = pipe.Close()
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func serveConsentReceiver(ctx context.Context, receiver *winconsole.PhysicalDesk
 	if err := receiver.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
 		return
 	}
-	if _, err := readConsentRequest(receiver); err != nil {
+	if _, err := ReadConsentRequest(receiver); err != nil {
 		return
 	}
 	if err := receiver.SetDeadline(time.Time{}); err != nil {

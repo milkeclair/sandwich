@@ -25,22 +25,43 @@ func Prepare(ctx context.Context, approved func() bool) (input.AdministrativeCha
 }
 
 type Channel struct {
-	pipe     *winconsole.ConsolePipe
-	peer     *winconsole.ConsolePeer
-	ctx      context.Context
-	cancel   context.CancelFunc
-	approved func() bool
-	once     sync.Once
-	closeErr error
+	pipe      *winconsole.ConsolePipe
+	peer      *winconsole.ConsolePeer
+	ctx       context.Context
+	cancel    context.CancelFunc
+	approved  func() bool
+	once      sync.Once
+	closeErr  error
+	consentMu sync.Mutex
+	consent   *consentRelay
 }
 
 func (channel *Channel) Close() error {
 	channel.once.Do(func() {
 		channel.cancel()
 		channel.closeErr = errors.Join(channel.pipe.Close(), channel.peer.Close())
+		channel.consentMu.Lock()
+		relay := channel.consent
+		channel.consent = nil
+		channel.consentMu.Unlock()
+		if relay != nil {
+			channel.closeErr = errors.Join(channel.closeErr, relay.Close())
+		}
 	})
 
 	return channel.closeErr
+}
+
+// TakeConsentRelay transfers the optional UAC relay to the currently authenticated share.
+func (channel *Channel) TakeConsentRelay() ConsentRelay {
+	channel.consentMu.Lock()
+	defer channel.consentMu.Unlock()
+	if channel.ctx.Err() != nil || channel.consent == nil {
+		return nil
+	}
+	relay := channel.consent
+	channel.consent = nil
+	return relay
 }
 
 func (channel *Channel) SetDeadline(deadline time.Time) error {
@@ -120,7 +141,7 @@ func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process win
 	}
 
 	live, stop := context.WithCancel(ctx)
-	channel := &Channel{pipe: pipe, peer: peer, ctx: live, cancel: stop, approved: approved}
+	channel := &Channel{pipe: pipe, peer: peer, ctx: live, cancel: stop, approved: approved, consent: connectConsentRelay(offer.Path, process)}
 	go func() {
 		<-live.Done()
 		_ = channel.Close()

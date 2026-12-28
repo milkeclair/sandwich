@@ -70,14 +70,36 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 		return err
 	}
 	defer listener.Close()
+	logon, known := winconsole.CurrentPhysicalLogon()
+	var consent *winconsole.ConsentCompanionListener
+	if known && winconsole.CheckPhysicalSignInService() == nil {
+		consent, _ = winconsole.ListenConsentCompanion(offer.Path, peer, logon)
+	}
+	if consent != nil {
+		defer consent.Close()
+	}
 
 	pipe, err := listener.Accept(ctx)
 	if err != nil {
 		return err
 	}
 
-	return input.ServeAdministrativeWindow(ctx, pipe, func() bool {
+	approved := func() bool {
 		event, err := windows.WaitForSingleObject(process, 0)
 		return err == nil && event == uint32(windows.WAIT_TIMEOUT)
-	})
+	}
+	if consent == nil {
+		return input.ServeAdministrativeWindow(ctx, pipe, approved, nil)
+	}
+
+	share := make(chan string, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		serveConsentCompanion(ctx, consent, logon, share)
+	}()
+	err = input.ServeAdministrativeWindow(ctx, pipe, approved, func(id string) { share <- id })
+	close(share)
+	<-done
+	return err
 }
