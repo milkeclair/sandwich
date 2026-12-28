@@ -50,7 +50,7 @@ func (d *Devices) claimOffer(ctx context.Context, offer authentication.Descripti
 	defer d.mu.Unlock()
 
 	var empty peer.Recovery
-	if purpose != authentication.RDP && purpose != authentication.VNC {
+	if !purpose.IsRecovery() {
 		return empty, nil, pairing.ErrKey
 	}
 
@@ -87,8 +87,13 @@ func (d *Devices) ResumeDesktop(ctx context.Context, link *peer.Link, local stri
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	target, ok := link.VNCTarget(local)
-	if !ok || d.closed || ctx.Err() != nil {
+	target, allowed := link.VNCTarget(local)
+	if link.Purpose() == authentication.PhysicalSignIn {
+		physical, confirmed, matched := link.PhysicalSignInTarget(local)
+		target, allowed = physical, confirmed && matched
+	}
+
+	if !allowed || d.closed || ctx.Err() != nil {
 		return false
 	}
 

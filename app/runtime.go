@@ -42,11 +42,13 @@ type configuration struct {
 	handoffGeneration          uint64
 }
 
-type runtimeStateCore struct {
+type runtimeState struct {
 	windowSet
 	services
 	configuration
-	lock sync.Mutex
+	handoffViewer       *viewerHandoff
+	administrativeSetup *administrativeSetup
+	lock                sync.Mutex
 }
 
 func (desktop *runtimeState) shutdown() {
@@ -57,6 +59,7 @@ func (desktop *runtimeState) shutdown() {
 		desktop.cancelCloud()
 	}
 
+	desktop.cancelAdministrativeSetup()
 	desktop.closeHandoffViewer()
 	desktop.updates.stop()
 	desktop.pulse.stop()

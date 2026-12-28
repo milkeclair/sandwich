@@ -82,6 +82,73 @@ Windows の `Sandwich.exe --standby` はバッチ実行専用です。現地で�
 
 このコマンドで起動時とサインイン時のタスクを停止して、登録を解除します。
 
+### Windows の物理コンソールでサインイン画面の取得を検証する
+
+検証用 Windows x64 と上記の Windows ビルド環境を使い、`app/` で専用テストをコンパイルします。
+
+```bash
+bash build/nvenc.sh
+bash build/serial.sh go test -p 1 -c -tags physicalsignin \
+    -o ../dist/SandwichPhysicalSignIn.test.exe ./internal/device/capture/platform
+```
+
+テストの実行には、サインイン待ちの物理コンソールで Windows が `WinSta0\Winlogon` に割り当てた LocalSystem の検証プロセスが必要です。その条件を満たす環境で `SandwichPhysicalSignIn.test.exe -test.run '^TestPhysicalSignInDesktopCapture$' -test.v` を実行します。テストは RDP の受付条件とは独立に、物理コンソールの前面が Winlogon で、ユーザーがサインインしていないことをフレーム取得の前後で照合します。各画面を2回取得し、成功回数と寸法を報告します。ピクセルはメモリ内で破棄します。
+
+これは物理コンソールの映像取得を個別に判定するテストです。Sandwich の接続受付、遠隔認証、入力とログイン後の切り替えは別途実機で検証します。
+
+監督サービスが起動する取得専用の実行ファイルをビルドする場合は、同じ Windows x64 の UCRT64 環境の `app/` で次を実行します。配置と実行には、保護された導入先と、Windows が検証できる署名を付けた監督サービス・取得プログラムの組が必要です。
+
+```bash
+bash build/nvenc.sh
+CGO_LDFLAGS="$(go env CGO_LDFLAGS) -static" bash build/serial.sh \
+    go build -p 1 -trimpath -ldflags '-s -w -H windowsgui' \
+    -o ../dist/SandwichSignInCapture.exe ./cmd/sandwich-signin-capture
+```
+
+監督サービスのバイナリは同じ環境の `app/` でビルドします。サービス名は `SandwichSignIn` です。サービスは、管理者が登録時に指定した受信アカウントの SID を設定に使います。接続できるのは、そのアカウントで通常権限のバッチとして動く署名済み `Sandwich.exe` です。受信側は、パイプが LocalSystem に所有され、セッション 0 で動く登録済みサービスのプロセスに接続していることを確認します。
+
+```bash
+CGO_ENABLED=0 bash build/serial.sh go build -p 1 -trimpath -ldflags '-s -w -H windowsgui' \
+    -o ../dist/SandwichSignInService.exe ./cmd/sandwich-signin-service
+```
+
+Windows x64 のパッケージビルドは `sandwich.exe` に加え、同じビルドの本体・管理入力ヘルパー・監督サービス・画面取得バイナリと導入スクリプトを `sandwich-windows-console-unsigned.zip` にまとめます。Windows CI の手動実行では Windows 成果物から取得できます。署名環境で展開し、4つの実行ファイルに署名してから導入します。
+
+初回導入では、`Sandwich.exe`、`SandwichConsoleInput.exe`、`SandwichSignInService.exe`、`SandwichSignInCapture.exe` の4つに同じ発行元証明書で埋め込み署名を付けます。管理者として 64 ビットの PowerShell を開き、保護された配置先にまとめて導入します。
+
+```powershell
+$publisher = '<配布元から照合した64桁のSHA-256>'
+$account = 'PC\user'
+.\app\build\install-windows-console-input.ps1 `
+    -HostExecutable 'C:\Downloads\Sandwich.exe' `
+    -InputExecutable 'C:\Downloads\SandwichConsoleInput.exe' `
+    -SignInServiceExecutable 'C:\Downloads\SandwichSignInService.exe' `
+    -SignInCaptureExecutable 'C:\Downloads\SandwichSignInCapture.exe' `
+    -PublisherCertificateSha256 $publisher
+.\app\build\install-windows-console-input.ps1 -RegisterPhysicalSignInService `
+    -ReceiverAccount $account -PublisherCertificateSha256 $publisher
+.\app\build\windows-recovery.ps1 -PhysicalSignIn -Account $account `
+    -Executable (Join-Path $env:ProgramFiles 'Sandwich\Sandwich.exe')
+```
+
+監督サービスと復旧受付は Windows の次の起動時に開始し、サインイン後は `--on-login` で通常受付を開始します。復旧接続を利用する操作端末は、Sandwich の「復旧の許可」で指定します。
+
+起動時に受け付ける復旧方式は、Windows アカウントごとに一つです。同じアカウントで `-PhysicalSignIn` を指定すると、すでに登録済みの標準 RDP の起動タスクを物理サインイン用に置き換えます。既存の受付を残す必要がある場合は、別の検証用 Windows を使います。導入と監督サービスの登録後、タスクを変更する前に `windows-recovery.ps1` に `-WhatIf` を付けて実行すると、実行ファイルの配置先とサービスの登録先を確認できます。
+
+標準 RDP に戻す場合は、導入前に使用していた本体のパスと同じアカウントを指定し、`-PhysicalSignIn` を付けずに起動タスクを再登録してから、物理サインイン用の監督サービスを登録解除します。
+
+```powershell
+.\app\build\windows-recovery.ps1 -Account $account -Executable '<標準 RDP に使用する Sandwich.exe の絶対パス>'
+.\app\build\install-windows-console-input.ps1 -UnregisterPhysicalSignInService -ReceiverAccount $account
+```
+
+起動時の復旧受付とサインイン時の通常受付を両方終了する場合は、次のコマンドで両タスクと監督サービスを登録解除できます。導入済みファイルは管理操作補助にも使えるよう残ります。
+
+```powershell
+.\app\build\windows-recovery.ps1 -Disable -Account $account
+.\app\build\install-windows-console-input.ps1 -UnregisterPhysicalSignInService -ReceiverAccount $account
+```
+
 ### Windows への復旧接続
 
 OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクします。利用者が FreeRDP を別途インストールする必要はありません。
@@ -92,6 +159,56 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 - Mac は `bash build/rdp-macos.sh` で Info.plist の最低対応 OS と照合します。
 - Linux は `bash build/rdp-linux.sh` で実行ファイルの共有ライブラリを通知一覧と照合します。
 - Android は `bash android/build.sh --check-rdp` で APK を作らず、arm64 版の共有ライブラリの依存と 16 KB ページ境界を検査します。
+
+### Windows の UAC 確認画面の取得を検証する
+
+同じ Windows x64 の UCRT64 環境の `app/` で、UAC 確認画面を読む専用テストをコンパイルします。
+
+```bash
+bash build/nvenc.sh
+bash build/serial.sh go test -p 1 -c -tags physicalconsent \
+    -o ../dist/SandwichPhysicalConsent.test.exe ./internal/device/capture/platform
+```
+
+実行には、サインイン済みでロックされていない検証機の物理コンソールと、Windows から `WinSta0\Winlogon` に割り当てられた LocalSystem の検証プロセスが必要です。本人が UAC 確認を表示している間に `SandwichPhysicalConsent.test.exe -test.run '^TestPhysicalConsentDesktopCapture$' -test.v` を実行します。テストは前面のプロセスが Windows の保護された `System32\consent.exe` であることを照合し、確認ウィンドウの表示範囲だけを切り出します。取得した2フレームの寸法を報告し、ウィンドウが移動したり前面から外れたりした場合はフレームを破棄します。入力・承認や設定変更を行うテストは別途検証します。
+
+### Windows の管理操作補助を検証用に導入する
+
+通常デスクトップの管理操作を検証するには、同じ発行元の Authenticode 署名付き `Sandwich.exe` と `SandwichConsoleInput.exe`、および信頼できる配布元から照合した発行元証明書の SHA-256 フィンガープリントが必要です。
+
+本体は上の Windows x64 の手順で `dist/` にビルドします。同じチェックアウトの `app/` で、補助もビルドします。
+
+```bash
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 bash build/serial.sh \
+    go build -p 1 -trimpath -ldflags '-s -w -H windowsgui' \
+    -o ../dist/SandwichConsoleInput.exe ./cmd/sandwich-console-input
+```
+
+署名担当者は、Windows SDK の [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) で両方に埋め込み署名を付けます。Windows の現在のユーザーの `My` 証明書ストアを使う場合、署名環境の PowerShell で `dist/` を開き、発行元証明書と RFC 3161 のタイムスタンプ先を指定します。
+
+```powershell
+$publisherThumbprint = '<証明書ストアで署名証明書を選ぶための拇印>'
+$timestampUrl = '<署名環境で承認済みのRFC 3161 URL>'
+foreach ($image in @('Sandwich.exe', 'SandwichConsoleInput.exe')) {
+    signtool sign /s My /sha1 $publisherThumbprint /fd SHA256 /tr $timestampUrl /td SHA256 $image
+    if ($LASTEXITCODE -ne 0) { throw "Signing failed for $image" }
+    signtool verify /pa /v $image
+    if ($LASTEXITCODE -ne 0) { throw "Signature verification failed for $image" }
+}
+```
+
+`/sha1` の値は証明書ストア内で署名証明書を特定するための拇印です。導入用の値には、発行元が別途提供する公開証明書の DER バイト列の SHA-256 を使います。
+
+管理者として 64 ビットの PowerShell を開き、[導入スクリプト](../app/build/install-windows-console-input.ps1)を実行します。
+
+```powershell
+.\app\build\install-windows-console-input.ps1 `
+    -HostExecutable 'C:\Downloads\Sandwich.exe' `
+    -InputExecutable 'C:\Downloads\SandwichConsoleInput.exe' `
+    -PublisherCertificateSha256 '<配布元から照合した64桁のSHA-256>'
+```
+
+2ファイルの署名、発行元とアクセス権の確認後、`Program Files\Sandwich` に配置します。既存の導入先がある場合は処理を中止します。表示された `Sandwich.exe` を通常権限で起動し、受信を停止してから、登録済み端末の「管理操作を準備」を使います。UAC の設定と標準 RDP の復旧受付の登録はこの導入では変更しません。
 
 ### Linux
 

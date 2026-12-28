@@ -18,6 +18,7 @@ func (desktop *runtimeState) windowMessage(win application.Window, msg string) b
 	}
 
 	if msg == "sandwich:logout" {
+		desktop.cancelAdministrativeSetup()
 		desktop.closePanel()
 		// 端末鍵で受付を再開できるので、ログイン情報の削除だけでは停止が続かない。
 		saved := desktop.host.SetPaused(true) == nil
@@ -47,12 +48,14 @@ func (desktop *runtimeState) windowMessage(win application.Window, msg string) b
 }
 
 func (desktop *runtimeState) deviceMessage(win application.Window, msg string) bool {
+	if raw, ok := strings.CutPrefix(msg, "sandwich:administrative:"); ok {
+		desktop.prepareAdministrative(win, raw)
+
+		return true
+	}
+
 	if raw, ok := strings.CutPrefix(msg, "sandwich:recovery:"); ok {
-		if (runtime.GOOS == "windows" || runtime.GOOS == osLinux) && desktop.window != nil && desktop.window == win {
-			local := desktop.host.Stopped() && !desktop.host.Busy() && input.CanGrant()
-			payload := desktop.host.Devices.Grants(raw, local)
-			win.ExecJS("window.deviceReply?.(" + payload + ")")
-		}
+		desktop.replyRecoveryGrant(win, raw)
 
 		return true
 	}
@@ -78,6 +81,16 @@ func (desktop *runtimeState) deviceMessage(win application.Window, msg string) b
 	}
 
 	return false
+}
+
+func (desktop *runtimeState) replyRecoveryGrant(win application.Window, raw string) {
+	if (runtime.GOOS != osWindows && runtime.GOOS != osLinux) || desktop.window == nil || desktop.window != win {
+		return
+	}
+
+	local := desktop.host.Stopped() && !desktop.host.Busy() && input.CanGrant()
+	payload := desktop.host.Devices.Grants(raw, local)
+	win.ExecJS("window.deviceReply?.(" + payload + ")")
 }
 
 // 呼び出し側でstate.lockを保持する。

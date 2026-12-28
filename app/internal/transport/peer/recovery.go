@@ -36,6 +36,7 @@ type Link struct {
 	recovery Recovery
 	conn     *webrtc.PeerConnection
 	ready    chan *Stream
+	signIn   signInVideo
 }
 
 // NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。
@@ -96,7 +97,7 @@ func (r Recovery) check(ctx context.Context) error {
 		return err
 	}
 
-	if r.Purpose != authentication.RDP && r.Purpose != authentication.VNC {
+	if !r.Purpose.IsRecovery() {
 		return pairing.ErrKey
 	}
 
@@ -158,6 +159,9 @@ func (link *Link) Open(ctx context.Context, purpose authentication.Purpose) (*St
 func (link *Link) Close() {
 	link.close.Do(func() { close(link.done); _ = link.conn.Close() })
 }
+
+// Done は WebRTC 接続を閉じたときに通知する。
+func (link *Link) Done() <-chan struct{} { return link.done }
 
 func (r Recovery) sign(key ed25519.PrivateKey, desc *webrtc.SessionDescription) (authentication.Description, error) {
 	if len(key) != ed25519.PrivateKeySize || authentication.Identity(key).Key != r.Self.Key {

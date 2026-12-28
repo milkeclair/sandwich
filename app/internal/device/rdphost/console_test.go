@@ -26,7 +26,7 @@ func TestRemoteLogin(t *testing.T) {
 			t.Fatal("現地以外のセッションを照会しました")
 		}
 
-		return userState([]uint16{0})
+		return nil
 	}}
 
 	if err := console(ids, sessions); err != nil {
@@ -64,7 +64,7 @@ func TestConsoleStarting(t *testing.T) {
 
 func TestConnectedUser(t *testing.T) {
 	sessions := []windows.WTS_SESSION_INFO{{SessionID: 1, State: windows.WTSConnected}}
-	ids := consoleIDs{before: 1, after: 1, user: func(uint32) error { return userState([]uint16{'a', 0}) }}
+	ids := consoleIDs{before: 1, after: 1, user: func(uint32) error { return ErrSignedIn }}
 
 	if !errors.Is(console(ids, sessions), ErrSignedIn) {
 		t.Fatal("ユーザーのいる画面で復旧を許可しました")
@@ -77,17 +77,5 @@ func TestUserUnavailable(t *testing.T) {
 
 	if !errors.Is(console(ids, sessions), ErrUnavailable) {
 		t.Fatal("ユーザーの照会失敗を空の画面と判定しました")
-	}
-}
-
-func TestTruncatedUser(t *testing.T) {
-	if !errors.Is(userState([]uint16{'a'}), ErrUnavailable) {
-		t.Fatal("終端のない応答を受け入れました")
-	}
-}
-
-func TestAmbiguousUser(t *testing.T) {
-	if !errors.Is(userState([]uint16{0, 'a', 0}), ErrUnavailable) {
-		t.Fatal("空の名前の後にデータがある応答を受け入れました")
 	}
 }

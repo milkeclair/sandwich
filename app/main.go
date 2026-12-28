@@ -8,11 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"sync/atomic"
 
-	"github.com/milkeclair/sandwich/app/internal/application/receiver/standby"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -87,7 +85,7 @@ func allowed(input webMessage, source sender) bool {
 		}
 	}
 
-	return platform == "windows" || platform == osDarwin || platform == osLinux
+	return platform == osWindows || platform == osDarwin || platform == osLinux
 }
 
 func main() {
@@ -106,11 +104,7 @@ func main() {
 	}
 
 	file := filepath.Join(root, appName, "endpoint")
-	if slices.Contains(os.Args, "--standby") {
-		if err := runStandby(startup{args: os.Args, file: file}, standby.Run); err != nil {
-			log.Fatal("復旧の受付を開始または継続できませんでした。")
-		}
-
+	if launchStandby(startup{args: os.Args, file: file}) {
 		return
 	}
 

@@ -28,6 +28,7 @@ func (p *projected) reset() {
 
 func (p *projected) snapshot(display capture.Display, options captureOptions) ([]byte, time.Duration) {
 	const refresh = 400 * time.Millisecond
+	const timeout = 3 * time.Second
 	stream := &platform.Projection
 	original := display.Bounds.Size()
 	target := fit(original, options.size.limit)
@@ -38,7 +39,15 @@ func (p *projected) snapshot(display capture.Display, options captureOptions) ([
 
 	ready, changed := stream.Available()
 	if !ready {
-		return p.pendingFrame(), 0
+		if p.requested.IsZero() {
+			p.requested = time.Now()
+		}
+
+		if time.Since(p.requested) > timeout {
+			return nil, 0
+		}
+
+		return []byte{}, 0
 	}
 
 	if !changed && time.Since(p.sent) < refresh {
@@ -46,23 +55,8 @@ func (p *projected) snapshot(display capture.Display, options captureOptions) ([
 	}
 
 	encoded, elapsed := p.vp9Source.snapshot(display, options)
-	options.size.original = min(original.X, original.Y)
 	p.sent = time.Now()
 	p.requested = time.Time{}
 
 	return encoded, elapsed
-}
-
-func (p *projected) pendingFrame() []byte {
-	const timeout = 3 * time.Second
-
-	if p.requested.IsZero() {
-		p.requested = time.Now()
-	}
-
-	if time.Since(p.requested) > timeout {
-		return nil
-	}
-
-	return []byte{}
 }

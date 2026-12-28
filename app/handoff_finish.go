@@ -1,29 +1,19 @@
-//go:build freerdp && cgo
-
 package main
 
 import (
-	"time"
-
-	"github.com/milkeclair/sandwich/app/internal/security/authentication"
-	"github.com/milkeclair/sandwich/app/internal/transport/session"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func (desktop *runtimeState) limitHandoffViewer(handoff *viewerHandoff) {
-	handoff.timer = time.AfterFunc(session.LoginTimeout, func() { desktop.endHandoffViewer(handoff) })
-}
-
 func (desktop *runtimeState) confirmHandoffPrepared(handoff *viewerHandoff) {
 	desktop.lock.Lock()
-	if desktop.handoffViewer != handoff || handoff.transition.source != authentication.VNC || handoff.transition.prepared {
+	if desktop.handoffViewer != handoff || !waitsForRecoveryEnd(handoff.transition.source) || handoff.transition.prepared {
 		desktop.lock.Unlock()
 
 		return
 	}
 
 	handoff.transition.prepared = true
-	start := handoff.afterVNC()
+	start := handoff.afterRecovery()
 	desktop.lock.Unlock()
 
 	if start != nil {
@@ -31,8 +21,8 @@ func (desktop *runtimeState) confirmHandoffPrepared(handoff *viewerHandoff) {
 	}
 }
 
-// afterVNC は操作画面の準備と元の接続の終了の両方を待つ。
-func (handoff *viewerHandoff) afterVNC() func() {
+// afterRecovery は操作画面の準備と元の接続の終了の両方を待つ。
+func (handoff *viewerHandoff) afterRecovery() func() {
 	if !handoff.transition.prepared || handoff.end == nil {
 		return nil
 	}

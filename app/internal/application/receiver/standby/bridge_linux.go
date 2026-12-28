@@ -44,14 +44,20 @@ func receiveSeat(parent context.Context, uid int) error {
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = socket.Close() }()
 
 	control, err := acceptSeat(ctx, socket)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = control.Close() }()
 
+	return listenSeat(ctx, stop, uid, socket, control)
+}
+
+func listenSeat(ctx context.Context, stop context.CancelFunc, uid int, socket *net.UnixListener, control *net.UnixConn) error {
 	endpoint, err := seatEndpoint()
 	if err != nil {
 		return err
@@ -61,6 +67,7 @@ func receiveSeat(parent context.Context, uid int) error {
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = access.Close() }()
 
 	greeter := wayvnc.Greeter{Conn: control, UID: uid, Allowed: allowSeat(endpoint, access.Check)}
@@ -103,10 +110,15 @@ func serveSeat(parent context.Context) error {
 		_ = monitor(ctx, socket.Check)
 	}()
 
+	return relaySeat(ctx, socket)
+}
+
+func relaySeat(ctx context.Context, socket *wayvnc.Socket) error {
 	control, err := openSeat(ctx)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = control.Close() }()
 
 	check, cancel := context.WithTimeout(ctx, seatTimeout)

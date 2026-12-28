@@ -133,25 +133,21 @@ func printDigest(content []byte) error {
 	return err
 }
 
-// systemFile は管理されたシステムファイルのリンク先を解決して内容を記録する。
-func (list *inputs) systemFile(name string) error {
-	resolved, err := filepath.EvalSymlinks(name)
-	if err != nil {
-		return err
-	}
-
-	content, err := read(resolved)
-	if err != nil {
-		return err
-	}
-
-	*list = append(*list, name, digest(content))
-
-	return nil
-}
-
 func (list *inputs) linuxPackages() error {
-	if err := list.systemFile("/etc/os-release"); err != nil {
+	const configured = "/etc/os-release"
+	const vendor = "/usr/lib/os-release"
+	name := configured
+
+	target, err := os.Readlink(configured)
+	if err == nil && !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(configured), target)
+	}
+
+	if os.IsNotExist(err) || (err == nil && filepath.Clean(target) == vendor) {
+		name = vendor
+	}
+
+	if err := list.file(name); err != nil {
 		return err
 	}
 

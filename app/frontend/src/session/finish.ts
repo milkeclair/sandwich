@@ -5,23 +5,14 @@ import type { Connection, Session } from "../sessionState";
 import type { Attempt } from "../sessionTypes";
 
 import { query } from "./query";
+import { releaseMedia } from "./releaseMedia";
 import { reset } from "./reset";
 import { statusText } from "./status";
-
-function release(session: Pick<Session, "players" | "readers">) {
-	for (const reader of session.readers?.values() ?? []) {
-		reader.cancel().catch(() => {});
-	}
-
-	for (const player of session.players?.values() ?? []) {
-		player.pause();
-		player.srcObject = null;
-	}
-}
 
 function close(
 	session: Pick<
 		Session,
+		| "stopConsent"
 		| "stopText"
 		| "pulse"
 		| "stats"
@@ -70,7 +61,7 @@ function close(
 		} catch {}
 	}
 
-	release(session);
+	releaseMedia(session);
 	session.peer?.close();
 	session.ws?.close();
 }

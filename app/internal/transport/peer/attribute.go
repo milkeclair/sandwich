@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	rdpAttribute = "a=sandwich-rdp"
-	vncAttribute = "a=sandwich-vnc"
+	rdpAttribute    = "a=sandwich-rdp"
+	vncAttribute    = "a=sandwich-vnc"
+	signInAttribute = "a=sandwich-signin"
 )
 
 // OfferPurpose は振り分けだけに使う。復旧の許可にはLink.Answerで署名の照合が必要。
@@ -32,12 +33,8 @@ func OfferPurpose(sdp string) authentication.Purpose {
 			return ""
 		}
 
-		switch line {
-		case rdpAttribute:
-			purpose = authentication.RDP
-		case vncAttribute:
-			purpose = authentication.VNC
-		default:
+		purpose = attributePurpose(line)
+		if purpose == "" {
 			return ""
 		}
 	}
@@ -47,6 +44,19 @@ func OfferPurpose(sdp string) authentication.Purpose {
 	}
 
 	return purpose
+}
+
+func attributePurpose(line string) authentication.Purpose {
+	switch line {
+	case rdpAttribute:
+		return authentication.RDP
+	case vncAttribute:
+		return authentication.VNC
+	case signInAttribute:
+		return authentication.PhysicalSignIn
+	default:
+		return ""
+	}
 }
 
 func mark(sdp string, purpose authentication.Purpose) (string, error) {
@@ -64,9 +74,12 @@ func mark(sdp string, purpose authentication.Purpose) (string, error) {
 		attribute = rdpAttribute
 	case authentication.VNC:
 		attribute = vncAttribute
+	case authentication.PhysicalSignIn:
+		attribute = signInAttribute
 	case authentication.Desktop:
-		return "", pairing.ErrKey
-	default:
+	}
+
+	if attribute == "" {
 		return "", pairing.ErrKey
 	}
 

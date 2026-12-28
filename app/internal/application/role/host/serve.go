@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/pion/webrtc/v4"
@@ -88,41 +89,75 @@ type streaming struct {
 func (s *Session) serve(ctx context.Context, call sharing, stream streaming) string {
 	gate := stream.desk.gate
 	defer gate.Stop()
-	apply := call.inputHandler(gate)
-	apply(input.Event{Kind: "allow"})
+	normal, pause := context.WithCancel(ctx)
+	defer pause()
 
-	if ctx.Err() != nil {
-		if reason := gate.BlockReason(); reason != "" {
-			// 後片付けの間に操作側が仲介接続を閉じると、最後の通知が届く前に画面が戻る。
-			call.notify("blocked", reason)
+	switcher := &consentSwitch{pause: pause}
+	apply := call.inputHandler(gate, switcher.desktopLost)
 
-			return reason
-		}
-
-		return end
+	if reason := s.activateInput(ctx, call, gate, apply); reason != "" {
+		return reason
 	}
 
-	if reason := s.activate(ctx, call.local, call.notify); reason != "" {
-		return reason
+	var consent *consoleagent.ShareConsent
+	if s.Administrative != nil {
+		consent = s.Administrative(ctx, call.local, gate)
 	}
 
 	if s.Sharing != nil {
 		defer s.Sharing("")
 	}
 
-	return s.show(ctx, stream, showing{apply: apply, local: call.local, notify: call.notify})
+	screen := showing{apply: apply, local: call.local, notify: call.notify}
+	if consent == nil {
+		return s.show(normal, stream, screen)
+	}
+
+	defer consent.Close()
+	screen.position = &coordinates{Generation: 1}
+	round := normalDesktop{ctx: normal, switcher: switcher}
+
+	return s.shareConsent(ctx, consentResume{consent: consent, stream: stream, screen: screen, call: call}, round)
+}
+
+func (s *Session) activateInput(ctx context.Context, call sharing, gate *input.Gate, apply func(input.Event)) string {
+	apply(input.Event{Kind: allowInput})
+
+	if ctx.Err() == nil {
+		return s.activate(ctx, call.local, call.notify)
+	}
+
+	if reason := gate.BlockReason(); reason != "" {
+		// 終了処理が始まる前に、操作端末へ権限の案内を送る。
+		call.notify("blocked", reason)
+
+		return reason
+	}
+
+	return end
 }
 
 type showing struct {
-	apply  func(input.Event)
-	local  string
-	notify func(string, string)
+	apply         func(input.Event)
+	local         string
+	notify        func(string, string)
+	enableConsent func(bool)
+	position      *coordinates
+	resumed       bool
 }
 
 func (s *Session) show(ctx context.Context, stream streaming, screen showing) string {
 	deadline := time.NewTimer(connectTimeout)
 	defer deadline.Stop()
+
 	view := s.firstScreen(screen.local, initialView{screens: stream.screens, deadline: deadline, notify: screen.notify})
+	if screen.position != nil {
+		view.Index, view.Generation = screen.position.Screen, screen.position.Generation
+		defer func() {
+			screen.position.Screen, screen.position.Generation = view.Index, view.Generation
+		}()
+	}
+
 	defer shareAudio(ctx, stream.sound)()
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
@@ -135,20 +170,28 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	defer frames.video.preview.close()
 
 	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
-	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker})
 
+	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker, enableConsent: screen.enableConsent})
+	if screen.resumed {
+		handle = discardPriorCommands(view.Generation, handle)
+	}
+
+	return drawFrames(ctx, &frames, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}, target, stream.channel)
+}
+
+func drawFrames(ctx context.Context, frames *output, loop frameLoop, target controls, channel *webrtc.DataChannel) string {
 	for {
-		if reason := frames.awaitFrame(ctx, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}); reason != "" {
+		if reason := frames.awaitFrame(ctx, loop); reason != "" {
 			return reason
 		}
 
-		if reason := frames.draw(ctx, frameTarget{channel: stream.channel, view: view, screens: stream.desk.screens}); reason != "" {
+		if reason := frames.draw(ctx, frameTarget{channel: channel, view: *target.view, screens: target.screens}); reason != "" {
 			return reason
 		}
 	}
 }
 
-func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
+func (call sharing) inputHandler(gate *input.Gate, desktopLost func() bool) func(input.Event) {
 	seq := 0
 
 	return func(e input.Event) {
@@ -156,8 +199,14 @@ func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
 		seq++
 		raw, _ := json.Marshal(e)
 		gate.Receive(string(raw), func(reply string) {
-			var result struct{ Enabled bool }
-			if json.Unmarshal([]byte(reply), &result) != nil || !result.Enabled {
+			var result struct{ Enabled, DesktopLost bool }
+			if json.Unmarshal([]byte(reply), &result) != nil {
+				call.cancel()
+
+				return
+			}
+
+			if !result.Enabled && (!result.DesktopLost || !desktopLost()) {
 				call.cancel()
 			}
 		})
@@ -165,14 +214,23 @@ func (call sharing) inputHandler(gate *input.Gate) func(input.Event) {
 }
 
 type frameOptions struct {
-	channel *webrtc.DataChannel
-	ticker  *time.Ticker
+	channel       *webrtc.DataChannel
+	ticker        *time.Ticker
+	enableConsent func(bool)
 }
 
 func (frames *output) handle(ctx context.Context, target controls, params frameOptions) func(command) string {
 	return func(cmd command) string {
 		if ctx.Err() != nil {
 			return end
+		}
+
+		if cmd.Kind == "consent-ready" || cmd.Kind == "consent-resume-ready" {
+			if params.enableConsent != nil {
+				params.enableConsent(cmd.Kind == "consent-resume-ready")
+			}
+
+			return ""
 		}
 
 		if cmd.Kind == "preview" || cmd.Kind == "discard" {

@@ -83,6 +83,11 @@ type Protocol = {
 		| RTCPeerConnection
 		| { close: () => void; getStats?: () => Promise<RTCStatsReport> };
 };
+type Consent = {
+	consent?: boolean;
+	consentView?: { id: string; shown: number };
+	stopConsent?: () => void;
+};
 type Activity = {
 	active?: boolean;
 	waiting?: boolean;
@@ -109,6 +114,7 @@ export type Session = Partial<
 		Registration &
 		Protocol &
 		Activity &
+		Consent &
 		Lifecycle &
 		Progress
 >;
@@ -124,6 +130,7 @@ type ConnectionState = {
 	sound: Sound;
 	current?: Session | null;
 	deferredCheck?: () => void;
+	administrative?: boolean;
 };
 type Reception = {
 	pendingRetry?: Pending;

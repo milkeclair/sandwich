@@ -97,7 +97,7 @@ func (k *keyboard) apply(msg Event) bool {
 		if !msg.validWheel() {
 			return false
 		}
-		if msg.Code == "pixel" {
+		if msg.Code == wheelPixels {
 			event = C.scroll(C.int(msg.Y), 1)
 		} else {
 			event = C.scroll(C.int(msg.Y/wheelStep), 0)

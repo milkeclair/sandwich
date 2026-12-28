@@ -1,27 +1,25 @@
-type Picture = { generation: number; image: string };
+import { desktopImage } from "./desktopImage";
+import { draw as drawFrame } from "./session/draw";
+import { video } from "./viewerVideo";
+
+type Picture = { generation: number; image: string; codec?: string };
 
 type Display = {
+	protocol?: string;
 	next: () => void;
 	shown: (generation: number) => void;
 	failed: () => void;
 };
 
-function draw(canvas: HTMLCanvasElement, image: HTMLImageElement) {
-	const context = canvas.getContext("2d");
-
-	if (!context || !image.naturalWidth || !image.naturalHeight) {
+function draw(
+	canvas: HTMLCanvasElement,
+	options: Parameters<typeof drawFrame>[1],
+) {
+	if (!options.width || !options.height) {
 		throw Error();
 	}
 
-	if (canvas.width !== image.naturalWidth) {
-		canvas.width = image.naturalWidth;
-	}
-
-	if (canvas.height !== image.naturalHeight) {
-		canvas.height = image.naturalHeight;
-	}
-
-	context.drawImage(image, 0, 0);
+	drawFrame(canvas, options);
 }
 
 function frames(display: Display) {
@@ -54,6 +52,10 @@ function frames(display: Display) {
 }
 
 export function desktop(canvas: HTMLCanvasElement, display: Display) {
+	if (display.protocol === "physical-signin") {
+		return signInDesktop(canvas, display);
+	}
+
 	const { frame, close, request } = frames(display);
 	async function receive(picture: Picture) {
 		if (!frame.isWaiting || frame.isClosed) {
@@ -61,15 +63,20 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 		}
 
 		frame.isWaiting = false;
+
 		try {
-			const image = createImage(picture, frame.generation);
+			const image = desktopImage(picture, frame.generation);
 			await image.decode();
 
 			if (frame.isClosed) {
 				return;
 			}
 
-			draw(canvas, image);
+			draw(canvas, {
+				image,
+				width: image.naturalWidth,
+				height: image.naturalHeight,
+			});
 
 			if (frame.generation !== picture.generation) {
 				frame.generation = picture.generation;
@@ -92,17 +99,95 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 	return { receive, close };
 }
 
-function createImage(picture: Picture, generation: number) {
-	if (
-		!Number.isSafeInteger(picture.generation) ||
-		picture.generation < 1 ||
-		picture.generation < generation
-	) {
-		throw Error();
+const signInHeader = {
+	video: 1,
+	generation: 1,
+	screen: 0,
+	count: 1,
+	codec: "VP9",
+};
+
+function signInDesktop(canvas: HTMLCanvasElement, display: Display) {
+	const { frame, close: cancel, request } = frames(display);
+	const { generation } = signInHeader;
+	const output = video(
+		{
+			draw(image) {
+				if (frame.isClosed) {
+					return;
+				}
+
+				try {
+					draw(canvas, {
+						image,
+						width: image.displayWidth,
+						height: image.displayHeight,
+					});
+
+					if (!frame.generation) {
+						frame.generation = generation;
+						display.shown(generation);
+					}
+				} catch {
+					failed();
+				}
+			},
+			decoded() {},
+			notify() {},
+			painted() {
+				if (!frame.isClosed) {
+					frame.animation = requestAnimationFrame(request);
+				}
+			},
+			failed,
+		},
+		() => {},
+	);
+	output.header(JSON.stringify(signInHeader));
+
+	function close() {
+		cancel();
+		output.reset();
 	}
 
-	const image = new Image();
-	image.src = `data:image/jpeg;base64,${picture.image}`;
+	function failed() {
+		if (!frame.isClosed) {
+			close();
+			display.failed();
+		}
+	}
 
-	return image;
+	const receive = signInReceiver(frame, { output, failed });
+
+	return { receive, close };
+}
+
+function signInReceiver(
+	frame: ReturnType<typeof frames>["frame"],
+	{ output, failed }: { output: ReturnType<typeof video>; failed: () => void },
+) {
+	return (picture: Picture) => {
+		if (!frame.isWaiting || frame.isClosed) {
+			return;
+		}
+
+		frame.isWaiting = false;
+
+		try {
+			if (
+				picture.generation !== signInHeader.generation ||
+				picture.codec !== signInHeader.codec
+			) {
+				throw Error();
+			}
+
+			output.receive({
+				screen: signInHeader.screen,
+				codec: "video/VP9",
+				value: picture.image,
+			});
+		} catch {
+			failed();
+		}
+	};
 }

@@ -136,10 +136,13 @@ it("同じ照合済み端末の通常共有を準備しても RDP の確認を�
 	}
 });
 
-it("通常共有中の端末では引き継ぎ用の受付を拒否する", async () => {
+it.each([
+	["通常共有", "desktop"],
+	["物理サインイン", "v=0\r\na=sandwich-signin\r\nm=application 9\r\n"],
+])("%s中の端末では RDP の引き継ぎ用の受付を拒否する", async (_label, offer) => {
 	const ordinary = await introduced();
 	const { host } = ordinary;
-	await activate(ordinary, "desktop");
+	await activate(ordinary, offer);
 
 	try {
 		const { receiving } = await handoffHost(host);

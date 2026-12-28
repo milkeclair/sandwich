@@ -9,6 +9,10 @@ import (
 const (
 	keyEvent    = "key"
 	buttonEvent = "button"
+	aliveEvent  = "alive"
+	stopEvent   = "stop"
+	moveEvent   = "move"
+	wheelEvent  = "wheel"
 )
 
 type order struct {
@@ -37,15 +41,22 @@ type device interface {
 }
 
 type sequence struct {
-	queue    map[int]Event
+	queue    map[int]queuedInput
 	next     int
 	deadline time.Time
 	expired  bool
 }
 
+type queuedInput struct {
+	event  Event
+	route  uint64
+	target *managerTarget
+}
+
 type ownership struct {
 	blocked string
 	active  string
+	lost    string
 	stopped bool
 }
 
@@ -56,6 +67,8 @@ type Gate struct {
 	mu     sync.Mutex
 	driver device
 	reply  func(string)
+	admin  *administrativeRelay
+	route  uint64
 }
 
 const (
@@ -67,8 +80,9 @@ const (
 func New() *Gate { return &Gate{driver: newDevice()} }
 
 type permission struct {
-	Enabled bool   `json:"enabled"`
-	ID      string `json:"id"`
+	Enabled     bool   `json:"enabled"`
+	ID          string `json:"id"`
+	DesktopLost bool   `json:"desktopLost,omitempty"`
 }
 
 func respond(reply func(string), status permission) {
@@ -83,33 +97,43 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 		return
 	}
 
-	g.mu.Lock()
-	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
-		enabled := g.allow(msg.ID, reply)
-		g.mu.Unlock()
-		respond(reply, permission{ID: msg.ID, Enabled: enabled})
+	if status, send := g.receive(msg, reply); send {
+		respond(reply, status)
+	}
+}
 
-		return
+func (g *Gate) receive(msg Event, reply func(string)) (permission, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if msg.Kind == "allow" && msg.Seq == 0 && !g.stopped && g.active == "" {
+		return permission{ID: msg.ID, Enabled: g.allow(msg.ID, reply)}, true
 	}
 
 	if g.active != msg.ID {
-		g.mu.Unlock()
-
-		return
+		return permission{}, false
 	}
 
+	return g.receiveActive(msg)
+}
+
+func (g *Gate) receiveActive(msg Event) (permission, bool) {
 	safe := g.driver.safe()
+	late := time.Now().After(g.deadline)
 
-	g.expired = msg.Kind != "stop" && safe && time.Now().After(g.deadline)
-	if msg.Kind == "stop" || g.expired || !safe || !g.ordered(msg) {
-		g.close()
-		g.mu.Unlock()
-		respond(reply, permission{ID: msg.ID})
-
-		return
+	g.expired = msg.Kind != stopEvent && safe && late
+	if msg.Kind != stopEvent && !g.expired && safe && g.ordered(msg) {
+		return permission{}, false
 	}
 
-	g.mu.Unlock()
+	lost := msg.Kind != stopEvent && !safe && !late
+	g.close()
+
+	if lost {
+		g.lost = msg.ID
+	}
+
+	return permission{ID: msg.ID, DesktopLost: lost}, true
 }
 
 // Wails は受信ごとに goroutine を起動するため、到着順に実行すると解放が押下に先行し得る。
@@ -118,66 +142,102 @@ func (g *Gate) ordered(event Event) bool {
 		return false
 	}
 
-	g.queue[event.Seq] = event
+	g.queue[event.Seq] = queuedInput{event: event, route: g.route, target: g.administrativeTarget(event)}
 	for {
 		item, ok := g.queue[g.next]
 		if !ok {
 			return true
 		}
 
-		// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
-		if item.Seq != event.Seq && !g.driver.safe() {
-			return false
-		}
-
 		delete(g.queue, g.next)
 
 		g.next++
-		if !g.process(item) {
+
+		if !g.applyQueued(item, event.Seq) {
 			return false
 		}
 	}
 }
 
-func (g *Gate) process(msg Event) bool {
+func (g *Gate) applyQueued(item queuedInput, receivedSeq int) bool {
+	if item.route != g.route {
+		return true
+	}
+
+	// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
+	if item.event.Seq != receivedSeq {
+		if !g.driver.safe() {
+			return false
+		}
+
+		if !sameManagerTarget(item.target, g.administrativeTarget(item.event)) {
+			g.driver.release()
+
+			return true
+		}
+	}
+
+	return g.process(item.event, item.target)
+}
+
+func sameManagerTarget(expected, current *managerTarget) bool {
+	if expected == nil || current == nil {
+		return expected == current
+	}
+
+	return *expected == *current
+}
+
+func (g *Gate) process(msg Event, target *managerTarget) bool {
 	switch msg.Kind {
-	case "alive":
+	case aliveEvent:
 		g.deadline = time.Now().Add(inputTimeout)
+		g.relay(msg, nil)
 
 		return true
 	case "reset":
+		g.disarmAdministrative()
 		g.driver.release()
 
 		return true
 	case "focus":
 		if msg.Monitor != 0 && g.driver.foreground() != msg.Monitor {
+			g.disarmAdministrative()
+
 			return g.driver.apply(msg)
 		}
 
 		return true
 	case keyEvent:
-		// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
-		if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
-			g.driver.release()
-
-			return true
-		}
-
-		return g.driver.apply(msg)
-	case "move", buttonEvent, "wheel":
-		return g.driver.apply(msg)
+		return g.applyKey(msg, target)
+	case moveEvent, buttonEvent, wheelEvent:
+		return g.relay(msg, target) || g.driver.apply(msg)
 	}
 
 	return false
 }
 
+func (g *Gate) applyKey(msg Event, target *managerTarget) bool {
+	// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
+	if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
+		g.disarmAdministrative()
+		g.driver.release()
+
+		return true
+	}
+
+	return g.relay(msg, target) || g.driver.apply(msg)
+}
+
 func (g *Gate) allow(session string, reply func(string)) bool {
 	g.blocked = ""
+
+	g.lost = ""
 	if g.driver.safe() {
 		g.expired = false
 		g.active = session
 		g.next = 1
-		g.queue = make(map[int]Event)
+		g.queue = make(map[int]queuedInput)
 		g.reply = reply
 		g.deadline = time.Now().Add(inputTimeout)
 		go g.watch(session)

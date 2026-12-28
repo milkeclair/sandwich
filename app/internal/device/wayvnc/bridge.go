@@ -22,6 +22,7 @@ func (g Greeter) RequestStream(ctx context.Context, accept func(context.Context)
 		if err := g.Conn.SetWriteDeadline(deadline); err != nil {
 			return nil, err
 		}
+
 		defer func() { _ = g.Conn.SetWriteDeadline(time.Time{}) }()
 	}
 
@@ -57,6 +58,7 @@ func (g Greeter) authorizeStream(ctx context.Context, raw *net.UnixConn) (net.Co
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = owner.Close() }()
 
 	conn, err := g.authorize(ctx, raw)
@@ -112,12 +114,14 @@ func (s *Socket) relayStream(ctx context.Context, dial func(context.Context) (*n
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = local.Close() }()
 
 	stream, err := dial(check)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = stream.Close() }()
 
 	if err := VerifyService(check, stream); err != nil {
@@ -141,6 +145,7 @@ func relayStream(ctx context.Context, stream *net.UnixConn, local net.Conn) {
 		defer close(done)
 
 		_, err := io.Copy(local, stream)
+
 		writer, halfClose := local.(interface{ CloseWrite() error })
 		if err != nil || !halfClose || writer.CloseWrite() != nil {
 			_ = local.Close()

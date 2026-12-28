@@ -9,8 +9,10 @@ import (
 	"sync"
 
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp"
+	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
 // Panel は照合した操作側の接続一つと、その操作画面を結び付ける。
@@ -30,6 +32,7 @@ type panelSession struct {
 
 type panelInput struct {
 	inputs  chan Command
+	signIn  chan signininput.Action
 	pending map[int]action
 	next    int
 }
@@ -42,6 +45,7 @@ type panelFrames struct {
 type action struct {
 	input.Event
 	Generation uint64
+	SignIn     *signininput.Action
 }
 
 const inputWindow = 32
@@ -74,7 +78,21 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error 
 	}
 
 	p.cancel = cancel
+	if link.Purpose() == authentication.PhysicalSignIn {
+		p.signIn = make(chan signininput.Action, inputWindow)
+	}
+
+	controls := p.signIn
 	p.mu.Unlock()
+
+	if controls != nil {
+		return p.runPhysicalSignIn(ctx, link, controls, view.Draw)
+	}
+
+	return p.runDesktop(ctx, link, view)
+}
+
+func (p *Panel) runDesktop(ctx context.Context, link *peer.Link, view PanelView) error {
 	desk := NewDesktop()
 	done := make(chan struct{})
 	go func() {
@@ -87,6 +105,29 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error 
 	<-done
 
 	return err
+}
+
+func (p *Panel) runPhysicalSignIn(ctx context.Context, link *peer.Link, controls <-chan signininput.Action, draw func(Picture)) error {
+	defer p.Close()
+	defer link.Close()
+
+	return registration(link.Recheck).watch(ctx, func(run context.Context) error {
+		return readPhysicalSignIn(run, link, p.request, controls, func(frame []byte) {
+			const generation = 1
+			p.mu.Lock()
+
+			closed := p.closed
+			if !closed {
+				p.sent = generation
+			}
+
+			p.mu.Unlock()
+
+			if !closed {
+				draw(Picture{Image: frame, Generation: generation, Codec: "VP9"})
+			}
+		})
+	})
 }
 
 func (p *Panel) render(ctx context.Context, desk *Desktop, draw func(Picture)) {
@@ -132,6 +173,17 @@ func (p *Panel) stop() {
 	if p.cancel != nil {
 		p.cancel()
 	}
+
+	if p.signIn != nil {
+		close(p.signIn)
+
+		for range p.signIn {
+		}
+
+		p.signIn = nil
+	}
+
+	clear(p.pending)
 }
 
 // CanResume は認証中の切断と表示済みの画面の通信終了を区別する。
@@ -139,5 +191,5 @@ func (p *Panel) CanResume(err error) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	return p.shown != 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF))
+	return p.shown != 0 && (errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, errPhysicalSignInComplete))
 }

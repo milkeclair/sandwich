@@ -17,6 +17,7 @@ func TestAbandonedStreamClosesControl(t *testing.T) {
 	defer cancel()
 
 	bridge := Greeter{Conn: receiver}
+
 	conn, err := bridge.RequestStream(ctx, func(context.Context) (*net.UnixConn, error) {
 		return nil, context.DeadlineExceeded
 	})
@@ -40,11 +41,7 @@ func TestRelayStreamClosesBothSockets(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	for _, conn := range []*net.UnixConn{viewer, screen} {
-		if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	setRelayDeadlines(t, 2*time.Second, viewer, screen)
 
 	done := make(chan struct{})
 	go func() {
@@ -63,14 +60,11 @@ func TestRelayStreamClosesBothSockets(t *testing.T) {
 	}
 
 	for _, conn := range []*net.UnixConn{viewer, screen} {
-		var value [1]byte
-		if _, err := conn.Read(value[:]); !errors.Is(err, io.EOF) {
-			t.Fatal("中継を終了した後も接続が残っています", err)
-		}
+		assertRelayEOF(t, conn, "中継を終了した後も接続が残っています")
 	}
 }
 
-func assertForward(t *testing.T, from, to net.Conn, value string) {
+func assertForward(t *testing.T, from, destination net.Conn, value string) {
 	t.Helper()
 
 	if _, err := io.WriteString(from, value); err != nil {
@@ -78,7 +72,7 @@ func assertForward(t *testing.T, from, to net.Conn, value string) {
 	}
 
 	actual := make([]byte, len(value))
-	if _, err := io.ReadFull(to, actual); err != nil || string(actual) != value {
+	if _, err := io.ReadFull(destination, actual); err != nil || string(actual) != value {
 		t.Fatal("画面への入出力が中継されませんでした", actual, err)
 	}
 }
@@ -89,11 +83,7 @@ func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
-	for _, conn := range []*net.UnixConn{viewer, screen} {
-		if err := conn.SetDeadline(time.Now().Add(time.Second)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	setRelayDeadlines(t, time.Second, viewer, screen)
 
 	done := make(chan struct{})
 	go func() {
@@ -102,16 +92,15 @@ func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
 	}()
 
 	assertForward(t, viewer, screen, "input")
+
 	if err := viewer.CloseWrite(); err != nil {
 		t.Fatal(err)
 	}
 
-	var next [1]byte
-	if _, err := screen.Read(next[:]); !errors.Is(err, io.EOF) {
-		t.Fatal("映像側に入力の終端が届きませんでした", err)
-	}
+	assertRelayEOF(t, screen, "映像側に入力の終端が届きませんでした")
 
 	assertForward(t, screen, viewer, "reply")
+
 	if err := screen.CloseWrite(); err != nil {
 		t.Fatal(err)
 	}
@@ -120,5 +109,24 @@ func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
 	case <-done:
 	case <-ctx.Done():
 		t.Fatal("双方の書き込み終了後に中継が残りました")
+	}
+}
+
+func assertRelayEOF(t *testing.T, conn net.Conn, message string) {
+	t.Helper()
+
+	var next [1]byte
+	if _, err := conn.Read(next[:]); !errors.Is(err, io.EOF) {
+		t.Fatal(message, err)
+	}
+}
+
+func setRelayDeadlines(t *testing.T, timeout time.Duration, sockets ...*net.UnixConn) {
+	t.Helper()
+
+	for _, conn := range sockets {
+		if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

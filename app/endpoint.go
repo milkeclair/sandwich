@@ -50,6 +50,7 @@ func (desktop *runtimeState) configure(win application.Window, msg string) {
 }
 
 func (desktop *runtimeState) useEndpoint(next string) {
+	desktop.cancelAdministrativeSetup()
 	desktop.closePanel()
 	desktop.origin = next
 	desktop.handoffGeneration++

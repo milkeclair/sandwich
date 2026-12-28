@@ -21,6 +21,7 @@ type Host struct {
 	Session *host.Session
 	marker  string
 	paused  bool
+	admin   *administrativeSlot
 }
 
 type Notifications struct {
@@ -39,8 +40,24 @@ func (h *Host) Configure(config Config) {
 	h.Close()
 	h.marker = filepath.Join(filepath.Dir(config.File), "receiving-stopped")
 	devices, signals := config.connect(h.marker)
-	// 変更前の通信から遅れて届いた通知を、新しい共有に反映させない。
-	current := &host.Session{
+	admin := &administrativeSlot{}
+	current := config.newSession(devices, signals)
+	config.bindSharing(signals, devices, current)
+
+	signals.CancelPending = current.CancelPending
+	signals.Answer = current.Answer
+	bindDevices(signals, devices)
+	config.bindHandoff(handoffBinding{signals, devices, current})
+	current.Administrative = admin.attach(devices)
+	signals.SetPaused(h.Stopped())
+	signals.Registration = current.Renew
+	signals.ViewerRevoked = current.ViewerRevoked
+	h.Devices, h.Signals, h.Session, h.admin = devices, signals, current, admin
+}
+
+// newSession は変更前の通信の通知を新しい共有に反映させない。
+func (config Config) newSession(devices *wailsapi.Devices, signals *signaling.Client) *host.Session {
+	return &host.Session{
 		Clipboard: config.Clipboard,
 		Restore:   devices.Restore,
 		Register:  devices.RegisterViewer,
@@ -51,6 +68,9 @@ func (h *Host) Configure(config Config) {
 			return err == nil && signals.SendOffer(local, signaling.Offer{SDP: sdp, Signature: signature})
 		},
 	}
+}
+
+func (config Config) bindSharing(signals *signaling.Client, devices *wailsapi.Devices, current *host.Session) {
 	if runtime.GOOS != "android" {
 		current.Sharing = config.Notify.Sharing
 		signals.StartupStatus = config.Notify.Startup
@@ -60,15 +80,6 @@ func (h *Host) Configure(config Config) {
 			current.Begin(local, host.Callbacks{Start: devices.StartHost, Reply: reply})
 		}
 	}
-
-	signals.CancelPending = current.CancelPending
-	signals.Answer = current.Answer
-	bindDevices(signals, devices)
-	config.bindHandoff(handoffBinding{signals, devices, current})
-	signals.SetPaused(h.Stopped())
-	signals.Registration = current.Renew
-	signals.ViewerRevoked = current.ViewerRevoked
-	h.Devices, h.Signals, h.Session = devices, signals, current
 }
 
 func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
@@ -76,6 +87,7 @@ func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
 	signals.Reveal = devices.Reveal
 	signals.AnswerRDP = devices.RecoveryAnswer(authentication.RDP)
 	signals.AnswerVNC = devices.RecoveryAnswer(authentication.VNC)
+	signals.AnswerPhysicalSignIn = devices.RecoveryAnswer(authentication.PhysicalSignIn)
 	signals.SignHost = devices.SignHost
 	signals.Nickname = devices.Nickname
 	signals.Receiver = devices.Receiver
@@ -90,6 +102,11 @@ func (h *Host) Busy() bool {
 func (h *Host) Close() {
 	if h.Session == nil {
 		return
+	}
+
+	if h.admin != nil {
+		h.admin.close()
+		h.admin = nil
 	}
 
 	h.Session.Stop()

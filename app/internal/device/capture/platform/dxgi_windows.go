@@ -91,10 +91,12 @@ func (d *Desktop) BGRA(display capture.Display, size image.Point) *image.RGBA {
 
 // SupportsAV1 は切替先を含めて同じ方式で全画面を送れる場合に限る。
 func SupportsAV1(screens capture.Layout) bool {
+	const probeFPS = 60
+
 	for _, display := range screens {
 		var d Desktop
 		size := display.Bounds.Size()
-		if size.X%2 != 0 || size.Y%2 != 0 || !d.open(display, size, 60) {
+		if size.X%2 != 0 || size.Y%2 != 0 || !d.open(display, size, probeFPS) {
 			return false
 		}
 		d.Close()

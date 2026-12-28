@@ -136,6 +136,7 @@ func seatConnection(parent context.Context) (*net.UnixConn, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = listener.Close() }()
 
 	return acceptSeat(parent, listener)

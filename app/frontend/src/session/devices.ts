@@ -163,6 +163,7 @@ export function bindDevices(
 		| "enrollment"
 		| "deferredCheck"
 		| "listening"
+		| "administrative"
 	>,
 	{ bridge, home, request, connect, finish }: BindDevicesOptions,
 ) {

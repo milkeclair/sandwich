@@ -24,6 +24,8 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 		t.Fatal("応答を確認できません")
 	}
 
+	socket := recoverySocket(t, func(conn *websocket.Conn) { _, _, _ = conn.Read(t.Context()) })
+
 	admin, err := db.OpenExisting(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -31,8 +33,6 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 
 	defer func() { _ = admin.Close() }()
 	control := pairing.Store{DB: admin}
-
-	socket := recoverySocket(t, func(conn *websocket.Conn) { _, _, _ = conn.Read(t.Context()) })
 
 	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
 		if err := control.SetRecovery(run, pairing.Grants{Sealed: nil, Previous: []pairing.Device{target}, Selected: nil}); err != nil {

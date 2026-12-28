@@ -6,6 +6,9 @@ export function recoveryOffer(signal: object) {
 	const lines = signal.sdp.split(/\r?\n/);
 
 	return lines.find(
-		(line) => line === "a=sandwich-rdp" || line === "a=sandwich-vnc",
+		(line) =>
+			line === "a=sandwich-rdp" ||
+			line === "a=sandwich-vnc" ||
+			line === "a=sandwich-signin",
 	);
 }

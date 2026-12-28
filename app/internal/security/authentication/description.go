@@ -13,10 +13,16 @@ type Purpose string
 
 // 通常共有と復旧で同じ端末鍵を使うため、署名は接続方式ごとに区別する。
 const (
-	Desktop Purpose = "desktop"
-	RDP     Purpose = "rdp"
-	VNC     Purpose = "vnc"
+	Desktop        Purpose = "desktop"
+	RDP            Purpose = "rdp"
+	VNC            Purpose = "vnc"
+	PhysicalSignIn Purpose = "physical-signin"
 )
+
+// IsRecovery は通常共有から分離した復旧用の方式かを返す。
+func (purpose Purpose) IsRecovery() bool {
+	return purpose == RDP || purpose == VNC || purpose == PhysicalSignIn
+}
 
 // Description は今回の双方の乱数と接続情報を一緒に署名するための入力です。
 type Description struct {
@@ -55,10 +61,10 @@ func (desc Description) payload(path route) ([]byte, error) {
 
 	var scope string
 
-	switch path.purpose {
-	case Desktop:
+	switch {
+	case path.purpose == Desktop:
 		scope = "sandwich/sdp/v1"
-	case RDP, VNC:
+	case path.purpose.IsRecovery():
 		scope = "sandwich/sdp/v1/" + string(path.purpose)
 	default:
 		return nil, pairing.ErrKey

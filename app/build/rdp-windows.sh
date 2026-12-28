@@ -26,7 +26,11 @@ if [[ $# == 0 || ${CHECK_RDP:-0} == 1 ]]; then
         . ./internal/transport/rdp ./internal/transport/peer ./internal/application/role/viewer
 fi
 binary="${1:-$root/sandwich.exe}"
-check_go
+if [[ ${CHECK_RDP:-0} == 1 ]]; then
+    # forme は Windows 絶対パスで ZIP を展開するため、検査時は Windows 標準の tar を優先する。
+    windows_system_dir=$(cygpath -S)
+    forme_check_path="$windows_system_dir:$PATH" check_go
+fi
 go build -p 1 -trimpath -tags production,freerdp -ldflags "${2:--s -w -H windowsgui}" -o "$binary" .
 
 LC_ALL=C objdump -p "$binary" | awk '/DLL Name:/ {sub(/\r$/, "", $3); print tolower($3)}' > "$root/imports"

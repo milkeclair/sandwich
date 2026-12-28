@@ -6,6 +6,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
+	"github.com/milkeclair/sandwich/app/internal/transport/peer"
 )
 
 type response struct {
@@ -13,26 +14,41 @@ type response struct {
 	description authentication.Description
 }
 
-func (c *Client) respond(ctx context.Context, wire transport, offer response) string {
-	purpose := offer.purpose
+type recoveryRoute struct {
+	answer func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error)
+	view   func(string, *peer.Link)
+}
 
-	respond, view := c.AnswerRDP, c.ViewRDP
-	if purpose == authentication.VNC {
-		respond, view = c.AnswerVNC, c.ViewVNC
-	} else if purpose != authentication.RDP {
+func (c *Client) routeFor(purpose authentication.Purpose) (recoveryRoute, bool) {
+	switch purpose {
+	case authentication.RDP:
+		return recoveryRoute{answer: c.AnswerRDP, view: c.ViewRDP}, true
+	case authentication.VNC:
+		return recoveryRoute{answer: c.AnswerVNC, view: c.ViewVNC}, true
+	case authentication.PhysicalSignIn:
+		return recoveryRoute{answer: c.AnswerPhysicalSignIn, view: c.ViewPhysicalSignIn}, true
+	case authentication.Desktop:
+	}
+
+	return recoveryRoute{}, false
+}
+
+func (c *Client) respond(ctx context.Context, wire transport, offer response) string {
+	route, valid := c.routeFor(offer.purpose)
+	if !valid {
 		return reasonInvalid
 	}
 
-	if respond == nil || view == nil {
+	if route.answer == nil || route.view == nil {
 		return reasonUnsupported
 	}
 
-	desktop, answer, err := respond(ctx, offer.description)
+	desktop, answer, err := route.answer(ctx, offer.description)
 	if err != nil || desktop == nil {
 		return reasonInvalid
 	}
 
-	if desktop.Purpose() != purpose {
+	if desktop.Purpose() != offer.purpose {
 		desktop.Close()
 
 		return reasonInvalid
@@ -45,7 +61,7 @@ func (c *Client) respond(ctx context.Context, wire transport, offer response) st
 	}
 
 	c.renew(wire.link, wire.link.notify)
-	go view(wire.link.nonce, desktop)
+	go route.view(wire.link.nonce, desktop)
 
 	return ""
 }

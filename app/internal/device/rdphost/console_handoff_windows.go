@@ -10,7 +10,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var connectSession = windows.NewLazySystemDLL("wtsapi32.dll").NewProc("WTSConnectSessionW")
+var (
+	wtsAPI         = windows.NewLazySystemDLL("wtsapi32.dll")
+	connectSession = wtsAPI.NewProc("WTSConnectSessionW")
+	querySession   = wtsAPI.NewProc("WTSQuerySessionInformationW")
+)
 
 const (
 	wtsConnectState       = 8
@@ -82,7 +86,7 @@ func sessionValue[T uint16 | uint32](session uint32, info uintptr) (T, bool) {
 		defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(buffer)))
 	}
 
-	if ok == 0 || buffer == nil || size != uint32(unsafe.Sizeof(value)) {
+	if ok == 0 || buffer == nil || uintptr(size) != unsafe.Sizeof(value) {
 		return value, false
 	}
 

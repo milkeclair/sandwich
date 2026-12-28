@@ -166,3 +166,28 @@ func TestOfferRegistration(t *testing.T) {
 		t.Fatal("受信登録を解除しても復旧できます", err)
 	}
 }
+
+func TestPhysicalSignInNeedsCurrentRecoveryGrant(t *testing.T) {
+	host, req := checkedHost(t)
+	ctx := t.Context()
+	setup, key, err := host.claimIncoming(ctx, sampleNonce, authentication.PhysicalSignIn)
+	defer clear(key)
+
+	if err != nil || setup.Purpose != authentication.PhysicalSignIn {
+		t.Fatal("登録済み相手の物理サインインを照合できなかった", err)
+	}
+
+	if ok, err := setup.Allowed(ctx, setup.Target); err != nil || !ok {
+		t.Fatal("現在の復旧許可を受け入れなかった", err)
+	}
+
+	if err := host.profile.store.SetRecovery(ctx, pairing.Grants{
+		Sealed: host.profile.sealed, Previous: []pairing.Device{req.Device}, Selected: nil,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := setup.Allowed(ctx, setup.Target); err != nil || ok {
+		t.Fatal("復旧許可を撤回した端末に物理サインインを許可した", err)
+	}
+}

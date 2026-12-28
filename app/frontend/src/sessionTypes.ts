@@ -134,7 +134,7 @@ type DesktopMessage = {
 	host?: string;
 	token?: string;
 	protocol?: string;
-	picture?: { generation: number; image: string };
+	picture?: { generation: number; image: string; codec?: string };
 };
 export type DesktopEvent = Readonly<DesktopMessage>;
 type VideoHeader = {
@@ -155,6 +155,13 @@ type Format = {
 	height?: number;
 	codec?: string;
 };
+export const consentKey = "consentID";
+
+type ConsentHeader = {
+	consent?: number;
+	[consentKey]?: string;
+	consentFrame?: number;
+};
 type StatusHeader = {
 	metrics?: unknown;
 	stop?: boolean;
@@ -164,4 +171,6 @@ type StatusHeader = {
 
 	route?: { revision: number; kind: string };
 };
-export type Header = Readonly<VideoHeader & Partial<Format & StatusHeader>>;
+export type Header = Readonly<
+	VideoHeader & Partial<Format & StatusHeader & ConsentHeader>
+>;

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/clipboard"
@@ -28,13 +29,14 @@ type desktop struct {
 }
 
 type hooks struct {
-	Clipboard clipboard.Port
-	Restore   portal.Restore
-	Sharing   func(string)
-	Displayed func(string)
-	Offer     func(string, string) bool
-	Register  func(context.Context, string) error
-	Handoff   func(context.Context, string) error
+	Clipboard      clipboard.Port
+	Restore        portal.Restore
+	Sharing        func(string)
+	Displayed      func(string)
+	Offer          func(string, string) bool
+	Register       func(context.Context, string) error
+	Handoff        func(context.Context, string) error
+	Administrative func(context.Context, string, *input.Gate) *consoleagent.ShareConsent
 }
 
 type lifetime struct {

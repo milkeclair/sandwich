@@ -45,7 +45,7 @@ func (e *Encoder) Close() {
 func (e *Encoder) compress(options compression) []byte {
 	fps, kbps := options.fps, options.kbps
 	size, ok := dimensions(options.frame)
-	if !ok || kbps < 500 || kbps > 50_000 || (fps != 30 && fps != 60) {
+	if !ok || kbps < 500 || kbps > 50_000 || (fps != 10 && fps != 30 && fps != 60) {
 		return nil
 	}
 	if out := options.output; out.X != 0 || out.Y != 0 {
