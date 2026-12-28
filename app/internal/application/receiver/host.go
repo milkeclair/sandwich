@@ -24,14 +24,14 @@ type Host struct {
 	admin   *administrativeSlot
 }
 
-type Notifications struct {
-	Startup, Sharing func(string)
+type notifications struct {
+	Status, Sharing func(string)
 }
 
 type Config struct {
+	notifications
 	Clipboard    clipboard.Port
 	File, Origin string
-	Notify       Notifications
 	Handoff      func(context.Context) error
 }
 
@@ -73,8 +73,8 @@ func (config Config) newSession(devices *wailsapi.Devices, signals *signaling.Cl
 func (config Config) bindSharing(binding handoffBinding) {
 	signals, devices, current := binding.signals, binding.devices, binding.session
 	if runtime.GOOS != "android" {
-		current.Sharing = config.Notify.Sharing
-		signals.StartupStatus = config.Notify.Startup
+		current.Sharing = config.Sharing
+		signals.StartupStatus = config.Status
 		signals.CanApprove = input.CanApprove
 		signals.CanShare = input.CanApprove
 		signals.Start = func(local string, reply func(string)) {
