@@ -12,7 +12,7 @@ import (
 )
 
 const signInReceiverPath = `\\.\pipe\sandwich-signin-receiver`
-const signInReceiverAccess = windows.FILE_READ_DATA | windows.FILE_READ_ATTRIBUTES | windows.READ_CONTROL | windows.SYNCHRONIZE
+const signInReceiverAccess = windows.FILE_READ_DATA | windows.FILE_WRITE_DATA | windows.FILE_READ_ATTRIBUTES | windows.READ_CONTROL | windows.SYNCHRONIZE
 
 // PhysicalSignInServiceName は SCM が監督サービスのプロセスを照合するための名前。
 const PhysicalSignInServiceName = "SandwichSignIn"
@@ -23,7 +23,7 @@ func CheckPhysicalSignInService() error {
 	return err
 }
 
-// DialPhysicalSignInReceiver は通常権限で動くバッチ版 Sandwich から、映像専用パイプを開く。
+// DialPhysicalSignInReceiver は通常権限で動くバッチ版 Sandwich から、映像と入力のパイプを開く。
 func DialPhysicalSignInReceiver() (*ConsolePipe, error) {
 	if !inReceiverSession() || !IsReceiverBatchToken(windows.GetCurrentProcessToken()) {
 		return nil, os.ErrPermission
@@ -102,7 +102,7 @@ func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalSig
 		return nil, os.ErrPermission
 	}
 	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;%s)", signInReceiverAccess, owner.String())
-	handle, err := createProtectedPipe(signInReceiverPath, dacl, windows.PIPE_ACCESS_OUTBOUND)
+	handle, err := createProtectedPipe(signInReceiverPath, dacl, windows.PIPE_ACCESS_DUPLEX)
 	if err != nil {
 		return nil, err
 	}

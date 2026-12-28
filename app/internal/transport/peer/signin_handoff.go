@@ -1,20 +1,23 @@
 package peer
 
 import (
+	"bytes"
 	"context"
 	"io"
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
+	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
 const signInDone = 1
 const signInAcknowledged = 2
+const signInAction = 3
 
 // NotifyPhysicalSignInComplete は同じ端末の物理サインインを確認した受信側が送る。
 func (s *Stream) NotifyPhysicalSignInComplete(ctx context.Context) error {
 	link := s.link
-	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil {
+	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil || !link.signIn.notifying.CompareAndSwap(false, true) {
 		return pairing.ErrKey
 	}
 	if err := link.Recheck(ctx); err != nil {
@@ -25,10 +28,14 @@ func (s *Stream) NotifyPhysicalSignInComplete(ctx context.Context) error {
 	if _, err := s.Write([]byte{signInDone}); err != nil {
 		return err
 	}
-	if err := s.readSignInNotice(signInAcknowledged); err != nil {
-		return err
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-link.done:
+		return ErrClosed
+	case <-link.signIn.ack:
+		return link.Recheck(ctx)
 	}
-	return link.Recheck(ctx)
 }
 
 // WaitPhysicalSignInComplete は署名で照合した相手からの終了通知だけを受け入れる。
@@ -45,11 +52,82 @@ func (s *Stream) WaitPhysicalSignInComplete(ctx context.Context) error {
 	if err := link.Recheck(ctx); err != nil {
 		return err
 	}
-	if _, err := s.Write([]byte{signInAcknowledged}); err != nil {
+	link.signIn.control.Lock()
+	_, err := s.Write([]byte{signInAcknowledged})
+	if err == nil {
+		link.signIn.completed.Store(true)
+	}
+	link.signIn.control.Unlock()
+	if err != nil {
 		return err
 	}
-	link.signIn.completed.Store(true)
 	return nil
+}
+
+// SendPhysicalSignInAction は照合済みの操作側から、物理サインイン画面の操作を1件送る。
+func (s *Stream) SendPhysicalSignInAction(ctx context.Context, action signininput.Action) error {
+	link := s.link
+	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.receiver == nil {
+		return pairing.ErrKey
+	}
+	var message bytes.Buffer
+	_ = message.WriteByte(signInAction)
+	defer func() { clear(message.Bytes()) }()
+	if err := signininput.Write(&message, action); err != nil {
+		return err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
+	defer stop()
+	link.signIn.control.Lock()
+	defer link.signIn.control.Unlock()
+	if link.signIn.completed.Load() {
+		return ErrClosed
+	}
+	if err := link.Recheck(ctx); err != nil {
+		return err
+	}
+	_, err := s.Write(message.Bytes())
+	return err
+}
+
+// ReceivePhysicalSignInInput は受信側で操作と完了応答を同じ順序付き通信から読む。
+func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(signininput.Action) error) error {
+	link := s.link
+	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil {
+		return pairing.ErrKey
+	}
+	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
+	defer stop()
+	for {
+		var kind [1]byte
+		if _, err := io.ReadFull(s, kind[:]); err != nil {
+			return err
+		}
+		switch kind[0] {
+		case signInAction:
+			action, err := signininput.Read(s)
+			if err != nil {
+				return err
+			}
+			if link.signIn.notifying.Load() {
+				continue
+			}
+			if err := link.Recheck(ctx); err != nil {
+				return err
+			}
+			if err := apply(action); err != nil {
+				return err
+			}
+		case signInAcknowledged:
+			if !link.signIn.notifying.Load() {
+				return pairing.ErrKey
+			}
+			close(link.signIn.ack)
+			return nil
+		default:
+			return pairing.ErrKey
+		}
+	}
 }
 
 func (s *Stream) readSignInNotice(want byte) error {
