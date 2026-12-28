@@ -6,7 +6,6 @@ import (
 	"context"
 	"math"
 	"os"
-	"unicode/utf16"
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
@@ -278,53 +277,19 @@ func (target administrativeWindow) cursorScoped() bool {
 }
 
 func (target administrativeWindow) stroke(name string) bool {
-	code := lookup(name)
-	if code == 0 {
-		return false
-	}
-
-	var flags uint32
-	if code >= 0x21 && code <= 0x2e {
-		flags = 1
-	}
-
-	return target.pair(
-		packet{kind: 1, fields: [4]uint32{uint32(code), flags}},
-		packet{kind: 1, fields: [4]uint32{uint32(code), flags | 2}},
-	)
+	return sendKeyStroke(lookup(name), target.active)
 }
 
 func (target administrativeWindow) pair(down, up packet) bool {
-	return target.batch([]packet{down, up})
+	return sendInputBatch([]packet{down, up}, target.active)
 }
 
 func (target administrativeWindow) typeText(text string) bool {
 	for _, character := range text {
-		var units [2]uint16
-		var packets [4]packet
-		input := packets[:0]
-		for _, code := range utf16.AppendRune(units[:0], character) {
-			pair := unicodePair(code)
-			input = append(input, pair[:]...)
-		}
-		if !target.batch(input) {
+		if !sendUnicodeStroke(character, target.active) {
 			return false
 		}
 	}
 
 	return true
-}
-
-func (target administrativeWindow) batch(input []packet) bool {
-	if !target.active() {
-		return false
-	}
-
-	// 押下と解放を同じ呼び出しで送り、接続越しに押下状態を保持しない。
-	count, _, _ := send.Call(uintptr(len(input)), uintptr(unsafe.Pointer(&input[0])), unsafe.Sizeof(input[0]))
-	if count%2 != 0 && count < uintptr(len(input)) && target.active() {
-		_ = inject(&input[count])
-	}
-
-	return count == uintptr(len(input))
 }
