@@ -7,6 +7,7 @@ type Result = {
 
 declare global {
 	interface Window {
+		workerReply?: (origin: string) => void;
 		cloudReply?: (reply: Result) => void;
 	}
 }
@@ -45,9 +46,13 @@ function launch(event: MouseEvent) {
 		return;
 	}
 
+	openDialog(control<HTMLInputElement>("endpoint").value);
+}
+
+function openDialog(url: string) {
 	const action = control<HTMLSelectElement>("cloudAction");
 	const domain = control<HTMLInputElement>("cloudDomain");
-	const url = control<HTMLInputElement>("endpoint").value;
+
 	domain.value = url.replace(/^https:\/\//, "").replace(/\/$/, "");
 	action.value = domain.value ? "update" : "create";
 	control("cloudForm").dispatchEvent(new Event("input"));
@@ -117,6 +122,14 @@ function bindForm() {
 	};
 }
 
+const revisionIntervalMs = 21_600_000;
+function scheduleWorker() {
+	if (document.getElementById("workerUpdate")) {
+		send("revision");
+		setInterval(() => send("revision"), revisionIntervalMs);
+	}
+}
+
 export function bindCloud() {
 	const dialog = control<HTMLDialogElement>("cloud");
 	const use = control<HTMLButtonElement>("useCloud");
@@ -124,7 +137,17 @@ export function bindCloud() {
 	const fields = control<HTMLFieldSetElement>("cloudFields");
 	bindForm();
 	window.cloudReply = showResult;
+	window.workerReply = (origin) => {
+		const button = control<HTMLButtonElement>("workerUpdate");
+		button.hidden = !origin;
+		button.onclick = (event) => {
+			if (event.isTrusted && origin) {
+				openDialog(origin);
+			}
+		};
+	};
 	document.addEventListener("click", launch);
+	window.addEventListener("load", scheduleWorker, { once: true });
 	control("editClient").onclick = (event) => {
 		if (!event.isTrusted) {
 			return;

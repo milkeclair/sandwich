@@ -12,7 +12,7 @@ func client() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-var paths = []string{"/v2/resume", "/", "/v2/resume/", "/v2/host/ABCD-EFGH-JKMN", "/v2/viewer/ABCD-EFGH-JKMN", "/v2/devices", "/v2/devices/challenge", "/v2/devices/enrollment", "/updates/windows-amd64.txt"}
+var paths = []string{"/v2/resume", "/", "/v2/resume/", "/v2/host/ABCD-EFGH-JKMN", "/v2/viewer/ABCD-EFGH-JKMN", "/v2/devices", "/v2/devices/challenge", "/v2/devices/enrollment"}
 
 var resourceURL = regexp.MustCompile(`(?i)(?:^Bearer +|, *)resource_metadata="([^"]+)"`)
 

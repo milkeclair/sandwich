@@ -53,7 +53,7 @@ func TestUpload(t *testing.T) {
 		}
 		Bindings []struct{ Name, Type string }
 	}
-	if json.NewDecoder(meta).Decode(&fields) != nil || fields.Main != "index.js" || len(fields.Bindings) != 3 || len(fields.Migrations.Classes) != 1 || fields.Migrations.Classes[0] != "Room" {
+	if json.NewDecoder(meta).Decode(&fields) != nil || fields.Main != "index.js" || len(fields.Bindings) != 4 || len(fields.Migrations.Classes) != 1 || fields.Migrations.Classes[0] != "Room" {
 		t.Fatal("初回のRoom設定がありません")
 	}
 	part, err := reader.NextPart()
@@ -74,7 +74,7 @@ func TestKeepStorage(t *testing.T) {
 
 func TestExtraBinding(t *testing.T) {
 	var s workerSettings
-	if json.Unmarshal([]byte(`{"tags":["sandwich-setup-v1"],"bindings":[{"name":"ROOMS","type":"durable_object_namespace"},{"name":"EMAIL","type":"plain_text"},{"name":"ATTEMPTS","type":"ratelimit"},{"name":"UPDATES","type":"service"}]}`), &s) != nil || s.managed() {
+	if json.Unmarshal([]byte(`{"tags":["sandwich-setup-v1"],"bindings":[{"name":"ROOMS","type":"durable_object_namespace"},{"name":"EMAIL","type":"plain_text"},{"name":"ATTEMPTS","type":"ratelimit"},{"name":"REVISION","type":"plain_text"},{"name":"UPDATES","type":"service"}]}`), &s) != nil || s.managed() {
 		t.Fatal("既存配信設定を上書きします")
 	}
 }

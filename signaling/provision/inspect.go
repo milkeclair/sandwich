@@ -49,9 +49,6 @@ func (i inventory) bound(domain string) bool {
 }
 func (i inventory) inspect(c config, update bool) (*app, error) {
 	bound := i.bound(c.domain)
-	if c.policy != "" && !bound {
-		return nil, errors.New("既存の配備先が見つかりません")
-	}
 	for _, r := range i.domains {
 		if r.Hostname == c.domain && (r.Service != c.name || r.Environment != "production") {
 			return nil, errors.New("別の Worker が使用中です")
@@ -92,23 +89,4 @@ func (i inventory) inspect(c config, update bool) (*app, error) {
 		return nil, errors.New("配備済みの構成が一致しません")
 	}
 	return existing, nil
-}
-func (i inventory) bind(template map[string]any, name, service string, set bool) error {
-	template["name"] = name
-	if !set {
-		return nil
-	}
-	if len(service) < 2 || !worker.MatchString(service) || service == name {
-		return errors.New("配布用には別の Worker を指定してください")
-	}
-	if !i.has(service) {
-		return errors.New("配布用 Worker が見つかりません")
-	}
-	for _, r := range i.domains {
-		if r.Service == service {
-			return errors.New("配布用 Worker にカスタムドメインが設定されています")
-		}
-	}
-	template["services"] = []map[string]string{{"binding": "UPDATES", "service": service}}
-	return nil
 }

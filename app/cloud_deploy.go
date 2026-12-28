@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/milkeclair/sandwich/app/internal/application/update"
 	"github.com/milkeclair/sandwich/app/internal/transport/signaling"
 	"github.com/milkeclair/sandwich/signaling/provision"
 )
@@ -22,12 +23,13 @@ func workerModule() (provision.Worker, error) {
 	defer func() { _ = reader.Close() }()
 
 	err = json.NewDecoder(reader).Decode(&worker)
+	worker.Build = update.Configured().Build
 
 	return worker, err
 }
 
 func (job cloudJob) execute(ctx context.Context, open func(string) error, report func(cloudReply)) error {
-	if job.request.Action != "verify" {
+	if job.request.Action != verifyCloud {
 		if err := job.deploy(ctx, open, report); err != nil {
 			return err
 		}

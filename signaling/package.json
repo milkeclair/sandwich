@@ -4,7 +4,6 @@
 	"type": "module",
 	"scripts": {
 		"dev": "wrangler dev --config local.json",
-		"verify": "go run -p 1 ./deploy verify",
 		"check": "forme check typescript && go vet -p 1 ./... && bash ../app/build/vuln.sh",
 		"build": "wrangler deploy --dry-run",
 		"test": "vitest run --maxWorkers=1 --no-file-parallelism && go test -count=1 -p 1 ./..."

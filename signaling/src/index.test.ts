@@ -33,12 +33,9 @@ describe("仲介先の振り分け", () => {
 		expect(response.status).toBe(forbidden);
 	});
 
-	it("更新情報にもAccessの本人確認が必要", async () => {
-		const response = await exports.default.fetch(
-			`${origin}/updates/windows-amd64.txt`,
-			{ headers },
-		);
-		expect(response.status).toBe(forbidden);
+	it("受信再開のGETで認証なしに仲介の版だけを確認できる", async () => {
+		const response = await exports.default.fetch(`${origin}/v2/resume`);
+		expect(response.headers.get("Sandwich-Revision")).toBe("0.local");
 	});
 
 	it("待機中のホストがいない部屋は操作側に404を返す", async () => {

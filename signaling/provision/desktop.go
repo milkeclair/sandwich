@@ -53,8 +53,7 @@ func Plan(domain, emails string, update bool) (Site, error) {
 		}
 		return Site{config: config{domain: host, name: workerName(host)}, update: true}, nil
 	}
-	values := map[string]string{"SANDWICH_DOMAIN": domain, "SANDWICH_EMAILS": emails}
-	c, err := settings(func(k string) (string, bool) { v, ok := values[k]; return v, ok })
+	c, err := settings(domain, emails)
 	if err != nil {
 		return Site{}, errors.New("専用のホスト名と、カンマで区切った許可メールを確認してください")
 	}
@@ -72,7 +71,7 @@ func (s Site) Deploy(ctx context.Context, token string, worker Worker) error {
 		return errors.New("配備に必要な設定を確認してください")
 	}
 	a := api{token: token, http: client(), desktop: &bundle{ctx: ctx, update: s.update, worker: worker}}
-	return a.process(s.config, true)
+	return a.process(s.config)
 }
 
 func (a api) provision(c config, z zone, i inventory, found *app) error {

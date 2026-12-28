@@ -4,12 +4,10 @@ import type { Room } from "./index";
 import { management } from "./management";
 import { resume } from "./resume";
 import { roomRoute } from "./roomRoute";
-import { download } from "./updates";
 
-export type Env = Record<"EMAIL", string> &
+export type Env = Record<"EMAIL" | "REVISION", string> &
 	Record<"ATTEMPTS", RateLimit> &
-	Record<"ROOMS", DurableObjectNamespace<Room>> &
-	Partial<Record<"UPDATES", Fetcher>>;
+	Record<"ROOMS", DurableObjectNamespace<Room>>;
 
 function root(url: URL) {
 	return new Response("sandwich", {
@@ -53,10 +51,6 @@ async function route(
 	request: Request,
 	{ url, env, email }: { url: URL; env: Env; email: string },
 ) {
-	if (url.pathname.startsWith("/updates/")) {
-		return download(request, env.UPDATES);
-	}
-
 	if (url.pathname === "/") {
 		return root(url);
 	}
@@ -92,7 +86,11 @@ export const worker = {
 		const url = new URL(request.url);
 
 		if (url.pathname === "/v2/resume") {
-			return resume(request, { rooms: env.ROOMS, attempts: env.ATTEMPTS });
+			return resume(request, {
+				rooms: env.ROOMS,
+				attempts: env.ATTEMPTS,
+				revision: env.REVISION,
+			});
 		}
 
 		const identity = await access?.getIdentity();

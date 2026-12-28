@@ -21,6 +21,7 @@ var bundledWorker []byte
 var cloudPage string
 
 const (
+	verifyCloud      = "verify"
 	cloudLimit       = 5 * time.Minute
 	registrationPage = "https://dash.cloudflare.com/?to=/:account/settings/oauth-clients"
 )
@@ -67,6 +68,12 @@ func (desktop *runtimeState) cloudMessage(win application.Window, input webMessa
 }
 
 func (desktop *runtimeState) cloudCommand(win application.Window, request cloudRequest) {
+	if request.Action == "revision" {
+		desktop.checkWorker(win)
+
+		return
+	}
+
 	if request.Action == "cancel" {
 		if desktop.cancelCloud != nil {
 			desktop.cancelCloud()
@@ -95,7 +102,7 @@ func (desktop *runtimeState) startCloud(win application.Window, request cloudReq
 		if desktop.app.Browser.OpenURL(registrationPage) != nil {
 			sendCloud(win, cloudReply{Message: "Cloudflare のアカウント設定から OAuth クライアントを開いてください。"})
 		}
-	case "create", "update", "verify":
+	case "create", "update", verifyCloud:
 		if desktop.origin != "" && desktop.host.Busy() {
 			sendCloud(win, cloudReply{Message: "接続と受信を停止してから実行してください。"})
 
@@ -133,6 +140,10 @@ func (desktop *runtimeState) runCloud(ctx context.Context, win application.Windo
 	desktop.cancelCloud = nil
 	if win == desktop.window {
 		sendCloud(win, reply)
+
+		if reply.URL == desktop.origin && job.request.Action != verifyCloud {
+			workerNotice(win, "")
+		}
 	}
 }
 

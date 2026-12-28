@@ -91,31 +91,3 @@ func TestBypass(t *testing.T) {
 		t.Fatal("追加ポリシー")
 	}
 }
-func legacy() config { c := sample(); c.policy = "Desktop users"; c.name = "desk-production"; return c }
-func TestLegacy(t *testing.T) {
-	c := legacy()
-	i := live(c)
-	a, e := i.inspect(c, false)
-	if e != nil || a != &i.apps[0] {
-		t.Fatal(a, e)
-	}
-}
-func TestNamed(t *testing.T) {
-	c := legacy()
-	p := c.application().Policies
-	p[0].Name = c.policy
-	if e := c.verify(p); e != nil {
-		t.Fatal(e)
-	}
-}
-func TestMismatch(t *testing.T) {
-	c := legacy()
-	if c.verify(c.application().Policies) == nil {
-		t.Fatal("別のポリシー")
-	}
-}
-func TestMissing(t *testing.T) {
-	if _, e := (inventory{}).inspect(legacy(), false); e == nil {
-		t.Fatal("配備先なし")
-	}
-}

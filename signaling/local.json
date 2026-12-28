@@ -19,6 +19,7 @@
 		}
 	],
 	"vars": {
+		"REVISION": "0.local",
 		"EMAIL": "first@example.com,test@example.com"
 	},
 	"access": {

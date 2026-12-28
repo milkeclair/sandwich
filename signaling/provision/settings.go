@@ -10,49 +10,33 @@ import (
 )
 
 type config struct {
-	domain, name, policy string
-	emails               []string
+	domain, name string
+	emails       []string
 }
 
 var label = regexp.MustCompile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
-var worker = regexp.MustCompile("^[a-z0-9][a-z0-9_-]*$")
 var address = regexp.MustCompile("^[a-zA-Z0-9_'+-][a-zA-Z0-9_+.'-]*@([a-zA-Z0-9][a-zA-Z0-9-]*[.])+[A-Za-z]{2,}$")
 
 func hostname(raw string) (string, error) {
 	domain := strings.ToLower(strings.TrimSpace(raw))
 	labels := strings.Split(domain, ".")
 	if len(labels) < 3 || len(domain) > 253 || slices.ContainsFunc(labels, func(s string) bool { return !label.MatchString(s) }) {
-		return "", errors.New("SANDWICH_DOMAIN に専用のサブドメインを指定してください")
+		return "", errors.New("専用のサブドメインを指定してください")
 	}
 	return domain, nil
 }
-func settings(get func(string) (string, bool)) (config, error) {
-	raw, _ := get("SANDWICH_DOMAIN")
-	domain, err := hostname(raw)
+func settings(host, raw string) (config, error) {
+	domain, err := hostname(host)
 	if err != nil {
 		return config{}, err
 	}
-	c := config{domain: domain}
-	raw, _ = get("SANDWICH_EMAILS")
+	c := config{domain: domain, name: workerName(domain)}
 	for _, part := range strings.Split(raw, ",") {
 		email := strings.TrimSpace(part)
 		if !address.MatchString(email) || strings.Contains(email, "..") || strings.Contains(email, ".@") || slices.Contains(c.emails, email) {
-			return config{}, errors.New("SANDWICH_EMAILS に重複のないメールを指定してください")
+			return config{}, errors.New("重複のない許可メールを指定してください")
 		}
 		c.emails = append(c.emails, email)
-	}
-	name, custom := get("SANDWICH_WORKER")
-	policy, specified := get("SANDWICH_POLICY")
-	if custom || specified {
-		if !worker.MatchString(name) {
-			return config{}, errors.New("SANDWICH_WORKER が不正です")
-		}
-		if policy == "" || strings.TrimSpace(policy) != policy {
-			return config{}, errors.New("SANDWICH_POLICY が不正です")
-		}
-		c.name, c.policy = name, policy
-	} else {
-		c.name = workerName(domain)
 	}
 	return c, nil
 }
@@ -90,10 +74,7 @@ func (c config) verify(policies []policy) error {
 		return mismatch
 	}
 	p := policies[0]
-	name := c.policy
-	if name == "" {
-		name = c.name
-	}
+	name := c.name
 	if p.Name != name || p.Decision != "allow" || len(p.Include) != len(c.emails) || len(p.Require)+len(p.Exclude) != 0 {
 		return mismatch
 	}
