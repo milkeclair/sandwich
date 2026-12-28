@@ -21,6 +21,7 @@ var bundledWorker []byte
 var cloudPage string
 
 const (
+	createCloud      = "create"
 	verifyCloud      = "verify"
 	cloudLimit       = 5 * time.Minute
 	registrationPage = "https://dash.cloudflare.com/?to=/:account/settings/oauth-clients"
@@ -108,7 +109,7 @@ func (desktop *runtimeState) startCloud(win application.Window, request cloudReq
 		if desktop.app.Browser.OpenURL(registrationPage) != nil {
 			sendCloud(win, cloudReply{Message: "Cloudflare のアカウント設定から OAuth クライアントを開いてください。"})
 		}
-	case "create", "update", verifyCloud:
+	case createCloud, "update", verifyCloud:
 		if desktop.origin != "" && desktop.host.Busy() {
 			sendCloud(win, cloudReply{Message: "接続と受信を停止してから実行してください。"})
 

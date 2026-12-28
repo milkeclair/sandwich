@@ -94,10 +94,12 @@ func TestManagementScopes(t *testing.T) {
 func TestCreateScopes(t *testing.T) {
 	const expected = "workers-scripts.edit zone-access.write zone.read dns.read workers-scripts.admin workers-routes.write"
 	config := managementConfig(ManagementGrant{ClientID: "example-client", Create: true})
+
 	target, err := url.Parse(config.AuthCodeURL("test"))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if got := target.Query().Get("scope"); got != expected {
 		t.Fatal("新規構築のスコープ", got)
 	}
@@ -105,6 +107,7 @@ func TestCreateScopes(t *testing.T) {
 
 func TestDeclinedRoutes(t *testing.T) {
 	grant := ManagementGrant{ClientID: "example-client", Create: true}
+
 	config := managementConfig(grant)
 	if granted(config.Scopes, "workers-scripts.admin zone-access.write workers-scripts.edit zone.read dns.read") {
 		t.Fatal("ドメインの関連付け権限を辞退しても処理が進みます")
@@ -113,6 +116,7 @@ func TestDeclinedRoutes(t *testing.T) {
 
 func TestDeclinedAdmin(t *testing.T) {
 	grant := ManagementGrant{ClientID: "example-client", Create: true}
+
 	config := managementConfig(grant)
 	if granted(config.Scopes, "workers-routes.write workers-scripts.edit zone-access.write zone.read dns.read") {
 		t.Fatal("Worker の作成権限を辞退しても処理が進みます")

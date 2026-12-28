@@ -10,8 +10,12 @@
 ## デスクトップ版から構築
 
 1. 初回設定または「仲介先の設定」で「仲介サーバーを構築・更新」を開きます。
-2. [Cloudflare のアカウント設定](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/)で、自分のアカウントの OAuth クライアントを一度だけ作成します。公開範囲は Private、レスポンスは Code、グラントは Authorization Code、トークン認証方式は None (PKCE)、戻り先は `http://127.0.0.1:51519/callback` です。Workers の編集（`workers-scripts.edit`）、対象ゾーンの Access: Apps and Policies の編集（`zone-access.write`）、Zone と DNS の読み取り（`zone.read`、`dns.read`）を指定します。
-3. 「新規構築」を選び、Client ID、ホスト名、許可メールを入力します。「認可して構築」で対象アカウントを確認し、ブラウザで許可します。管理用に保存するのは Client ID だけです。保存後は登録手順と入力欄が隠れます。「Client IDを変更」で再表示できます。
+2. [Cloudflare のアカウント設定](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/)で、自分のアカウントの OAuth クライアントを一度だけ作成します。公開範囲は Private、レスポンスは Code、グラントは Authorization Code、トークン認証方式は None (PKCE)、戻り先は `http://127.0.0.1:51519/callback` です。同じクライアントに次の6件を登録します。v0.1.2 で登録済みの場合は、下のオプション2件だけ追加してください。
+
+   - 必須　Workers Editor（`workers-scripts.edit`）、Access: Apps and Policies（`zone-access.write`）、Zone Read（`zone.read`）、DNS Read（`dns.read`）
+   - オプション　Workers Admin（`workers-scripts.admin`）、Workers Routes Write（`workers-routes.write`）。この2件だけ「必須」をオフにします。
+
+3. 「新規構築」を選び、Client ID、ホスト名、許可メールを入力します。「認可して構築」で対象アカウントとゾーンを確認し、ブラウザでオプションを含む6件を許可します。[Workers Admin](https://developers.cloudflare.com/workers/authorization/workers/) は対象アカウントの全 Worker を作成・変更・削除できる権限です。管理用に保存するのは Client ID だけです。保存後は登録手順と入力欄が隠れます。「Client IDを変更」で再表示できます。
 4. 検査が通ったら「接続先に入力」を押し、URL を保存します。ほかの端末では同じ URL を入力します。DNS や証明書の反映待ちなら「接続先を検査」で再確認できます。
 
 この方法では受信再開用の `/v2/resume` だけを Access の対象外に設定します。通常利用時の本人確認と端末登録は別途必要です。
@@ -24,7 +28,7 @@ Client ID を保存した PC は、起動時と6時間ごとに設定中の仲�
 
 後から更新する場合は、同梱版が配備済みの版より新しいときに「仲介サーバーを更新」が表示されます。接続と受信を止め、対象のドメインを確認して「認可して更新」を押し、ブラウザで許可してください。更新時は許可メールと端末登録を維持します。
 
-ドメインの関連付けで中断した場合は「仲介サーバーを構築・更新」から「同梱版に更新」で再開できます。対象はアプリで構築した標準構成です。
+通常更新は必須の4件だけを要求します。初回の Worker 作成やドメインの関連付けで中断した場合は、同じホスト名と許可メールで「新規構築」をやり直します。既存の設定が一致する場合だけ再開します。
 
 ## 所有端末の管理
 

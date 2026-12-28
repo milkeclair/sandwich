@@ -80,7 +80,7 @@ func (receiver callback) management(wait context.Context, login managementLogin)
 	if raw := token.Extra("scope"); raw != nil {
 		scope, ok := raw.(string)
 		if !ok || !granted(auth.Scopes, scope) {
-			return "", errors.New("Cloudflare の許可が不足しています。新規構築では Workers Admin と Workers Routes Write も許可してください")
+			return "", errors.New("管理用 OAuth の許可が不足しています。新規構築では Workers Admin と Workers Routes Write も許可してください")
 		}
 	}
 
