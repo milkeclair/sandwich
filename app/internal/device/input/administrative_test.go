@@ -116,13 +116,40 @@ func TestAdministrativeWheelUsesTheCurrentCursor(t *testing.T) {
 type administrativeTargetRecorder struct {
 	recorder
 	elevated bool
+	window   uint64
 }
 
 func (driver *administrativeTargetRecorder) administrativeTarget(Event) *managerTarget {
 	if !driver.elevated {
 		return nil
 	}
+	if driver.window != 0 {
+		return &managerTarget{Window: driver.window, PID: 9}
+	}
 	return &managerTarget{Window: 42, PID: 9}
+}
+
+func TestQueuedAdministrativeInputDoesNotFollowFocus(t *testing.T) {
+	normal := &administrativeTargetRecorder{elevated: true, window: 42}
+	gate := active(normal)
+	defer gate.Stop()
+	channel := &recordingAdministrativeChannel{}
+	if !gate.ArmAdministrative(sample, channel, func() bool { return true }) {
+		t.Fatal("管理操作を開始できなかった")
+	}
+	channel.Reset()
+
+	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":2,"monitor":1,"code":"KeyB","down":true}`, ignore)
+	normal.window = 43
+	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"alive","seq":1}`, ignore)
+	gate.Receive(`{"id":"12345678-1234-1234-1234-123456789012","kind":"key","seq":3,"monitor":1,"code":"KeyC","down":true}`, ignore)
+
+	decoder := json.NewDecoder(channel)
+	var alive, key managerAction
+	if decoder.Decode(&alive) != nil || alive.Kind != "keepalive" || decoder.Decode(&key) != nil ||
+		key.Code != "KeyC" || key.Target == nil || key.Target.Window != 43 || decoder.More() || len(normal.events) != 0 {
+		t.Fatal("順序待ちの操作が別ウィンドウに届いた、または新しい入力を処理できなかった")
+	}
 }
 
 func TestAdministrativeRelayPreservesNormalWindowInput(t *testing.T) {
