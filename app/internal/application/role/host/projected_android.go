@@ -32,25 +32,31 @@ func (p *projected) snapshot(display capture.Display, options captureOptions) ([
 	stream := &platform.Projection
 	original := display.Bounds.Size()
 	target := fit(original, options.size.limit)
+
 	if !stream.Request(target) {
 		return nil, 0
 	}
+
 	ready, changed := stream.Available()
 	if !ready {
 		if p.requested.IsZero() {
 			p.requested = time.Now()
 		}
+
 		if time.Since(p.requested) > timeout {
 			return nil, 0
 		}
+
 		return []byte{}, 0
 	}
+
 	if !changed && time.Since(p.sent) < refresh {
 		return []byte{}, 0
 	}
+
 	data, elapsed := p.vp9Source.snapshot(display, options)
-	options.size.original = min(original.X, original.Y)
 	p.sent = time.Now()
 	p.requested = time.Time{}
+
 	return data, elapsed
 }
