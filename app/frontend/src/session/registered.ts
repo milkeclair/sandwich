@@ -4,6 +4,7 @@ import type { Connection } from "../sessionState";
 import type { Change, Device } from "../sessionTypes";
 
 import { administrativeButton } from "./administrative";
+import { administrativePermission } from "./administrativePermission";
 import { peerNames } from "./peerNames";
 import { query } from "./query";
 import { statusText } from "./status";
@@ -133,6 +134,10 @@ export function bindRegistered(
 			});
 
 			if (connection.administrative && device.binding) {
+				item.row.insertBefore(
+					administrativePermission(device, { change, available, list }),
+					item.row.lastChild,
+				);
 				item.row.insertBefore(
 					administrativeButton(device, { change, available }),
 					item.row.lastChild,

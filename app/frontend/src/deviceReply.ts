@@ -17,6 +17,7 @@ type Envelope = {
 		name?: string;
 		automatic: boolean;
 		recovery?: boolean;
+		administrative?: boolean;
 	})[];
 };
 type Directory = {

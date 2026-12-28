@@ -210,6 +210,19 @@ foreach ($image in @('Sandwich.exe', 'SandwichConsoleInput.exe')) {
 
 2ファイルの署名、発行元とアクセス権の確認後、`Program Files\Sandwich` に配置します。既存の導入先がある場合は処理を中止します。表示された `Sandwich.exe` を通常権限で起動し、受信を停止してから、登録済み端末の「管理操作を準備」を使います。UAC の設定と標準 RDP の復旧受付の登録はこの導入では変更しません。
 
+#### 許可済みの端末から通常接続で管理操作を使う
+
+物理サインイン監督サービスを同じ Windows アカウント用に登録し、起動しておきます。管理操作を受けるアカウント本人が管理者 PowerShell で次を一度実行します。補助プログラムは、以降そのアカウントの対話ログオン時に起動します。
+
+```powershell
+.\app\build\install-windows-console-input.ps1 -RegisterAdministrativeHelper `
+    -ReceiverAccount '端末名\ユーザー名' -PublisherCertificateSha256 '<配布元から照合した64桁のSHA-256>'
+```
+
+Windows の Sandwich で受信を停止し、対象端末の「管理操作を許可（UAC を含む）」を選びます。次回からその端末の通常接続で管理操作が有効になります。UAC が表示されたら操作端末から応答します。Windows 本来の承認は毎回必要です。補助プログラムが利用できない場合は通常共有が続きます。
+
+端末ごとの許可は、登録済み端末の「管理操作の許可を取り消す」から解除できます。補助プログラムの自動起動を削除するには、同じアカウントの管理者 PowerShell で `-UnregisterAdministrativeHelper -ReceiverAccount '端末名\ユーザー名'` を指定します。
+
 ### Linux
 
 - libvpx・libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11、GdkPixbuf と開発用パッケージを用意します。

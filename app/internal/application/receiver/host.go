@@ -48,7 +48,11 @@ func (h *Host) Configure(config Config) {
 	signals.Answer = current.Answer
 	bindDevices(signals, devices)
 	config.bindHandoff(handoffBinding{signals, devices, current})
-	current.Administrative = admin.attach(devices)
+
+	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+		current.Administrative = admin.attach(devices)
+	}
+
 	signals.SetPaused(h.Stopped())
 	signals.Registration = current.Renew
 	signals.ViewerRevoked = current.ViewerRevoked
