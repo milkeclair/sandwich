@@ -1,4 +1,4 @@
-package main
+package provision
 
 import (
 	"io"
@@ -160,7 +160,7 @@ func TestReadOnly(t *testing.T) {
 		res.Body = io.NopCloser(strings.NewReader(`{"success":true,"result":` + result + "}"))
 		return res
 	})
-	if err := (api{"test", h}).process(sample(), false); err != nil {
+	if err := (api{token: "test", http: h}).process(sample(), false); err != nil {
 		t.Fatal(err)
 	}
 }

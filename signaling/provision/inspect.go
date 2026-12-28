@@ -1,4 +1,4 @@
-package main
+package provision
 
 import (
 	"errors"
@@ -16,15 +16,15 @@ type oauth struct {
 }
 
 type app struct {
-	OAuth        oauth                  `json:"oauth_configuration"`
-	ID           string                 `json:"id,omitempty"`
-	Domain       string                 `json:"domain"`
-	Name         string                 `json:"name"`
-	Type         string                 `json:"type"`
-	Duration     string                 `json:"session_duration"`
-	Policies     []policy               `json:"policies"`
-	Hosts        []string               `json:"self_hosted_domains,omitempty"`
-	Destinations []struct{ URI string } `json:"destinations,omitempty"`
+	OAuth        oauth         `json:"oauth_configuration"`
+	ID           string        `json:"id,omitempty"`
+	Domain       string        `json:"domain"`
+	Name         string        `json:"name"`
+	Type         string        `json:"type"`
+	Duration     string        `json:"session_duration"`
+	Policies     []policy      `json:"policies"`
+	Hosts        []string      `json:"self_hosted_domains,omitempty"`
+	Destinations []destination `json:"destinations,omitempty"`
 }
 type route struct{ Hostname, Service, Environment string }
 type script struct{ ID string }
@@ -47,7 +47,7 @@ func (i inventory) has(name string) bool {
 func (i inventory) bound(domain string) bool {
 	return slices.ContainsFunc(i.domains, func(r route) bool { return r.Hostname == domain })
 }
-func (i inventory) inspect(c config) (*app, error) {
+func (i inventory) inspect(c config, update bool) (*app, error) {
 	bound := i.bound(c.domain)
 	if c.policy != "" && !bound {
 		return nil, errors.New("既存の配備先が見つかりません")
@@ -63,7 +63,7 @@ func (i inventory) inspect(c config) (*app, error) {
 	if !bound && len(i.records) > 0 {
 		return nil, errors.New("既存の DNS レコードがあります")
 	}
-	if !bound && i.has(c.name) {
+	if !bound && i.has(c.name) && !update {
 		return nil, errors.New("同名の Worker があります")
 	}
 	var existing *app
@@ -88,7 +88,7 @@ func (i inventory) inspect(c config) (*app, error) {
 			}
 		}
 	}
-	if bound && (existing == nil || !i.has(c.name)) {
+	if (bound || update) && (existing == nil || !i.has(c.name)) {
 		return nil, errors.New("配備済みの構成が一致しません")
 	}
 	return existing, nil
