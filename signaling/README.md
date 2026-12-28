@@ -11,7 +11,6 @@
 
 1. 初回設定または「仲介先の設定」で「仲介サーバーを構築・更新」を開きます。
 2. [Cloudflare のアカウント設定](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/)で、自分のアカウントの OAuth クライアントを一度だけ作成します。公開範囲は Private、レスポンスは Code、グラントは Authorization Code、トークン認証方式は None (PKCE)、戻り先は `http://127.0.0.1:51519/callback` です。同じクライアントに次の6件を登録します。v0.1.2 で登録済みの場合は、下のオプション2件だけ追加してください。
-
    - 必須　Workers Editor（`workers-scripts.edit`）、Access: Apps and Policies（`zone-access.write`）、Zone Read（`zone.read`）、DNS Read（`dns.read`）
    - オプション　Workers Admin（`workers-scripts.admin`）、Workers Routes Write（`workers-routes.write`）。この2件だけ「必須」をオフにします。
 
