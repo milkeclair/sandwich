@@ -22,7 +22,12 @@ func connections(t *testing.T, bus *dbus.Conn) int {
 	count := 0
 
 	for _, name := range names {
-		if strings.HasPrefix(name, ":") {
+		if !strings.HasPrefix(name, ":") {
+			continue
+		}
+
+		var pid uint32
+		if err := bus.BusObject().CallWithContext(t.Context(), "org.freedesktop.DBus.GetConnectionUnixProcessID", 0, name).Store(&pid); err == nil && int64(pid) == int64(os.Getpid()) {
 			count++
 		}
 	}
@@ -34,7 +39,6 @@ func remoteBus(t *testing.T) *dbus.Conn {
 	t.Helper()
 	cast := startCast(t)
 	t.Setenv("XDG_CURRENT_DESKTOP", "")
-	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", os.Getenv("DBUS_SESSION_BUS_ADDRESS"))
 
 	methods := map[string]string{"SelectSources": "SelectDevices"}
 	if err := cast.bus.ExportWithMap(cast, methods, path, "org.freedesktop.portal.RemoteDesktop"); err != nil {
@@ -44,7 +48,7 @@ func remoteBus(t *testing.T) *dbus.Conn {
 	return cast.bus
 }
 
-func sharedConnections(t *testing.T, bus *dbus.Conn) int {
+func sharedConnections(t *testing.T, count func() [2]int) [2]int {
 	t.Helper()
 
 	desk := &desktop{local: testID}
@@ -59,26 +63,34 @@ func sharedConnections(t *testing.T, bus *dbus.Conn) int {
 		t.Fatal(reason)
 	}
 
-	return connections(t, bus)
+	return count()
 }
 
 func TestPortalRelease(t *testing.T) {
-	bus := remoteBus(t)
-	before := connections(t, bus)
+	session := remoteBus(t)
+	system, err := dbus.Connect("unix:path=/run/dbus/system_bus_socket")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	opened := sharedConnections(t, bus)
-	if opened != before+2 {
-		t.Fatal("画面と入力の2接続を確認できません", before, opened)
+	t.Cleanup(func() { _ = system.Close() })
+
+	count := func() [2]int { return [2]int{connections(t, session), connections(t, system)} }
+	before := count()
+
+	opened := sharedConnections(t, count)
+	if opened != [2]int{before[0] + 1, before[1] + 1} {
+		t.Fatal("画面と入力の接続がそれぞれのD-Busで開きませんでした", before, opened)
 	}
 
 	deadline := time.Now().Add(time.Second)
-	for connections(t, bus) != before {
+	for after := count(); after != before; after = count() {
 		if time.Now().After(deadline) {
-			t.Fatalf("切断後もD-Bus接続が残りました。開始前 %d、共有中 %d、終了後 %d", before, opened, connections(t, bus))
+			t.Fatalf("切断後もD-Bus接続が残りました。開始前 %v、共有中 %v、終了後 %v", before, opened, after)
 		}
 
 		time.Sleep(time.Millisecond)
 	}
 
-	t.Logf("接続数は開始前 %d、共有中 %d、終了後 %d", before, opened, connections(t, bus))
+	t.Logf("セッションバスとシステムバスの接続数は開始前 %v、共有中 %v、終了後 %v", before, opened, count())
 }
