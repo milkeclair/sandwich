@@ -11,5 +11,6 @@ func PhysicalStopRequested() bool {
 	state, _, _ := physicalKeyState.Call(windows.VK_F12)
 
 	const currentlyDown = 0x8000
+
 	return state&currentlyDown != 0
 }
