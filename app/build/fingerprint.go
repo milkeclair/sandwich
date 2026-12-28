@@ -133,8 +133,25 @@ func printDigest(content []byte) error {
 	return err
 }
 
+// systemFile は管理されたシステムファイルのリンク先を解決して内容を記録する。
+func (list *inputs) systemFile(name string) error {
+	resolved, err := filepath.EvalSymlinks(name)
+	if err != nil {
+		return err
+	}
+
+	content, err := read(resolved)
+	if err != nil {
+		return err
+	}
+
+	*list = append(*list, name, digest(content))
+
+	return nil
+}
+
 func (list *inputs) linuxPackages() error {
-	if err := list.file("/etc/os-release"); err != nil {
+	if err := list.systemFile("/etc/os-release"); err != nil {
 		return err
 	}
 
