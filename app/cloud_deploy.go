@@ -23,7 +23,9 @@ func workerModule() (provision.Worker, error) {
 	defer func() { _ = reader.Close() }()
 
 	err = json.NewDecoder(reader).Decode(&worker)
-	worker.Build = update.Configured().Build
+	if tag := update.Configured().Build; tag != "" && worker.Build != tag {
+		return provision.Worker{}, errors.New("同梱版のバージョンが一致しません")
+	}
 
 	return worker, err
 }

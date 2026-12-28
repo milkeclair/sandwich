@@ -36,6 +36,8 @@ tasks=(:app:assembleDebug)
 apks=(app/build/outputs/apk/debug/app-debug.apk)
 if [[ -n $update_flags ]]; then
     cp android/updates.xml "$root/app/src/updates.xml"
+    android_code=$(go run -p 1 ./build code "$UPDATE_VERSION")
+    export ANDROID_VERSION_CODE="$android_code"
     tasks+=(:app:assembleRelease)
     apks+=(app/build/outputs/apk/release/app-release-unsigned.apk)
 fi

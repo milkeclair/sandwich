@@ -5,7 +5,7 @@ on:
       target:
         type: string
         required: true
-      release_build:
+      release_version:
         type: string
         default: ''
       release_key:
@@ -63,6 +63,8 @@ jobs:
       - name: 共通画面の検査とビルド
         working-directory: app/frontend
         run: npm ci && npm run build
+        env:
+          RELEASE_TAG: ${{ inputs.release_version }}
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: sandwich-ui
@@ -191,20 +193,20 @@ jobs:
             *) exit 1 ;;
           esac
       - name: 配布用の公開鍵と版番号を設定
-        if: inputs.release_build != '' || inputs.release_key != ''
+        if: inputs.release_version != '' || inputs.release_key != ''
         env:
-          NUMBER: ${{ inputs.release_build }}
+          TAG: ${{ inputs.release_version }}
           PUBLIC_KEY: ${{ inputs.release_key }}
         run: |
-          [[ $NUMBER =~ ^[1-9][0-9]{0,9}$ && $PUBLIC_KEY =~ ^[0-9a-f]{64}$ ]] || exit 1
-          echo "UPDATE_BUILD=$NUMBER" >> "$GITHUB_ENV"
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $PUBLIC_KEY =~ ^[0-9a-f]{64}$ ]] || exit 1
+          echo "UPDATE_VERSION=$TAG" >> "$GITHUB_ENV"
           echo "UPDATE_PUBLIC_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
       - if: ${{ !inputs.checks_only && runner.os == 'Windows' }}
         shell: msys2 {0}
         run: bash build/package.sh dist
       - if: ${{ !inputs.checks_only && runner.os != 'Windows' }}
         run: |
-          if [[ "$RUNNER_OS" == macOS && -n ${UPDATE_BUILD:-} ]]; then
+          if [[ "$RUNNER_OS" == macOS && -n ${UPDATE_VERSION:-} ]]; then
             test "$(go env GOARCH)" = arm64
             bash build/package.sh dist --intermediate
           else
@@ -222,5 +224,5 @@ jobs:
     uses: ./.github/workflows/android.yml
     with:
       checks_only: ${{ inputs.checks_only }}
-      release_build: ${{ inputs.release_build }}
+      release_version: ${{ inputs.release_version }}
       release_key: ${{ inputs.release_key }}

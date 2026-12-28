@@ -149,7 +149,7 @@ it("通知からは編集中のURLではなく検査した仲介先を開く", (
 	const notice = document.createElement("button");
 	notice.id = "workerUpdate";
 	document.body.append(notice);
-	window.workerReply?.("https://desk.example.org/");
+	window.workerReply?.("https://desk.example.org/", "v0.1.0", "v0.2.0");
 	trustedClick(notice);
 	expect(document.querySelector<HTMLInputElement>("#cloudDomain")?.value).toBe(
 		"desk.example.org",

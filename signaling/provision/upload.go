@@ -9,6 +9,8 @@ import (
 	"net/textproto"
 	"slices"
 	"strings"
+
+	"github.com/milkeclair/sandwich/signaling/version"
 )
 
 const ownerTag = "sandwich-setup-v1"
@@ -23,7 +25,7 @@ type Worker struct {
 }
 
 func (w Worker) valid() bool {
-	return w.Script != "" && w.Date != "" && w.Namespace != "" && w.Limit > 0 && w.Period > 0
+	return version.Code(w.revision()) != 0 && w.Script != "" && w.Date != "" && w.Namespace != "" && w.Limit > 0 && w.Period > 0
 }
 
 func (w Worker) metadata(c config, update bool) map[string]any {

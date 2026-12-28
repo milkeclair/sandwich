@@ -9,8 +9,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func workerNotice(win application.Window, origin string) {
-	win.ExecJS("window.workerReply?.(" + strconv.Quote(origin) + ")")
+func workerNotice(win application.Window, origin, current, next string) {
+	win.ExecJS("window.workerReply?.(" + strconv.Quote(origin) + "," + strconv.Quote(current) + "," + strconv.Quote(next) + ")")
 }
 
 func (desktop *runtimeState) checkWorker(win application.Window) {
@@ -25,7 +25,7 @@ func (desktop *runtimeState) checkWorker(win application.Window) {
 			return
 		}
 
-		available := worker.Available(context.Background(), origin)
+		current := worker.Available(context.Background(), origin)
 		desktop.lock.Lock()
 		defer desktop.lock.Unlock()
 
@@ -33,10 +33,10 @@ func (desktop *runtimeState) checkWorker(win application.Window) {
 			return
 		}
 
-		if available {
-			workerNotice(win, origin)
+		if current != "" {
+			workerNotice(win, origin, current, worker.Build)
 		} else {
-			workerNotice(win, "")
+			workerNotice(win, "", "", "")
 		}
 	}()
 }

@@ -16,14 +16,18 @@ function inspect() {
 }
 
 function newer() {
-	updates.updateReply?.({ outcome: "available", current: "47", latest: "48" });
+	updates.updateReply?.({
+		outcome: "available",
+		current: "v0.0.47",
+		latest: "v0.0.48",
+	});
 }
 
 it("最新のときは現在の版を表示する", () => {
 	setup();
 	inspect();
-	updates.updateReply?.({ outcome: "current", current: "47" });
-	expect(screen.getByText("#47 は最新です。")).toBeTruthy();
+	updates.updateReply?.({ outcome: "current", current: "v0.0.47" });
+	expect(screen.getByText("v0.0.47 は最新です。")).toBeTruthy();
 });
 
 it("配信先のない版では配布ページを開く", () => {
@@ -36,7 +40,7 @@ it("配信先のない版では配布ページを開く", () => {
 it("取得に失敗した場合は最新版と表示しない", () => {
 	setup();
 	inspect();
-	updates.updateReply?.({ outcome: "failed", current: "47" });
+	updates.updateReply?.({ outcome: "failed", current: "v0.0.47" });
 	expect(screen.getByText(/更新情報を取得できません/)).toBeTruthy();
 });
 
@@ -45,7 +49,7 @@ it("新しい版を確認しても適用ボタンを押すまで取得しない"
 	updates.scheduleUpdate?.(true);
 	inspect();
 	newer();
-	expect(screen.getByText(/現在 #47.*#48/)).toBeTruthy();
+	expect(screen.getByText(/現在 v0.0.47.*v0.0.48/)).toBeTruthy();
 	expect(events).not.toContain("check");
 });
 

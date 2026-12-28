@@ -1,1 +1,3 @@
-export const version = "0.1.0-alpha.20";
+declare const SANDWICH_VERSION: string;
+export const version =
+	typeof SANDWICH_VERSION === "undefined" ? "v0.0.0" : SANDWICH_VERSION;

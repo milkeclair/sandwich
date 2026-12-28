@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+
+	"github.com/milkeclair/sandwich/signaling/version"
 )
 
 const (
@@ -29,6 +31,14 @@ func run(args []string) error {
 	}
 
 	switch args[0] {
+	case "code":
+		if len(args) != pairSize || version.Code(args[1]) == 0 {
+			return errArguments
+		}
+
+		_, err := fmt.Println(version.Code(args[1]))
+
+		return err
 	case "flags":
 		if err := checkEdition(os.LookupEnv); err != nil {
 			return err

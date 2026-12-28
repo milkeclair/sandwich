@@ -9,9 +9,10 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
+
+	tags "github.com/milkeclair/sandwich/signaling/version"
 )
 
 const (
@@ -49,13 +50,9 @@ func (f Feed) parse(index string) (manifest, error) {
 }
 
 func (f Feed) newer(parts []string) (manifest, error) {
-	current, err := strconv.Atoi(f.Build)
-	if err != nil || current < 1 {
-		return manifest{}, errInvalid
-	}
-
-	next, err := strconv.Atoi(parts[2])
-	if err != nil || next < 1 {
+	current := tags.Code(f.Build)
+	next := tags.Code(parts[2])
+	if current == 0 || next == 0 {
 		return manifest{}, errInvalid
 	}
 

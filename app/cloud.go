@@ -142,7 +142,7 @@ func (desktop *runtimeState) runCloud(ctx context.Context, win application.Windo
 		sendCloud(win, reply)
 
 		if reply.URL == desktop.origin && job.request.Action != verifyCloud {
-			workerNotice(win, "")
+			workerNotice(win, "", "", "")
 		}
 	}
 }

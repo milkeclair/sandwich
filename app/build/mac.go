@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 func macBundle(paths layout, intermediate bool) error {
@@ -62,13 +63,14 @@ func macResources(paths layout, contents string) error {
 		return err
 	}
 
-	number := os.Getenv(versionKey)
-	if number == "" {
-		number = os.Getenv("GITHUB_RUN_NUMBER")
+	tag := os.Getenv(versionKey)
+	if tag == "" {
+		return nil
 	}
 
-	if number == "" {
-		number = "1"
+	number := strings.TrimPrefix(tag, "v")
+	if err := execute("plutil", "-replace", "CFBundleShortVersionString", "-string", number, filepath.Join(contents, "Info.plist")); err != nil {
+		return err
 	}
 
 	return execute("plutil", "-replace", "CFBundleVersion", "-string", number, filepath.Join(contents, "Info.plist"))

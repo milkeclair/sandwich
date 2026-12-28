@@ -16,9 +16,9 @@ function description(reply: Record<string, string>) {
 
 	switch (reply.outcome) {
 		case "available":
-			return `現在 #${current} · 新しい版 #${latest} があります。`;
+			return `現在 ${current} · 新しい版 ${latest} があります。`;
 		case "current":
-			return `#${current} は最新です。`;
+			return `${current} は最新です。`;
 		case "invalid":
 			return "更新情報を検証できません。";
 		default:

@@ -7,7 +7,7 @@ type Result = {
 
 declare global {
 	interface Window {
-		workerReply?: (origin: string) => void;
+		workerReply?: (origin: string, current: string, next: string) => void;
 		cloudReply?: (reply: Result) => void;
 	}
 }
@@ -137,9 +137,10 @@ export function bindCloud() {
 	const fields = control<HTMLFieldSetElement>("cloudFields");
 	bindForm();
 	window.cloudReply = showResult;
-	window.workerReply = (origin) => {
+	window.workerReply = (origin, current, next) => {
 		const button = control<HTMLButtonElement>("workerUpdate");
 		button.hidden = !origin;
+		button.textContent = `仲介サーバーを更新 ${current} → ${next}`;
 		button.onclick = (event) => {
 			if (event.isTrusted && origin) {
 				openDialog(origin);

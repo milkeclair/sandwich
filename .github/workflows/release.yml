@@ -23,6 +23,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: app/go.mod
+          cache: false
       - id: plan
         env:
           TAG: ${{ inputs.tag }}
@@ -32,14 +36,15 @@ jobs:
           [[ "$PUBLIC_KEY" =~ ^[a-f0-9]{64}$ ]] || exit 1
           test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
           if git show-ref --verify --quiet "refs/tags/$TAG"; then exit 1; fi
-          echo "number=$(git rev-list --first-parent --count HEAD)" >> "$GITHUB_OUTPUT"
+          code=$(go -C app run -p 1 ./build code "$TAG")
+          echo "number=$code" >> "$GITHUB_OUTPUT"
           echo "key=$PUBLIC_KEY" >> "$GITHUB_OUTPUT"
   build:
     needs: plan
     uses: ./.github/workflows/verify.yml
     with:
       target: all
-      release_build: ${{ needs.plan.outputs.number }}
+      release_version: ${{ inputs.tag }}
       release_key: ${{ needs.plan.outputs.key }}
   android:
     needs: [plan, build]
@@ -57,9 +62,10 @@ jobs:
       - name: APKの版番号を確認
         env:
           NUMBER: ${{ needs.plan.outputs.number }}
+          TAG: ${{ inputs.tag }}
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging incoming/app-release-unsigned.apk > apk.info
-          grep -F "package: name='com.milkeclair.sandwich' versionCode='$NUMBER'" apk.info
+          grep -F "package: name='com.milkeclair.sandwich' versionCode='$NUMBER' versionName='$TAG'" apk.info
       - uses: 1password/install-cli-action@v4.1.0
       - name: APKを署名して証明書を照合
         env:
@@ -92,7 +98,7 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           OP_ENVIRONMENT_ID: ${{ vars.OP_ENVIRONMENT_ID }}
           MAC_SIGN_ID: ${{ vars.MAC_SIGN_ID }}
-          UPDATE_BUILD: ${{ needs.plan.outputs.number }}
+          UPDATE_VERSION: ${{ inputs.tag }}
         run: op run --environment "$OP_ENVIRONMENT_ID" -- env -u OP_SERVICE_ACCOUNT_TOKEN -u ANDROID_KEYSTORE -u ANDROID_PASSWORD -u UPDATE_SIGNING_KEY bash .github/release/mac.sh
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -125,7 +131,7 @@ jobs:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           OP_ENVIRONMENT_ID: ${{ vars.OP_ENVIRONMENT_ID }}
           UPDATE_PUBLIC_KEY: ${{ needs.plan.outputs.key }}
-          UPDATE_BUILD: ${{ needs.plan.outputs.number }}
+          UPDATE_VERSION: ${{ inputs.tag }}
         run: op run --environment "$OP_ENVIRONMENT_ID" -- env -u OP_SERVICE_ACCOUNT_TOKEN -u ANDROID_KEYSTORE -u ANDROID_PASSWORD -u MAC_KEYSTORE -u MAC_PASSWORD bash .github/release/index.sh
       - run: cd release && sha256sum * > SHA256SUMS
       - uses: actions/upload-artifact@v7.0.2

@@ -2,22 +2,16 @@ package main
 
 import (
 	"regexp"
-	"strconv"
+
+	"github.com/milkeclair/sandwich/signaling/version"
 )
 
 const (
 	keyName    = "UPDATE_PUBLIC_KEY"
-	versionKey = "UPDATE_BUILD"
+	versionKey = "UPDATE_VERSION"
 )
 
 var keyPattern = regexp.MustCompile("^[0-9a-f]{64}$")
-
-func version(raw string) bool {
-	const ceiling = 2100000000
-	build, err := strconv.ParseUint(raw, 10, 32)
-
-	return err == nil && build > 0 && build <= ceiling && raw == strconv.FormatUint(build, 10)
-}
 
 type lookup func(string) (string, bool)
 
@@ -32,7 +26,7 @@ func checkEdition(get lookup) error {
 	key, hasKey := get(keyName)
 
 	build, hasBuild := get(versionKey)
-	if (hasBuild || hasKey) && (!keyPattern.MatchString(key) || !version(build)) {
+	if (hasBuild || hasKey) && (!keyPattern.MatchString(key) || version.Code(build) == 0) {
 		return errUpdate
 	}
 
