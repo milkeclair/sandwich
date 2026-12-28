@@ -16,8 +16,6 @@ import (
 )
 
 func TestWithdrawalWithoutLease(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
-	defer cancel()
 	path := filepath.Join(t.TempDir(), "registration.db")
 	link, target := registeredLink(t, path)
 
@@ -26,15 +24,15 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 		t.Fatal("応答を確認できません")
 	}
 
-	socket := recoverySocket(t, func(conn *websocket.Conn) { _, _, _ = conn.Read(ctx) })
-
-	admin, err := db.OpenExisting(ctx, path)
+	admin, err := db.OpenExisting(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	defer func() { _ = admin.Close() }()
 	control := pairing.Store{DB: admin}
+
+	socket := recoverySocket(t, func(conn *websocket.Conn) { _, _, _ = conn.Read(t.Context()) })
 
 	recovery := Recovery{Serve: func(run context.Context, _ *peer.Link) {
 		if err := control.SetRecovery(run, pairing.Grants{Sealed: nil, Previous: []pairing.Device{target}, Selected: nil}); err != nil {
@@ -45,6 +43,10 @@ func TestWithdrawalWithoutLease(t *testing.T) {
 
 		<-run.Done()
 	}}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+
 	if reason := recovery.serve(ctx, link, leaseStream{socket: socket, flow: flow}); reason != "approval_required" || ctx.Err() != nil {
 		t.Fatal("仲介先の通知がない間に復旧許可を取り消しても中継が止まりません", reason, ctx.Err())
 	}
