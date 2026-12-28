@@ -50,6 +50,9 @@ it("物理サインインでは映像を表示し、入力をまだ送らない"
 	expect(session.events).not.toContainEqual(
 		expect.objectContaining({ kind: "key" }),
 	);
-	session.receive({ id, kind: "end" });
+	session.receive({ id, kind: "end", reason: "switching" });
 	expect(closeDecoder).toHaveBeenCalledOnce();
+	expect(session.inputs.video.hidden).toBe(false);
+	session.receive({ id, kind: "end", reason: "handoff" });
+	expect(session.host.retry).toHaveBeenCalledOnce();
 });

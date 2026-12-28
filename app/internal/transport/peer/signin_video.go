@@ -16,8 +16,9 @@ const signInStreamID = "desktop-0"
 const signInProfile = "profile-id=0"
 
 type signInVideo struct {
-	sender   *webrtc.TrackLocalStaticSample
-	receiver chan *webrtc.TrackRemote
+	sender    *webrtc.TrackLocalStaticSample
+	receiver  chan *webrtc.TrackRemote
+	completed atomic.Bool
 }
 
 func (link *Link) offerSignInVideo() error {
