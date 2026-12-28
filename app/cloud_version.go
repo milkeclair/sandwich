@@ -42,13 +42,6 @@ func (desktop *runtimeState) finishWorker() {
 	}
 }
 
-func (desktop *runtimeState) resumeReceiver(win application.Window) {
-	if win == desktop.window && desktop.host.Session != nil && !desktop.host.Stopped() && !desktop.host.Busy() {
-		desktop.host.Listen()
-		desktop.attachReceiver(win)
-	}
-}
-
 func (desktop *runtimeState) probeWorker(win application.Window, joint bool) {
 	origin := desktop.origin
 	go func() {

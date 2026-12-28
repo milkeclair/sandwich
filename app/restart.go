@@ -124,3 +124,10 @@ func (desktop *runtimeState) ready(win application.Window) {
 		desktop.attachReceiver(win)
 	}
 }
+
+func (desktop *runtimeState) resumeReceiver(win application.Window) {
+	if win == desktop.window && desktop.host.Session != nil && !desktop.host.Stopped() && !desktop.host.Busy() {
+		desktop.host.Listen()
+		desktop.attachReceiver(win)
+	}
+}
