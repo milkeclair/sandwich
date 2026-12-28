@@ -8,7 +8,7 @@ func (a api) process(c config) error {
 		return err
 	}
 	account := "/accounts/" + z.Account.ID
-	apps := account + "/access/apps"
+	apps := z.accessApps()
 	domains := account + "/workers/domains"
 	dns := "/zones/" + z.ID + "/dns_records?name=" + c.domain
 	var i inventory

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -84,41 +85,56 @@ func TestProvisionSequence(t *testing.T) {
 	ready := c.application()
 	ready.ID = "setup"
 	ready.Destinations = []destination{c.destination()}
-	var writes []string
+	var requests []string
 	h := client()
 	h.Transport = transport(func(r *http.Request) *http.Response {
 		if r.Header.Get("Authorization") != "Bearer example" || r.URL.Host != "api.cloudflare.com" {
 			t.Fatal("管理APIの送信先が違います")
 		}
-		path := strings.TrimPrefix(r.URL.Path, "/client/v4/accounts/example/")
+		path := strings.TrimPrefix(r.URL.Path, "/client/v4/")
 		var result any = []string{}
 		switch r.Method + " " + path {
-		case "GET access/apps/setup":
+		case "GET zones":
+			result = []map[string]any{{"id": "zone", "status": "active", "account": map[string]string{"id": "example"}}}
+		case "GET zones/zone/access/apps/setup":
 			result = ready
-		case "GET access/apps/setup/policies":
+		case "GET zones/zone/access/apps/setup/policies":
 			result = ready.Policies
-		case "POST access/apps":
+		case "POST accounts/example/access/apps":
+			t.Fatal("ゾーン用の権限でアカウントに作成を要求しました", r.URL.Path)
+		case "POST zones/zone/access/apps":
 			var sent app
 			if json.NewDecoder(r.Body).Decode(&sent) != nil || c.checkAccess(sent) != nil {
 				t.Fatal("保護範囲が違います")
 			}
 			result = ready
 		}
-		if r.Method != "GET" {
-			writes = append(writes, r.Method+" "+path)
-		}
+		requests = append(requests, r.Method+" "+path)
 		b, _ := json.Marshal(map[string]any{"success": true, "result": result})
 		res := reply(200)
 		res.Body = io.NopCloser(strings.NewReader(string(b)))
 		return res
 	})
 	api := api{token: "example", http: h, desktop: &bundle{ctx: t.Context(), worker: workerFixture()}}
-	z := zone{ID: "zone"}
-	z.Account.ID = "example"
-	if err := api.provision(c, z, inventory{}, nil); err != nil {
+	if err := api.process(c); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(writes, ",") != "POST access/apps,PUT workers/scripts/desk,POST workers/scripts/desk/subdomain,PUT workers/domains" {
-		t.Fatal(writes)
+	expected := []string{
+		"GET zones",
+		"GET zones/zone/dns_records",
+		"GET accounts/example/workers/domains",
+		"GET accounts/example/workers/scripts",
+		"GET zones/zone/access/apps",
+		"POST zones/zone/access/apps",
+		"GET zones/zone/access/apps/setup",
+		"GET zones/zone/access/apps/setup/policies",
+		"PUT accounts/example/workers/scripts/desk",
+		"POST accounts/example/workers/scripts/desk/subdomain",
+		"GET zones/zone/dns_records",
+		"GET accounts/example/workers/domains",
+		"PUT accounts/example/workers/domains",
+	}
+	if !slices.Equal(requests, expected) {
+		t.Fatal(requests)
 	}
 }

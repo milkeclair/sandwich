@@ -80,7 +80,7 @@ func (a api) provision(c config, z zone, i inventory, found *app) error {
 		return errors.New("新規構築と更新の選択を確認してください")
 	}
 	account := "/accounts/" + z.Account.ID
-	apps := account + "/access/apps"
+	apps := z.accessApps()
 	if found == nil {
 		spec := c.application()
 		spec.Destinations = []destination{c.destination()}
