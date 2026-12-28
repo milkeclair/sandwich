@@ -33,7 +33,7 @@ func (h *Host) PrepareAdministrative(ctx context.Context, device pairing.Device,
 		return false
 	}
 
-	return ctx.Err() == nil && h.admin.prepare(device, channel, administrativePreparationWindow)
+	return ctx.Err() == nil && h.admin.prepare(preparation{device: device, channel: channel, duration: administrativePreparationWindow})
 }
 
 type administrativeViewer interface {
@@ -60,7 +60,7 @@ func (slot *administrativeSlot) attach(viewer administrativeViewer) func(context
 			return nil
 		}
 
-		if !gate.ArmAdministrative(local, channel, func() bool { return ctx.Err() == nil }) {
+		if !gate.ArmAdministrative(local, input.AdministrativeGrant{Channel: channel, Approved: func() bool { return ctx.Err() == nil }}) {
 			_ = channel.Close()
 
 			return nil
@@ -82,7 +82,14 @@ func (slot *administrativeSlot) waiting() bool {
 	return slot.pending != nil && time.Now().Before(slot.pending.expires)
 }
 
-func (slot *administrativeSlot) prepare(device pairing.Device, channel input.AdministrativeChannel, duration time.Duration) bool {
+type preparation struct {
+	device   pairing.Device
+	channel  input.AdministrativeChannel
+	duration time.Duration
+}
+
+func (slot *administrativeSlot) prepare(prep preparation) bool {
+	device, channel, duration := prep.device, prep.channel, prep.duration
 	slot.mu.Lock()
 	if slot.closed {
 		slot.mu.Unlock()

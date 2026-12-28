@@ -7,14 +7,10 @@ import (
 	"encoding/json"
 	"os/exec"
 	"slices"
-	"strings"
 	"time"
 )
 
-const (
-	maxOutputs         = 64
-	outputGrantsPrefix = "screens:"
-)
+const maxOutputs = 64
 
 func (s *Session) shareOutputs(ctx context.Context, selection Selection) string {
 	tokens, valid := outputGrants(selection.Token)
@@ -41,7 +37,7 @@ func (s *Session) shareOutputs(ctx context.Context, selection Selection) string 
 	if len(tokens) > len(s.layout) && s.namedOutputs() {
 		deadline, _ := ctx.Deadline()
 		extras, cancel := context.WithDeadline(ctx, deadline.Add(-time.Second))
-		updated = s.shareAdditional(extras, tokens[len(s.layout):], selection.Save != nil, updated)
+		updated = s.shareAdditional(extras, outputSelection{tokens: tokens[len(s.layout):], remember: selection.Save != nil, updated: updated})
 		cancel()
 	}
 
@@ -69,7 +65,14 @@ func (s *Session) shareOutput(ctx context.Context, token string, remember bool) 
 	return next, failure
 }
 
-func (s *Session) shareAdditional(ctx context.Context, tokens []string, remember bool, updated []string) []string {
+type outputSelection struct {
+	tokens   []string
+	remember bool
+	updated  []string
+}
+
+func (s *Session) shareAdditional(ctx context.Context, selection outputSelection) []string {
+	tokens, remember, updated := selection.tokens, selection.remember, selection.updated
 	for _, token := range tokens {
 		if ctx.Err() != nil || len(s.screens()) >= maxOutputs {
 			break
@@ -170,32 +173,4 @@ func monitorCount(ctx context.Context) int {
 	}
 
 	return min(max(count, 1), maxOutputs)
-}
-
-func outputGrants(saved string) ([]string, bool) {
-	list, multiple := strings.CutPrefix(saved, outputGrantsPrefix)
-	if !multiple {
-		if saved == "" {
-			return nil, true
-		}
-
-		return []string{saved}, true
-	}
-
-	var tokens []string
-	if json.Unmarshal([]byte(list), &tokens) != nil || len(tokens) < 2 || len(tokens) > maxOutputs || slices.Contains(tokens, "") {
-		return nil, false
-	}
-
-	return tokens, true
-}
-
-func packOutputGrants(tokens []string) string {
-	if len(tokens) == 1 {
-		return tokens[0]
-	}
-
-	encoded, _ := json.Marshal(tokens)
-
-	return outputGrantsPrefix + string(encoded)
 }

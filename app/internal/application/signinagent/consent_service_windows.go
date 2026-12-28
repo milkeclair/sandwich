@@ -9,8 +9,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
 const consentRequestTimeout = 2 * time.Second
@@ -21,7 +21,7 @@ func OpenConsentReceiver(ctx context.Context, logon winconsole.PhysicalLogon, sh
 		return nil, err
 	}
 
-	pipe, err := winconsole.DialPhysicalConsentReceiver(logon)
+	pipe, err := winconsole.DialConsentReceiver(logon)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func streamConsentReceiver(ctx context.Context, receiver *winconsole.PhysicalDes
 
 	defer func() { _ = stream.Close() }()
 	ready <- stream
-	_, _ = io.Copy(signInReceiverWriter{receiver}, stream)
+	_, _ = io.Copy(loginInputWriter{receiver}, stream)
 }
 
 func acceptConsentRequest(receiver *winconsole.PhysicalDesktopPipe) error {

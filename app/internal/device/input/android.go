@@ -46,7 +46,8 @@ func Halt() {
 	queue.last = time.Time{}
 }
 
-func newDevice() device           { return &touch{} }
+func newDevice() device { return &touch{} }
+
 func (*touch) foreground() uint32 { return 1 }
 
 func (*touch) safe() bool {

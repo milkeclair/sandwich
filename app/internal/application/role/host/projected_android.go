@@ -54,9 +54,9 @@ func (p *projected) snapshot(display capture.Display, options captureOptions) ([
 		return []byte{}, 0
 	}
 
-	data, elapsed := p.vp9Source.snapshot(display, options)
+	encoded, elapsed := p.vp9Source.snapshot(display, options)
 	p.sent = time.Now()
 	p.requested = time.Time{}
 
-	return data, elapsed
+	return encoded, elapsed
 }

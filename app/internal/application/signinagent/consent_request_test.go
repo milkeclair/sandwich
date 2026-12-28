@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package signinagent
 
 import (
@@ -8,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestConsentRequestRequiresAnExplicitShare(t *testing.T) {
+func TestConsentAuthorization(t *testing.T) {
 	const approved = "12345678-1234-4321-8123-123456789012"
 
 	var wire bytes.Buffer

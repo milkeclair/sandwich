@@ -110,8 +110,8 @@ func (w desktopWindow) show(ctx context.Context, panel *viewer.Panel, session pa
 				session.desktop.beginHandoffViewer(handoffTarget{local: w.id, device: target, source: authentication.RDP})
 			} else if target, ok := link.VNCTarget(w.id); ok {
 				session.desktop.beginHandoffViewer(handoffTarget{local: w.id, device: target, source: authentication.VNC})
-			} else if target, _, ok := link.PhysicalSignInTarget(w.id); ok {
-				session.desktop.beginHandoffViewer(handoffTarget{local: w.id, device: target, source: authentication.PhysicalSignIn})
+			} else if target, ok := link.ConsoleLoginTarget(w.id); ok {
+				session.desktop.beginHandoffViewer(handoffTarget{local: w.id, device: target.Device, source: authentication.PhysicalSignIn})
 			}
 		})
 		w.send(desktopEvent{Kind: "picture", Picture: &pic})

@@ -10,12 +10,18 @@ import (
 )
 
 var (
-	windowFromPhysicalPoint = user32.NewProc("WindowFromPhysicalPoint")
-	getAncestor             = user32.NewProc("GetAncestor")
+	windowAtPoint = user32.NewProc("WindowFromPhysicalPoint")
+	getAncestor   = user32.NewProc("GetAncestor")
 )
 
-// PhysicalPointInWindow checks both the process and the root window at a physical point.
-func PhysicalPointInWindow(window windows.HWND, pid uint32, point image.Point) bool {
+type WindowTarget struct {
+	Window windows.HWND
+	PID    uint32
+}
+
+// PointInWindow checks both the process and the root window at a physical point.
+func PointInWindow(target WindowTarget, point image.Point) bool {
+	window, pid := target.Window, target.PID
 	if window == 0 || pid == 0 || point.X < math.MinInt32 || point.X > math.MaxInt32 ||
 		point.Y < math.MinInt32 || point.Y > math.MaxInt32 {
 		return false
@@ -23,7 +29,7 @@ func PhysicalPointInWindow(window windows.HWND, pid uint32, point image.Point) b
 
 	packed := uintptr(packPoint(int32(point.X), int32(point.Y)))
 
-	child, _, _ := windowFromPhysicalPoint.Call(packed)
+	child, _, _ := windowAtPoint.Call(packed)
 	if windowPID(windows.HWND(child)) != pid {
 		return false
 	}

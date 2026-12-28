@@ -15,6 +15,11 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
+type handoffSource struct {
+	local  string
+	source authentication.Purpose
+}
+
 type handoffTarget struct {
 	local  string
 	device pairing.Device
@@ -35,7 +40,7 @@ func (desktop *runtimeState) beginHandoffViewer(target handoffTarget) {
 		Device pairing.Device `json:"device"`
 		Local  string         `json:"local"`
 		Wait   bool           `json:"wait"`
-	}{Device: target.device, Local: nonce, Wait: waitsForRecoveryEnd(target.source)})
+	}{Device: target.device, Local: nonce, Wait: awaitsRecovery(target.source)})
 	if err != nil {
 		return
 	}
@@ -50,7 +55,7 @@ func (desktop *runtimeState) beginHandoffViewer(target handoffTarget) {
 		return
 	}
 
-	handoff := &viewerHandoff{viewer: viewer, local: target.local, transition: handoffState{source: target.source}}
+	handoff := &viewerHandoff{viewer: viewer, local: target.local, source: target.source}
 	desktop.handoffViewer = handoff
 
 	application.InvokeAsync(func() { desktop.openHandoffWindow(handoff, string(payload)) })
@@ -70,7 +75,7 @@ func (desktop *runtimeState) openHandoffWindow(handoff *viewerHandoff, payload s
 	handoff.viewer.app = desktop.app
 	handoff.viewer.window = win
 
-	if handoff.transition.source == authentication.RDP {
+	if handoff.source == authentication.RDP {
 		desktop.limitHandoffViewer(handoff)
 	}
 

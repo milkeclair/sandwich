@@ -16,8 +16,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// RunPhysicalSignIn は専用の起動設定で選ばれた場合だけ、物理サインインの復旧を受け付ける。
-func RunPhysicalSignIn(ctx context.Context, file, origin string) error {
+// RunConsoleLogin は専用の起動設定で選ばれた場合だけ、物理サインインの復旧を受け付ける。
+func RunConsoleLogin(ctx context.Context, file, origin string) error {
 	var session uint32
 	if !batch() || windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil || session != 0 {
 		return os.ErrPermission
@@ -25,7 +25,7 @@ func RunPhysicalSignIn(ctx context.Context, file, origin string) error {
 
 	var serving atomic.Bool
 	check := func() error {
-		err := physicalSignInAvailable()
+		err := consoleAvailable()
 		if errors.Is(err, rdphost.ErrSignedIn) && serving.Load() {
 			return errSwitching
 		}
@@ -38,10 +38,10 @@ func RunPhysicalSignIn(ctx context.Context, file, origin string) error {
 	return listen(ctx, listener{
 		endpointGuard: endpoint,
 		configure: func(_ context.Context, devices *wailsapi.Devices) (*signaling.Recovery, error) {
-			return &signaling.Recovery{Offer: devices.OfferPhysicalSignIn, Serve: func(run context.Context, link *peer.Link) {
+			return &signaling.Recovery{Offer: devices.OfferConsoleLogin, Serve: func(run context.Context, link *peer.Link) {
 				serving.Store(true)
 				defer serving.Store(false)
-				_ = recovery.ServePhysicalSignIn(run, link)
+				_ = recovery.ServeConsoleLogin(run, link)
 			}}, nil
 		},
 	})

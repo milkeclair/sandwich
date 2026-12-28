@@ -26,10 +26,10 @@ func OnDefaultDesktop() bool {
 	return consoleDesktop("Default") != 0
 }
 
-// OnPhysicalSignInDesktop はログオン済みユーザーのいない物理コンソールで、
+// OnLoginDesktop はログオン済みユーザーのいない物理コンソールで、
 // ローカルシステムのスレッドが前面の Winlogon に所属することを確認する。
 // 呼び出し側は検査と保護画面の処理を同じ OS スレッドで行う。
-func OnPhysicalSignInDesktop() bool {
+func OnLoginDesktop() bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -42,7 +42,7 @@ func OnPhysicalSignInDesktop() bool {
 		return false
 	}
 
-	return IsPhysicalSignInSession(active) && consoleDesktop("Winlogon") == active
+	return IsLoginSession(active) && consoleDesktop("Winlogon") == active
 }
 
 func localSystem(token windows.Token) bool {

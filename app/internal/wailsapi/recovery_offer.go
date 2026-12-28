@@ -20,8 +20,8 @@ func (d *Devices) OfferVNC(ctx context.Context, local string) (*peer.Link, authe
 	return d.offerRecovery(ctx, local, authentication.VNC)
 }
 
-// OfferPhysicalSignIn は許可済みの登録端末に物理コンソールの復旧要求を発行する。
-func (d *Devices) OfferPhysicalSignIn(ctx context.Context, local string) (*peer.Link, authentication.Description, error) {
+// OfferConsoleLogin は許可済みの登録端末に物理コンソールの復旧要求を発行する。
+func (d *Devices) OfferConsoleLogin(ctx context.Context, local string) (*peer.Link, authentication.Description, error) {
 	return d.offerRecovery(ctx, local, authentication.PhysicalSignIn)
 }
 

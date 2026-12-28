@@ -26,7 +26,7 @@ func (c *Client) routeFor(purpose authentication.Purpose) (recoveryRoute, bool) 
 	case authentication.VNC:
 		return recoveryRoute{answer: c.AnswerVNC, view: c.ViewVNC}, true
 	case authentication.PhysicalSignIn:
-		return recoveryRoute{answer: c.AnswerPhysicalSignIn, view: c.ViewPhysicalSignIn}, true
+		return recoveryRoute{answer: c.AnswerConsoleLogin, view: c.ViewConsoleLogin}, true
 	case authentication.Desktop:
 	}
 

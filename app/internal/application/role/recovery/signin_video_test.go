@@ -1,4 +1,4 @@
-//go:build cgo && (windows || linux || (darwin && !ios))
+//go:build windows && amd64 && cgo
 
 package recovery
 
@@ -13,14 +13,14 @@ import (
 	"github.com/pion/rtp/codecs/vp9"
 )
 
-func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
+func TestDisplayEncoding(t *testing.T) {
 	var wire bytes.Buffer
 	primary := capture.Display{ID: 1, Bounds: image.Rect(0, 0, 64, 64)}
 	secondary := capture.Display{ID: 2, Bounds: image.Rect(64, 0, 128, 64)}
 
 	frame := image.NewRGBA(image.Rect(0, 0, 64, 64))
 	for _, display := range []capture.Display{primary, secondary, primary, secondary, primary} {
-		if err := capture.WriteLocalFrame(&wire, display, frame); err != nil {
+		if err := capture.WriteLocalFrame(&wire, capture.LocalFrame{Display: display, Pixels: frame}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -29,19 +29,19 @@ func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
 		t.Helper()
 		count := 0
 
-		err := EncodePhysicalSignInVideo(t.Context(), io.NopCloser(bytes.NewReader(wire.Bytes())), screen, func(encoded []byte) error {
+		err := EncodeConsoleVideo(t.Context(), LoginVideo{Local: io.NopCloser(bytes.NewReader(wire.Bytes())), Screen: screen, Send: func(encoded []byte) error {
 			if len(encoded) == 0 {
 				t.Error("圧縮フレームが空です")
 			}
 
 			if count == 0 {
-				checkSignInInitialKeyFrame(t, encoded)
+				checkInitialKeyframe(t, encoded)
 			}
 
 			count++
 
 			return nil
-		})
+		}})
 		if !errors.Is(err, io.EOF) || count != expected {
 			t.Fatalf("対象画面の %d 枚を圧縮できなかった: %d, %v", expected, count, err)
 		}
@@ -50,7 +50,7 @@ func TestPhysicalSignInVideoEncodesSelectedDisplay(t *testing.T) {
 	check(capture.Display{}, 3)
 }
 
-func checkSignInInitialKeyFrame(t *testing.T, encoded []byte) {
+func checkInitialKeyframe(t *testing.T, encoded []byte) {
 	t.Helper()
 
 	var header vp9.Header

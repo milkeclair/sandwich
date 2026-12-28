@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package capture
 
 import (
@@ -11,13 +13,13 @@ import (
 	"testing"
 )
 
-func TestLocalFramePreservesDisplayAndBGRA(t *testing.T) {
+func TestFrameRoundtrip(t *testing.T) {
 	display := Display{ID: 17, Bounds: image.Rect(-8, -4, -4, 0)}
 	pixels := image.NewRGBA(image.Rectangle{Max: display.Bounds.Size()})
 	pixels.Pix[0], pixels.Pix[2] = 12, 98
 
 	var wire bytes.Buffer
-	if err := WriteLocalFrame(&wire, display, pixels); err != nil {
+	if err := WriteLocalFrame(&wire, LocalFrame{Display: display, Pixels: pixels}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -38,12 +40,12 @@ func TestLocalFramePreservesDisplayAndBGRA(t *testing.T) {
 	}
 }
 
-func TestLocalFrameRejectsInvalidHeaderAndTruncatedImage(t *testing.T) {
+func TestInvalidFrames(t *testing.T) {
 	var wire bytes.Buffer
 	pixels := image.NewRGBA(image.Rect(0, 0, 2, 2))
 
 	pixels.Pix[0] = 87
-	if err := WriteLocalFrame(&wire, Display{ID: 1, Bounds: pixels.Rect}, pixels); err != nil {
+	if err := WriteLocalFrame(&wire, LocalFrame{Display: Display{ID: 1, Bounds: pixels.Rect}, Pixels: pixels}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -60,12 +62,12 @@ func TestLocalFrameRejectsInvalidHeaderAndTruncatedImage(t *testing.T) {
 	}
 }
 
-func TestLocalFrameRejectsReversedExtremeCoordinates(t *testing.T) {
+func TestReversedBounds(t *testing.T) {
 	bounds := image.Rectangle{Min: image.Pt(math.MaxInt, 0), Max: image.Pt(math.MinInt, 1)}
 	pixels := image.NewRGBA(image.Rect(0, 0, 1, 1))
 	var wire bytes.Buffer
 
-	if err := WriteLocalFrame(&wire, Display{Bounds: bounds}, pixels); !errors.Is(err, os.ErrInvalid) || wire.Len() != 0 {
+	if err := WriteLocalFrame(&wire, LocalFrame{Display: Display{Bounds: bounds}, Pixels: pixels}); !errors.Is(err, os.ErrInvalid) || wire.Len() != 0 {
 		t.Fatal("座標の差がオーバーフローする画面を送った", err)
 	}
 }

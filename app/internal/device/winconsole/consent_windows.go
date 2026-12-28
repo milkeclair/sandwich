@@ -5,7 +5,6 @@ package winconsole
 import (
 	"image"
 	"os"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"unsafe"
@@ -14,8 +13,8 @@ import (
 )
 
 var (
-	isSystemFileProtected = windows.NewLazySystemDLL("sfc.dll").NewProc("SfcIsFileProtected")
-	getWindowAttribute    = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
+	isProtectedFile    = windows.NewLazySystemDLL("sfc.dll").NewProc("SfcIsFileProtected")
+	getWindowAttribute = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmGetWindowAttribute")
 )
 
 // CurrentPhysicalLogon reads the current console identity without keeping a user name.
@@ -34,7 +33,7 @@ func CurrentPhysicalLogon() (PhysicalLogon, bool) {
 		defer windows.WTSFreeMemory(uintptr(unsafe.Pointer(buffer)))
 	}
 
-	if ok == 0 || buffer == nil || !IsPhysicalConsoleUserSignedIn(session) {
+	if ok == 0 || buffer == nil || !ConsoleLoggedIn(session) {
 		return PhysicalLogon{}, false
 	}
 
@@ -74,7 +73,7 @@ func OpenConsentDesktop(expected PhysicalLogon) (*ConsentDesktop, error) {
 	}
 
 	scope := &ConsentDesktop{logon: expected, window: window, pid: pid, process: process}
-	if !protectedConsentProcess(process, pid, expected.Session) || !scope.Active() {
+	if !scope.protectedProcess() || !scope.Active() {
 		_ = scope.Close()
 
 		return nil, os.ErrPermission
@@ -103,7 +102,7 @@ func (scope *ConsentDesktop) HitTest(point image.Point) bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	return scope.Active() && PhysicalPointInWindow(scope.window, scope.pid, point) && scope.Active()
+	return scope.Active() && PointInWindow(WindowTarget{Window: scope.window, PID: scope.pid}, point) && scope.Active()
 }
 
 // Bounds returns the visible bounds of the pinned confirmation window in physical pixels.
@@ -164,38 +163,4 @@ func windowPID(window windows.HWND) uint32 {
 	}
 
 	return pid
-}
-
-func protectedConsentProcess(process windows.Handle, pid, expectedSession uint32) bool {
-	var session uint32
-	if windows.ProcessIdToSessionId(pid, &session) != nil || session != expectedSession {
-		return false
-	}
-
-	if _, err := systemProcessSID(process); err != nil {
-		return false
-	}
-
-	folder, err := windows.KnownFolderPath(windows.FOLDERID_System, 0)
-	if err != nil {
-		return false
-	}
-
-	expected := filepath.Join(folder, "consent.exe")
-	var name [windows.MAX_PATH]uint16
-
-	length := uint32(len(name))
-	if windows.QueryFullProcessImageName(process, 0, &name[0], &length) != nil ||
-		!sameLocalImage(expected, windows.UTF16ToString(name[:])) {
-		return false
-	}
-
-	path, err := windows.UTF16PtrFromString(expected)
-	if err != nil || isSystemFileProtected.Find() != nil {
-		return false
-	}
-
-	protected, _, _ := isSystemFileProtected.Call(0, uintptr(unsafe.Pointer(path)))
-
-	return protected != 0
 }

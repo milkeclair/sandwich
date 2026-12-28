@@ -15,7 +15,7 @@ libs="-ldl -lpthread -lm"
 source build/rdp-libs.sh
 
 if [[ $# == 0 || ${CHECK_RDP:-0} == 1 ]]; then
-    go test -count=1 -tags freerdp,freerdp_static \
+    go test -count=1 -tags integration,freerdp,freerdp_static \
         . ./internal/transport/rdp ./internal/transport/peer ./internal/application/role/viewer
 fi
 binary="${1:-$root/sandwich}"

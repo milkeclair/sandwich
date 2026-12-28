@@ -5,7 +5,7 @@ package main
 func (session panelSession) finishRecovery(window desktopWindow, end desktopEvent) {
 	desktop := session.desktop
 
-	if waitsForRecoveryEnd(session.link.Purpose()) {
+	if awaitsRecovery(session.link.Purpose()) {
 		if window.continueRecoveryHandoff(desktop, end) {
 			return
 		}
@@ -20,7 +20,7 @@ func (w desktopWindow) continueRecoveryHandoff(desktop *runtimeState, end deskto
 	desktop.lock.Lock()
 	handoff := desktop.handoffViewer
 
-	if handoff == nil || handoff.local != w.id || !waitsForRecoveryEnd(handoff.transition.source) {
+	if handoff == nil || handoff.local != w.id || !awaitsRecovery(handoff.source) {
 		desktop.lock.Unlock()
 
 		return false
@@ -49,6 +49,20 @@ func (w desktopWindow) continueRecoveryHandoff(desktop *runtimeState, end deskto
 	if start != nil {
 		start()
 	}
+
+	return true
+}
+
+func (desktop *runtimeState) holdHandoffEnd(local string, end func(bool)) bool {
+	desktop.lock.Lock()
+	defer desktop.lock.Unlock()
+
+	handoff := desktop.handoffViewer
+	if handoff == nil || handoff.local != local || handoff.transition.ready {
+		return false
+	}
+
+	handoff.end = end
 
 	return true
 }
