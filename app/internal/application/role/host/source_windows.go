@@ -21,6 +21,7 @@ func hardwareSource(screens capture.Layout) source {
 	if platform.SupportsAV1(screens) {
 		return &hardware{key: true}
 	}
+
 	return nil
 }
 
@@ -35,15 +36,20 @@ func (h *hardware) snapshot(display capture.Display, options captureOptions) ([]
 	// AV1の4:2:0入力は色差サンプルが縦横2画素で一組になる。
 	size.pixels = image.Pt(pixels.X&^1, pixels.Y&^1)
 	before := time.Now()
+
 	if !h.desktop.Acquire(display, size.pixels, options.fps) {
 		return nil, 0
 	}
+
 	start := time.Now()
+
 	if options.measured != nil {
 		options.measured.capture = start.Sub(before)
 		options.measured.convert = 0
 	}
+
 	data := h.desktop.Encode(options.bps, h.key)
 	h.key = false
+
 	return data, time.Since(start)
 }
