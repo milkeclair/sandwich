@@ -45,12 +45,53 @@ func TestSwitchIdle(t *testing.T) {
 		time.Sleep(watchInterval)
 		synctest.Wait()
 
-		var reply struct {
-			ID      string
-			Enabled bool
-		}
-		if json.Unmarshal([]byte(result), &reply) != nil || reply.ID != sample || reply.Enabled || gate.TimedOut() {
+		var reply permission
+		if json.Unmarshal([]byte(result), &reply) != nil || reply.ID != sample || reply.Enabled || !reply.DesktopLost || gate.TimedOut() {
 			t.Fatal("画面の切替を通信断と区別して停止できなかった", result)
 		}
 	})
+}
+
+func TestDesktopLossStopsInputBeforeReporting(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		kind        string
+		expired     bool
+		desktopLost bool
+	}{
+		{name: "desktop changed", kind: "alive", desktopLost: true},
+		{name: "explicit stop", kind: "stop"},
+		{name: "expired lease", kind: "alive", expired: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			driver := &switched{}
+			gate := active(driver)
+			defer gate.Stop()
+			gate.Receive(press, ignore)
+			if test.expired {
+				gate.deadline = time.Now().Add(-time.Second)
+			}
+
+			raw, err := json.Marshal(Event{Kind: test.kind, order: order{ID: sample, Seq: 2}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			called := false
+			gate.Receive(string(raw), func(raw string) {
+				called = true
+				var reply permission
+				if json.Unmarshal([]byte(raw), &reply) != nil || reply.ID != sample ||
+					reply.Enabled || reply.DesktopLost != test.desktopLost {
+					t.Fatalf("停止通知が異なる: %s", raw)
+				}
+
+				if gate.active != "" || gate.queue != nil || driver.releases != 1 {
+					t.Fatal("入力停止と押下解除の前に通知した")
+				}
+			})
+			if !called || len(driver.events) != 1 {
+				t.Fatal("停止通知を送らなかったか、通常入力を継続した")
+			}
+		})
+	}
 }

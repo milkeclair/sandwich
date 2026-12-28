@@ -75,8 +75,9 @@ const (
 func New() *Gate { return &Gate{driver: newDevice()} }
 
 type permission struct {
-	Enabled bool   `json:"enabled"`
-	ID      string `json:"id"`
+	Enabled     bool   `json:"enabled"`
+	ID          string `json:"id"`
+	DesktopLost bool   `json:"desktopLost,omitempty"`
 }
 
 func respond(reply func(string), status permission) {
@@ -107,12 +108,13 @@ func (g *Gate) Receive(raw string, reply func(string)) {
 	}
 
 	safe := g.driver.safe()
+	late := time.Now().After(g.deadline)
 
-	g.expired = msg.Kind != "stop" && safe && time.Now().After(g.deadline)
+	g.expired = msg.Kind != "stop" && safe && late
 	if msg.Kind == "stop" || g.expired || !safe || !g.ordered(msg) {
 		g.close()
 		g.mu.Unlock()
-		respond(reply, permission{ID: msg.ID})
+		respond(reply, permission{ID: msg.ID, DesktopLost: msg.Kind != "stop" && !safe && !late})
 
 		return
 	}
