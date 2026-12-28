@@ -88,6 +88,7 @@ type hostRequest struct {
 
 func acceptHost(ctx context.Context, request hostRequest) error {
 	path, peer, approved := request.path, request.peer, request.approved
+
 	listener, err := winconsole.ListenConsoleAt(path, peer)
 	if err != nil {
 		return err
@@ -110,6 +111,7 @@ func acceptHost(ctx context.Context, request hostRequest) error {
 	}
 
 	companion := consoleCompanion{listener: consent, peer: peer, logon: logon}
+
 	return serveConsentHost(ctx, companionHost{pipe: pipe, approved: approved, companion: companion})
 }
 

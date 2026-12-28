@@ -27,6 +27,7 @@ type consoleRound struct {
 
 func writeConsoleRound(dst io.Writer, round consoleRound) error {
 	mode, share, nonce := round.mode, round.share, round.nonce
+
 	shareID, err := uuid.Parse(share)
 	if err != nil || shareID == uuid.Nil || shareID.String() != share || nonce == uuid.Nil || !mode.valid() {
 		return os.ErrInvalid

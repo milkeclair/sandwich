@@ -89,6 +89,7 @@ type consentOwner struct {
 
 func pinConsentReceiver(pipe windows.Handle, scope consentOwner) (*ConsolePeer, error) {
 	owner, logon := scope.sid, scope.logon
+
 	process, err := openPipeClient(pipe)
 	if err != nil {
 		return nil, os.ErrPermission

@@ -76,6 +76,7 @@ func openConsoleImage(executable string) (*ConsoleImage, error) {
 	directory := filepath.Join(root, "Sandwich")
 
 	const isDirectory = true
+
 	dir, err := openInstalledPath(directory, isDirectory)
 	if err != nil {
 		return nil, err
@@ -140,6 +141,7 @@ type installedPath struct {
 
 func installedIdentity(handle windows.Handle, expected installedPath) bool {
 	path, directory := expected.path, expected.directory
+
 	var info windows.ByHandleFileInformation
 	if windows.GetFileInformationByHandle(handle, &info) != nil || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
 		return false

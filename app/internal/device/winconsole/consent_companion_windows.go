@@ -34,6 +34,7 @@ type ConsentEndpoint struct {
 
 func ListenConsentCompanion(endpoint ConsentEndpoint) (*ConsentCompanionListener, error) {
 	normalPath, peer, logon := endpoint.Path, endpoint.Peer, endpoint.Logon
+
 	path, valid := consentCompanionPath(normalPath)
 	if !valid || peer == nil || !windows.GetCurrentProcessToken().IsElevated() || !samePhysicalLogon(logon) {
 		return nil, os.ErrPermission
@@ -72,6 +73,7 @@ func (listener *ConsentCompanionListener) Accept(ctx context.Context) (*ConsoleP
 // DialConsentCompanion keeps the separately verified helper connection in the approved physical logon.
 func DialConsentCompanion(endpoint ConsentEndpoint) (*ConsolePipe, error) {
 	normalPath, peer, logon := endpoint.Path, endpoint.Peer, endpoint.Logon
+
 	path, valid := consentCompanionPath(normalPath)
 	if !valid || peer == nil || !samePhysicalLogon(logon) {
 		return nil, os.ErrPermission

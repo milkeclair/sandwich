@@ -55,8 +55,10 @@ type shellResult struct {
 }
 
 // Windows x64 の SHELLEXECUTEINFOW のサイズと hProcess の位置を維持する。
-var _ [unsafe.Sizeof(shellExecuteInfo{})]byte = [112]byte{}
-var _ [unsafe.Offsetof(shellExecuteInfo{}.process)]byte = [104]byte{}
+var (
+	_ [unsafe.Sizeof(shellExecuteInfo{})]byte           = [112]byte{}
+	_ [unsafe.Offsetof(shellExecuteInfo{}.process)]byte = [104]byte{}
+)
 
 func elevate(path string, offer winconsole.PipeLaunch) (windows.Handle, error) {
 	verb, err := windows.UTF16PtrFromString("runas")

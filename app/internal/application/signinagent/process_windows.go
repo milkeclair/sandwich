@@ -39,7 +39,7 @@ type workerLaunch struct {
 }
 
 func spawnCaptureProcess(ctx context.Context, launch workerLaunch) (windows.Handle, error) {
-	capture, command, job := launch.capture, launch.command, launch.job
+	capture := launch.capture
 	if err := checkCaptureScope(ctx, capture.active); err != nil {
 		return 0, err
 	}
@@ -51,17 +51,14 @@ func spawnCaptureProcess(ctx context.Context, launch workerLaunch) (windows.Hand
 
 	defer func() { _ = token.Close() }()
 
-	process, err := createSuspendedCapture(token, command)
+	process, err := createSuspendedCapture(token, launch.command)
 	if err != nil {
 		return 0, err
 	}
 
 	defer func() { _ = windows.CloseHandle(process.Thread) }()
 
-	if err := windows.AssignProcessToJobObject(job, process.Process); err != nil {
-		_ = windows.TerminateProcess(process.Process, 1)
-		_ = windows.CloseHandle(process.Process)
-
+	if err := attachCaptureJob(launch.job, process.Process); err != nil {
 		return 0, err
 	}
 
@@ -72,6 +69,17 @@ func spawnCaptureProcess(ctx context.Context, launch workerLaunch) (windows.Hand
 	}
 
 	return process.Process, nil
+}
+
+func attachCaptureJob(job, process windows.Handle) error {
+	if err := windows.AssignProcessToJobObject(job, process); err != nil {
+		_ = windows.TerminateProcess(process, 1)
+		_ = windows.CloseHandle(process)
+
+		return err
+	}
+
+	return nil
 }
 
 func captureToken(session uint32) (windows.Token, error) {
@@ -123,6 +131,7 @@ func captureCommandLine(path string, args []string) (captureCommand, error) {
 
 func createSuspendedCapture(token windows.Token, worker workerCommand) (windows.ProcessInformation, error) {
 	path, args := worker.path, worker.args
+
 	var environment *uint16
 	if err := windows.CreateEnvironmentBlock(&environment, token, false); err != nil {
 		return windows.ProcessInformation{}, err

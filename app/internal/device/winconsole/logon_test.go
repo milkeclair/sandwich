@@ -9,6 +9,7 @@ import (
 
 func TestReusedSession(t *testing.T) {
 	granted := PhysicalLogon{Session: 3, Started: 100}
+
 	const known, unknown = true, false
 	if !granted.Matches(PhysicalLogon{Session: 3, Started: 100}, known) {
 		t.Fatal("the approved logon was not recognised")

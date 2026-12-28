@@ -73,9 +73,10 @@ func checkConsentCycle(t *testing.T, ending cycleEnding) {
 }
 
 func (cycle consentCycle) finish(t *testing.T) {
+	t.Helper()
+
 	worker, closed := cycle.worker, cycle.closed
 	stopped := cycle.ending == localStop
-	t.Helper()
 
 	if stopped {
 		if err := capture.WriteLocalStop(worker); err != nil {
@@ -103,8 +104,9 @@ type consentPrompt struct {
 }
 
 func (cycle consentCycle) readPrompt(t *testing.T) consentPrompt {
-	worker, link := cycle.worker, cycle.link
 	t.Helper()
+
+	worker, link := cycle.worker, cycle.link
 
 	writeConsentFrame(t, worker)
 	raw := waitValue(t, link.received)
@@ -122,8 +124,9 @@ func (cycle consentCycle) readPrompt(t *testing.T) consentPrompt {
 }
 
 func (cycle consentCycle) confirmInput(t *testing.T, prompt consentPrompt) {
-	worker := cycle.worker
 	t.Helper()
+
+	worker := cycle.worker
 
 	correct := consentCommand{ConsentID: prompt.ConsentID, ConsentFrame: prompt.ConsentFrame, ConsentAction: signininput.Action{Kind: "key", Code: "Tab"}}
 	unconfirmed := correct
@@ -147,8 +150,9 @@ func (cycle consentCycle) confirmInput(t *testing.T, prompt consentPrompt) {
 }
 
 func (cycle consentCycle) confirmReturn(t *testing.T) {
-	ctx, link := cycle.ctx, cycle.link
 	t.Helper()
+
+	ctx, link := cycle.ctx, cycle.link
 
 	const generation = 2
 	position := coordinates{Screen: 1, Generation: generation}

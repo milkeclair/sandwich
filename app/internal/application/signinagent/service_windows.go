@@ -39,6 +39,7 @@ func RunService(args []string) error {
 
 type signInService struct{ owner *windows.SID }
 
+// Execute implements svc.Handler, whose three parameters are supplied by the Windows service dispatcher.
 func (service *signInService) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}
 

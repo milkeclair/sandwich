@@ -13,8 +13,9 @@ import (
 )
 
 func (cycle consentCycle) sendCommands(t *testing.T, commands []command) {
-	ctx, link := cycle.ctx, cycle.link
 	t.Helper()
+
+	ctx, link := cycle.ctx, cycle.link
 
 	for _, cmd := range commands {
 		raw, err := json.Marshal(cmd)

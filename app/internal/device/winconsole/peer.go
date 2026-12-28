@@ -22,5 +22,6 @@ func (peer pipePeer) sameProcess(endpoint pipePeer) bool {
 
 func matchesRegisteredService(endpoint pipePeer, registered uint32) bool {
 	pid, session := endpoint.pid, endpoint.session
+
 	return pid != 0 && pid == registered && session == 0
 }

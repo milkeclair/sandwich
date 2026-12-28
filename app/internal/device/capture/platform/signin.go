@@ -17,6 +17,7 @@ type desktopGuard struct {
 
 func checkConsoleLogin(ctx context.Context, guard desktopGuard) error {
 	active, stopped := guard.active, guard.stopped
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}

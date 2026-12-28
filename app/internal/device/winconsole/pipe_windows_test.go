@@ -49,8 +49,9 @@ func TestPipeClosure(t *testing.T) {
 type localPipes struct{ client, server *ConsolePipe }
 
 func checkPipeRoundtrip(t *testing.T, pair localPipes) {
-	client, server := pair.client, pair.server
 	t.Helper()
+
+	client, server := pair.client, pair.server
 
 	if err := server.SetDeadline(time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
@@ -94,7 +95,7 @@ func testConsoleListener(t *testing.T) (*ConsoleListener, *ConsolePeer) {
 
 	t.Cleanup(func() { _ = peer.Close() })
 
-	listener, err := ListenConsolePipe(peer)
+	listener, err := ListenConsoleAt(NewConsolePath(), peer)
 	if err != nil {
 		t.Fatal(err)
 	}

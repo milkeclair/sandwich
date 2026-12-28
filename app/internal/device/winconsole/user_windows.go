@@ -36,8 +36,8 @@ func IsLoginSession(session uint32) bool {
 	return physicalConsoleUser(session, !signedIn)
 }
 
-// IsConsoleSignedIn は同じ現地セッションにもユーザーがログオンしたかを調べる。
-func IsConsoleSignedIn(session uint32) bool {
+// ConsoleLoggedIn は同じ現地セッションにもユーザーがログオンしたかを調べる。
+func ConsoleLoggedIn(session uint32) bool {
 	return physicalConsoleUser(session, signedIn)
 }
 
