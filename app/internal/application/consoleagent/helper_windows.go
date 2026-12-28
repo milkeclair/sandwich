@@ -21,11 +21,14 @@ func Serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+
 	helper, err := winconsole.OpenConsoleHelper()
 	if err != nil {
 		return err
 	}
-	defer helper.Close()
+
+	defer func() { _ = helper.Close() }()
+
 	if !helper.MatchesProcess(windows.CurrentProcess()) {
 		return os.ErrPermission
 	}
@@ -34,7 +37,8 @@ func Serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer windows.CloseHandle(process)
+
+	defer func() { _ = windows.CloseHandle(process) }()
 
 	return serveHost(ctx, offer, process)
 }
@@ -44,14 +48,17 @@ func approvedHost(offer winconsole.PipeLaunch) (windows.Handle, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer host.Close()
+
+	defer func() { _ = host.Close() }()
 
 	process, err := winconsole.OpenLauncher(offer)
 	if err != nil {
 		return 0, err
 	}
+
 	if !host.MatchesProcess(process) {
 		_ = windows.CloseHandle(process)
+
 		return 0, os.ErrPermission
 	}
 
@@ -63,20 +70,24 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 	if err != nil {
 		return err
 	}
-	defer peer.Close()
+
+	defer func() { _ = peer.Close() }()
 
 	listener, err := winconsole.ListenConsolePipeAt(offer.Path, peer)
 	if err != nil {
 		return err
 	}
-	defer listener.Close()
+
+	defer func() { _ = listener.Close() }()
 	logon, known := winconsole.CurrentPhysicalLogon()
+
 	var consent *winconsole.ConsentCompanionListener
 	if known && winconsole.CheckPhysicalSignInService() == nil {
 		consent, _ = winconsole.ListenConsentCompanion(offer.Path, peer, logon)
 	}
+
 	if consent != nil {
-		defer consent.Close()
+		defer func() { _ = consent.Close() }()
 	}
 
 	pipe, err := listener.Accept(ctx)
@@ -86,6 +97,7 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 
 	approved := func() bool {
 		event, err := windows.WaitForSingleObject(process, 0)
+
 		return err == nil && event == uint32(windows.WAIT_TIMEOUT)
 	}
 	if consent == nil {
@@ -101,5 +113,6 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 	err = input.ServeAdministrativeWindow(ctx, pipe, approved, "", func(id string) { share <- id })
 	close(share)
 	<-done
+
 	return err
 }

@@ -15,6 +15,7 @@ func TestLocalPipePath(t *testing.T) {
 	if !IsLocalConsolePipePath(pipePrefix + nonce) {
 		t.Fatal("生成したローカルパスを拒否した")
 	}
+
 	for _, path := range []string{
 		`\\other-host\pipe\sandwich-console-` + nonce,
 		pipePrefix + nonce + `\extra`,

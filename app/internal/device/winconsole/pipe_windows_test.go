@@ -15,24 +15,29 @@ import (
 
 func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 	listener, peer := testConsoleListener(t)
+
 	client, err := DialConsolePipe(listener.Path(), peer)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = client.Close() })
 
 	server, err := listener.Accept(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = server.Close() })
 
 	if err := server.SetDeadline(time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := client.Write([]byte("ok")); err != nil {
 		t.Fatal(err)
 	}
+
 	var data [2]byte
 	if _, err := io.ReadFull(server, data[:]); err != nil || string(data[:]) != "ok" {
 		t.Fatalf("照合済みの相手と通信できなかった: %q, %v", data, err)
@@ -41,9 +46,11 @@ func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 	if err := peer.Close(); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := client.Write([]byte("no")); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("相手の監視を閉じた後も送信できた: %v", err)
 	}
+
 	if _, err := server.Read(data[:]); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("相手の監視を閉じた後も読み取れた: %v", err)
 	}
@@ -57,6 +64,7 @@ func TestConsoleListenerCancelsPendingAccept(t *testing.T) {
 	if _, err := listener.Accept(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("相手が来ない場合に待ち受けを終了できなかった: %v", err)
 	}
+
 	if _, err := listener.Accept(t.Context()); !errors.Is(err, os.ErrClosed) {
 		t.Fatalf("終了済みの待受ハンドルを再使用した: %v", err)
 	}
@@ -64,6 +72,7 @@ func TestConsoleListenerCancelsPendingAccept(t *testing.T) {
 
 func testConsoleListener(t *testing.T) (*ConsoleListener, *ConsolePeer) {
 	t.Helper()
+
 	if !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
 		t.Skip("管理者の通常デスクトップが必要")
 	}
@@ -72,11 +81,14 @@ func testConsoleListener(t *testing.T) (*ConsoleListener, *ConsolePeer) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = peer.Close() })
+
 	listener, err := ListenConsolePipe(peer)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = listener.Close() })
 
 	return listener, peer

@@ -25,6 +25,7 @@ func TestShareConsentUsesOriginalShareAndClosesOnCancellation(t *testing.T) {
 	}
 
 	cancel()
+
 	select {
 	case <-relay.closed:
 	case <-time.After(time.Second):
@@ -49,6 +50,7 @@ func (relay *shareConsentTestRelay) Close() error {
 
 func (relay *shareConsentTestRelay) Open(_ context.Context, share string) (io.ReadWriteCloser, error) {
 	relay.share = share
+
 	return nil, io.EOF
 }
 
@@ -81,9 +83,11 @@ func TestConsoleRoundReusesBindingWithSeparatePipeNames(t *testing.T) {
 	var request bytes.Buffer
 	first := uuid.New()
 	second := uuid.New()
+
 	if err := writeConsoleRound(&request, administrativeMode, share, first); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := writeConsoleRound(&request, consentMode, share, second); err != nil {
 		t.Fatal(err)
 	}

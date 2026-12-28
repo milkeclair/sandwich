@@ -10,6 +10,7 @@ import (
 
 func protectedInstall(handle windows.Handle) bool {
 	sd, err := windows.GetSecurityInfo(handle, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+
 	return err == nil && protectedDescriptor(sd)
 }
 
@@ -42,6 +43,7 @@ func readonlyInstallGrant(dacl *windows.ACL, index uint32) bool {
 	if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 || ace.Header.AceType == windows.ACCESS_DENIED_ACE_TYPE {
 		return true
 	}
+
 	if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
 		return false
 	}

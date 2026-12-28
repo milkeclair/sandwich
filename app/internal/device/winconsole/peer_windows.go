@@ -32,6 +32,7 @@ func PinConsolePeer(process windows.Handle) (*ConsolePeer, error) {
 func pinPipePeer(process windows.Handle, identify func(windows.Handle) (pipePeer, error)) (*ConsolePeer, error) {
 	self := windows.CurrentProcess()
 	var pinned windows.Handle
+
 	const access = windows.PROCESS_QUERY_LIMITED_INFORMATION | windows.SYNCHRONIZE
 	if err := windows.DuplicateHandle(self, process, self, &pinned, access, false, 0); err != nil {
 		return nil, err
@@ -53,6 +54,7 @@ func (peer *ConsolePeer) Close() error {
 
 	handle := peer.process
 	peer.process = 0
+
 	if handle == 0 {
 		return nil
 	}
@@ -100,12 +102,14 @@ func (peer *ConsolePeer) check(pipe windows.Handle, lookup func(windows.Handle, 
 	}
 
 	var session uint32
+
 	ok, _, _ := scope.Call(uintptr(pipe), uintptr(unsafe.Pointer(&session)))
 	if ok == 0 || session != peer.expected.session {
 		return false
 	}
 
 	current, err := peer.identify(peer.process)
+
 	return err == nil && matches(peer.expected, current, windows.WTSGetActiveConsoleSessionId()) && processAlive(peer.process)
 }
 
@@ -129,11 +133,13 @@ func processIdentity(process windows.Handle, identify func(windows.Handle) (stri
 	}
 
 	logon, err := identify(process)
+
 	return pipePeer{pid: pid, session: session, logon: logon}, err
 }
 
 func processAlive(process windows.Handle) bool {
 	status, err := windows.WaitForSingleObject(process, 0)
+
 	return err == nil && status == uint32(windows.WAIT_TIMEOUT)
 }
 
@@ -142,7 +148,8 @@ func processLogon(process windows.Handle) (string, error) {
 	if err := windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token); err != nil {
 		return "", err
 	}
-	defer token.Close()
+
+	defer func() { _ = token.Close() }()
 
 	groups, err := token.GetTokenGroups()
 	if err != nil {

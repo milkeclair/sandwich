@@ -28,11 +28,14 @@ func ApplyPhysicalConsent(ctx context.Context, scope *winconsole.ConsentDesktop,
 	if scope == nil || approved == nil {
 		return os.ErrInvalid
 	}
+
 	return applySecureDesktopAction(ctx, shown, action, func() bool {
 		if !approved() {
 			return false
 		}
+
 		bounds, ok := scope.Bounds()
+
 		return ok && bounds == shown
 	}, scope.HitTest)
 }
@@ -47,43 +50,54 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 
 	active := func() bool {
 		stop, _, _ := keyState.Call(windows.VK_F12)
+
 		return ctx.Err() == nil && stop&0x8000 == 0 && permitted() && ctx.Err() == nil
 	}
 	if !active() || !managerModifiersReleased() {
 		return os.ErrPermission
 	}
+
 	if action.Point != nil {
 		layout := capture.Layout{{Bounds: bounds}}
 		if !applySecurePointer(layout, action, active, hit) {
 			return os.ErrPermission
 		}
+
 		return nil
 	}
-	if action.Kind == "text" {
+
+	if action.Kind == textAction {
 		character, _ := utf8.DecodeRuneInString(action.Text)
 		if !sendUnicodeStroke(character, active) {
 			return os.ErrPermission
 		}
+
 		return nil
 	}
+
 	if !sendKeyStroke(lookup(action.Code), active) {
 		return os.ErrPermission
 	}
+
 	return nil
 }
 
 func applySecurePointer(layout capture.Layout, action signininput.Action, active func() bool, hit func(image.Point) bool) bool {
 	point, ok := layout.Point(0, image.Pt(int(*action.Point.X), int(*action.Point.Y)))
+
 	allowed := func() bool { return active() && (hit == nil || hit(point) && active()) }
 	if !ok || !allowed() {
 		return false
 	}
+
 	if moved, _, _ := cursor.Call(uintptr(point.X), uintptr(point.Y)); moved == 0 {
 		return false
 	}
-	if action.Kind == "move" {
+
+	if action.Kind == moveEvent {
 		return true
 	}
+
 	return sendInputBatch([]packet{
 		{fields: [4]uint32{0, 0, 0, leftDown}},
 		{fields: [4]uint32{0, 0, 0, leftDown * upFactor}},
@@ -91,8 +105,10 @@ func applySecurePointer(layout capture.Layout, action signininput.Action, active
 		if !allowed() {
 			return false
 		}
+
 		var position struct{ X, Y int32 }
 		present, _, _ := physicalCursor.Call(uintptr(unsafe.Pointer(&position)))
+
 		return present != 0 && image.Pt(int(position.X), int(position.Y)) == point
 	})
 }

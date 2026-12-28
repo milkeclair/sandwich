@@ -4,6 +4,7 @@ import "testing"
 
 func TestLaunchOfferRoundTrip(t *testing.T) {
 	want := PipeLaunch{PID: 42, Started: 123, Path: `\\.\pipe\sandwich-console-0123456789abcdef0123456789abcdef`}
+
 	got, err := ParseConsoleLaunch(want.Args())
 	if err != nil || got != want {
 		t.Fatalf("起動情報が一致しない: %+v, %v", got, err)
@@ -28,13 +29,16 @@ func TestRejectInvalidLaunchOffer(t *testing.T) {
 
 func TestPhysicalSignInLaunchUsesOnlyItsPipe(t *testing.T) {
 	const nonce = "0123456789abcdef0123456789abcdef"
+
 	want := PipeLaunch{PID: 10, Started: 1234, Path: signInPipePrefix + nonce}
 	if got, err := ParsePhysicalSignInLaunch(want.Args()); err != nil || got != want {
 		t.Fatalf("物理サインインの起動情報が一致しない: %+v, %v", got, err)
 	}
+
 	if _, err := ParseConsoleLaunch(want.Args()); err == nil {
 		t.Fatal("物理サインインのパイプを通常の管理操作に使った")
 	}
+
 	want.Path = pipePrefix + nonce
 	if _, err := ParsePhysicalSignInLaunch(want.Args()); err == nil {
 		t.Fatal("通常の管理操作のパイプを物理サインインに使った")
@@ -43,6 +47,7 @@ func TestPhysicalSignInLaunchUsesOnlyItsPipe(t *testing.T) {
 
 func TestPhysicalConsentLaunchRequiresSeparateScope(t *testing.T) {
 	const nonce = "0123456789abcdef0123456789abcdef"
+
 	want := ConsentLaunch{
 		Logon: PhysicalLogon{Session: 4, Started: 1234},
 		Pipe:  PipeLaunch{PID: 10, Started: 42, Path: consentPipePrefix + nonce},
@@ -61,6 +66,7 @@ func TestPhysicalConsentLaunchRequiresSeparateScope(t *testing.T) {
 	}
 
 	want.Pipe.Path = consentPipePrefix + nonce
+
 	want.Logon.Started = 0
 	if _, err := ParsePhysicalConsentLaunch(want.Args()); err == nil {
 		t.Fatal("consent launch was accepted without a specific logon")

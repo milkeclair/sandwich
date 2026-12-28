@@ -68,6 +68,7 @@ func TestDesktopLossStopsInputBeforeReporting(t *testing.T) {
 			gate := active(driver)
 			defer gate.Stop()
 			gate.Receive(press, ignore)
+
 			if test.expired {
 				gate.deadline = time.Now().Add(-time.Second)
 			}
@@ -76,9 +77,11 @@ func TestDesktopLossStopsInputBeforeReporting(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			called := false
 			gate.Receive(string(raw), func(raw string) {
 				called = true
+
 				var reply permission
 				if json.Unmarshal([]byte(raw), &reply) != nil || reply.ID != sample ||
 					reply.Enabled || reply.DesktopLost != test.desktopLost {
@@ -89,9 +92,11 @@ func TestDesktopLossStopsInputBeforeReporting(t *testing.T) {
 					t.Fatal("入力停止と押下解除の前に通知した")
 				}
 			})
+
 			if !called || len(driver.events) != 1 {
 				t.Fatal("停止通知を送らなかったか、通常入力を継続した")
 			}
+
 			if gate.CheckDesktop(sample) != test.desktopLost || gate.CheckDesktop("other") {
 				t.Fatal("停止の理由を別の共有へ渡したか、入力停止の理由を失った")
 			}

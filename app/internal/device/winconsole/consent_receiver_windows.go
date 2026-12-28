@@ -18,14 +18,18 @@ func DialPhysicalConsentReceiver(logon PhysicalLogon) (*ConsolePipe, error) {
 	if !windows.GetCurrentProcessToken().IsElevated() || !isConsentReceiverSession(self, logon) {
 		return nil, os.ErrPermission
 	}
+
 	image, err := OpenConsoleHelper()
 	if err != nil {
 		return nil, err
 	}
-	defer image.Close()
+
+	defer func() { _ = image.Close() }()
+
 	if !image.MatchesProcess(self) {
 		return nil, os.ErrPermission
 	}
+
 	return dialSupervisorPipe(consentReceiverPath, func() bool { return isConsentReceiverSession(self, logon) })
 }
 
@@ -34,32 +38,43 @@ func AcceptConsentReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDe
 	if !InPhysicalSignInServiceSession() || owner == nil || !owner.IsValid() {
 		return nil, PhysicalLogon{}, os.ErrPermission
 	}
+
 	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;BA)", signInReceiverAccess)
+
 	handle, err := createProtectedPipe(consentReceiverPath, dacl, windows.PIPE_ACCESS_DUPLEX)
 	if err != nil {
 		return nil, PhysicalLogon{}, err
 	}
+
 	if err := acceptLocalPipe(ctx, handle); err != nil {
 		_ = windows.CloseHandle(handle)
+
 		return nil, PhysicalLogon{}, err
 	}
+
 	logon, known := CurrentPhysicalLogon()
 	if !known {
 		_ = windows.CloseHandle(handle)
+
 		return nil, PhysicalLogon{}, os.ErrPermission
 	}
+
 	peer, err := pinConsentReceiver(handle, owner, logon)
 	if err != nil {
 		_ = windows.CloseHandle(handle)
+
 		return nil, PhysicalLogon{}, err
 	}
+
 	pipe, err := bindPhysicalDesktopPipe(handle, peer, func() bool {
 		current, known := CurrentPhysicalLogon()
+
 		return InPhysicalSignInServiceSession() && logon.Matches(current, known)
 	}, peer.CheckClient)
 	if err != nil {
 		return nil, PhysicalLogon{}, err
 	}
+
 	return pipe, logon, nil
 }
 
@@ -68,15 +83,20 @@ func pinConsentReceiver(pipe windows.Handle, owner *windows.SID, logon PhysicalL
 	if err != nil {
 		return nil, os.ErrPermission
 	}
-	defer windows.CloseHandle(process)
+
+	defer func() { _ = windows.CloseHandle(process) }()
+
 	image, err := OpenConsoleHelper()
 	if err != nil {
 		return nil, err
 	}
-	defer image.Close()
+
+	defer func() { _ = image.Close() }()
+
 	if !image.MatchesProcess(process) || !isConsentReceiverSession(process, logon) || !elevatedConsentOwner(process, owner) {
 		return nil, os.ErrPermission
 	}
+
 	return PinConsolePeer(process)
 }
 
@@ -85,11 +105,14 @@ func isConsentReceiverSession(process windows.Handle, logon PhysicalLogon) bool 
 	if err != nil || pid == 0 || !processAlive(process) {
 		return false
 	}
+
 	var session uint32
 	if windows.ProcessIdToSessionId(pid, &session) != nil || session != logon.Session {
 		return false
 	}
+
 	current, known := CurrentPhysicalLogon()
+
 	return logon.Matches(current, known)
 }
 
@@ -98,7 +121,9 @@ func elevatedConsentOwner(process windows.Handle, owner *windows.SID) bool {
 	if windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token) != nil {
 		return false
 	}
-	defer token.Close()
+
+	defer func() { _ = token.Close() }()
 	user, err := token.GetTokenUser()
+
 	return err == nil && user != nil && user.User.Sid != nil && user.User.Sid.Equals(owner) && token.IsElevated()
 }

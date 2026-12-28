@@ -22,8 +22,18 @@ type managerTarget struct {
 	PID    uint32
 }
 
-const managerWheelStep = 120
-const administrativeArmTimeout = 30 * time.Second
+const (
+	managerWheelStep         = 120
+	administrativeArmTimeout = 30 * time.Second
+)
+
+const (
+	beginAction     = "begin"
+	keepaliveAction = "keepalive"
+	textAction      = "text"
+	clickAction     = "click"
+	rightButton     = "right"
+)
 
 type managerAction struct {
 	Kind   string
@@ -48,19 +58,22 @@ type managerSession struct {
 }
 
 func serveManager(ctx context.Context, channel managerChannel, session managerSession) error {
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 
 	if session.approved == nil || session.apply == nil || !session.approved() {
 		return os.ErrPermission
 	}
+
 	stop := context.AfterFunc(ctx, func() { _ = channel.Close() })
 	defer stop()
 
 	reader := bufio.NewReaderSize(channel, 512)
+
 	share, err := waitForShare(channel, reader, session.approved)
 	if err != nil {
 		return err
 	}
+
 	if session.share != "" && session.share != share {
 		return os.ErrPermission
 	}
@@ -78,10 +91,12 @@ func serveManager(ctx context.Context, channel managerChannel, session managerSe
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
+
 		if err != nil {
 			return err
 		}
-		if ctx.Err() != nil || !session.approved() || action.Kind == "begin" || !session.apply(action) {
+
+		if ctx.Err() != nil || !session.approved() || action.Kind == beginAction || !session.apply(action) {
 			return os.ErrPermission
 		}
 	}
@@ -98,7 +113,8 @@ func waitForShare(channel managerChannel, reader *bufio.Reader, approved func() 
 	if err != nil {
 		return "", err
 	}
-	if action.Kind != "begin" || !approved() {
+
+	if action.Kind != beginAction || !approved() {
 		return "", os.ErrPermission
 	}
 
@@ -114,6 +130,7 @@ func readManagerAction(reader *bufio.Reader) (managerAction, error) {
 	var action managerAction
 	decoder := json.NewDecoder(bytes.NewReader(line))
 	decoder.DisallowUnknownFields()
+
 	var trailing json.RawMessage
 	if decoder.Decode(&action) != nil || !errors.Is(decoder.Decode(&trailing), io.EOF) || !action.valid() {
 		return managerAction{}, os.ErrInvalid
@@ -123,38 +140,43 @@ func readManagerAction(reader *bufio.Reader) (managerAction, error) {
 }
 
 func (action managerAction) valid() bool {
-	if action.Kind == "begin" {
+	if action.Kind == beginAction {
 		share, err := uuid.Parse(action.Share)
+
 		return err == nil && share != uuid.Nil && share.String() == action.Share &&
 			action.Point == nil && action.Code == "" && action.Text == "" && action.Scroll == 0 && action.Target == nil
 	}
+
 	if action.Share != "" {
 		return false
 	}
-	if action.Kind == "keepalive" {
+
+	if action.Kind == keepaliveAction {
 		return action.Point == nil && action.Code == "" && action.Text == "" && action.Scroll == 0 && action.Target == nil
 	}
+
 	if action.Target == nil || action.Target.Window == 0 || action.Target.PID == 0 {
 		return false
 	}
 
-	if action.Kind == "text" {
+	if action.Kind == textAction {
 		return action.Point == nil && action.Code == "" && action.Scroll == 0 && managerText(action.Text)
 	}
+
 	if action.Text != "" {
 		return false
 	}
 
 	hasPoint := action.Point != nil && action.Point.X != nil && action.Point.Y != nil
 	switch action.Kind {
-	case "move":
+	case moveEvent:
 		return hasPoint && action.Code == "" && action.Scroll == 0
-	case "click":
-		return hasPoint && action.Scroll == 0 && (action.Code == "left" || action.Code == "right")
-	case "wheel":
+	case clickAction:
+		return hasPoint && action.Scroll == 0 && (action.Code == "left" || action.Code == rightButton)
+	case wheelEvent:
 		return action.Point == nil && action.Code == "" && action.Scroll != 0 &&
 			action.Scroll >= -managerWheelStep && action.Scroll <= managerWheelStep
-	case "key":
+	case keyEvent:
 		return action.Point == nil && action.Scroll == 0 && managerKey(action.Code)
 	}
 

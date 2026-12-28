@@ -15,7 +15,9 @@ func IsReceiverBatchToken(token windows.Token) bool {
 	if err != nil || size != length || elevated != 0 {
 		return false
 	}
+
 	groups, err := token.GetTokenGroups()
+
 	return err == nil && groups != nil && hasBatchGroup(groups.AllGroups())
 }
 
@@ -25,5 +27,6 @@ func hasBatchGroup(groups []windows.SIDAndAttributes) bool {
 			return true
 		}
 	}
+
 	return false
 }
