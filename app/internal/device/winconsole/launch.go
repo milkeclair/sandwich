@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package winconsole
 
 import (
@@ -26,8 +28,8 @@ func ParseConsoleLaunch(args []string) (PipeLaunch, error) {
 	return parsePipeLaunch(args, pipePrefix)
 }
 
-func ParsePhysicalSignInLaunch(args []string) (PipeLaunch, error) {
-	return parsePipeLaunch(args, signInPipePrefix)
+func ParseLoginLaunch(args []string) (PipeLaunch, error) {
+	return parsePipeLaunch(args, loginPipePrefix)
 }
 
 // ConsentLaunch binds a distinct capture worker to the approved physical logon.
@@ -43,7 +45,7 @@ func (launch ConsentLaunch) Args() []string {
 	}, launch.Pipe.Args()...)
 }
 
-func ParsePhysicalConsentLaunch(args []string) (ConsentLaunch, error) {
+func ParseConsentLaunch(args []string) (ConsentLaunch, error) {
 	const consentArgumentCount = 5
 	if len(args) != consentArgumentCount {
 		return ConsentLaunch{}, os.ErrInvalid

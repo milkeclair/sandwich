@@ -12,23 +12,23 @@ import (
 )
 
 const (
-	signInReceiverPath   = `\\.\pipe\sandwich-signin-receiver`
-	signInReceiverAccess = windows.FILE_READ_DATA | windows.FILE_WRITE_DATA | windows.FILE_READ_ATTRIBUTES | windows.READ_CONTROL | windows.SYNCHRONIZE
+	loginReceiverPath   = `\\.\pipe\sandwich-signin-receiver`
+	loginReceiverAccess = windows.FILE_READ_DATA | windows.FILE_WRITE_DATA | windows.FILE_READ_ATTRIBUTES | windows.READ_CONTROL | windows.SYNCHRONIZE
 )
 
-// PhysicalSignInServiceName は SCM が監督サービスのプロセスを照合するための名前。
-const PhysicalSignInServiceName = "SandwichSignIn"
+// LoginServiceName は SCM が監督サービスのプロセスを照合するための名前。
+const LoginServiceName = "SandwichSignIn"
 
-// CheckPhysicalSignInService は接続を開かず、SCM で監督サービスの稼働を確認する。
-func CheckPhysicalSignInService() error {
-	_, err := runningSignInServicePID()
+// CheckLoginService は接続を開かず、SCM で監督サービスの稼働を確認する。
+func CheckLoginService() error {
+	_, err := runningServicePID()
 
 	return err
 }
 
-// DialPhysicalSignInReceiver は通常権限で動くバッチ版 Sandwich から、映像と入力のパイプを開く。
-func DialPhysicalSignInReceiver() (*ConsolePipe, error) {
-	if !inReceiverSession() || !IsReceiverBatchToken(windows.GetCurrentProcessToken()) {
+// DialLoginReceiver は通常権限で動くバッチ版 Sandwich から、映像と入力のパイプを開く。
+func DialLoginReceiver() (*ConsolePipe, error) {
+	if !inReceiverSession() || !IsBatchToken(windows.GetCurrentProcessToken()) {
 		return nil, os.ErrPermission
 	}
 
@@ -43,16 +43,16 @@ func DialPhysicalSignInReceiver() (*ConsolePipe, error) {
 		return nil, os.ErrPermission
 	}
 
-	return dialSupervisorPipe(signInReceiverPath, inReceiverSession)
+	return dialSupervisorPipe(loginReceiverPath, inReceiverSession)
 }
 
 func dialSupervisorPipe(path string, scope func() bool) (*ConsolePipe, error) {
-	registered, err := runningSignInServicePID()
+	registered, err := runningServicePID()
 	if err != nil {
 		return nil, err
 	}
 
-	handle, err := dialLocalPipe(path, signInReceiverAccess)
+	handle, err := dialLocalPipe(path, loginReceiverAccess)
 	if err != nil {
 		return nil, err
 	}
@@ -63,26 +63,26 @@ func dialSupervisorPipe(path string, scope func() bool) (*ConsolePipe, error) {
 		return nil, os.ErrPermission
 	}
 
-	return bindScopedPipe(handle, func(pipe windows.Handle) bool {
+	return bindScopedPipe(handle, pipePolicy{scope: scope, check: func(pipe windows.Handle) bool {
 		var pid, session uint32
 		if windows.GetNamedPipeServerProcessId(pipe, &pid) != nil {
 			return false
 		}
 
-		ok, _, _ := namedPipeServerScope.Call(uintptr(pipe), uintptr(unsafe.Pointer(&session)))
+		ok, _, _ := pipeServerScope.Call(uintptr(pipe), uintptr(unsafe.Pointer(&session)))
 
-		return ok != 0 && matchesRegisteredService(pid, registered, session)
-	}, scope)
+		return ok != 0 && matchesRegisteredService(pipePeer{pid: pid, session: session}, registered)
+	}})
 }
 
-func runningSignInServicePID() (uint32, error) {
+func runningServicePID() (uint32, error) {
 	manager, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
 		return 0, err
 	}
 
 	defer func() { _ = windows.CloseServiceHandle(manager) }()
-	name := windows.StringToUTF16Ptr(PhysicalSignInServiceName)
+	name := windows.StringToUTF16Ptr(LoginServiceName)
 
 	service, err := windows.OpenService(manager, name, windows.SERVICE_QUERY_STATUS)
 	if err != nil {
@@ -122,15 +122,15 @@ func inReceiverSession() bool {
 	return windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &id) == nil && id == 0
 }
 
-// AcceptSignInReceiver は管理者が指定した受信アカウントのバッチプロセスに映像を渡す。
-func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDesktopPipe, error) {
-	if !InPhysicalSignInServiceSession() || owner == nil || !owner.IsValid() {
+// AcceptLoginReceiver は管理者が指定した受信アカウントのバッチプロセスに映像を渡す。
+func AcceptLoginReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDesktopPipe, error) {
+	if !InServiceSession() || owner == nil || !owner.IsValid() {
 		return nil, os.ErrPermission
 	}
 
-	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;%s)", signInReceiverAccess, owner.String())
+	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;%s)", loginReceiverAccess, owner.String())
 
-	handle, err := createProtectedPipe(signInReceiverPath, dacl)
+	handle, err := createProtectedPipe(loginReceiverPath, dacl)
 	if err != nil {
 		return nil, err
 	}
@@ -141,19 +141,19 @@ func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDes
 		return nil, err
 	}
 
-	peer, err := pinSignInReceiver(handle, owner)
+	peer, err := pinLoginReceiver(handle, owner)
 	if err != nil {
 		_ = windows.CloseHandle(handle)
 
 		return nil, err
 	}
 
-	return bindPhysicalDesktopPipe(handle, peer, InPhysicalSignInServiceSession, func(pipe windows.Handle) bool {
-		return peer.check(pipe, windows.GetNamedPipeClientProcessId, namedPipeClientScope, pipePeer.matchesService)
-	})
+	return peer.bindDesktop(handle, pipePolicy{scope: InServiceSession, check: func(pipe windows.Handle) bool {
+		return peer.check(pipe, pipeIdentity{lookup: windows.GetNamedPipeClientProcessId, scope: pipeClientScope, matches: pipePeer.matchesService})
+	}})
 }
 
-func pinSignInReceiver(pipe windows.Handle, owner *windows.SID) (*ConsolePeer, error) {
+func pinLoginReceiver(pipe windows.Handle, owner *windows.SID) (*ConsolePeer, error) {
 	process, err := openPipeClient(pipe)
 	if err != nil {
 		return nil, os.ErrPermission
@@ -168,7 +168,7 @@ func pinSignInReceiver(pipe windows.Handle, owner *windows.SID) (*ConsolePeer, e
 
 	defer func() { _ = image.Close() }()
 
-	if !image.MatchesProcess(process) || !isSignInReceiver(process, owner) {
+	if !image.MatchesProcess(process) || !isLoginReceiver(process, owner) {
 		return nil, os.ErrPermission
 	}
 
@@ -184,7 +184,7 @@ func openPipeClient(pipe windows.Handle) (windows.Handle, error) {
 	return windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, pid)
 }
 
-func isSignInReceiver(process windows.Handle, owner *windows.SID) bool {
+func isLoginReceiver(process windows.Handle, owner *windows.SID) bool {
 	var token windows.Token
 	if windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token) != nil {
 		return false
@@ -197,5 +197,5 @@ func isSignInReceiver(process windows.Handle, owner *windows.SID) bool {
 		return false
 	}
 
-	return IsReceiverBatchToken(token)
+	return IsBatchToken(token)
 }

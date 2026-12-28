@@ -21,8 +21,8 @@ func LaunchCapture(ctx context.Context) (io.ReadWriteCloser, error) {
 
 	return launchDesktopCapture(ctx, desktopCapture{
 		session: session,
-		active:  func() bool { return winconsole.IsPhysicalSignInSession(session) },
-		listen:  winconsole.ListenPhysicalSignIn,
+		active:  func() bool { return winconsole.IsLoginSession(session) },
+		listen:  winconsole.ListenConsoleLogin,
 		args:    winconsole.PipeLaunch.Args,
 	})
 }
@@ -67,11 +67,11 @@ func launchDesktopCapture(ctx context.Context, capture desktopCapture) (io.ReadW
 		return nil, err
 	}
 
-	if !winconsole.InPhysicalSignInServiceSession() {
+	if !winconsole.InServiceSession() {
 		return nil, os.ErrPermission
 	}
 
-	service, err := winconsole.OpenPhysicalSignInServiceImage()
+	service, err := winconsole.OpenServiceImage()
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func launchDesktopCapture(ctx context.Context, capture desktopCapture) (io.ReadW
 }
 
 func startDesktopStream(ctx context.Context, capture desktopCapture, listener *winconsole.PhysicalDesktopListener) (io.ReadWriteCloser, error) {
-	worker, err := winconsole.OpenPhysicalSignInCaptureImage()
+	worker, err := winconsole.OpenCaptureImage()
 	if err != nil {
 		return nil, err
 	}
@@ -111,17 +111,24 @@ func startDesktopStream(ctx context.Context, capture desktopCapture, listener *w
 
 	launch := winconsole.PipeLaunch{PID: windows.GetCurrentProcessId(), Started: started, Path: listener.Path()}
 
-	process, job, err := startCaptureProcess(ctx, capture, worker.Path(), capture.args(launch))
+	process, job, err := startCaptureProcess(ctx, capture, workerCommand{path: worker.Path(), args: capture.args(launch)})
 	if err != nil {
 		return nil, err
 	}
 
 	defer func() { _ = windows.CloseHandle(process) }()
 
-	return attachDesktopStream(ctx, capture.active, listener, process, job)
+	return attachDesktopStream(ctx, streamAttachment{active: capture.active, listener: listener, process: process, job: job})
 }
 
-func attachDesktopStream(ctx context.Context, active func() bool, listener *winconsole.PhysicalDesktopListener, process, job windows.Handle) (io.ReadWriteCloser, error) {
+type streamAttachment struct {
+	active       func() bool
+	listener     *winconsole.PhysicalDesktopListener
+	process, job windows.Handle
+}
+
+func attachDesktopStream(ctx context.Context, attachment streamAttachment) (io.ReadWriteCloser, error) {
+	active, listener, process, job := attachment.active, attachment.listener, attachment.process, attachment.job
 	pipe, err := listener.Accept(ctx, process)
 	if err != nil {
 		_ = windows.CloseHandle(job)

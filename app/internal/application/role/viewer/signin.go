@@ -1,4 +1,4 @@
-//go:build (freerdp || integration) && cgo
+//go:build freerdp && cgo
 
 package viewer
 
@@ -8,37 +8,50 @@ import (
 	"os"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"github.com/pion/webrtc/v4"
 )
 
-var errPhysicalSignInComplete = errors.New("物理コンソールのサインインが完了しました")
+var errLoginComplete = errors.New("物理コンソールのサインインが完了しました")
 
-func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct{}, commands <-chan signininput.Action, draw func([]byte)) (result error) {
+type loginControls struct {
+	next     <-chan struct{}
+	commands <-chan signininput.Action
+	draw     func([]byte)
+}
+
+type loginViewer struct {
+	loginControls
+	link   *peer.Link
+	stream *peer.Stream
+}
+
+func readConsoleLogin(ctx context.Context, link *peer.Link, controls loginControls) (result error) {
 	stop := context.AfterFunc(ctx, link.Close)
 	defer stop()
 
-	stream, track, err := openSignInViewer(ctx, link)
+	stream, track, err := openLoginViewer(ctx, link)
 	if err != nil {
 		return err
 	}
 
-	notice, inputDone := watchSignInViewer(ctx, link, stream, commands)
+	viewer := loginViewer{loginControls: controls, link: link, stream: stream}
+	notice, inputDone := viewer.watch(ctx)
 	defer func() {
 		link.Close()
 		<-inputDone
 
 		if <-notice == nil && link.Recheck(ctx) == nil {
-			result = errPhysicalSignInComplete
+			result = errLoginComplete
 		}
 	}()
 
-	return readSignInFrames(ctx, link, next, track, draw)
+	return viewer.readFrames(ctx, track)
 }
 
-func openSignInViewer(ctx context.Context, link *peer.Link) (*peer.Stream, *webrtc.TrackRemote, error) {
+func openLoginViewer(ctx context.Context, link *peer.Link) (*peer.Stream, *webrtc.TrackRemote, error) {
 	const startupTimeout = 15 * time.Second
 	start, cancel := context.WithTimeout(ctx, startupTimeout)
 	defer cancel()
@@ -48,7 +61,7 @@ func openSignInViewer(ctx context.Context, link *peer.Link) (*peer.Stream, *webr
 		return nil, nil, err
 	}
 
-	track, err := stream.PhysicalSignInTrack(start)
+	track, err := stream.ConsoleLoginTrack(start)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -56,51 +69,51 @@ func openSignInViewer(ctx context.Context, link *peer.Link) (*peer.Stream, *webr
 	return stream, track, nil
 }
 
-func watchSignInViewer(ctx context.Context, link *peer.Link, stream *peer.Stream, commands <-chan signininput.Action) (<-chan error, <-chan struct{}) {
+func (viewer loginViewer) watch(ctx context.Context) (<-chan error, <-chan struct{}) {
 	notice := make(chan error, 1)
 	inputDone := make(chan struct{})
 	go func() {
 		defer close(inputDone)
-		sendPhysicalSignInInput(ctx, link, stream, commands)
+		viewer.sendInput(ctx)
 	}()
 	go func() {
-		err := stream.WaitPhysicalSignInComplete(ctx)
+		err := viewer.stream.AwaitConsoleLogin(ctx)
 		notice <- err
 
 		if err != nil {
-			link.Close()
+			viewer.link.Close()
 		}
 	}()
 
 	return notice, inputDone
 }
 
-func readSignInFrames(ctx context.Context, link *peer.Link, next <-chan struct{}, track *webrtc.TrackRemote, draw func([]byte)) error {
+func (viewer loginViewer) readFrames(ctx context.Context, track *webrtc.TrackRemote) error {
 	builder := newBuilder(track.SSRC())
 
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-link.Done():
+		case <-viewer.link.Done():
 			return peer.ErrClosed
-		case <-next:
+		case <-viewer.next:
 		}
 
-		data, err := readSignInFrame(track, builder)
+		frame, err := readLoginFrame(track, builder)
 		if err != nil {
 			return err
 		}
 
-		if err := link.Recheck(ctx); err != nil {
+		if err := viewer.link.Recheck(ctx); err != nil {
 			return err
 		}
 
-		draw(data)
+		viewer.draw(frame)
 	}
 }
 
-func readSignInFrame(track *webrtc.TrackRemote, builder *assembler) ([]byte, error) {
+func readLoginFrame(track *webrtc.TrackRemote, builder *assembler) ([]byte, error) {
 	sample := builder.Pop()
 	for sample == nil {
 		packet, _, err := track.ReadRTP()
@@ -119,21 +132,21 @@ func readSignInFrame(track *webrtc.TrackRemote, builder *assembler) ([]byte, err
 	return sample.Data, nil
 }
 
-func sendPhysicalSignInInput(ctx context.Context, link *peer.Link, stream *peer.Stream, commands <-chan signininput.Action) {
+func (viewer loginViewer) sendInput(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-link.Done():
+		case <-viewer.link.Done():
 			return
-		case action, ok := <-commands:
+		case action, ok := <-viewer.commands:
 			if !ok {
 				return
 			}
 
-			if err := stream.SendPhysicalSignInAction(ctx, action); err != nil {
+			if err := viewer.stream.SendLoginAction(ctx, action); err != nil {
 				if !errors.Is(err, peer.ErrClosed) {
-					link.Close()
+					viewer.link.Close()
 				}
 
 				return

@@ -1,3 +1,5 @@
+//go:build windows && amd64 && cgo
+
 package platform
 
 import (
@@ -9,11 +11,11 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-func TestPhysicalSignInFrameKeepsCurrentPixels(t *testing.T) {
+func TestCurrentPixels(t *testing.T) {
 	pixels := image.NewRGBA(image.Rect(0, 0, 1, 1))
 	pixels.Pix[0] = 1
 
-	frame, err := physicalSignInFrame(t.Context(), func() bool { return true }, nil, func() *image.RGBA {
+	frame, err := consoleLoginFrame(t.Context(), desktopGuard{active: func() bool { return true }, stopped: nil}, func() *image.RGBA {
 		return pixels
 	})
 	if err != nil || frame != pixels || frame.Pix[0] != 1 {
@@ -21,12 +23,12 @@ func TestPhysicalSignInFrameKeepsCurrentPixels(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInFrameDiscardsCaptureAfterDesktopChange(t *testing.T) {
+func TestChangedDesktop(t *testing.T) {
 	active := true
 	pixels := image.NewRGBA(image.Rect(0, 0, 1, 1))
 	pixels.Pix[0] = 1
 
-	frame, err := physicalSignInFrame(t.Context(), func() bool { return active }, nil, func() *image.RGBA {
+	frame, err := consoleLoginFrame(t.Context(), desktopGuard{active: func() bool { return active }, stopped: nil}, func() *image.RGBA {
 		active = false
 
 		return pixels
@@ -36,8 +38,8 @@ func TestPhysicalSignInFrameDiscardsCaptureAfterDesktopChange(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInFrameDoesNotCaptureAnotherDesktop(t *testing.T) {
-	frame, err := physicalSignInFrame(t.Context(), func() bool { return false }, nil, func() *image.RGBA {
+func TestForeignDesktop(t *testing.T) {
+	frame, err := consoleLoginFrame(t.Context(), desktopGuard{active: func() bool { return false }, stopped: nil}, func() *image.RGBA {
 		t.Fatal("サインイン画面以外を取得した")
 
 		return nil
@@ -47,12 +49,12 @@ func TestPhysicalSignInFrameDoesNotCaptureAnotherDesktop(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInFrameClearsPixelsOnLocalStop(t *testing.T) {
+func TestStoppedCapture(t *testing.T) {
 	frame := image.NewRGBA(image.Rect(0, 0, 1, 1))
 	frame.Pix[0] = 1
 	stopped := false
 
-	got, err := physicalSignInFrame(t.Context(), func() bool { return true }, func() bool { return stopped }, func() *image.RGBA {
+	got, err := consoleLoginFrame(t.Context(), desktopGuard{active: func() bool { return true }, stopped: func() bool { return stopped }}, func() *image.RGBA {
 		stopped = true
 
 		return frame

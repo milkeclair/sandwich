@@ -7,23 +7,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 )
 
-type consentInputTestPipe struct {
+type consentTestPipe struct {
 	bytes.Buffer
 	deadline time.Time
 }
 
-func (pipe *consentInputTestPipe) SetWriteDeadline(deadline time.Time) error {
+func (pipe *consentTestPipe) SetWriteDeadline(deadline time.Time) error {
 	pipe.deadline = deadline
 
 	return nil
 }
 
-func TestConsentInputRequiresShownFrame(t *testing.T) {
+func TestConsentVisibility(t *testing.T) {
 	control := consentControl{id: "current", sent: 2}
-	var pipe consentInputTestPipe
+	var pipe consentTestPipe
 	want := signininput.Action{Kind: "key", Code: "Tab"}
 	input := func(id string, frame uint32) command {
 		return command{Kind: "consent-input", ConsentID: id, ConsentFrame: frame, ConsentAction: want}
@@ -58,11 +58,21 @@ func TestConsentInputRequiresShownFrame(t *testing.T) {
 		t.Fatalf("表示済みの確認画面だけに制限した入力を送れなかった: %v, %v", got, err)
 	}
 
-	checkExpiredConsent(t, &control, &pipe, queue, shown("current", 2), input("current", 2))
+	checkExpiredConsent(t, expiredConsent{control: &control, pipe: &pipe, queue: queue, shown: shown("current", 2), input: input("current", 2)})
 }
 
-func checkExpiredConsent(t *testing.T, control *consentControl, pipe *consentInputTestPipe, queue chan command, shown, input command) {
+type expiredConsent struct {
+	control      *consentControl
+	pipe         *consentTestPipe
+	queue        chan command
+	shown, input command
+}
+
+func checkExpiredConsent(t *testing.T, check expiredConsent) {
 	t.Helper()
+
+	control, pipe, queue := check.control, check.pipe, check.queue
+	shown, input := check.shown, check.input
 
 	control.shownUntil = time.Now().Add(-time.Second)
 	queue <- shown

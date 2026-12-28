@@ -17,7 +17,7 @@ func (link *Link) Offer(ctx context.Context, key ed25519.PrivateKey) (authentica
 	}
 
 	if link.Purpose() == authentication.PhysicalSignIn {
-		if err := link.offerSignInVideo(); err != nil {
+		if err := link.offerLoginVideo(); err != nil {
 			return authentication.Description{}, err
 		}
 	}
@@ -56,7 +56,7 @@ func (link *Link) Answer(ctx context.Context, key ed25519.PrivateKey, offer auth
 	}
 
 	if link.Purpose() == authentication.PhysicalSignIn {
-		link.receiveSignInVideo()
+		link.receiveLoginVideo()
 	}
 
 	answer, err := link.conn.CreateAnswer(nil)

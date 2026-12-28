@@ -17,7 +17,14 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func serveConsentCompanion(ctx context.Context, listener *winconsole.ConsentCompanionListener, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share <-chan string) {
+type consoleCompanion struct {
+	listener *winconsole.ConsentCompanionListener
+	peer     *winconsole.ConsolePeer
+	logon    winconsole.PhysicalLogon
+}
+
+func (companion consoleCompanion) serve(ctx context.Context, share <-chan string) {
+	listener := companion.listener
 	client, err := listener.Accept(ctx)
 	if err != nil {
 		return
@@ -33,29 +40,37 @@ func serveConsentCompanion(ctx context.Context, listener *winconsole.ConsentComp
 		return
 	case approved, open := <-share:
 		if open {
-			serveConsoleRounds(ctx, client, peer, logon, approved)
+			round := activeRound{peer: companion.peer, logon: companion.logon, share: approved}
+			round.serve(ctx, client)
 		}
 	}
 }
 
-func serveConsoleRounds(ctx context.Context, anchor *winconsole.ConsolePipe, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share string) {
+type activeRound struct {
+	peer  *winconsole.ConsolePeer
+	logon winconsole.PhysicalLogon
+	share string
+}
+
+func (round activeRound) serve(ctx context.Context, anchor *winconsole.ConsolePipe) {
 	for ctx.Err() == nil {
-		mode, path, err := readConsoleRound(anchor, share)
+		mode, path, err := readConsoleRound(anchor, round.share)
 		if err != nil {
 			return
 		}
 
 		switch mode {
 		case consentMode:
-			serveConsentRound(ctx, path, peer, logon, share)
+			round.serveConsent(ctx, path)
 		case administrativeMode:
-			serveAdministrativeRound(ctx, path, peer, logon, share)
+			round.serveInput(ctx, path)
 		}
 	}
 }
 
-func serveConsentRound(ctx context.Context, path string, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share string) {
-	listener, err := winconsole.ListenConsentCompanion(path, peer, logon)
+func (round activeRound) serveConsent(ctx context.Context, path string) {
+	peer, logon, share := round.peer, round.logon, round.share
+	listener, err := winconsole.ListenConsentCompanion(winconsole.ConsentEndpoint{Path: path, Peer: peer, Logon: logon})
 	if err != nil {
 		return
 	}
@@ -75,7 +90,8 @@ func serveConsentRound(ctx context.Context, path string, peer *winconsole.Consol
 	}
 }
 
-func serveAdministrativeRound(ctx context.Context, path string, peer *winconsole.ConsolePeer, logon winconsole.PhysicalLogon, share string) {
+func (round activeRound) serveInput(ctx context.Context, path string) {
+	peer, logon, share := round.peer, round.logon, round.share
 	approved := func() bool {
 		current, known := winconsole.CurrentPhysicalLogon()
 
@@ -85,7 +101,7 @@ func serveAdministrativeRound(ctx context.Context, path string, peer *winconsole
 		return
 	}
 
-	listener, err := winconsole.ListenConsolePipeAt(path, peer)
+	listener, err := winconsole.ListenConsoleAt(path, peer)
 	if err != nil {
 		return
 	}
@@ -94,7 +110,7 @@ func serveAdministrativeRound(ctx context.Context, path string, peer *winconsole
 
 	client, err := listener.Accept(ctx)
 	if err == nil {
-		_ = input.ServeAdministrativeWindow(ctx, client, approved, share, nil)
+		_ = (input.AdministrativeWindow{Approved: approved, Share: share}).Serve(ctx, client)
 	}
 }
 
@@ -125,17 +141,25 @@ func (writer consentWriter) Write(data []byte) (int, error) {
 
 type consentRelay struct {
 	*winconsole.ConsolePipe
-	peer     *winconsole.ConsolePeer
-	logon    winconsole.PhysicalLogon
-	mu       sync.Mutex
-	round    *winconsole.ConsolePipe
+	peer  *winconsole.ConsolePeer
+	logon winconsole.PhysicalLogon
+	relayRound
+	relayClosure
+}
+
+type relayRound struct {
+	mu    sync.Mutex
+	round *winconsole.ConsolePipe
+}
+
+type relayClosure struct {
 	close    sync.Once
 	closeErr error
 }
 
 func connectConsentRelay(path string, process windows.Handle) *consentRelay {
 	logon, ok := winconsole.CurrentPhysicalLogon()
-	if !ok || winconsole.CheckPhysicalSignInService() != nil {
+	if !ok || winconsole.CheckLoginService() != nil {
 		return nil
 	}
 
@@ -144,7 +168,7 @@ func connectConsentRelay(path string, process windows.Handle) *consentRelay {
 		return nil
 	}
 
-	pipe, err := winconsole.DialConsentCompanion(path, peer, logon)
+	pipe, err := winconsole.DialConsentCompanion(winconsole.ConsentEndpoint{Path: path, Peer: peer, Logon: logon})
 	if err != nil {
 		_ = peer.Close()
 
@@ -186,7 +210,7 @@ func (relay *consentRelay) open(ctx context.Context, mode consoleMode, share str
 		return nil, err
 	}
 
-	if err := writeConsoleRound(relay, mode, share, nonce); err != nil {
+	if err := writeConsoleRound(relay, consoleRound{mode: mode, share: share, nonce: nonce}); err != nil {
 		return nil, err
 	}
 
@@ -214,7 +238,7 @@ func (relay *consentRelay) dialRound(ctx context.Context, mode consoleMode, path
 
 		var err error
 		if mode == consentMode {
-			pipe, err = winconsole.DialConsentCompanion(path, relay.peer, relay.logon)
+			pipe, err = winconsole.DialConsentCompanion(winconsole.ConsentEndpoint{Path: path, Peer: relay.peer, Logon: relay.logon})
 		} else {
 			pipe, err = winconsole.DialConsolePipe(path, relay.peer)
 		}
@@ -253,7 +277,7 @@ func (relay *consentRelay) DesktopReturn() (same, normal bool) {
 		return true, false
 	}
 
-	if winconsole.CheckPhysicalSignInService() != nil {
+	if winconsole.CheckLoginService() != nil {
 		return false, false
 	}
 

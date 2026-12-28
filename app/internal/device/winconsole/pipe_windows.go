@@ -28,10 +28,10 @@ type ConsoleListener struct {
 }
 
 func ListenConsolePipe(peer *ConsolePeer) (*ConsoleListener, error) {
-	return ListenConsolePipeAt(NewConsolePipePath(), peer)
+	return ListenConsoleAt(NewConsolePath(), peer)
 }
 
-func NewConsolePipePath() string {
+func NewConsolePath() string {
 	return newPipePath(pipePrefix)
 }
 
@@ -42,8 +42,8 @@ func newPipePath(prefix string) string {
 	return prefix + hex.EncodeToString(nonce[:])
 }
 
-func ListenConsolePipeAt(path string, peer *ConsolePeer) (*ConsoleListener, error) {
-	if peer == nil || !IsLocalConsolePipePath(path) || !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
+func ListenConsoleAt(path string, peer *ConsolePeer) (*ConsoleListener, error) {
+	if peer == nil || !IsConsolePipe(path) || !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
 		return nil, os.ErrPermission
 	}
 
@@ -182,7 +182,7 @@ func waitPipeConnect(ctx context.Context, handle windows.Handle, operation *wind
 }
 
 func DialConsolePipe(path string, peer *ConsolePeer) (*ConsolePipe, error) {
-	if peer == nil || !IsLocalConsolePipePath(path) || !OnDefaultDesktop() {
+	if peer == nil || !IsConsolePipe(path) || !OnDefaultDesktop() {
 		return nil, os.ErrPermission
 	}
 

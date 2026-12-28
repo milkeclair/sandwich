@@ -14,23 +14,23 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"golang.org/x/sys/windows"
 )
 
 func captureConsent(ctx context.Context, args []string) error {
-	launch, err := winconsole.ParsePhysicalConsentLaunch(args)
+	launch, err := winconsole.ParseConsentLaunch(args)
 	if err != nil {
 		return err
 	}
 
 	return withCaptureService(launch.Pipe, func(service windows.Handle) error {
-		return captureConsentWithService(ctx, launch, service)
+		return captureServiceConsent(ctx, launch, service)
 	})
 }
 
-func captureConsentWithService(ctx context.Context, launch winconsole.ConsentLaunch, service windows.Handle) (result error) {
+func captureServiceConsent(ctx context.Context, launch winconsole.ConsentLaunch, service windows.Handle) (result error) {
 	consent, err := waitForConsent(ctx, launch.Logon)
 	if err != nil {
 		return err
@@ -42,7 +42,7 @@ func captureConsentWithService(ctx context.Context, launch winconsole.ConsentLau
 		}
 	}()
 
-	pipe, err := winconsole.DialPhysicalConsentPipe(launch.Pipe.Path, service, consent)
+	pipe, err := winconsole.DialConsentPipe(winconsole.ConsentRoute{Path: launch.Pipe.Path, Service: service, Desktop: consent})
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func serveConsent(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, con
 	visible := make(chan struct{})
 	var first sync.Once
 
-	return runDesktopWorker(ctx, pipe, func(run context.Context) error {
+	return runDesktopWorker(ctx, pipe, desktopTasks{video: func(run context.Context) error {
 		return platform.StreamPhysicalConsent(run, consent, func(bounds image.Rectangle, frame *image.RGBA) error {
 			if bounds != shown {
 				return os.ErrPermission
@@ -101,7 +101,7 @@ func serveConsent(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, con
 				return err
 			}
 
-			if err := capture.WriteLocalFrame(pipe, capture.Display{Bounds: bounds}, frame); err != nil {
+			if err := capture.WriteLocalFrame(pipe, capture.LocalFrame{Display: capture.Display{Bounds: bounds}, Pixels: frame}); err != nil {
 				return err
 			}
 
@@ -109,17 +109,17 @@ func serveConsent(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, con
 
 			return nil
 		})
-	}, func(run context.Context) error {
+	}, input: func(run context.Context) error {
 		select {
 		case <-visible:
-			return readConsentInput(run, pipe, consent, shown)
+			return readConsentInput(run, pipe, input.ConsentInput{Desktop: consent, Shown: shown, Approved: func() bool { return pipe.Check() == nil }})
 		case <-run.Done():
 			return run.Err()
 		}
-	})
+	}})
 }
 
-func readConsentInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, consent *winconsole.ConsentDesktop, shown image.Rectangle) error {
+func readConsentInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, scope input.ConsentInput) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -129,7 +129,7 @@ func readConsentInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe,
 			return err
 		}
 
-		if err := input.ApplyPhysicalConsent(ctx, consent, shown, action, func() bool { return pipe.Check() == nil }); err != nil {
+		if err := scope.Apply(ctx, action); err != nil {
 			return err
 		}
 	}

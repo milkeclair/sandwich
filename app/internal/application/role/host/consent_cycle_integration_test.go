@@ -1,11 +1,10 @@
-//go:build integration && cgo && (windows || darwin || linux) && !android
+//go:build windows && amd64 && cgo && integration
 
 package host
 
 import (
 	"context"
 	"encoding/json"
-	"image"
 	"io"
 	"net"
 	"os"
@@ -14,7 +13,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 )
 
 const consentTestShare = "12345678-1234-1234-1234-123456789012"
@@ -29,12 +28,27 @@ func (relay consentTestRelay) Open(ctx context.Context, share string) (io.ReadWr
 	return relay.Conn, nil
 }
 
-func TestConsentCycleOverWebRTC(t *testing.T) {
-	t.Run("closed window", func(t *testing.T) { checkConsentCycle(t, false) })
-	t.Run("local stop", func(t *testing.T) { checkConsentCycle(t, true) })
+type cycleEnding uint8
+
+const (
+	promptClosed cycleEnding = iota
+	localStop
+)
+
+type consentCycle struct {
+	ctx    context.Context
+	link   clipPair
+	worker net.Conn
+	closed <-chan bool
+	ending cycleEnding
 }
 
-func checkConsentCycle(t *testing.T, localStop bool) {
+func TestConsentCycle(t *testing.T) {
+	t.Run("closed window", func(t *testing.T) { checkConsentCycle(t, promptClosed) })
+	t.Run("local stop", func(t *testing.T) { checkConsentCycle(t, localStop) })
+}
+
+func checkConsentCycle(t *testing.T, ending cycleEnding) {
 	t.Helper()
 
 	const timeout = 5 * time.Second
@@ -52,16 +66,18 @@ func checkConsentCycle(t *testing.T, localStop bool) {
 		closed <- ready
 	}()
 
-	prompt := readConsentPrompt(t, worker, link)
-	confirmConsentInput(t, ctx, link, worker, prompt)
-
-	finishConsentCycle(t, ctx, link, worker, closed, localStop)
+	cycle := consentCycle{ctx: ctx, link: link, worker: worker, closed: closed, ending: ending}
+	prompt := cycle.readPrompt(t)
+	cycle.confirmInput(t, prompt)
+	cycle.finish(t)
 }
 
-func finishConsentCycle(t *testing.T, ctx context.Context, link clipPair, worker net.Conn, closed <-chan bool, localStop bool) {
+func (cycle consentCycle) finish(t *testing.T) {
+	worker, closed := cycle.worker, cycle.closed
+	stopped := cycle.ending == localStop
 	t.Helper()
 
-	if localStop {
+	if stopped {
 		if err := capture.WriteLocalStop(worker); err != nil {
 			t.Fatal(err)
 		}
@@ -71,12 +87,12 @@ func finishConsentCycle(t *testing.T, ctx context.Context, link clipPair, worker
 		t.Fatal(err)
 	}
 
-	if resumed := waitValue(t, closed); resumed == localStop {
-		t.Fatalf("unexpected UAC return: local stop=%t resumed=%t", localStop, resumed)
+	if resumed := waitValue(t, closed); resumed == stopped {
+		t.Fatalf("unexpected UAC return: local stop=%t resumed=%t", stopped, resumed)
 	}
 
-	if !localStop {
-		confirmConsentReturn(t, ctx, link)
+	if !stopped {
+		cycle.confirmReturn(t)
 	}
 }
 
@@ -86,7 +102,8 @@ type consentPrompt struct {
 	Size         int
 }
 
-func readConsentPrompt(t *testing.T, worker net.Conn, link clipPair) consentPrompt {
+func (cycle consentCycle) readPrompt(t *testing.T) consentPrompt {
+	worker, link := cycle.worker, cycle.link
 	t.Helper()
 
 	writeConsentFrame(t, worker)
@@ -104,7 +121,8 @@ func readConsentPrompt(t *testing.T, worker net.Conn, link clipPair) consentProm
 	return prompt
 }
 
-func confirmConsentInput(t *testing.T, ctx context.Context, link clipPair, worker net.Conn, prompt consentPrompt) {
+func (cycle consentCycle) confirmInput(t *testing.T, prompt consentPrompt) {
+	worker := cycle.worker
 	t.Helper()
 
 	correct := consentCommand{ConsentID: prompt.ConsentID, ConsentFrame: prompt.ConsentFrame, ConsentAction: signininput.Action{Kind: "key", Code: "Tab"}}
@@ -119,7 +137,7 @@ func confirmConsentInput(t *testing.T, ctx context.Context, link clipPair, worke
 		{Kind: "consent-input", consentCommand: old},
 		{Kind: "consent-input", consentCommand: correct},
 	}
-	sendConsentCommands(t, ctx, link, commands)
+	cycle.sendCommands(t, commands)
 	writeConsentFrame(t, worker)
 
 	action, err := signininput.Read(worker)
@@ -128,57 +146,18 @@ func confirmConsentInput(t *testing.T, ctx context.Context, link clipPair, worke
 	}
 }
 
-func confirmConsentReturn(t *testing.T, ctx context.Context, link clipPair) {
+func (cycle consentCycle) confirmReturn(t *testing.T) {
+	ctx, link := cycle.ctx, cycle.link
 	t.Helper()
 
 	const generation = 2
 	position := coordinates{Screen: 1, Generation: generation}
-	sendConsentCommands(t, ctx, link, []command{
+	cycle.sendCommands(t, []command{
 		{Kind: "consent-resumed", Screen: position.Screen, Generation: generation - 1},
 		{Kind: "consent-resumed", coordinates: position},
 	})
 
 	if !waitResumeFrame(ctx, link.inbox, position) || len(link.inbox) != 0 {
 		t.Fatal("did not require the new desktop generation before resuming")
-	}
-}
-
-func sendConsentCommands(t *testing.T, ctx context.Context, link clipPair, commands []command) {
-	t.Helper()
-
-	for _, cmd := range commands {
-		raw, err := json.Marshal(cmd)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if err := link.remote.SendText(string(raw)); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
-
-	for len(link.inbox) < len(commands) {
-		select {
-		case <-ctx.Done():
-			t.Fatal("timed out waiting for WebRTC commands")
-		case <-ticker.C:
-		}
-	}
-}
-
-func writeConsentFrame(t *testing.T, worker net.Conn) {
-	t.Helper()
-
-	const timeout = 4 * time.Second
-	if err := worker.SetDeadline(time.Now().Add(timeout)); err != nil {
-		t.Fatal(err)
-	}
-
-	frame := consentFrame(t, capture.Display{Bounds: image.Rect(-8, 8, 0, 16)})
-	if _, err := frame.WriteTo(worker); err != nil {
-		t.Fatal(err)
 	}
 }

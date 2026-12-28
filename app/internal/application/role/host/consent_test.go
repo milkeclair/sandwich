@@ -1,3 +1,5 @@
+//go:build windows && amd64 && cgo
+
 package host
 
 import (
@@ -12,7 +14,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-func TestConsentSwitchRequiresViewerSupport(t *testing.T) {
+func TestConsentSupport(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	change := consentSwitch{pause: cancel}
@@ -33,7 +35,7 @@ func TestConsentSwitchRequiresViewerSupport(t *testing.T) {
 	}
 }
 
-func TestConsentPublisherPinsFirstViewport(t *testing.T) {
+func TestViewportPinning(t *testing.T) {
 	bounds := image.Rect(-8, 8, 0, 16)
 	publisher := consentPublisher{}
 	defer publisher.clear()
@@ -66,7 +68,7 @@ func consentFrame(t *testing.T, display capture.Display) *bytes.Buffer {
 	}
 
 	var wire bytes.Buffer
-	if err := capture.WriteLocalFrame(&wire, display, frame); err != nil {
+	if err := capture.WriteLocalFrame(&wire, capture.LocalFrame{Display: display, Pixels: frame}); err != nil {
 		t.Fatal(err)
 	}
 

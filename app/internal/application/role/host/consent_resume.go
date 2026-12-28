@@ -29,7 +29,7 @@ func (s *Session) shareConsent(ctx context.Context, resume consentResume, round 
 	for ctx.Err() == nil {
 		resume.screen.enableConsent = round.switcher.enable
 
-		reason := s.pauseBeforeConsent(ctx, round.ctx, resume, round.switcher)
+		reason := s.pauseBeforeConsent(ctx, round.ctx, consentRound{resume: resume, switcher: round.switcher})
 		if !round.switcher.lost.Load() || ctx.Err() != nil {
 			return reason
 		}
@@ -66,7 +66,13 @@ func desktopRound(ctx context.Context) normalDesktop {
 	return normalDesktop{ctx: normal, switcher: &consentSwitch{pause: pause}}
 }
 
-func (s *Session) pauseBeforeConsent(ctx, normal context.Context, resume consentResume, switcher *consentSwitch) string {
+type consentRound struct {
+	resume   consentResume
+	switcher *consentSwitch
+}
+
+func (s *Session) pauseBeforeConsent(ctx, normal context.Context, round consentRound) string {
+	resume, switcher := round.resume, round.switcher
 	reason := s.show(normal, resume.stream, resume.screen)
 	gate := resume.stream.desk.gate
 
@@ -97,7 +103,7 @@ func (resume *consentResume) rearm(ctx context.Context, switcher *consentSwitch)
 	apply := resume.call.inputHandler(gate, switcher.desktopLost)
 	apply(input.Event{Kind: allowInput})
 
-	if !gate.ArmAdministrative(resume.call.local, channel, func() bool { return ctx.Err() == nil }) {
+	if !gate.ArmAdministrative(resume.call.local, input.AdministrativeGrant{Channel: channel, Approved: func() bool { return ctx.Err() == nil }}) {
 		_ = channel.Close()
 		gate.Stop()
 
@@ -171,36 +177,4 @@ func waitNormalDesktop(ctx context.Context, desktop func() (same, normal bool)) 
 	}
 
 	return false
-}
-
-func waitResumeFrame(ctx context.Context, incoming <-chan command, position coordinates) bool {
-	for ctx.Err() == nil {
-		select {
-		case <-ctx.Done():
-			return false
-		case cmd, open := <-incoming:
-			if !open {
-				return false
-			}
-
-			if cmd.Kind == "consent-resumed" && cmd.Generation == position.Generation && cmd.Screen == position.Screen {
-				return ctx.Err() == nil
-			}
-		}
-	}
-
-	return false
-}
-
-func discardPriorCommands(generation int, handle func(command) string) func(command) string {
-	return func(cmd command) string {
-		switch cmd.Kind {
-		case "select", shownInput, "reset", moveInput, buttonInput, "key", "wheel":
-			if cmd.Generation < generation {
-				return ""
-			}
-		}
-
-		return handle(cmd)
-	}
 }

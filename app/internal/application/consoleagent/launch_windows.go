@@ -25,13 +25,21 @@ func Prepare(ctx context.Context, approved func() bool) (input.AdministrativeCha
 }
 
 type Channel struct {
-	pipe      *winconsole.ConsolePipe
-	peer      *winconsole.ConsolePeer
-	ctx       context.Context
-	cancel    context.CancelFunc
-	approved  func() bool
-	once      sync.Once
-	closeErr  error
+	channelLifetime
+	channelConsent
+	pipe *winconsole.ConsolePipe
+	peer *winconsole.ConsolePeer
+}
+
+type channelLifetime struct {
+	ctx      context.Context
+	cancel   context.CancelFunc
+	approved func() bool
+	once     sync.Once
+	closeErr error
+}
+
+type channelConsent struct {
 	consentMu sync.Mutex
 	consent   *consentRelay
 }
@@ -100,12 +108,19 @@ func Launch(ctx context.Context, approved func() bool) (*Channel, error) {
 		return nil, err
 	}
 
-	offer := winconsole.PipeLaunch{PID: windows.GetCurrentProcessId(), Started: started, Path: winconsole.NewConsolePipePath()}
+	offer := winconsole.PipeLaunch{PID: windows.GetCurrentProcessId(), Started: started, Path: winconsole.NewConsolePath()}
 
-	return launchApprovedHelper(ctx, approved, helper, offer)
+	return launchApprovedHelper(ctx, helperLaunch{approved: approved, helper: helper, offer: offer})
 }
 
-func launchApprovedHelper(ctx context.Context, approved func() bool, helper *winconsole.ConsoleImage, offer winconsole.PipeLaunch) (*Channel, error) {
+type helperLaunch struct {
+	approved func() bool
+	helper   *winconsole.ConsoleImage
+	offer    winconsole.PipeLaunch
+}
+
+func launchApprovedHelper(ctx context.Context, launch helperLaunch) (*Channel, error) {
+	approved, helper, offer := launch.approved, launch.helper, launch.offer
 	if ctx.Err() != nil || !approved() {
 		return nil, os.ErrPermission
 	}
@@ -121,7 +136,7 @@ func launchApprovedHelper(ctx context.Context, approved func() bool, helper *win
 		return nil, os.ErrPermission
 	}
 
-	return connectHelper(ctx, offer, process, approved)
+	return connectHelper(ctx, helperEndpoint{path: offer.Path, process: process, approved: approved})
 }
 
 func openLaunchImages() (*winconsole.ConsoleImage, error) {
@@ -139,7 +154,14 @@ func openLaunchImages() (*winconsole.ConsoleImage, error) {
 	return winconsole.OpenConsoleHelper()
 }
 
-func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process windows.Handle, approved func() bool) (*Channel, error) {
+type helperEndpoint struct {
+	path     string
+	process  windows.Handle
+	approved func() bool
+}
+
+func connectHelper(ctx context.Context, endpoint helperEndpoint) (*Channel, error) {
+	path, process, approved := endpoint.path, endpoint.process, endpoint.approved
 	peer, err := winconsole.PinConsolePeer(process)
 	if err != nil {
 		return nil, err
@@ -149,7 +171,7 @@ func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process win
 	dial, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	pipe, err := dialHelper(dial, offer.Path, peer, approved)
+	pipe, err := dialHelper(dial, hostRequest{path: path, peer: peer, approved: approved})
 	if err != nil {
 		_ = peer.Close()
 
@@ -157,7 +179,7 @@ func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process win
 	}
 
 	live, stop := context.WithCancel(ctx)
-	channel := &Channel{pipe: pipe, peer: peer, ctx: live, cancel: stop, approved: approved, consent: connectConsentRelay(offer.Path, process)}
+	channel := &Channel{pipe: pipe, peer: peer, ctx: live, cancel: stop, approved: approved, consent: connectConsentRelay(path, process)}
 	go func() {
 		<-live.Done()
 		_ = channel.Close()
@@ -166,7 +188,8 @@ func connectHelper(ctx context.Context, offer winconsole.PipeLaunch, process win
 	return channel, nil
 }
 
-func dialHelper(ctx context.Context, path string, peer *winconsole.ConsolePeer, approved func() bool) (*winconsole.ConsolePipe, error) {
+func dialHelper(ctx context.Context, request hostRequest) (*winconsole.ConsolePipe, error) {
+	path, peer, approved := request.path, request.peer, request.approved
 	const interval = 50 * time.Millisecond
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

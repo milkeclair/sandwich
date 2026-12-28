@@ -41,7 +41,7 @@ func TestRelayStreamClosesBothSockets(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	setRelayDeadlines(t, 2*time.Second, viewer, screen)
+	setRelayDeadlines(t, relayWait{timeout: 2 * time.Second, sockets: []*net.UnixConn{viewer, screen}})
 
 	done := make(chan struct{})
 	go func() {
@@ -49,8 +49,8 @@ func TestRelayStreamClosesBothSockets(t *testing.T) {
 		relayStream(ctx, stream, local)
 	}()
 
-	assertForward(t, screen, viewer, "screen")
-	assertForward(t, viewer, screen, "input")
+	assertForward(t, relayCheck{from: screen, destination: viewer, value: "screen"})
+	assertForward(t, relayCheck{from: viewer, destination: screen, value: "input"})
 	cancel()
 
 	select {
@@ -60,11 +60,17 @@ func TestRelayStreamClosesBothSockets(t *testing.T) {
 	}
 
 	for _, conn := range []*net.UnixConn{viewer, screen} {
-		assertRelayEOF(t, conn, "中継を終了した後も接続が残っています")
+		assertRelayEOF(t, relayEOF{conn: conn, message: "中継を終了した後も接続が残っています"})
 	}
 }
 
-func assertForward(t *testing.T, from, destination net.Conn, value string) {
+type relayCheck struct {
+	from, destination net.Conn
+	value             string
+}
+
+func assertForward(t *testing.T, check relayCheck) {
+	from, destination, value := check.from, check.destination, check.value
 	t.Helper()
 
 	if _, err := io.WriteString(from, value); err != nil {
@@ -83,7 +89,7 @@ func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
-	setRelayDeadlines(t, time.Second, viewer, screen)
+	setRelayDeadlines(t, relayWait{timeout: time.Second, sockets: []*net.UnixConn{viewer, screen}})
 
 	done := make(chan struct{})
 	go func() {
@@ -91,15 +97,15 @@ func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
 		relayStream(ctx, stream, local)
 	}()
 
-	assertForward(t, viewer, screen, "input")
+	assertForward(t, relayCheck{from: viewer, destination: screen, value: "input"})
 
 	if err := viewer.CloseWrite(); err != nil {
 		t.Fatal(err)
 	}
 
-	assertRelayEOF(t, screen, "映像側に入力の終端が届きませんでした")
+	assertRelayEOF(t, relayEOF{conn: screen, message: "映像側に入力の終端が届きませんでした"})
 
-	assertForward(t, screen, viewer, "reply")
+	assertForward(t, relayCheck{from: screen, destination: viewer, value: "reply"})
 
 	if err := screen.CloseWrite(); err != nil {
 		t.Fatal(err)
@@ -112,7 +118,13 @@ func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
 	}
 }
 
-func assertRelayEOF(t *testing.T, conn net.Conn, message string) {
+type relayEOF struct {
+	conn    net.Conn
+	message string
+}
+
+func assertRelayEOF(t *testing.T, check relayEOF) {
+	conn, message := check.conn, check.message
 	t.Helper()
 
 	var next [1]byte
@@ -121,7 +133,13 @@ func assertRelayEOF(t *testing.T, conn net.Conn, message string) {
 	}
 }
 
-func setRelayDeadlines(t *testing.T, timeout time.Duration, sockets ...*net.UnixConn) {
+type relayWait struct {
+	timeout time.Duration
+	sockets []*net.UnixConn
+}
+
+func setRelayDeadlines(t *testing.T, wait relayWait) {
+	timeout, sockets := wait.timeout, wait.sockets
 	t.Helper()
 
 	for _, conn := range sockets {

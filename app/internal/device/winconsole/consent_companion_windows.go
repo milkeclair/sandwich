@@ -13,7 +13,7 @@ import (
 const consentCompanionPrefix = `\\.\pipe\sandwich-console-consent-`
 
 func consentCompanionPath(normal string) (string, bool) {
-	if !IsLocalConsolePipePath(normal) {
+	if !IsConsolePipe(normal) {
 		return "", false
 	}
 
@@ -26,7 +26,14 @@ type ConsentCompanionListener struct {
 }
 
 // ListenConsentCompanion prepares a separate pipe for the same pinned host and logon.
-func ListenConsentCompanion(normalPath string, peer *ConsolePeer, logon PhysicalLogon) (*ConsentCompanionListener, error) {
+type ConsentEndpoint struct {
+	Path  string
+	Peer  *ConsolePeer
+	Logon PhysicalLogon
+}
+
+func ListenConsentCompanion(endpoint ConsentEndpoint) (*ConsentCompanionListener, error) {
+	normalPath, peer, logon := endpoint.Path, endpoint.Peer, endpoint.Logon
 	path, valid := consentCompanionPath(normalPath)
 	if !valid || peer == nil || !windows.GetCurrentProcessToken().IsElevated() || !samePhysicalLogon(logon) {
 		return nil, os.ErrPermission
@@ -59,11 +66,12 @@ func (listener *ConsentCompanionListener) Accept(ctx context.Context) (*ConsoleP
 		return nil, err
 	}
 
-	return bindScopedPipe(handle, listener.listener.peer.CheckClient, func() bool { return samePhysicalLogon(listener.logon) })
+	return bindScopedPipe(handle, pipePolicy{check: listener.listener.peer.CheckClient, scope: func() bool { return samePhysicalLogon(listener.logon) }})
 }
 
 // DialConsentCompanion keeps the separately verified helper connection in the approved physical logon.
-func DialConsentCompanion(normalPath string, peer *ConsolePeer, logon PhysicalLogon) (*ConsolePipe, error) {
+func DialConsentCompanion(endpoint ConsentEndpoint) (*ConsolePipe, error) {
+	normalPath, peer, logon := endpoint.Path, endpoint.Peer, endpoint.Logon
 	path, valid := consentCompanionPath(normalPath)
 	if !valid || peer == nil || !samePhysicalLogon(logon) {
 		return nil, os.ErrPermission
@@ -74,7 +82,7 @@ func DialConsentCompanion(normalPath string, peer *ConsolePeer, logon PhysicalLo
 		return nil, err
 	}
 
-	return bindScopedPipe(handle, peer.CheckServer, func() bool { return samePhysicalLogon(logon) })
+	return bindScopedPipe(handle, pipePolicy{check: peer.CheckServer, scope: func() bool { return samePhysicalLogon(logon) }})
 }
 
 func samePhysicalLogon(logon PhysicalLogon) bool {

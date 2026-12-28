@@ -123,7 +123,7 @@ func openInstalledPath(path string, directory bool) (windows.Handle, error) {
 		return 0, err
 	}
 
-	if !installedIdentity(handle, path, directory) || !protectedInstall(handle) {
+	if !installedIdentity(handle, installedPath{path: path, directory: directory}) || !protectedInstall(handle) {
 		_ = windows.CloseHandle(handle)
 
 		return 0, os.ErrPermission
@@ -132,7 +132,13 @@ func openInstalledPath(path string, directory bool) (windows.Handle, error) {
 	return handle, nil
 }
 
-func installedIdentity(handle windows.Handle, path string, directory bool) bool {
+type installedPath struct {
+	path      string
+	directory bool
+}
+
+func installedIdentity(handle windows.Handle, expected installedPath) bool {
+	path, directory := expected.path, expected.directory
 	var info windows.ByHandleFileInformation
 	if windows.GetFileInformationByHandle(handle, &info) != nil || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
 		return false

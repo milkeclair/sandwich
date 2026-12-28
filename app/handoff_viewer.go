@@ -9,19 +9,18 @@ import (
 )
 
 type viewerHandoff struct {
-	viewer     *runtimeState
-	local      string
+	viewer *runtimeState
+	handoffSource
 	timer      *time.Timer
 	end        func(bool)
 	transition handoffState
 }
 
 type handoffState struct {
-	source          authentication.Purpose
 	ready, prepared bool
 }
 
-func waitsForRecoveryEnd(source authentication.Purpose) bool {
+func awaitsRecovery(source authentication.Purpose) bool {
 	return source == authentication.VNC || source == authentication.PhysicalSignIn
 }
 
@@ -61,20 +60,6 @@ func (desktop *runtimeState) receiveHandoffWindow(handoff *viewerHandoff, input 
 	default:
 		viewer.receive(viewer.window, input)
 	}
-}
-
-func (desktop *runtimeState) holdHandoffEnd(local string, end func(bool)) bool {
-	desktop.lock.Lock()
-	defer desktop.lock.Unlock()
-
-	handoff := desktop.handoffViewer
-	if handoff == nil || handoff.local != local || handoff.transition.ready {
-		return false
-	}
-
-	handoff.end = end
-
-	return true
 }
 
 func (desktop *runtimeState) showHandoffViewer(handoff *viewerHandoff) {

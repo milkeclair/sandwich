@@ -40,7 +40,7 @@ func TestMixedRecovery(t *testing.T) {
 	}
 }
 
-func TestUnsupportedPhysicalSignInDoesNotOpenOldRecovery(t *testing.T) {
+func TestUnsupportedLogin(t *testing.T) {
 	var owner Owner
 	other := func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
 		t.Error("物理サインインを別の復旧方式として処理しました")
@@ -62,7 +62,7 @@ type recoveryReplyTest struct {
 	raw     string
 }
 
-func TestRecoveryReplyUsesRequestedPurpose(t *testing.T) {
+func TestRecoveryPurpose(t *testing.T) {
 	for _, test := range []recoveryReplyTest{
 		{purpose: authentication.VNC, raw: vncOffer},
 		{purpose: authentication.PhysicalSignIn, raw: physicalOffer},
@@ -84,7 +84,7 @@ func checkRecoveryReply(t *testing.T, test recoveryReplyTest) {
 	defer client.Close()
 
 	opened := make(chan *peer.Link, 1)
-	setReplyTestRoute(t, client, test.purpose, desktop, opened)
+	setReplyRoute(t, replyRoute{client: client, purpose: test.purpose, desktop: desktop, opened: opened})
 
 	var owner Owner
 
@@ -100,8 +100,17 @@ func checkRecoveryReply(t *testing.T, test recoveryReplyTest) {
 	}
 }
 
-func setReplyTestRoute(t *testing.T, client *Client, purpose authentication.Purpose, desktop *peer.Link, opened chan<- *peer.Link) {
+type replyRoute struct {
+	client  *Client
+	purpose authentication.Purpose
+	desktop *peer.Link
+	opened  chan<- *peer.Link
+}
+
+func setReplyRoute(t *testing.T, route replyRoute) {
 	t.Helper()
+
+	client, purpose, desktop, opened := route.client, route.purpose, route.desktop, route.opened
 
 	reject := func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
 		t.Error("復旧要求を別の方式で処理しました")
@@ -109,8 +118,8 @@ func setReplyTestRoute(t *testing.T, client *Client, purpose authentication.Purp
 		return nil, authentication.Description{}, pairing.ErrKey
 	}
 	rejectView := func(string, *peer.Link) { t.Error("別の復旧画面を開きました") }
-	client.AnswerRDP, client.AnswerVNC, client.AnswerPhysicalSignIn = reject, reject, reject
-	client.ViewRDP, client.ViewVNC, client.ViewPhysicalSignIn = rejectView, rejectView, rejectView
+	client.AnswerRDP, client.AnswerVNC, client.AnswerConsoleLogin = reject, reject, reject
+	client.ViewRDP, client.ViewVNC, client.ViewConsoleLogin = rejectView, rejectView, rejectView
 
 	answer := func(context.Context, authentication.Description) (*peer.Link, authentication.Description, error) {
 		return desktop, authentication.Description{Type: "answer", SDP: "reply", Signature: "signed"}, nil
@@ -121,7 +130,7 @@ func setReplyTestRoute(t *testing.T, client *Client, purpose authentication.Purp
 	case authentication.VNC:
 		client.AnswerVNC, client.ViewVNC = answer, view
 	case authentication.PhysicalSignIn:
-		client.AnswerPhysicalSignIn, client.ViewPhysicalSignIn = answer, view
+		client.AnswerConsoleLogin, client.ViewConsoleLogin = answer, view
 	case authentication.RDP, authentication.Desktop:
 		t.Fatal("試験対象外の接続方式", purpose)
 	}

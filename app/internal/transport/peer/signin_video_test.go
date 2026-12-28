@@ -16,7 +16,7 @@ import (
 	"github.com/pion/rtp/codecs"
 )
 
-func TestPhysicalSignInSendsVideoUntilRevoked(t *testing.T) {
+func TestRevokedVideo(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.PhysicalSignIn, authentication.PhysicalSignIn
 	first, second := host.exchange(t, viewer)
@@ -28,30 +28,38 @@ func TestPhysicalSignInSendsVideoUntilRevoked(t *testing.T) {
 	})
 	defer stop()
 
-	sender, receiver := openSignInTestStreams(t, ctx, first, second)
+	pair := openLoginStreams(t, links{ctx: ctx, first: first, second: second})
 	var encoder vp9.Encoder
 	defer encoder.Close()
 
 	encoded := encoder.Encode(image.NewRGBA(image.Rect(0, 0, 64, 64)), 10)
-	if err := sender.SendPhysicalSignInFrame(ctx, encoded, 100*time.Millisecond); err != nil {
+	if err := pair.sender.SendLoginFrame(ctx, encoded, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 
-	checkPhysicalSignInFrame(t, ctx, receiver, encoded)
+	checkLoginFrame(t, frameCheck{ctx: ctx, receiver: pair.receiver, encoded: encoded})
 
 	if err := host.store.Revoke(ctx, host.setup.Target); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := sender.SendPhysicalSignInFrame(ctx, encoded, 100*time.Millisecond); !errors.Is(err, pairing.ErrKey) {
+	if err := pair.sender.SendLoginFrame(ctx, encoded, 100*time.Millisecond); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("復旧を撤回した後も映像を送った", err)
 	}
 }
 
-func checkPhysicalSignInFrame(t *testing.T, ctx context.Context, receiver *Stream, encoded []byte) {
+type frameCheck struct {
+	ctx      context.Context
+	receiver *Stream
+	encoded  []byte
+}
+
+func checkLoginFrame(t *testing.T, check frameCheck) {
 	t.Helper()
 
-	track, err := receiver.PhysicalSignInTrack(ctx)
+	ctx, receiver, encoded := check.ctx, check.receiver, check.encoded
+
+	track, err := receiver.ConsoleLoginTrack(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

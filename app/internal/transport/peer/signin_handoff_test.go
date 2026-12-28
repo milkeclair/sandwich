@@ -5,12 +5,17 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
-func physicalSignInStreams(t *testing.T) (*Stream, *Stream, context.Context) {
+type loginStreams struct {
+	ctx              context.Context
+	sender, receiver *Stream
+}
+
+func consoleLoginStreams(t *testing.T) loginStreams {
 	t.Helper()
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.PhysicalSignIn, authentication.PhysicalSignIn
@@ -18,56 +23,65 @@ func physicalSignInStreams(t *testing.T) (*Stream, *Stream, context.Context) {
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	t.Cleanup(cancel)
 
-	sender, receiver := openSignInTestStreams(t, ctx, first, second)
-
-	return sender, receiver, ctx
+	return openLoginStreams(t, links{ctx: ctx, first: first, second: second})
 }
 
-func openSignInTestStreams(t *testing.T, ctx context.Context, first, second *Link) (*Stream, *Stream) {
+type links struct {
+	ctx           context.Context
+	first, second *Link
+}
+
+func openLoginStreams(t *testing.T, endpoints links) loginStreams {
 	t.Helper()
 
-	sender, err := first.Open(ctx, authentication.PhysicalSignIn)
+	ctx := endpoints.ctx
+
+	sender, err := endpoints.first.Open(ctx, authentication.PhysicalSignIn)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	receiver, err := second.Open(ctx, authentication.PhysicalSignIn)
+	receiver, err := endpoints.second.Open(ctx, authentication.PhysicalSignIn)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return sender, receiver
+	return loginStreams{ctx: ctx, sender: sender, receiver: receiver}
 }
 
-func TestPhysicalSignInHandoffRequiresConfirmedNotice(t *testing.T) {
-	sender, receiver, ctx := physicalSignInStreams(t)
+func TestUnconfirmedHandoff(t *testing.T) {
+	pair := consoleLoginStreams(t)
+	ctx := pair.ctx
+	sender, receiver := pair.sender, pair.receiver
 
 	local := receiver.link.recovery.Local
-	if _, confirmed, ok := receiver.link.PhysicalSignInTarget(local); !ok || confirmed {
+	if target, ok := receiver.link.ConsoleLoginTarget(local); !ok || target.Confirmed {
 		t.Fatal("サインイン通知前に引き継ぎを確定した")
 	}
 
 	readDone := make(chan error, 1)
 	go func() {
-		readDone <- sender.ReceivePhysicalSignInInput(ctx, func(signininput.Action) error { return pairing.ErrKey })
+		readDone <- sender.ReceiveLoginInput(ctx, func(signininput.Action) error { return pairing.ErrKey })
 	}()
-	confirmPhysicalSignIn(t, ctx, sender, receiver)
+	confirmConsoleLogin(t, pair)
 
 	if err := <-readDone; err != nil {
 		t.Fatal(err)
 	}
 
-	if target, confirmed, ok := receiver.link.PhysicalSignInTarget(local); !ok || !confirmed || target != sender.link.recovery.Self {
+	if target, ok := receiver.link.ConsoleLoginTarget(local); !ok || !target.Confirmed || target.Device != sender.link.recovery.Self {
 		t.Fatal("通知を照合した相手を引き継げなかった")
 	}
 }
 
-func TestPhysicalSignInInputAndCompletionShareAuthenticatedStream(t *testing.T) {
-	sender, receiver, ctx := physicalSignInStreams(t)
+func TestAuthenticatedStream(t *testing.T) {
+	pair := consoleLoginStreams(t)
+	ctx := pair.ctx
+	sender, receiver := pair.sender, pair.receiver
 	input := make(chan signininput.Action, 2)
 	done := make(chan error, 1)
 	go func() {
-		done <- sender.ReceivePhysicalSignInInput(ctx, func(action signininput.Action) error {
+		done <- sender.ReceiveLoginInput(ctx, func(action signininput.Action) error {
 			input <- action
 
 			return nil
@@ -75,7 +89,7 @@ func TestPhysicalSignInInputAndCompletionShareAuthenticatedStream(t *testing.T) 
 	}()
 
 	want := signininput.Action{Kind: "text", Text: "@"}
-	if err := receiver.SendPhysicalSignInAction(ctx, want); err != nil {
+	if err := receiver.SendLoginAction(ctx, want); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,24 +102,26 @@ func TestPhysicalSignInInputAndCompletionShareAuthenticatedStream(t *testing.T) 
 		t.Fatal(ctx.Err())
 	}
 
-	confirmPhysicalSignIn(t, ctx, sender, receiver)
+	confirmConsoleLogin(t, pair)
 
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 
-	if err := receiver.SendPhysicalSignInAction(ctx, want); !errors.Is(err, ErrClosed) {
+	if err := receiver.SendLoginAction(ctx, want); !errors.Is(err, ErrClosed) {
 		t.Fatal("サインイン完了後に入力を送れた", err)
 	}
 }
 
-func confirmPhysicalSignIn(t *testing.T, ctx context.Context, sender, receiver *Stream) {
+func confirmConsoleLogin(t *testing.T, pair loginStreams) {
 	t.Helper()
 
-	notified := make(chan error, 1)
-	go func() { notified <- sender.NotifyPhysicalSignInComplete(ctx) }()
+	ctx := pair.ctx
 
-	if err := receiver.WaitPhysicalSignInComplete(ctx); err != nil {
+	notified := make(chan error, 1)
+	go func() { notified <- pair.sender.NotifyConsoleLogin(ctx) }()
+
+	if err := pair.receiver.AwaitConsoleLogin(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -114,7 +130,7 @@ func confirmPhysicalSignIn(t *testing.T, ctx context.Context, sender, receiver *
 	}
 }
 
-func TestPhysicalSignInRejectsInputAfterWithdrawal(t *testing.T) {
+func TestWithdrawnInput(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.PhysicalSignIn, authentication.PhysicalSignIn
 	first, second := host.exchange(t, viewer)
@@ -135,11 +151,11 @@ func TestPhysicalSignInRejectsInputAfterWithdrawal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := sender.SendPhysicalSignInAction(ctx, signininput.Action{Kind: "key", Code: "Enter"}); err != nil {
+	if err := sender.SendLoginAction(ctx, signininput.Action{Kind: "key", Code: "Enter"}); err != nil {
 		t.Fatal(err)
 	}
 
-	err = receiver.ReceivePhysicalSignInInput(ctx, func(signininput.Action) error {
+	err = receiver.ReceiveLoginInput(ctx, func(signininput.Action) error {
 		t.Error("復旧許可の撤回後に操作を受け入れた")
 
 		return nil
@@ -149,17 +165,20 @@ func TestPhysicalSignInRejectsInputAfterWithdrawal(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInHandoffRejectsUnexpectedNotice(t *testing.T) {
-	sender, receiver, ctx := physicalSignInStreams(t)
+func TestUnexpectedNotice(t *testing.T) {
+	pair := consoleLoginStreams(t)
+	ctx := pair.ctx
+	sender, receiver := pair.sender, pair.receiver
+
 	if _, err := sender.Write([]byte{signInAcknowledged}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := receiver.WaitPhysicalSignInComplete(ctx); !errors.Is(err, pairing.ErrKey) {
+	if err := receiver.AwaitConsoleLogin(ctx); !errors.Is(err, pairing.ErrKey) {
 		t.Fatal("誤った通知を受理した", err)
 	}
 
-	if _, confirmed, _ := receiver.link.PhysicalSignInTarget(receiver.link.recovery.Local); confirmed {
+	if target, _ := receiver.link.ConsoleLoginTarget(receiver.link.recovery.Local); target.Confirmed {
 		t.Fatal("誤った通知で引き継ぎを確定した")
 	}
 }

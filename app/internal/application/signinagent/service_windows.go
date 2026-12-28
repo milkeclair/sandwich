@@ -9,15 +9,15 @@ import (
 	"os"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 )
 
 // RunService は SCM に登録した受信アカウントにだけ、物理サインインの画面取得を提供する。
 func RunService(args []string) error {
-	if len(args) != 1 || !winconsole.InPhysicalSignInServiceSession() {
+	if len(args) != 1 || !winconsole.InServiceSession() {
 		return os.ErrPermission
 	}
 
@@ -34,7 +34,7 @@ func RunService(args []string) error {
 		return os.ErrInvalid
 	}
 
-	return svc.Run(winconsole.PhysicalSignInServiceName, &signInService{owner: owner})
+	return svc.Run(winconsole.LoginServiceName, &signInService{owner: owner})
 }
 
 type signInService struct{ owner *windows.SID }
@@ -42,7 +42,7 @@ type signInService struct{ owner *windows.SID }
 func (service *signInService) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}
 
-	image, err := winconsole.OpenPhysicalSignInServiceImage()
+	image, err := winconsole.OpenServiceImage()
 	if err != nil {
 		return false, uint32(windows.ERROR_ACCESS_DENIED)
 	}
@@ -56,7 +56,7 @@ func (service *signInService) Execute(_ []string, requests <-chan svc.ChangeRequ
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- service.serveRecoveryAndConsent(ctx) }()
+	go func() { done <- service.serveRecovery(ctx) }()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 
 	for {
@@ -86,13 +86,13 @@ func serviceExitCode(err error) uint32 {
 	return 0
 }
 
-func (service *signInService) serveRecoveryAndConsent(ctx context.Context) error {
+func (service *signInService) serveRecovery(ctx context.Context) error {
 	return watchDesktopEndpoints(ctx, service.serve, service.serveConsent)
 }
 
 func (service *signInService) serve(ctx context.Context) error {
 	for ctx.Err() == nil {
-		receiver, err := winconsole.AcceptSignInReceiver(ctx, service.owner)
+		receiver, err := winconsole.AcceptLoginReceiver(ctx, service.owner)
 		if ctx.Err() != nil {
 			if receiver != nil {
 				_ = receiver.Close()
@@ -109,13 +109,13 @@ func (service *signInService) serve(ctx context.Context) error {
 			return err
 		}
 
-		serveSignInReceiver(ctx, receiver)
+		serveLoginReceiver(ctx, receiver)
 	}
 
 	return nil
 }
 
-func serveSignInReceiver(ctx context.Context, receiver *winconsole.PhysicalDesktopPipe) {
+func serveLoginReceiver(ctx context.Context, receiver *winconsole.PhysicalDesktopPipe) {
 	defer func() { _ = receiver.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = receiver.Close() })
 	defer stop()
@@ -130,14 +130,14 @@ func serveSignInReceiver(ctx context.Context, receiver *winconsole.PhysicalDeskt
 	go func() {
 		defer close(finished)
 		defer func() { _ = stream.Close() }()
-		forwardSignInInput(receiver, stream)
+		forwardLoginInput(receiver, stream)
 	}()
-	_, _ = io.Copy(signInReceiverWriter{receiver}, stream)
+	_, _ = io.Copy(loginInputWriter{receiver}, stream)
 	_ = receiver.Close()
 	<-finished
 }
 
-func forwardSignInInput(receiver io.Reader, worker io.Writer) {
+func forwardLoginInput(receiver io.Reader, worker io.Writer) {
 	for {
 		action, err := signininput.Read(receiver)
 		if err != nil {
@@ -150,11 +150,11 @@ func forwardSignInInput(receiver io.Reader, worker io.Writer) {
 	}
 }
 
-type signInReceiverWriter struct {
+type loginInputWriter struct {
 	receiver *winconsole.PhysicalDesktopPipe
 }
 
-func (writer signInReceiverWriter) Write(data []byte) (int, error) {
+func (writer loginInputWriter) Write(data []byte) (int, error) {
 	if err := writer.receiver.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 		return 0, err
 	}

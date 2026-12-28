@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package consoleagent
 
 import (
@@ -17,7 +19,14 @@ const (
 
 const consoleRoundVersion = 2
 
-func writeConsoleRound(dst io.Writer, mode consoleMode, share string, nonce uuid.UUID) error {
+type consoleRound struct {
+	mode  consoleMode
+	share string
+	nonce uuid.UUID
+}
+
+func writeConsoleRound(dst io.Writer, round consoleRound) error {
+	mode, share, nonce := round.mode, round.share, round.nonce
 	shareID, err := uuid.Parse(share)
 	if err != nil || shareID == uuid.Nil || shareID.String() != share || nonce == uuid.Nil || !mode.valid() {
 		return os.ErrInvalid

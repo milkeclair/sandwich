@@ -20,16 +20,17 @@ func (channel *administrativeTestChannel) Close() error {
 }
 
 func (*administrativeTestChannel) SetDeadline(time.Time) error { return nil }
-func (*administrativeTestChannel) Write(data []byte) (int, error) {
-	return len(data), nil
+
+func (*administrativeTestChannel) Write(payload []byte) (int, error) {
+	return len(payload), nil
 }
 
-type administrativeConsentTestChannel struct {
+type consentTestChannel struct {
 	administrativeTestChannel
 	taken bool
 }
 
-func (channel *administrativeConsentTestChannel) TakeConsentRelay() consoleagent.ConsentRelay {
+func (channel *consentTestChannel) TakeConsentRelay() consoleagent.ConsentRelay {
 	channel.taken = true
 
 	return nil
@@ -41,16 +42,16 @@ func (viewer administrativeTestViewer) AdministrativeViewer(context.Context, str
 	return viewer.device, true
 }
 
-func TestAdministrativeConsentStaysUnclaimedUntilGateIsArmed(t *testing.T) {
+func TestConsentArming(t *testing.T) {
 	var slot administrativeSlot
 	defer slot.close()
 
-	channel := &administrativeConsentTestChannel{
+	channel := &consentTestChannel{
 		closed: make(chan struct{}),
 	}
 	device := pairing.Device{ID: "test-device", Key: "test-key", Binding: "first"}
 
-	if !slot.prepare(device, channel, time.Minute) {
+	if !slot.prepare(preparation{device: device, channel: channel, duration: time.Minute}) {
 		t.Fatal("管理操作を準備できない")
 	}
 
@@ -74,13 +75,13 @@ func TestAdministrativeConsentStaysUnclaimedUntilGateIsArmed(t *testing.T) {
 	}
 }
 
-func TestAdministrativePreparationMatchesFullRegistrationOnce(t *testing.T) {
+func TestPreparationBinding(t *testing.T) {
 	var slot administrativeSlot
 	defer slot.close()
 	channel := &administrativeTestChannel{closed: make(chan struct{})}
 
 	device := pairing.Device{ID: "test-device", Key: "test-key", Binding: "first"}
-	if !slot.prepare(device, channel, time.Minute) {
+	if !slot.prepare(preparation{device: device, channel: channel, duration: time.Minute}) {
 		t.Fatal("管理操作を準備できない")
 	}
 
@@ -102,7 +103,7 @@ func TestAdministrativePreparationExpires(t *testing.T) {
 	channel := &administrativeTestChannel{closed: make(chan struct{})}
 
 	device := pairing.Device{ID: "test-device"}
-	if !slot.prepare(device, channel, time.Millisecond) {
+	if !slot.prepare(preparation{device: device, channel: channel, duration: time.Millisecond}) {
 		t.Fatal("管理操作を準備できない")
 	}
 
@@ -117,11 +118,11 @@ func TestAdministrativePreparationExpires(t *testing.T) {
 	}
 }
 
-func TestAdministrativePreparationClosesWithHost(t *testing.T) {
+func TestPreparationCleanup(t *testing.T) {
 	var slot administrativeSlot
 
 	channel := &administrativeTestChannel{closed: make(chan struct{})}
-	if !slot.prepare(pairing.Device{ID: "test-device"}, channel, time.Minute) {
+	if !slot.prepare(preparation{device: pairing.Device{ID: "test-device"}, channel: channel, duration: time.Minute}) {
 		t.Fatal("管理操作を準備できない")
 	}
 
@@ -133,12 +134,12 @@ func TestAdministrativePreparationClosesWithHost(t *testing.T) {
 		t.Fatal("ホスト停止後も管理操作のチャネルが開いている")
 	}
 
-	if slot.waiting() || slot.prepare(pairing.Device{}, channel, time.Minute) {
+	if slot.waiting() || slot.prepare(preparation{device: pairing.Device{}, channel: channel, duration: time.Minute}) {
 		t.Fatal("停止済みホストが管理操作を再準備できた")
 	}
 }
 
-func TestStopReceivingCancelsAdministrativePreparation(t *testing.T) {
+func TestReceiverCancellation(t *testing.T) {
 	var host Host
 	host.Configure(Config{File: filepath.Join(t.TempDir(), "endpoint"), Origin: "https://sandwich.example/"})
 	defer host.Close()
@@ -146,7 +147,7 @@ func TestStopReceivingCancelsAdministrativePreparation(t *testing.T) {
 	channel := &administrativeTestChannel{closed: make(chan struct{})}
 
 	device := pairing.Device{ID: "test-device"}
-	if !host.admin.prepare(device, channel, time.Minute) {
+	if !host.admin.prepare(preparation{device: device, channel: channel, duration: time.Minute}) {
 		t.Fatal("管理操作を準備できない")
 	}
 

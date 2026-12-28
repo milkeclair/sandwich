@@ -24,20 +24,20 @@ func StreamPhysicalConsent(ctx context.Context, consent *winconsole.ConsentDeskt
 		return os.ErrPermission
 	}
 
-	if err := checkPhysicalSignIn(ctx, consent.Active, winconsole.PhysicalStopRequested); err != nil {
+	if err := checkConsoleLogin(ctx, desktopGuard{active: consent.Active, stopped: winconsole.PhysicalStopRequested}); err != nil {
 		return err
 	}
 
 	screens := Screens()
 	desktops := make([]Desktop, len(screens))
-	defer closeSecureDesktopScreens(desktops)
+	defer closeDesktopScreens(desktops)
 
 	const interval = 100 * time.Millisecond
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for ctx.Err() == nil {
-		if err := captureConsentViewport(ctx, consent, screens, desktops, receive); err != nil {
+		if err := captureConsentViewport(ctx, consentCapture{consent: consent, screens: screens, desktops: desktops, receive: receive}); err != nil {
 			return err
 		}
 
@@ -51,8 +51,16 @@ func StreamPhysicalConsent(ctx context.Context, consent *winconsole.ConsentDeskt
 	return ctx.Err()
 }
 
-func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesktop, screens capture.Layout, desktops []Desktop, receive func(image.Rectangle, *image.RGBA) error) error {
-	if err := checkPhysicalSignIn(ctx, consent.Active, winconsole.PhysicalStopRequested); err != nil {
+type consentCapture struct {
+	consent  *winconsole.ConsentDesktop
+	screens  capture.Layout
+	desktops []Desktop
+	receive  func(image.Rectangle, *image.RGBA) error
+}
+
+func captureConsentViewport(ctx context.Context, viewport consentCapture) error {
+	consent, screens, desktops, receive := viewport.consent, viewport.screens, viewport.desktops, viewport.receive
+	if err := checkConsoleLogin(ctx, desktopGuard{active: consent.Active, stopped: winconsole.PhysicalStopRequested}); err != nil {
 		return err
 	}
 
@@ -65,7 +73,7 @@ func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesk
 		return os.ErrInvalid
 	}
 
-	frame := cropConsentFrame(bounds, screens, func(index int, screen capture.Display) *image.RGBA {
+	frame := cropConsentFrame(consentViewport{bounds: bounds, screens: screens}, func(index int, screen capture.Display) *image.RGBA {
 		if ctx.Err() != nil || !consent.Active() {
 			return nil
 		}
@@ -76,7 +84,7 @@ func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesk
 		defer clear(frame.Pix)
 	}
 
-	if err := checkPhysicalSignIn(ctx, consent.Active, winconsole.PhysicalStopRequested); err != nil {
+	if err := checkConsoleLogin(ctx, desktopGuard{active: consent.Active, stopped: winconsole.PhysicalStopRequested}); err != nil {
 		return err
 	}
 
@@ -106,7 +114,7 @@ func captureSecureDesktop(desktop *Desktop, screen capture.Display) *image.RGBA 
 	return frame
 }
 
-func closeSecureDesktopScreens(desktops []Desktop) {
+func closeDesktopScreens(desktops []Desktop) {
 	for index := range desktops {
 		desktop := &desktops[index]
 		if desktop.pixels != nil {

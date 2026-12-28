@@ -1,4 +1,4 @@
-//go:build integration && cgo && (windows || darwin || linux) && !android
+//go:build windows && amd64 && cgo && integration
 
 package host
 
@@ -12,7 +12,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-func TestConsentViewportOverWebRTC(t *testing.T) {
+func TestConsentViewport(t *testing.T) {
 	link := connectBoards(t)
 	publisher := consentPublisher{channel: link.local, control: consentControl{id: "test-prompt"}}
 	defer publisher.clear()

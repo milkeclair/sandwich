@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
+func TestPipeClosure(t *testing.T) {
 	listener, peer := testConsoleListener(t)
 
 	client, err := DialConsolePipe(listener.Path(), peer)
@@ -30,7 +30,7 @@ func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 
 	t.Cleanup(func() { _ = server.Close() })
 
-	checkConsoleRoundTrip(t, client, server)
+	checkPipeRoundtrip(t, localPipes{client: client, server: server})
 
 	if err := peer.Close(); err != nil {
 		t.Fatal(err)
@@ -46,7 +46,10 @@ func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 	}
 }
 
-func checkConsoleRoundTrip(t *testing.T, client, server *ConsolePipe) {
+type localPipes struct{ client, server *ConsolePipe }
+
+func checkPipeRoundtrip(t *testing.T, pair localPipes) {
+	client, server := pair.client, pair.server
 	t.Helper()
 
 	if err := server.SetDeadline(time.Now().Add(time.Second)); err != nil {
@@ -63,7 +66,7 @@ func checkConsoleRoundTrip(t *testing.T, client, server *ConsolePipe) {
 	}
 }
 
-func TestConsoleListenerCancelsPendingAccept(t *testing.T) {
+func TestListenerCancel(t *testing.T) {
 	listener, _ := testConsoleListener(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()

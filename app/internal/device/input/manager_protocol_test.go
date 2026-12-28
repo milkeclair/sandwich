@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package input
 
 import (
@@ -13,7 +15,7 @@ const beginAdministrative = `{"kind":"begin","share":"12345678-1234-1234-1234-12
 
 const sampleAdministrativeKey = `{"kind":"key","code":"KeyA","target":{"window":42,"pid":9}}` + "\n"
 
-func TestManagerReadsScopedActions(t *testing.T) {
+func TestScopedActions(t *testing.T) {
 	for _, raw := range []string{
 		`{"kind":"keepalive"}`,
 		`{"target":{"window":42,"pid":9},"kind":"click","code":"left","point":{"x":10,"y":20}}`,
@@ -28,7 +30,7 @@ func TestManagerReadsScopedActions(t *testing.T) {
 	}
 }
 
-func TestManagerRejectsOtherOperations(t *testing.T) {
+func TestInvalidOperations(t *testing.T) {
 	for _, raw := range []string{
 		`{"kind":"allow"}`,
 		`{"kind":"key","code":"KeyA"}`,
@@ -54,7 +56,7 @@ func TestManagerRejectsOtherOperations(t *testing.T) {
 	}
 }
 
-func TestManagerStopsOnRevocation(t *testing.T) {
+func TestManagerRevocation(t *testing.T) {
 	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + sampleAdministrativeKey)}
 	checks := 0
 
@@ -75,7 +77,7 @@ func TestManagerStopsOnRevocation(t *testing.T) {
 	}
 }
 
-func TestManagerDropsInputBeforeShare(t *testing.T) {
+func TestPrematureInput(t *testing.T) {
 	channel := &testManagerChannel{Reader: strings.NewReader(sampleAdministrativeKey)}
 
 	err := serveManager(t.Context(), channel, managerSession{
@@ -96,7 +98,7 @@ func TestManagerDropsInputBeforeShare(t *testing.T) {
 	}
 }
 
-func TestManagerRejectsSecondShare(t *testing.T) {
+func TestRepeatedShare(t *testing.T) {
 	var shares []string
 	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + beginAdministrative)}
 
@@ -136,7 +138,7 @@ func (channel *testManagerChannel) SetDeadline(deadline time.Time) error {
 	return nil
 }
 
-func TestReopenedManagerRequiresOriginalShare(t *testing.T) {
+func TestReopenedManager(t *testing.T) {
 	channel := &testManagerChannel{Reader: strings.NewReader(beginAdministrative + sampleAdministrativeKey)}
 
 	err := serveManager(t.Context(), channel, managerSession{

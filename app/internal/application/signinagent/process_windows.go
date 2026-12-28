@@ -11,13 +11,18 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func startCaptureProcess(ctx context.Context, capture desktopCapture, path string, args []string) (windows.Handle, windows.Handle, error) {
+type workerCommand struct {
+	path string
+	args []string
+}
+
+func startCaptureProcess(ctx context.Context, capture desktopCapture, command workerCommand) (windows.Handle, windows.Handle, error) {
 	job, err := newCaptureJob()
 	if err != nil {
 		return 0, 0, err
 	}
 
-	process, err := spawnCaptureProcess(ctx, capture, path, args, job)
+	process, err := spawnCaptureProcess(ctx, workerLaunch{capture: capture, command: command, job: job})
 	if err != nil {
 		_ = windows.CloseHandle(job)
 
@@ -27,7 +32,14 @@ func startCaptureProcess(ctx context.Context, capture desktopCapture, path strin
 	return process, job, nil
 }
 
-func spawnCaptureProcess(ctx context.Context, capture desktopCapture, path string, args []string, job windows.Handle) (windows.Handle, error) {
+type workerLaunch struct {
+	capture desktopCapture
+	command workerCommand
+	job     windows.Handle
+}
+
+func spawnCaptureProcess(ctx context.Context, launch workerLaunch) (windows.Handle, error) {
+	capture, command, job := launch.capture, launch.command, launch.job
 	if err := checkCaptureScope(ctx, capture.active); err != nil {
 		return 0, err
 	}
@@ -39,7 +51,7 @@ func spawnCaptureProcess(ctx context.Context, capture desktopCapture, path strin
 
 	defer func() { _ = token.Close() }()
 
-	process, err := createSuspendedCapture(token, path, args)
+	process, err := createSuspendedCapture(token, command)
 	if err != nil {
 		return 0, err
 	}
@@ -109,7 +121,8 @@ func captureCommandLine(path string, args []string) (captureCommand, error) {
 	return captureCommand{image: image, command: command, directory: directory}, nil
 }
 
-func createSuspendedCapture(token windows.Token, path string, args []string) (windows.ProcessInformation, error) {
+func createSuspendedCapture(token windows.Token, worker workerCommand) (windows.ProcessInformation, error) {
+	path, args := worker.path, worker.args
 	var environment *uint16
 	if err := windows.CreateEnvironmentBlock(&environment, token, false); err != nil {
 		return windows.ProcessInformation{}, err

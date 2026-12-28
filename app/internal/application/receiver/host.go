@@ -24,11 +24,15 @@ type Host struct {
 	admin   *administrativeSlot
 }
 
-type Config struct {
-	Clipboard       clipboard.Port
-	File, Origin    string
+type notifications struct {
 	Status, Sharing func(string)
-	Handoff         func(context.Context) error
+}
+
+type Config struct {
+	notifications
+	Clipboard    clipboard.Port
+	File, Origin string
+	Handoff      func(context.Context) error
 }
 
 // Configure は接続先を変えても保存に失敗した停止指示を維持する。
@@ -38,7 +42,7 @@ func (h *Host) Configure(config Config) {
 	devices, signals := config.connect(h.marker)
 	admin := &administrativeSlot{}
 	current := config.newSession(devices, signals)
-	config.bindSharing(signals, devices, current)
+	config.bindSharing(handoffBinding{signals, devices, current})
 
 	signals.CancelPending = current.CancelPending
 	signals.Answer = current.Answer
@@ -66,7 +70,8 @@ func (config Config) newSession(devices *wailsapi.Devices, signals *signaling.Cl
 	}
 }
 
-func (config Config) bindSharing(signals *signaling.Client, devices *wailsapi.Devices, current *host.Session) {
+func (config Config) bindSharing(binding handoffBinding) {
+	signals, devices, current := binding.signals, binding.devices, binding.session
 	if runtime.GOOS != "android" {
 		current.Sharing = config.Sharing
 		signals.StartupStatus = config.Status
@@ -83,7 +88,7 @@ func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
 	signals.Reveal = devices.Reveal
 	signals.AnswerRDP = devices.RecoveryAnswer(authentication.RDP)
 	signals.AnswerVNC = devices.RecoveryAnswer(authentication.VNC)
-	signals.AnswerPhysicalSignIn = devices.RecoveryAnswer(authentication.PhysicalSignIn)
+	signals.AnswerConsoleLogin = devices.RecoveryAnswer(authentication.PhysicalSignIn)
 	signals.SignHost = devices.SignHost
 	signals.Nickname = devices.Nickname
 	signals.Receiver = devices.Receiver

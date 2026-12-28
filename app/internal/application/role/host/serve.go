@@ -2,8 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
-	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
@@ -95,7 +93,7 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 	switcher := &consentSwitch{pause: pause}
 	apply := call.inputHandler(gate, switcher.desktopLost)
 
-	if reason := s.activateInput(ctx, call, gate, apply); reason != "" {
+	if reason := s.activateInput(ctx, call, inputHooks{gate: gate, apply: apply}); reason != "" {
 		return reason
 	}
 
@@ -120,7 +118,13 @@ func (s *Session) serve(ctx context.Context, call sharing, stream streaming) str
 	return s.shareConsent(ctx, consentResume{consent: consent, stream: stream, screen: screen, call: call}, round)
 }
 
-func (s *Session) activateInput(ctx context.Context, call sharing, gate *input.Gate, apply func(input.Event)) string {
+type inputHooks struct {
+	gate  *input.Gate
+	apply func(input.Event)
+}
+
+func (s *Session) activateInput(ctx context.Context, call sharing, controls inputHooks) string {
+	gate, apply := controls.gate, controls.apply
 	apply(input.Event{Kind: allowInput})
 
 	if ctx.Err() == nil {
@@ -135,116 +139,4 @@ func (s *Session) activateInput(ctx context.Context, call sharing, gate *input.G
 	}
 
 	return end
-}
-
-type showing struct {
-	apply         func(input.Event)
-	local         string
-	notify        func(string, string)
-	enableConsent func(bool)
-	position      *coordinates
-	resumed       bool
-}
-
-func (s *Session) show(ctx context.Context, stream streaming, screen showing) string {
-	deadline := time.NewTimer(connectTimeout)
-	defer deadline.Stop()
-
-	view := s.firstScreen(screen.local, initialView{screens: stream.screens, deadline: deadline, notify: screen.notify})
-	if screen.position != nil {
-		view.Index, view.Generation = screen.position.Screen, screen.position.Generation
-		defer func() {
-			screen.position.Screen, screen.position.Generation = view.Index, view.Generation
-		}()
-	}
-
-	defer shareAudio(ctx, stream.sound)()
-	ticker := time.NewTicker(stream.video.interval)
-	defer ticker.Stop()
-	frames := output{
-		video: stream.video,
-		text:  sharingText{port: s.Clipboard, channel: stream.channel, notify: screen.notify},
-	}
-	frames.sender.estimate = stream.video.rate.estimate.Target
-	defer frames.sender.stop()
-	defer frames.video.preview.close()
-
-	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}
-
-	handle := frames.handle(ctx, target, frameOptions{channel: stream.channel, ticker: ticker, enableConsent: screen.enableConsent})
-	if screen.resumed {
-		handle = discardPriorCommands(view.Generation, handle)
-	}
-
-	return drawFrames(ctx, &frames, frameLoop{deadline: deadline.C, ticks: ticker.C, incoming: stream.incoming, handle: handle}, target, stream.channel)
-}
-
-func drawFrames(ctx context.Context, frames *output, loop frameLoop, target controls, channel *webrtc.DataChannel) string {
-	for {
-		if reason := frames.awaitFrame(ctx, loop); reason != "" {
-			return reason
-		}
-
-		if reason := frames.draw(ctx, frameTarget{channel: channel, view: *target.view, screens: target.screens}); reason != "" {
-			return reason
-		}
-	}
-}
-
-func (call sharing) inputHandler(gate *input.Gate, desktopLost func() bool) func(input.Event) {
-	seq := 0
-
-	return func(e input.Event) {
-		e.ID, e.Seq = call.local, seq
-		seq++
-		raw, _ := json.Marshal(e)
-		gate.Receive(string(raw), func(reply string) {
-			var result struct{ Enabled, DesktopLost bool }
-			if json.Unmarshal([]byte(reply), &result) != nil {
-				call.cancel()
-
-				return
-			}
-
-			if !result.Enabled && (!result.DesktopLost || !desktopLost()) {
-				call.cancel()
-			}
-		})
-	}
-}
-
-type frameOptions struct {
-	channel       *webrtc.DataChannel
-	ticker        *time.Ticker
-	enableConsent func(bool)
-}
-
-func (frames *output) handle(ctx context.Context, target controls, params frameOptions) func(command) string {
-	return func(cmd command) string {
-		if ctx.Err() != nil {
-			return end
-		}
-
-		if cmd.Kind == "consent-ready" || cmd.Kind == "consent-resume-ready" {
-			if params.enableConsent != nil {
-				params.enableConsent(cmd.Kind == "consent-resume-ready")
-			}
-
-			return ""
-		}
-
-		if cmd.Kind == "preview" || cmd.Kind == "discard" {
-			frames.prepare(ctx, cmd, frameTarget{channel: params.channel, view: *target.view, screens: target.screens})
-
-			return ""
-		}
-
-		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
-			frames.configure(cmd, playback{view: *target.view, ticker: params.ticker})
-
-			return ""
-		}
-
-		return frames.command(cmd, target)
-	}
 }

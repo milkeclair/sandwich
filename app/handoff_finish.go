@@ -6,7 +6,7 @@ import (
 
 func (desktop *runtimeState) confirmHandoffPrepared(handoff *viewerHandoff) {
 	desktop.lock.Lock()
-	if desktop.handoffViewer != handoff || !waitsForRecoveryEnd(handoff.transition.source) || handoff.transition.prepared {
+	if desktop.handoffViewer != handoff || !awaitsRecovery(handoff.source) || handoff.transition.prepared {
 		desktop.lock.Unlock()
 
 		return

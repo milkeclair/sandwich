@@ -1,3 +1,5 @@
+//go:build windows && amd64 && cgo
+
 package platform
 
 import (
@@ -8,7 +10,13 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-func cropConsentFrame(bounds image.Rectangle, screens capture.Layout, read func(int, capture.Display) *image.RGBA) *image.RGBA {
+type consentViewport struct {
+	bounds  image.Rectangle
+	screens capture.Layout
+}
+
+func cropConsentFrame(region consentViewport, read func(int, capture.Display) *image.RGBA) *image.RGBA {
+	bounds, screens := region.bounds, region.screens
 	if !validConsentSpan(bounds.Min.X, bounds.Max.X) || !validConsentSpan(bounds.Min.Y, bounds.Max.Y) {
 		return nil
 	}

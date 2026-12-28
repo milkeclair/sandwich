@@ -26,9 +26,16 @@ type administrativeWindow struct {
 	process   windows.Handle
 }
 
-// ServeAdministrativeWindow は共有開始後の最初の操作で、前面の管理者ウィンドウを固定する。
+type AdministrativeWindow struct {
+	Approved func() bool
+	Share    string
+	Started  func(string)
+}
+
+// Serve は共有開始後の最初の操作で、前面の管理者ウィンドウを固定する。
 // approved は通信路の照合とは別に、監督側で確認した操作の許可を返す。
-func ServeAdministrativeWindow(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool, share string, started func(string)) error {
+func (session AdministrativeWindow) Serve(ctx context.Context, pipe *winconsole.ConsolePipe) error {
+	approved, share, started := session.Approved, session.Share, session.Started
 	if pipe == nil {
 		return os.ErrInvalid
 	}
@@ -246,7 +253,7 @@ func managerModifiersReleased() bool {
 }
 
 func (target administrativeWindow) contains(x, y int32) bool {
-	return winconsole.PhysicalPointInWindow(windows.HWND(target.hwnd), target.pid, image.Pt(int(x), int(y)))
+	return winconsole.PointInWindow(winconsole.WindowTarget{Window: windows.HWND(target.hwnd), PID: target.pid}, image.Pt(int(x), int(y)))
 }
 
 func (target administrativeWindow) pointer(action managerAction) bool {

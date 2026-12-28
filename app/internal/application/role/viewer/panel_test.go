@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
 const panelID = "11111111-2222-4333-8444-555555555555"

@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 )
 
 type consentControl struct {

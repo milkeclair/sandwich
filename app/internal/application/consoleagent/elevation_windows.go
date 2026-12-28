@@ -21,22 +21,42 @@ var (
 )
 
 type shellExecuteInfo struct {
-	size       uint32
-	mask       uint32
-	owner      windows.HWND
+	shellHeader
+	shellCommand
+	shellResult
+	process windows.Handle
+}
+
+type shellHeader struct {
+	size  uint32
+	mask  uint32
+	owner windows.HWND
+}
+
+type shellCommand struct {
 	verb       *uint16
 	file       *uint16
 	parameters *uint16
 	directory  *uint16
 	show       int32
-	instance   windows.Handle
-	item       uintptr
-	class      *uint16
-	classKey   windows.Handle
-	hotkey     uint32
-	icon       windows.Handle
-	process    windows.Handle
 }
+
+type shellClass struct {
+	item     uintptr
+	class    *uint16
+	classKey windows.Handle
+}
+
+type shellResult struct {
+	instance windows.Handle
+	shellClass
+	hotkey uint32
+	icon   windows.Handle
+}
+
+// Windows x64 の SHELLEXECUTEINFOW のサイズと hProcess の位置を維持する。
+var _ [unsafe.Sizeof(shellExecuteInfo{})]byte = [112]byte{}
+var _ [unsafe.Offsetof(shellExecuteInfo{}.process)]byte = [104]byte{}
 
 func elevate(path string, offer winconsole.PipeLaunch) (windows.Handle, error) {
 	verb, err := windows.UTF16PtrFromString("runas")

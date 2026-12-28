@@ -17,10 +17,16 @@ type ConsolePipe struct {
 }
 
 func bindConsolePipe(handle windows.Handle, check func(windows.Handle) bool) (*ConsolePipe, error) {
-	return bindScopedPipe(handle, check, OnDefaultDesktop)
+	return bindScopedPipe(handle, pipePolicy{check: check, scope: OnDefaultDesktop})
 }
 
-func bindScopedPipe(handle windows.Handle, check func(windows.Handle) bool, scope func() bool) (*ConsolePipe, error) {
+type pipePolicy struct {
+	check func(windows.Handle) bool
+	scope func() bool
+}
+
+func bindScopedPipe(handle windows.Handle, policy pipePolicy) (*ConsolePipe, error) {
+	check, scope := policy.check, policy.scope
 	if !scope() || !check(handle) {
 		_ = windows.CloseHandle(handle)
 

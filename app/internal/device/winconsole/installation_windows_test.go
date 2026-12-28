@@ -30,7 +30,7 @@ func TestConsoleInstallDescriptor(t *testing.T) {
 	}
 }
 
-func TestConsoleInstallRejectsOtherImagePaths(t *testing.T) {
+func TestInstallationPath(t *testing.T) {
 	const installed = `C:\Program Files\Sandwich\Sandwich.exe`
 	if !sameLocalImage(installed, `\\?\C:\Program Files\Sandwich\sandwich.exe`) {
 		t.Fatal("保護された設置先の実体を拒否した")

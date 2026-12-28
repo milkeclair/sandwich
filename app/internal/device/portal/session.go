@@ -27,14 +27,20 @@ const (
 type (
 	options = map[string]dbus.Variant
 	Session struct {
+		portalBus
+		outputSet
+		projection
+	}
+	portalBus struct {
 		bus     *dbus.Conn
 		desktop dbus.BusObject
 		handle  dbus.ObjectPath
 		events  chan *dbus.Signal
+	}
+	outputSet struct {
 		extra   []*Session
 		all     capture.Layout
 		current *Session
-		projection
 	}
 	projection struct {
 		layout  capture.Layout
