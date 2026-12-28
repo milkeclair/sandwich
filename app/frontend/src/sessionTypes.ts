@@ -155,8 +155,12 @@ type Format = {
 	height?: number;
 	codec?: string;
 };
+export const consentKey = "consentID";
+
 type StatusHeader = {
 	consent?: number;
+	[consentKey]?: string;
+	consentFrame?: number;
 	metrics?: unknown;
 	stop?: boolean;
 	expired?: boolean;

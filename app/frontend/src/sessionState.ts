@@ -85,6 +85,7 @@ type Protocol = {
 };
 type Activity = {
 	consent?: boolean;
+	consentView?: { id: string; shown: number };
 	active?: boolean;
 	waiting?: boolean;
 	sharing?: boolean;
@@ -93,6 +94,7 @@ type Activity = {
 	stop?: string;
 };
 type Lifecycle = {
+	stopConsent?: () => void;
 	stopText?: () => void;
 	pulse?: Timer;
 	stats?: Timer;
