@@ -170,7 +170,7 @@ func TestServiceLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if token, err := owner.Cached(); err != nil || token != "sample" {
+	if token, err := owner.Read(); err != nil || token != "sample" {
 		t.Fatal("通常画面の認証を準備できません", err)
 	}
 
@@ -184,7 +184,7 @@ func TestServiceLogout(t *testing.T) {
 		t.Error("復旧側がログイン情報の削除を受け付けました", err)
 	}
 
-	if token, err := owner.Cached(); err != nil || token != "sample" {
+	if token, err := owner.Read(); err != nil || token != "sample" {
 		t.Fatal("通常画面のログインが消えました", err)
 	}
 }
