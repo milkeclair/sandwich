@@ -19,23 +19,78 @@ type consentResume struct {
 
 const resumeUnavailable = "UAC 終了後の Windows デスクトップに戻れませんでした。"
 
-func (s *Session) resumeConsent(ctx context.Context, resume consentResume) string {
-	if !resume.prepare(ctx) {
-		return resumeUnavailable
+func (s *Session) shareConsent(ctx context.Context, resume consentResume, normal context.Context, switcher *consentSwitch) string {
+	stream := resume.stream
+	defer func() {
+		switcher.pause()
+		stream.desk.gate.Stop()
+	}()
+
+	for ctx.Err() == nil {
+		resume.screen.enableConsent = switcher.enable
+		reason := s.show(normal, stream, resume.screen)
+		gate := stream.desk.gate
+
+		// 映像取得が入力監視より先に切り替えを検出する場合がある。
+		if ctx.Err() == nil && switcher.ready.Load() && gate.CheckDesktop(resume.call.local) {
+			switcher.desktopLost()
+		}
+		switcher.pause()
+		gate.Stop()
+		if !switcher.lost.Load() || ctx.Err() != nil {
+			return reason
+		}
+
+		reason, ended := showConsent(ctx, resume.consent, stream)
+		if !ended || !switcher.resume || ctx.Err() != nil {
+			return reason
+		}
+
+		resume.screen.position.Generation++
+		if !resume.prepare(ctx) {
+			return resumeUnavailable
+		}
+
+		var pause context.CancelFunc
+		normal, pause = context.WithCancel(ctx)
+		switcher = &consentSwitch{pause: pause}
+		switcher.enable(true)
+		if !resume.rearm(ctx, switcher) {
+			pause()
+			return resumeUnavailable
+		}
 	}
 
-	stream, screen := resume.stream, resume.screen
-	gate := stream.desk.gate
-	screen.enableConsent = nil
-	screen.resumed = true
-	screen.apply = resume.call.inputHandler(gate, func() bool { return false })
-	screen.apply(input.Event{Kind: "allow"})
-	if ctx.Err() != nil {
-		return end
+	return end
+}
+
+func (change *consentSwitch) enable(resume bool) {
+	change.ready.Store(true)
+	change.resume = change.resume || resume
+}
+
+func (resume *consentResume) rearm(ctx context.Context, switcher *consentSwitch) bool {
+	channel, err := resume.consent.OpenAdministrative()
+	if err != nil || channel == nil {
+		return false
 	}
 
+	stream := resume.stream
+	gate := input.New()
+	apply := resume.call.inputHandler(gate, switcher.desktopLost)
+	apply(input.Event{Kind: "allow"})
+	if !gate.ArmAdministrative(resume.call.local, channel, func() bool { return ctx.Err() == nil }) {
+		_ = channel.Close()
+		gate.Stop()
+		return false
+	}
+
+	stream.desk.gate = gate
 	stream.video.reset()
-	return s.show(ctx, stream, screen)
+	resume.screen.apply = apply
+	resume.screen.resumed = true
+
+	return true
 }
 
 func (resume consentResume) prepare(parent context.Context) bool {

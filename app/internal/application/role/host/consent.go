@@ -38,9 +38,6 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 	const maxDuration = 3 * time.Minute
 	ctx, cancel := context.WithTimeout(parent, maxDuration)
 	defer cancel()
-	stop := context.AfterFunc(ctx, consent.Close)
-	defer stop()
-
 	const startTimeout = 12 * time.Second
 	timer := time.AfterFunc(startTimeout, cancel)
 	defer timer.Stop()
@@ -50,6 +47,8 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 		return "Windows の UAC 確認画面を取得できませんでした。", false
 	}
 	defer local.Close()
+	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
+	defer stop()
 
 	publisher := consentPublisher{channel: stream.channel, control: consentControl{id: uuid.NewString()}}
 	defer publisher.clear()
