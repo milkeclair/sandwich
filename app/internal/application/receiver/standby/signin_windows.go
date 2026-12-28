@@ -29,6 +29,7 @@ func RunPhysicalSignIn(ctx context.Context, file, origin string) error {
 		if errors.Is(err, rdphost.ErrSignedIn) && serving.Load() {
 			return errSwitching
 		}
+
 		return err
 	}
 

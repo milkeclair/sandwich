@@ -26,6 +26,7 @@ func physicalSignInAvailable() error {
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
 		return errSwitching
 	}
+
 	return err
 }
 
@@ -33,8 +34,10 @@ func physicalSignInState(before, after uint32, present, known bool) error {
 	if before == 0 || before == ^uint32(0) || before != after || !known {
 		return errSwitching
 	}
+
 	if present {
 		return rdphost.ErrSignedIn
 	}
+
 	return nil
 }

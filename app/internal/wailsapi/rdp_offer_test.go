@@ -172,6 +172,7 @@ func TestPhysicalSignInNeedsCurrentRecoveryGrant(t *testing.T) {
 	ctx := t.Context()
 	setup, key, err := host.claimIncoming(ctx, sampleNonce, authentication.PhysicalSignIn)
 	defer clear(key)
+
 	if err != nil || setup.Purpose != authentication.PhysicalSignIn {
 		t.Fatal("登録済み相手の物理サインインを照合できなかった", err)
 	}

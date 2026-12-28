@@ -31,6 +31,7 @@ func (change *consentSwitch) desktopLost() bool {
 
 	change.lost.Store(true)
 	change.pause()
+
 	return true
 }
 
@@ -52,11 +53,13 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 
 	publisher := consentPublisher{channel: stream.channel, control: consentControl{id: uuid.NewString()}}
 	defer publisher.clear()
+
 	for ctx.Err() == nil {
 		if err := publisher.read(local); err != nil {
 			if publisher.control.sent > 0 {
 				return end, ctx.Err() == nil && publisher.control.shown > 0 && consentClosed(err)
 			}
+
 			return "Windows の UAC 確認画面を取得できませんでした。", false
 		}
 
@@ -67,9 +70,11 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 		if stream.channel.BufferedAmount() > maxBuffer {
 			continue
 		}
+
 		if err := publisher.send(ctx); err != nil {
 			break
 		}
+
 		timer.Stop()
 	}
 
@@ -94,9 +99,11 @@ func (publisher *consentPublisher) read(local io.Reader) error {
 	if err != nil {
 		return err
 	}
+
 	if display.ID != 0 || (publisher.display != (capture.Display{}) && publisher.display != display) {
 		return os.ErrInvalid
 	}
+
 	publisher.display = display
 
 	for i := 0; i < len(publisher.frame.Pix); i += 4 {
@@ -104,6 +111,7 @@ func (publisher *consentPublisher) read(local io.Reader) error {
 		pixels[0], pixels[2] = pixels[2], pixels[0]
 		pixels[3] = 255
 	}
+
 	return nil
 }
 
@@ -114,10 +122,12 @@ func (publisher *consentPublisher) send(ctx context.Context) error {
 
 	clear(publisher.encoded.Bytes())
 	publisher.encoded.Reset()
+
 	const quality = 85
 	if err := jpeg.Encode(&publisher.encoded, &publisher.frame, &jpeg.Options{Quality: quality}); err != nil {
 		return err
 	}
+
 	const maxConsentFrame = 4 << 20
 	if publisher.encoded.Len() > maxConsentFrame {
 		return os.ErrInvalid
@@ -126,8 +136,10 @@ func (publisher *consentPublisher) send(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
 	size := publisher.frame.Rect.Size()
 	next := publisher.control.sent + 1
+
 	header, _ := json.Marshal(struct {
 		ID           string `json:"consentID"`
 		Consent      int    `json:"consent"`
@@ -144,13 +156,17 @@ func (publisher *consentPublisher) send(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+
 		n := min(len(data), chunkSize)
 		if err := publisher.channel.Send(data[:n]); err != nil {
 			return err
 		}
+
 		data = data[n:]
 	}
+
 	publisher.control.sent = next
+
 	return nil
 }
 

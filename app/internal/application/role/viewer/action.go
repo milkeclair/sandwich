@@ -74,6 +74,7 @@ func (p *Panel) apply(msg action) {
 		if p.signIn == nil || p.shown == 0 || msg.Generation != p.shown || p.shown != p.sent || msg.SignIn == nil || !msg.SignIn.Valid() {
 			return
 		}
+
 		select {
 		case p.signIn <- *msg.SignIn:
 		default:

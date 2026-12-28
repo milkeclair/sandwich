@@ -86,6 +86,7 @@ func (slot *administrativeSlot) prepare(device pairing.Device, channel input.Adm
 	slot.mu.Lock()
 	if slot.closed {
 		slot.mu.Unlock()
+
 		return false
 	}
 
@@ -110,6 +111,7 @@ func (slot *administrativeSlot) take(device pairing.Device) input.Administrative
 
 	slot.pending = nil
 	offer.timer.Stop()
+
 	return offer.channel
 }
 
@@ -117,6 +119,7 @@ func (slot *administrativeSlot) expire(offer *administrativeOffer) {
 	slot.mu.Lock()
 	if slot.pending != offer {
 		slot.mu.Unlock()
+
 		return
 	}
 

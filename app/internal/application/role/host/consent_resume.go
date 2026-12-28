@@ -35,8 +35,10 @@ func (s *Session) shareConsent(ctx context.Context, resume consentResume, normal
 		if ctx.Err() == nil && switcher.ready.Load() && gate.CheckDesktop(resume.call.local) {
 			switcher.desktopLost()
 		}
+
 		switcher.pause()
 		gate.Stop()
+
 		if !switcher.lost.Load() || ctx.Err() != nil {
 			return reason
 		}
@@ -55,8 +57,10 @@ func (s *Session) shareConsent(ctx context.Context, resume consentResume, normal
 		normal, pause = context.WithCancel(ctx)
 		switcher = &consentSwitch{pause: pause}
 		switcher.enable(true)
+
 		if !resume.rearm(ctx, switcher) {
 			pause()
+
 			return resumeUnavailable
 		}
 	}
@@ -79,9 +83,11 @@ func (resume *consentResume) rearm(ctx context.Context, switcher *consentSwitch)
 	gate := input.New()
 	apply := resume.call.inputHandler(gate, switcher.desktopLost)
 	apply(input.Event{Kind: "allow"})
+
 	if !gate.ArmAdministrative(resume.call.local, channel, func() bool { return ctx.Err() == nil }) {
 		_ = channel.Close()
 		gate.Stop()
+
 		return false
 	}
 
@@ -99,6 +105,7 @@ func (resume consentResume) prepare(parent context.Context) bool {
 	defer cancel()
 
 	stream := resume.stream
+
 	position := *resume.screen.position
 	if position.Screen < 0 || position.Screen >= len(stream.screens) ||
 		!waitNormalDesktop(ctx, resume.consent.DesktopReturn) ||
@@ -107,6 +114,7 @@ func (resume consentResume) prepare(parent context.Context) bool {
 	}
 
 	snapshot := stream.video.thumbnail(ctx, stream.screens[position.Screen])
+
 	same, normal := resume.consent.DesktopReturn()
 	if !same || !normal || len(snapshot) == 0 || ctx.Err() != nil {
 		return false
@@ -123,12 +131,14 @@ func (resume consentResume) prepare(parent context.Context) bool {
 	}
 
 	same, normal = resume.consent.DesktopReturn()
+
 	return same && normal && ctx.Err() == nil && slices.Equal(stream.screens, stream.desk.screens())
 }
 
 func waitNormalDesktop(ctx context.Context, desktop func() (same, normal bool)) bool {
 	ticker := time.NewTicker(50 * time.Millisecond)
 	defer ticker.Stop()
+
 	for ctx.Err() == nil {
 		same, normal := desktop()
 		if !same {
@@ -145,6 +155,7 @@ func waitNormalDesktop(ctx context.Context, desktop func() (same, normal bool)) 
 		case <-ticker.C:
 		}
 	}
+
 	return false
 }
 
@@ -163,6 +174,7 @@ func waitResumeFrame(ctx context.Context, incoming <-chan command, position coor
 			}
 		}
 	}
+
 	return false
 }
 

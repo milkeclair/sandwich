@@ -9,10 +9,12 @@ import (
 
 func TestPhysicalSignInActionRoundTrip(t *testing.T) {
 	var wire bytes.Buffer
+
 	want := Action{Kind: "text", Text: "@"}
 	if err := Write(&wire, want); err != nil {
 		t.Fatal(err)
 	}
+
 	got, err := Read(&wire)
 	if err != nil || got != want || wire.Len() != 0 {
 		t.Fatal("サインインの文字入力を1件として受け取れなかった", err)
@@ -44,7 +46,9 @@ func TestPhysicalSignInRejectsInvalidWireAction(t *testing.T) {
 	if _, err := Read(bytes.NewReader(packet)); !errors.Is(err, os.ErrInvalid) {
 		t.Fatal("入力サイズの上限を適用しなかった", err)
 	}
+
 	data := []byte(`{"kind":"key","code":"Enter","down":true}`)
+
 	packet = append([]byte{0, byte(len(data))}, data...)
 	if _, err := Read(bytes.NewReader(packet)); !errors.Is(err, os.ErrInvalid) {
 		t.Fatal("操作の押下状態を別に指定できた", err)
