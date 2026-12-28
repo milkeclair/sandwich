@@ -2,7 +2,7 @@
 	"typescript": {
 		"engines": ["biome", "compiler"],
 		"entries": ["build.ts"],
-		"publicEntries": ["src/main.tsx"],
+		"publicEntries": ["src/main.tsx", "src/cloud.ts"],
 		"testEntries": ["licenses.test.ts"]
 	}
 }

@@ -14,3 +14,5 @@ node_modules/
 /app/internal/media/vp9/native/
 /app/internal/media/opus/native/
 /app/internal/device/capture/platform/native/
+/app/ui/worker.gz
+/app/ui/cloud.html

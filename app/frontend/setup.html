@@ -12,10 +12,11 @@ button{background:#165746;color:white;cursor:pointer}
 <h1>接続先の設定</h1>
 <p>信頼できる運営者のURLを指定してください。</p>
 <form>
-<label>仲介先のURL<input required placeholder="https://example.com/" type="url" autocomplete="off"></label>
+<label>仲介先のURL<input id="endpoint" required placeholder="https://example.com/" type="url" autocomplete="off"></label>
 <button type="submit">保存して開く</button>
 <p role="alert"></p>
 </form>
+<button type="button" id="openCloud">仲介サーバーを構築・更新</button>
 <script>
 document.querySelector('form').onsubmit = event => {
   event.preventDefault()
