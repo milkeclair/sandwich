@@ -1,12 +1,8 @@
-import { receivePreview } from "../monitor/receivePreview";
 import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
-import type { Channel, Header } from "../sessionTypes";
+import type { Channel } from "../sessionTypes";
+import { messages } from "./channelMessages";
 import { closeMessage } from "./closeMessage";
-import { pictures } from "./pictures";
-import { readDisplay } from "./readDisplay";
-import { syncText } from "./syncText";
-import { videoInfo } from "./videoInfo";
 
 type ChannelOptions = Pick<
 	Services,
@@ -20,116 +16,32 @@ type ChannelOptions = Pick<
 	| "play"
 	| "adapt"
 >;
-type AcceptOptions = {
-	finish: Services["finish"];
-	retry: Services["retry"];
-	info: (header: Header) => void;
-	begin: (header: Header) => void;
-};
 
 const pulseMs = 900;
 
-const monitorLimit = 64;
-
-function accept(
-	session: Pick<
-		Session,
-		| "active"
-		| "blockReason"
-		| "channel"
-		| "count"
-		| "edges"
-		| "fineWheel"
-		| "generation"
-		| "halt"
-		| "role"
-		| "route"
-		| "screen"
-	>,
-	{ finish, retry, info, begin }: AcceptOptions,
-) {
-	return (header: Header) => {
-		if (header.stop === true) {
-			if (header.expired === true) {
-				return session.halt?.("expired");
-			}
-
-			return finish(closeMessage(session, "相手が切断しました。"));
-		}
-
-		if (header.lost === true) {
-			return retry(session);
-		}
-
-		if (
-			!Number.isInteger(header.count) ||
-			header.count < 1 ||
-			header.count > monitorLimit
-		) {
-			throw Error();
-		}
-
-		readDisplay(session, header);
-
-		if (header.video === 1) {
-			info(header);
-		} else {
-			begin(header);
-		}
-	};
-}
-
-function messages(
+function heartbeat(
 	connection: Pick<Connection, "current">,
 	{
 		session,
-		pulse,
-		options,
-	}: {
-		session: Pick<
-			Session,
-			| "device"
-			| "channel"
-			| "generation"
-			| "screen"
-			| "pulse"
-			| "active"
-			| "resume"
-		>;
-		pulse: () => void;
-		options: ChannelOptions;
-	},
+		wire,
+	}: { session: Session; wire: Pick<Channel, "readyState" | "send"> },
 ) {
-	const { video, activate, finish, retry } = options;
-	const { begin, append } = pictures(connection, { session, video, activate });
-	const info = videoInfo(session, { ...options, pulse });
-	const handle = accept(session, { finish, retry, info, begin });
+	const support = { announced: false };
 
-	return async (event: Pick<MessageEvent<string | ArrayBuffer>, "data">) => {
-		if (connection.current !== session) {
+	return () => {
+		if (connection.current !== session || wire.readyState !== "open") {
 			return;
 		}
 
-		try {
-			if (typeof event.data === "string") {
-				const header = JSON.parse(event.data);
+		wire.send('{"kind":"alive"}');
 
-				if (header?.clipboard !== undefined) {
-					return syncText(session, header);
-				}
-
-				if (header?.previewId !== undefined) {
-					return receivePreview(session, { header, length: event.data.length });
-				}
-
-				return handle(header);
-			}
-
-			await append(event.data);
-		} catch {
-			if (connection.current === session) {
-				finish("画面の受信に失敗しました。");
-			}
+		if (
+			session.active &&
+			!support.announced &&
+			typeof createImageBitmap === "function"
+		) {
+			wire.send('{"kind":"consent-ready"}');
+			support.announced = true;
 		}
 	};
 }
@@ -141,16 +53,7 @@ export function channel(
 	const { token, platform, finish, retry } = options;
 
 	return function receive(
-		session: Pick<
-			Session,
-			| "device"
-			| "channel"
-			| "generation"
-			| "screen"
-			| "pulse"
-			| "active"
-			| "resume"
-		>,
+		session: Session,
 		wire: Pick<
 			Channel,
 			| "readyState"
@@ -166,11 +69,7 @@ export function channel(
 		}
 
 		session.channel = wire;
-		function pulse() {
-			if (connection.current === session && wire.readyState === "open") {
-				wire.send('{"kind":"alive"}');
-			}
-		}
+		const pulse = heartbeat(connection, { session, wire });
 
 		if (platform === "darwin" && token) {
 			window.sandwichPulse = pulse;

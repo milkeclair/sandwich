@@ -38,13 +38,14 @@ function renderer(
 ) {
 	const order = { serial: 0, painted: 0 };
 
-	return async (
-		header: Pick<Header, "count" | "encode" | "generation" | "screen">,
-		bytes: Uint8Array<ArrayBuffer>,
-	) => {
+	return async (header: Header, bytes: Uint8Array<ArrayBuffer>) => {
 		const { generation, screen, count } = header;
 
-		if (session.generation !== generation || session.screen !== screen) {
+		if (
+			session.generation !== generation ||
+			session.screen !== screen ||
+			!!session.consent !== (header.consent === 1)
+		) {
 			return;
 		}
 
@@ -58,8 +59,16 @@ function renderer(
 			if (
 				connection.current !== session ||
 				session.generation !== generation ||
+				!!session.consent !== (header.consent === 1) ||
 				number <= order.painted
 			) {
+				return;
+			}
+
+			if (header.consent === 1) {
+				order.painted = number;
+				drawConsent(video, { bitmap, header });
+
 				return;
 			}
 
@@ -83,6 +92,19 @@ function renderer(
 			bitmap.close();
 		}
 	};
+}
+
+function drawConsent(
+	video: HTMLCanvasElement,
+	{ bitmap, header }: { bitmap: ImageBitmap; header: Header },
+) {
+	const { width, height } = bitmap;
+
+	if (width !== header.width || height !== header.height) {
+		throw Error();
+	}
+
+	draw(video, { image: bitmap, width, height });
 }
 
 export function pictures(

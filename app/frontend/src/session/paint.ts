@@ -67,7 +67,12 @@ export function painter(
 		image: CanvasImageSource,
 		{ width, height, meta }: Parameters<Paint>[1],
 	) => {
-		if (session !== connection.current || !width || !height) {
+		if (
+			session !== connection.current ||
+			session.consent ||
+			!width ||
+			!height
+		) {
 			return;
 		}
 
