@@ -124,7 +124,7 @@ func (a api) provision(c config, z zone, i inventory, found *app) error {
 	return nil
 }
 
-func Verify(ctx context.Context, raw string) error {
+func Verify(ctx context.Context, raw, expected string) error {
 	domain, err := hostname(raw)
 	if err != nil {
 		return err
@@ -132,7 +132,7 @@ func Verify(ctx context.Context, raw string) error {
 	h := client()
 	h.Transport = probeTransport{ctx: ctx}
 	for attempt := 0; attempt < 3; attempt++ {
-		if verify(domain, h) == nil {
+		if verify(domain, h, expected) == nil {
 			return nil
 		}
 		if attempt < 2 {

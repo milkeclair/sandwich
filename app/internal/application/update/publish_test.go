@@ -46,7 +46,7 @@ func (p publisher) publish(t *testing.T, version string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "go", "run", "-p", "1", "../../../build", "publish", target(), p.file, p.out)
 
-	cmd.Env = append(os.Environ(), "UPDATE_BUILD="+version, "UPDATE_SIGNING_FILE="+p.keyFile, "UPDATE_PUBLIC_KEY="+p.public)
+	cmd.Env = append(os.Environ(), "UPDATE_VERSION="+version, "UPDATE_SIGNING_FILE="+p.keyFile, "UPDATE_PUBLIC_KEY="+p.public)
 	if log, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%s %v", log, err)
 	}
@@ -60,8 +60,8 @@ func TestPublishedIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	feed := Feed{Build: "9", Key: release.public}
-	release.publish(t, "10")
+	feed := Feed{Build: "v0.0.9", Key: release.public}
+	release.publish(t, "v0.0.10")
 
 	index, err := os.ReadFile(filepath.Join(release.out, target()+".txt"))
 	if err != nil {
@@ -90,13 +90,13 @@ func TestPublishReplaces(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	release.publish(t, "10")
+	release.publish(t, "v0.0.10")
 
 	if err := os.WriteFile(release.file, []byte("second"), privateFile); err != nil {
 		t.Fatal(err)
 	}
 
-	release.publish(t, "11")
+	release.publish(t, "v0.0.11")
 
 	entries, err := os.ReadDir(release.out)
 	if err != nil || len(entries) != 2 {

@@ -93,13 +93,13 @@ func releaseFeed(t *testing.T, content string) Feed {
 		t.Fatal(err)
 	}
 
-	body := fmt.Sprintf("sandwich-v1 %s 42 %x", target(), sha256.Sum256([]byte("release")))
+	body := fmt.Sprintf("sandwich-v1 %s v0.0.42 %x", target(), sha256.Sum256([]byte("release")))
 	index := body + "\n" + hex.EncodeToString(ed25519.Sign(key, []byte(body)))
 	previous := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = previous })
 	http.DefaultTransport = assetTransport{index: index, content: content}
 
-	return Feed{Key: hex.EncodeToString(pub), Build: "41"}
+	return Feed{Key: hex.EncodeToString(pub), Build: "v0.0.41"}
 }
 
 func TestPublicDownload(t *testing.T) {
@@ -125,7 +125,7 @@ func TestChangedRelease(t *testing.T) {
 
 func TestPublicInspection(t *testing.T) {
 	feed := releaseFeed(t, "release")
-	if got := feed.Inspect(t.Context()); got.State != "available" || got.Latest != "42" {
+	if got := feed.Inspect(t.Context()); got.State != "available" || got.Latest != "v0.0.42" {
 		t.Fatal(got)
 	}
 }

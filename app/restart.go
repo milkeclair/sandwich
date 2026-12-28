@@ -104,11 +104,30 @@ func (desktop *runtimeState) ready(win application.Window) {
 
 	scheduleUpdate(win, restarted)
 
+	if restarted && desktop.managesWorker() {
+		if resume {
+			desktop.resumeCloud = func() { desktop.resumeReceiver(win) }
+		}
+
+		desktop.probeWorker(win, restarted)
+
+		return
+	}
+
+	desktop.checkWorker(win)
+
 	if (!restarted || resume) && !desktop.host.Stopped() {
 		if resume {
 			desktop.host.Listen()
 		}
 
+		desktop.attachReceiver(win)
+	}
+}
+
+func (desktop *runtimeState) resumeReceiver(win application.Window) {
+	if win == desktop.window && desktop.host.Session != nil && !desktop.host.Stopped() && !desktop.host.Busy() {
+		desktop.host.Listen()
 		desktop.attachReceiver(win)
 	}
 }

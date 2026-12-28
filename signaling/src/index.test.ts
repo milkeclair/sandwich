@@ -35,7 +35,7 @@ describe("仲介先の振り分け", () => {
 
 	it("受信再開のGETで認証なしに仲介の版だけを確認できる", async () => {
 		const response = await exports.default.fetch(`${origin}/v2/resume`);
-		expect(response.headers.get("Sandwich-Revision")).toBe("0.local");
+		expect(response.headers.get("Sandwich-Revision")).toBe("v0.0.0");
 	});
 
 	it("待機中のホストがいない部屋は操作側に404を返す", async () => {

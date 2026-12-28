@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/milkeclair/sandwich/signaling/version"
 )
 
 var platformPattern = regexp.MustCompile(`^(darwin-(arm64|amd64)|windows-(arm64|amd64)|linux-amd64|android-arm64)$`)
@@ -51,7 +53,7 @@ func publish(args []string) error {
 	const limit = 256 * 1024 * 1024
 
 	build := os.Getenv(versionKey)
-	if len(args) != tripleSize || !platformPattern.MatchString(args[0]) || !version(build) {
+	if len(args) != tripleSize || !platformPattern.MatchString(args[0]) || version.Code(build) == 0 {
 		return errPackage
 	}
 

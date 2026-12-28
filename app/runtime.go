@@ -43,6 +43,7 @@ type configuration struct {
 }
 
 type windowControl struct {
+	resumeCloud         func()
 	handoffViewer       *viewerHandoff
 	administrativeSetup *administrativeSetup
 }
@@ -65,6 +66,7 @@ func (desktop *runtimeState) shutdown() {
 
 	desktop.cancelAdministrativeSetup()
 	desktop.closeHandoffViewer()
+	desktop.resumeCloud = nil
 	desktop.updates.stop()
 	desktop.pulse.stop()
 	desktop.closePanel()

@@ -30,7 +30,7 @@ const configSchema = z.object({
 	]),
 });
 
-export async function bundleWorker() {
+export async function bundleWorker(tag: string) {
 	const base = "../../signaling";
 	const config = configSchema.parse(
 		JSON.parse(await readFile(`${base}/wrangler.json`, "utf8")),
@@ -47,6 +47,7 @@ export async function bundleWorker() {
 		entryPoints: [`${base}/${config.main}`],
 		alias: { zod: fileURLToPath(import.meta.resolve("zod")) },
 		bundle: true,
+		define: { SANDWICH_VERSION: JSON.stringify(tag) },
 		format: "esm",
 		external: ["cloudflare:workers"],
 		minify: true,
@@ -57,6 +58,7 @@ export async function bundleWorker() {
 	const notice = await readFile("node_modules/zod/LICENSE", "utf8");
 	const license = await readFile("../../LICENSE", "utf8");
 	const worker = {
+		Build: tag,
 		Script: `/*\n${license}\n${notice}\n*/\n${script}`,
 		Date: config.compatibility_date,
 		Namespace: rate.namespace_id,

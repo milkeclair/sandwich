@@ -23,7 +23,9 @@ func workerModule() (provision.Worker, error) {
 	defer func() { _ = reader.Close() }()
 
 	err = json.NewDecoder(reader).Decode(&worker)
-	worker.Build = update.Configured().Build
+	if tag := update.Configured().Build; tag != "" && worker.Build != tag {
+		return provision.Worker{}, errors.New("同梱版のバージョンが一致しません")
+	}
 
 	return worker, err
 }
@@ -37,7 +39,12 @@ func (job cloudJob) execute(ctx context.Context, open func(string) error, report
 
 	report(cloudReply{Message: "認証と受信再開の経路を確認しています。"})
 
-	return provision.Verify(ctx, job.request.Domain)
+	expected := ""
+	if job.request.Action != verifyCloud {
+		expected = update.Configured().Build
+	}
+
+	return provision.Verify(ctx, job.request.Domain, expected)
 }
 
 func (job cloudJob) deploy(ctx context.Context, open func(string) error, report func(cloudReply)) error {

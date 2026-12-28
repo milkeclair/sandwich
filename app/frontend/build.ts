@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { build } from "esbuild";
 import { bundleWorker } from "./worker.ts";
 
+const tag = process.env.RELEASE_TAG || "v0.0.0";
 const { outputFiles } = await build({
 	entryPoints: ["src/main.tsx"],
 	bundle: true,
@@ -12,10 +13,13 @@ const { outputFiles } = await build({
 	outfile: "screen.js",
 	globalName: "sandwichUI",
 	format: "iife",
-	define: { "process.env.NODE_ENV": '"production"' },
+	define: {
+		SANDWICH_VERSION: JSON.stringify(tag),
+		"process.env.NODE_ENV": '"production"',
+	},
 });
 await mkdir("../ui", { recursive: true });
-await bundleWorker();
+await bundleWorker(tag);
 const wizard = await build({
 	entryPoints: ["src/cloud.ts"],
 	globalName: "sandwichSetup",

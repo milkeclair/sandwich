@@ -40,7 +40,7 @@ fi
 mkdir "$tmp/root"
 ditto -x -k incoming/sandwich.zip "$tmp/root"
 app="$tmp/root/sandwich.app"
-[[ $(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist") == "$UPDATE_BUILD" ]]
+[[ $(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist") == "${UPDATE_VERSION#v}" ]]
 codesign --force --sign "$MAC_SIGN_ID" --keychain "$chain" "$app"
 
 verify() {
