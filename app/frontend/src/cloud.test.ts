@@ -9,6 +9,7 @@ const markup = readFileSync("cloud.html", "utf8");
 afterEach(() => {
 	document.body.replaceChildren();
 	delete window.cloudReply;
+	delete window.workerReply;
 	vi.unstubAllGlobals();
 });
 
@@ -121,4 +122,36 @@ it("変更時だけ保存したIDを表示し再登録後に閉じる", () => {
 		client: "changed-client",
 	});
 	expect(registration).toMatchObject({ hidden: true });
+});
+
+it("版の確認は管理者の認可を開始しない", () => {
+	vi.useFakeTimers();
+	try {
+		const { postMessage } = mount();
+		const notice = document.createElement("button");
+		notice.id = "workerUpdate";
+		document.body.append(notice);
+		window.dispatchEvent(new Event("load"));
+		const sixHoursMs = 21_600_000;
+		vi.advanceTimersByTime(sixHoursMs);
+		expect(postMessage.mock.calls).toEqual([
+			['sandwich:CLOUD_NONCE:cloud:{"action":"revision"}'],
+			['sandwich:CLOUD_NONCE:cloud:{"action":"revision"}'],
+		]);
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+it("通知からは編集中のURLではなく検査した仲介先を開く", () => {
+	const { endpoint } = mount();
+	endpoint.value = "https://other.example.org/";
+	const notice = document.createElement("button");
+	notice.id = "workerUpdate";
+	document.body.append(notice);
+	window.workerReply?.("https://desk.example.org/");
+	trustedClick(notice);
+	expect(document.querySelector<HTMLInputElement>("#cloudDomain")?.value).toBe(
+		"desk.example.org",
+	);
 });

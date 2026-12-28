@@ -5,6 +5,9 @@ export function Header() {
 			<button type="button" id="updates">
 				更新を確認
 			</button>
+			<button type="button" id="workerUpdate" hidden>
+				仲介サーバーを更新
+			</button>
 			<button type="button" id="minimise" hidden>
 				最小化
 			</button>

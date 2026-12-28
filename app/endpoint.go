@@ -97,6 +97,8 @@ func (desktop *runtimeState) endpointMessage(msg string, win application.Window)
 		result = "false"
 		if runtime.GOOS != osAndroid && desktop.changeEndpoint(raw) {
 			result = "true"
+			workerNotice(win, "")
+			desktop.checkWorker(win)
 		}
 	}
 

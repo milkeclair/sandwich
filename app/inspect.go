@@ -30,6 +30,7 @@ func (desktop *runtimeState) inspectUpdate(win application.Window) {
 func (desktop *runtimeState) releaseMessage(win application.Window, msg string) bool {
 	switch msg {
 	case "sandwich:inspect":
+		desktop.checkWorker(win)
 		desktop.inspectUpdate(win)
 	case "sandwich:releases":
 		if err := desktop.app.Browser.OpenURL(update.Releases); err != nil {
