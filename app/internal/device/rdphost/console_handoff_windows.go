@@ -17,9 +17,9 @@ var (
 )
 
 const (
-	wtsConnectState       = 8
-	wtsClientProtocolType = 16
-	rdpProtocol           = 2
+	wtsConnectState  = 8
+	wtsProtocolClass = 16
+	rdpProtocol      = 2
 )
 
 // PrepareHandoff は自プロセスが動く認証済みの RDP セッションと、未使用の物理コンソールを照合する。
@@ -42,10 +42,10 @@ func PrepareHandoff() (ConsoleHandoff, error) {
 }
 
 func (h ConsoleHandoff) ready() bool {
-	protocol, supported := sessionValue[uint16](h.remote, wtsClientProtocolType)
-	state, connected := sessionValue[uint32](h.remote, wtsConnectState)
+	protocol, supported := sessionValue[uint16](h.remote, wtsProtocolClass)
+	connection, connected := sessionValue[uint32](h.remote, wtsConnectState)
 
-	return supported && protocol == rdpProtocol && connected && state == windows.WTSActive &&
+	return supported && protocol == rdpProtocol && connected && connection == windows.WTSActive &&
 		consoleUser(h.console) == nil && windows.WTSGetActiveConsoleSessionId() == h.console
 }
 

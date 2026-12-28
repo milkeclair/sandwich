@@ -8,5 +8,5 @@ import (
 )
 
 func batch() bool {
-	return winconsole.IsReceiverBatchToken(windows.GetCurrentProcessToken())
+	return winconsole.IsBatchToken(windows.GetCurrentProcessToken())
 }

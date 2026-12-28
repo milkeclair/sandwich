@@ -13,12 +13,12 @@ import (
 )
 
 const (
-	signInTrackID  = "screen-0"
-	signInStreamID = "desktop-0"
-	signInProfile  = "profile-id=0"
+	loginTrackID  = "screen-0"
+	loginStreamID = "desktop-0"
+	signInProfile = "profile-id=0"
 )
 
-const signInVideoClock = 90000
+const loginVideoClock = 90000
 
 type signInVideo struct {
 	sender    *webrtc.TrackLocalStaticSample
@@ -29,14 +29,14 @@ type signInVideo struct {
 	ack       chan struct{}
 }
 
-func (link *Link) offerSignInVideo() error {
+func (link *Link) offerLoginVideo() error {
 	if link.signIn.sender != nil {
 		return pairing.ErrKey
 	}
 
 	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{
-		MimeType: webrtc.MimeTypeVP9, ClockRate: signInVideoClock, SDPFmtpLine: signInProfile,
-	}, signInTrackID, signInStreamID)
+		MimeType: webrtc.MimeTypeVP9, ClockRate: loginVideoClock, SDPFmtpLine: signInProfile,
+	}, loginTrackID, loginStreamID)
 	if err != nil {
 		return err
 	}
@@ -60,13 +60,13 @@ func (link *Link) offerSignInVideo() error {
 	return nil
 }
 
-func (link *Link) receiveSignInVideo() {
+func (link *Link) receiveLoginVideo() {
 	tracks := make(chan *webrtc.TrackRemote, 1)
 	link.signIn.receiver = tracks
 	var seen atomic.Bool
 	link.conn.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
 		codec := track.Codec()
-		if track.ID() != signInTrackID || track.StreamID() != signInStreamID ||
+		if track.ID() != loginTrackID || track.StreamID() != loginStreamID ||
 			codec.MimeType != webrtc.MimeTypeVP9 || codec.SDPFmtpLine != signInProfile || seen.Swap(true) {
 			go link.Close()
 
@@ -77,8 +77,8 @@ func (link *Link) receiveSignInVideo() {
 	})
 }
 
-// SendPhysicalSignInFrame は照合済みの物理サインイン接続に、圧縮した画面を送る。
-func (s *Stream) SendPhysicalSignInFrame(ctx context.Context, frame []byte, duration time.Duration) error {
+// SendLoginFrame は照合済みの物理サインイン接続に、圧縮した画面を送る。
+func (s *Stream) SendLoginFrame(ctx context.Context, frame []byte, duration time.Duration) error {
 	link := s.link
 
 	const frameLimit = 1 << 24
@@ -100,8 +100,8 @@ func (s *Stream) SendPhysicalSignInFrame(ctx context.Context, frame []byte, dura
 	}
 }
 
-// PhysicalSignInTrack は照合済みの操作側で、サインイン用の画面トラックを待つ。
-func (s *Stream) PhysicalSignInTrack(ctx context.Context) (*webrtc.TrackRemote, error) {
+// ConsoleLoginTrack は照合済みの操作側で、サインイン用の画面トラックを待つ。
+func (s *Stream) ConsoleLoginTrack(ctx context.Context) (*webrtc.TrackRemote, error) {
 	link := s.link
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.receiver == nil {
 		return nil, pairing.ErrKey

@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func TestOpenLauncherChecksProcessCreationTime(t *testing.T) {
+func TestLauncherTimestamp(t *testing.T) {
 	started, err := ProcessStartTime(windows.CurrentProcess())
 	if err != nil {
 		t.Fatal(err)

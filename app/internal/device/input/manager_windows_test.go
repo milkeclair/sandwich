@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func TestAdministrativeWindowOwnsOnlyItsDialogGroup(t *testing.T) {
+func TestDialogScope(t *testing.T) {
 	runtime.LockOSThread()
 	t.Cleanup(runtime.UnlockOSThread)
 

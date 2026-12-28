@@ -8,17 +8,17 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func TestSessionQueryUsesTheWindowsFieldWidth(t *testing.T) {
+func TestProtocolWidth(t *testing.T) {
 	var session uint32
 	if err := windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, ok := sessionValue[uint16](session, wtsClientProtocolType); !ok {
+	if _, ok := sessionValue[uint16](session, wtsProtocolClass); !ok {
 		t.Fatal("接続プロトコルを16ビット値として取得できなかった")
 	}
 
-	if _, ok := sessionValue[uint32](session, wtsClientProtocolType); ok {
+	if _, ok := sessionValue[uint32](session, wtsProtocolClass); ok {
 		t.Fatal("16ビットの接続プロトコルを32ビット値として受け付けた")
 	}
 

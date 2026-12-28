@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package signinagent
 
 import (
@@ -7,7 +9,7 @@ import (
 	"time"
 )
 
-func TestDesktopEndpointFailureStopsOtherEndpoint(t *testing.T) {
+func TestEndpointFailure(t *testing.T) {
 	want := errors.New("endpoint failed")
 
 	for _, failConsent := range []bool{false, true} {

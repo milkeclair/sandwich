@@ -167,7 +167,7 @@ func TestOfferRegistration(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInNeedsCurrentRecoveryGrant(t *testing.T) {
+func TestLoginGrant(t *testing.T) {
 	host, req := checkedHost(t)
 	ctx := t.Context()
 	setup, key, err := host.claimIncoming(ctx, sampleNonce, authentication.PhysicalSignIn)

@@ -1,18 +1,20 @@
+//go:build windows && amd64
+
 package winconsole
 
 import "testing"
 
-func TestReceiverRequiresRegisteredServicePID(t *testing.T) {
-	if !matchesRegisteredService(42, 42, 0) {
+func TestServicePID(t *testing.T) {
+	if !matchesRegisteredService(pipePeer{pid: 42, session: 0}, 42) {
 		t.Fatal("セッション0で動作中の登録済みサービスを拒否した")
 	}
 
-	if matchesRegisteredService(42, 43, 0) || matchesRegisteredService(42, 42, 3) || matchesRegisteredService(0, 0, 0) {
+	if matchesRegisteredService(pipePeer{pid: 42, session: 0}, 43) || matchesRegisteredService(pipePeer{pid: 42, session: 3}, 42) || matchesRegisteredService(pipePeer{pid: 0, session: 0}, 0) {
 		t.Fatal("異なるパイプサーバーを登録済みサービスとして扱った")
 	}
 }
 
-func TestPhysicalSignInPipePeerRoles(t *testing.T) {
+func TestPipeRoles(t *testing.T) {
 	service := pipePeer{pid: 8, session: 0, logon: "S-1-5-18"}
 
 	worker := pipePeer{pid: 9, session: 3, logon: "S-1-5-18"}
@@ -34,7 +36,7 @@ func TestMatchingPipePeer(t *testing.T) {
 	}
 }
 
-func TestRejectOtherPipePeer(t *testing.T) {
+func TestForeignPeer(t *testing.T) {
 	granted := pipePeer{pid: 42, session: 3, logon: "test-logon"}
 	for _, other := range []pipePeer{
 		{pid: 43, session: 3, logon: "test-logon"},
@@ -48,7 +50,7 @@ func TestRejectOtherPipePeer(t *testing.T) {
 	}
 }
 
-func TestRejectPipeWhenConsoleChanges(t *testing.T) {
+func TestConsoleChange(t *testing.T) {
 	granted := pipePeer{pid: 42, session: 3, logon: "test-logon"}
 	if granted.matches(granted, 4) || granted.matches(granted, 0xffffffff) {
 		t.Fatal("コンソール切替後も古い相手プロセスを許可した")

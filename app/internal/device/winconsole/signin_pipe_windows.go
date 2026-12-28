@@ -11,16 +11,16 @@ import (
 )
 
 const (
-	signInServiceImage = "SandwichSignInService.exe"
-	signInCaptureImage = "SandwichSignInCapture.exe"
+	loginServiceImage = "SandwichSignInService.exe"
+	loginCaptureImage = "SandwichSignInCapture.exe"
 )
 
-func OpenPhysicalSignInServiceImage() (*ConsoleImage, error) {
-	return openConsoleImage(signInServiceImage)
+func OpenServiceImage() (*ConsoleImage, error) {
+	return openConsoleImage(loginServiceImage)
 }
 
-func OpenPhysicalSignInCaptureImage() (*ConsoleImage, error) {
-	return openConsoleImage(signInCaptureImage)
+func OpenCaptureImage() (*ConsoleImage, error) {
+	return openConsoleImage(loginCaptureImage)
 }
 
 // PhysicalDesktopListener はセッション0の監督サービスが用意する映像と操作の待ち受け。
@@ -29,8 +29,8 @@ type PhysicalDesktopListener struct {
 	scope    func() bool
 }
 
-func ListenPhysicalSignIn() (*PhysicalDesktopListener, error) {
-	return listenPhysicalDesktop(signInPipePrefix, InPhysicalSignInServiceSession)
+func ListenConsoleLogin() (*PhysicalDesktopListener, error) {
+	return listenPhysicalDesktop(loginPipePrefix, InServiceSession)
 }
 
 // ListenPhysicalConsent requires a separately approved UAC connection in the same physical logon.
@@ -40,7 +40,7 @@ func ListenPhysicalConsent(logon PhysicalLogon, approved func() bool) (*Physical
 	}
 
 	return listenPhysicalDesktop(consentPipePrefix, func() bool {
-		if !approved() || !InPhysicalSignInServiceSession() {
+		if !approved() || !InServiceSession() {
 			return false
 		}
 
@@ -66,6 +66,7 @@ func listenPhysicalDesktop(prefix string, scope func() bool) (*PhysicalDesktopLi
 }
 
 func (listener *PhysicalDesktopListener) Path() string { return listener.listener.Path() }
+
 func (listener *PhysicalDesktopListener) Close() error { return listener.listener.Close() }
 
 // Accept は監督サービス自身が起動したキャプチャプロセスのハンドルを受け取る。
@@ -75,7 +76,7 @@ func (listener *PhysicalDesktopListener) Accept(ctx context.Context, worker wind
 		return nil, os.ErrClosed
 	}
 
-	peer, err := pinPhysicalSignInPeer(worker, signInCaptureImage)
+	peer, err := pinLoginPeer(worker, loginCaptureImage)
 	if err != nil {
 		_ = windows.CloseHandle(handle)
 
@@ -89,28 +90,42 @@ func (listener *PhysicalDesktopListener) Accept(ctx context.Context, worker wind
 		return nil, err
 	}
 
-	return bindPhysicalDesktopPipe(handle, peer, listener.scope, peer.CheckClient)
+	return peer.bindDesktop(handle, pipePolicy{scope: listener.scope, check: peer.CheckClient})
 }
 
-// DialPhysicalSignInPipe は保護デスクトップ側が起動元の監督プロセスに接続する。
-func DialPhysicalSignInPipe(path string, service windows.Handle) (*PhysicalDesktopPipe, error) {
-	return dialPhysicalDesktop(path, service, signInPipePrefix, OnPhysicalSignInDesktop)
+// DialLoginPipe は保護デスクトップ側が起動元の監督プロセスに接続する。
+func DialLoginPipe(path string, service windows.Handle) (*PhysicalDesktopPipe, error) {
+	return dialPhysicalDesktop(desktopRoute{path: path, service: service, prefix: loginPipePrefix, scope: OnLoginDesktop})
 }
 
-func DialPhysicalConsentPipe(path string, service windows.Handle, consent *ConsentDesktop) (*PhysicalDesktopPipe, error) {
+type ConsentRoute struct {
+	Path    string
+	Service windows.Handle
+	Desktop *ConsentDesktop
+}
+
+func DialConsentPipe(route ConsentRoute) (*PhysicalDesktopPipe, error) {
+	consent := route.Desktop
 	if consent == nil {
 		return nil, os.ErrPermission
 	}
 
-	return dialPhysicalDesktop(path, service, consentPipePrefix, consent.Active)
+	return dialPhysicalDesktop(desktopRoute{path: route.Path, service: route.Service, prefix: consentPipePrefix, scope: consent.Active})
 }
 
-func dialPhysicalDesktop(path string, service windows.Handle, prefix string, scope func() bool) (*PhysicalDesktopPipe, error) {
+type desktopRoute struct {
+	path, prefix string
+	service      windows.Handle
+	scope        func() bool
+}
+
+func dialPhysicalDesktop(route desktopRoute) (*PhysicalDesktopPipe, error) {
+	path, service, prefix, scope := route.path, route.service, route.prefix, route.scope
 	if !validPipePath(path, prefix) || !scope() {
 		return nil, os.ErrPermission
 	}
 
-	peer, err := pinPhysicalSignInPeer(service, signInServiceImage)
+	peer, err := pinLoginPeer(service, loginServiceImage)
 	if err != nil {
 		return nil, err
 	}
@@ -123,10 +138,10 @@ func dialPhysicalDesktop(path string, service windows.Handle, prefix string, sco
 	}
 
 	checkService := func(pipe windows.Handle) bool {
-		return peer.check(pipe, windows.GetNamedPipeServerProcessId, namedPipeServerScope, pipePeer.matchesService)
+		return peer.check(pipe, pipeIdentity{lookup: windows.GetNamedPipeServerProcessId, scope: pipeServerScope, matches: pipePeer.matchesService})
 	}
 
-	return bindPhysicalDesktopPipe(handle, peer, scope, checkService)
+	return peer.bindDesktop(handle, pipePolicy{scope: scope, check: checkService})
 }
 
 // PhysicalDesktopPipe は照合済みのパイプと、監視対象のプロセスを一緒に閉じる。
@@ -142,8 +157,8 @@ func (pipe *PhysicalDesktopPipe) Close() error {
 // Check revalidates the desktop scope and the peer before a protected action.
 func (pipe *PhysicalDesktopPipe) Check() error { return pipe.verify() }
 
-func bindPhysicalDesktopPipe(handle windows.Handle, peer *ConsolePeer, scope func() bool, check func(windows.Handle) bool) (*PhysicalDesktopPipe, error) {
-	pipe, err := bindScopedPipe(handle, check, scope)
+func (peer *ConsolePeer) bindDesktop(handle windows.Handle, policy pipePolicy) (*PhysicalDesktopPipe, error) {
+	pipe, err := bindScopedPipe(handle, policy)
 	if err != nil {
 		_ = peer.Close()
 
@@ -151,43 +166,4 @@ func bindPhysicalDesktopPipe(handle windows.Handle, peer *ConsolePeer, scope fun
 	}
 
 	return &PhysicalDesktopPipe{ConsolePipe: pipe, peer: peer}, nil
-}
-
-func pinPhysicalSignInPeer(process windows.Handle, name string) (*ConsolePeer, error) {
-	image, err := openConsoleImage(name)
-	if err != nil {
-		return nil, err
-	}
-
-	defer func() { _ = image.Close() }()
-
-	if !image.MatchesProcess(process) {
-		return nil, os.ErrPermission
-	}
-
-	return pinPipePeer(process, func(handle windows.Handle) (pipePeer, error) {
-		return processIdentity(handle, systemProcessSID)
-	})
-}
-
-func systemProcessSID(process windows.Handle) (string, error) {
-	var token windows.Token
-	if err := windows.OpenProcessToken(process, windows.TOKEN_QUERY, &token); err != nil {
-		return "", err
-	}
-
-	defer func() { _ = token.Close() }()
-
-	if !localSystem(token) {
-		return "", os.ErrPermission
-	}
-
-	return "S-1-5-18", nil
-}
-
-func InPhysicalSignInServiceSession() bool {
-	var id uint32
-
-	return localSystem(windows.GetCurrentProcessToken()) &&
-		windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &id) == nil && id == 0
 }

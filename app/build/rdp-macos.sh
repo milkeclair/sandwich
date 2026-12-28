@@ -27,7 +27,7 @@ export CGO_CXXFLAGS="$(go env CGO_CXXFLAGS) -mmacosx-version-min=$minimum"
 link="-extldflags=-mmacosx-version-min=$minimum"
 binary="${1:-$root/sandwich}"
 if [[ $# == 0 || ${CHECK_RDP:-0} == 1 ]]; then
-    go test -count=1 -tags freerdp,freerdp_static -ldflags="$link" \
+    go test -count=1 -tags integration,freerdp,freerdp_static -ldflags="$link" \
         . ./internal/transport/rdp ./internal/application/role/viewer 2>&1 | tee "$root/test.log"
     if grep -Fq 'built for newer' "$root/test.log"; then exit 1; fi
 fi

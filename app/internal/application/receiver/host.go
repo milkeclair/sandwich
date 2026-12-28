@@ -42,7 +42,7 @@ func (h *Host) Configure(config Config) {
 	devices, signals := config.connect(h.marker)
 	admin := &administrativeSlot{}
 	current := config.newSession(devices, signals)
-	config.bindSharing(signals, devices, current)
+	config.bindSharing(handoffBinding{signals, devices, current})
 
 	signals.CancelPending = current.CancelPending
 	signals.Answer = current.Answer
@@ -70,7 +70,8 @@ func (config Config) newSession(devices *wailsapi.Devices, signals *signaling.Cl
 	}
 }
 
-func (config Config) bindSharing(signals *signaling.Client, devices *wailsapi.Devices, current *host.Session) {
+func (config Config) bindSharing(binding handoffBinding) {
+	signals, devices, current := binding.signals, binding.devices, binding.session
 	if runtime.GOOS != "android" {
 		current.Sharing = config.Notify.Sharing
 		signals.StartupStatus = config.Notify.Startup
@@ -87,7 +88,7 @@ func bindDevices(signals *signaling.Client, devices *wailsapi.Devices) {
 	signals.Reveal = devices.Reveal
 	signals.AnswerRDP = devices.RecoveryAnswer(authentication.RDP)
 	signals.AnswerVNC = devices.RecoveryAnswer(authentication.VNC)
-	signals.AnswerPhysicalSignIn = devices.RecoveryAnswer(authentication.PhysicalSignIn)
+	signals.AnswerConsoleLogin = devices.RecoveryAnswer(authentication.PhysicalSignIn)
 	signals.SignHost = devices.SignHost
 	signals.Nickname = devices.Nickname
 	signals.Receiver = devices.Receiver

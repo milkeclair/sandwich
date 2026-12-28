@@ -25,7 +25,8 @@ func hardwareSource(screens capture.Layout) source {
 	return nil
 }
 
-func (h *hardware) reset()    { h.desktop.Close(); h.key = true }
+func (h *hardware) reset() { h.desktop.Close(); h.key = true }
+
 func (h *hardware) keyframe() { h.key = true }
 
 func (h *hardware) snapshot(display capture.Display, options captureOptions) ([]byte, time.Duration) {
@@ -48,8 +49,8 @@ func (h *hardware) snapshot(display capture.Display, options captureOptions) ([]
 		options.measured.convert = 0
 	}
 
-	data := h.desktop.Encode(options.bps, h.key)
+	encoded := h.desktop.Encode(options.bps, h.key)
 	h.key = false
 
-	return data, time.Since(start)
+	return encoded, time.Since(start)
 }

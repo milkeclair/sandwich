@@ -1,6 +1,6 @@
 package host
 
-import "github.com/milkeclair/sandwich/app/internal/transport/signininput"
+import "github.com/milkeclair/sandwich/app/internal/device/signininput"
 
 const (
 	allowInput  = "allow"
@@ -35,11 +35,15 @@ type consentCommand struct {
 	ConsentAction signininput.Action
 }
 
-type command struct {
-	videoOptions
+type controlInput struct {
 	coordinates
 	keyState
 	consentCommand
+}
+
+type command struct {
+	videoOptions
+	controlInput
 	Kind    string
 	Expired bool
 }

@@ -3,6 +3,7 @@
 package rdp
 
 import (
+	"errors"
 	"testing"
 	"unsafe"
 
@@ -52,6 +53,21 @@ func TestPointerEdges(t *testing.T) {
 
 	if got := probe.record.Mouse(); got != [3]int{0x800, 0, 0} {
 		t.Fatal(got)
+	}
+}
+
+func TestBeforeConnect(t *testing.T) {
+	if err := newClient(t).Input(1, input.Event{Kind: "move"}); !errors.Is(err, ErrStream) {
+		t.Fatal(err)
+	}
+}
+
+func TestClosedInput(t *testing.T) {
+	probe := interactive(t)
+	probe.client.Close()
+
+	if err := probe.client.Input(probe.generation, input.Event{Kind: "move"}); !errors.Is(err, ErrStream) {
+		t.Fatal(err)
 	}
 }
 

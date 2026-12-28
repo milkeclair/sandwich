@@ -61,8 +61,8 @@ func consoleEntries(t *testing.T, path string) []string {
 			t.Fatal(err)
 		}
 
-		data, readErr := io.ReadAll(content)
-		if err := content.Close(); err != nil || readErr != nil || string(data) != entry.Name {
+		contents, readErr := io.ReadAll(content)
+		if err := content.Close(); err != nil || readErr != nil || string(contents) != entry.Name {
 			t.Fatalf("incomplete entry: %s, read=%v, close=%v", entry.Name, readErr, err)
 		}
 

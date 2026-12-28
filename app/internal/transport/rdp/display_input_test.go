@@ -3,28 +3,12 @@
 package rdp
 
 import (
-	"errors"
 	"testing"
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/transport/rdp/testdata/paint"
 )
-
-func TestBeforeConnect(t *testing.T) {
-	if err := newClient(t).Input(1, input.Event{Kind: "move"}); !errors.Is(err, ErrStream) {
-		t.Fatal(err)
-	}
-}
-
-func TestClosedInput(t *testing.T) {
-	probe := interactive(t)
-	probe.client.Close()
-
-	if err := probe.client.Input(probe.generation, input.Event{Kind: "move"}); !errors.Is(err, ErrStream) {
-		t.Fatal(err)
-	}
-}
 
 func TestStaleClick(t *testing.T) {
 	probe := interactive(t)
@@ -68,31 +52,20 @@ func TestResizeRelease(t *testing.T) {
 	}
 }
 
-func TestInactiveInput(t *testing.T) {
+func TestReactivationInput(t *testing.T) {
 	probe := interactive(t)
 	probe.client.draw(t, 24)
-
-	if !paint.SetActive(unsafe.Pointer(probe.client.instance), false) {
-		t.Fatal("再アクティブ化を開始できません")
-	}
-
-	probe.send(t, input.Event{Kind: "button", Code: "left", Down: true})
-
-	if probe.client.Frame() != nil || probe.record.Count() != 0 {
-		t.Fatal("再アクティブ化中に古い画面または入力を返しました")
-	}
-}
-
-func TestReactivatedInput(t *testing.T) {
-	probe := interactive(t)
-	probe.client.draw(t, 24)
-
-	instance := unsafe.Pointer(probe.client.instance)
-	if !paint.SetActive(instance, false) || !paint.SetActive(instance, true) {
-		t.Fatal("再アクティブ化できません")
-	}
+	const deactivate, activate = false, true
+	probe.setActivation(t, deactivate)
 
 	click := input.Event{Kind: "button", Code: "left", Down: true}
+	probe.send(t, click)
+
+	if probe.client.Frame() != nil {
+		t.Fatal("再アクティブ化中に古い画面を返しました")
+	}
+
+	probe.setActivation(t, activate)
 	probe.send(t, click)
 
 	if probe.client.Frame() != nil || probe.record.Count() != 0 {
@@ -100,8 +73,8 @@ func TestReactivatedInput(t *testing.T) {
 	}
 
 	probe.client.draw(t, 17)
-
 	frame := probe.client.Frame()
+
 	if frame == nil || frame.Generation == probe.generation {
 		t.Fatal("同じ解像度で新しい画面の世代が反映されませんでした")
 	}
@@ -111,5 +84,13 @@ func TestReactivatedInput(t *testing.T) {
 
 	if probe.record.Count() != 1 {
 		t.Fatal("新しい画面への入力が届きませんでした")
+	}
+}
+
+func (probe inputProbe) setActivation(t *testing.T, active bool) {
+	t.Helper()
+
+	if !paint.SetActive(unsafe.Pointer(probe.client.instance), active) {
+		t.Fatalf("RDPの描画状態を変更できません: active=%t", active)
 	}
 }

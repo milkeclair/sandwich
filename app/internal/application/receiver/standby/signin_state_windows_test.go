@@ -9,20 +9,20 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/rdphost"
 )
 
-func TestPhysicalStandbyRequiresUnchangedSignedOutConsole(t *testing.T) {
-	if err := physicalSignInState(3, 3, false, true); err != nil {
+func TestStandbyConsole(t *testing.T) {
+	if err := consoleLoginState(consoleSnapshot{id: 3, present: false, known: true}, 3); err != nil {
 		t.Fatal("サインイン待ちの物理コンソールを拒否した", err)
 	}
 
-	if err := physicalSignInState(3, 3, true, true); !errors.Is(err, rdphost.ErrSignedIn) {
+	if err := consoleLoginState(consoleSnapshot{id: 3, present: true, known: true}, 3); !errors.Is(err, rdphost.ErrSignedIn) {
 		t.Fatal("サインイン完了を検出できなかった", err)
 	}
 
 	for _, err := range []error{
-		physicalSignInState(3, 4, false, true),
-		physicalSignInState(3, 3, false, false),
-		physicalSignInState(0, 0, false, true),
-		physicalSignInState(^uint32(0), ^uint32(0), false, true),
+		consoleLoginState(consoleSnapshot{id: 3, present: false, known: true}, 4),
+		consoleLoginState(consoleSnapshot{id: 3, present: false, known: false}, 3),
+		consoleLoginState(consoleSnapshot{id: 0, present: false, known: true}, 0),
+		consoleLoginState(consoleSnapshot{id: ^uint32(0), present: false, known: true}, ^uint32(0)),
 	} {
 		if !errors.Is(err, errSwitching) {
 			t.Fatal("確認できない物理コンソールで受付できた", err)

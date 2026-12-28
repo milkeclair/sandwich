@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
+func TestPipeClosure(t *testing.T) {
 	listener, peer := testConsoleListener(t)
 
 	client, err := DialConsolePipe(listener.Path(), peer)
@@ -30,7 +30,7 @@ func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 
 	t.Cleanup(func() { _ = server.Close() })
 
-	checkConsoleRoundTrip(t, client, server)
+	checkPipeRoundtrip(t, localPipes{client: client, server: server})
 
 	if err := peer.Close(); err != nil {
 		t.Fatal(err)
@@ -40,14 +40,18 @@ func TestConsolePipeStopsAfterPeerClosure(t *testing.T) {
 		t.Fatalf("相手の監視を閉じた後も送信できた: %v", err)
 	}
 
-	var data [2]byte
-	if _, err := server.Read(data[:]); !errors.Is(err, os.ErrPermission) {
+	var message [2]byte
+	if _, err := server.Read(message[:]); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("相手の監視を閉じた後も読み取れた: %v", err)
 	}
 }
 
-func checkConsoleRoundTrip(t *testing.T, client, server *ConsolePipe) {
+type localPipes struct{ client, server *ConsolePipe }
+
+func checkPipeRoundtrip(t *testing.T, pair localPipes) {
 	t.Helper()
+
+	client, server := pair.client, pair.server
 
 	if err := server.SetDeadline(time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
@@ -57,13 +61,13 @@ func checkConsoleRoundTrip(t *testing.T, client, server *ConsolePipe) {
 		t.Fatal(err)
 	}
 
-	var data [2]byte
-	if _, err := io.ReadFull(server, data[:]); err != nil || string(data[:]) != "ok" {
-		t.Fatalf("照合済みの相手と通信できなかった: %q, %v", data, err)
+	var message [2]byte
+	if _, err := io.ReadFull(server, message[:]); err != nil || string(message[:]) != "ok" {
+		t.Fatalf("照合済みの相手と通信できなかった: %q, %v", message, err)
 	}
 }
 
-func TestConsoleListenerCancelsPendingAccept(t *testing.T) {
+func TestListenerCancel(t *testing.T) {
 	listener, _ := testConsoleListener(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
@@ -91,7 +95,7 @@ func testConsoleListener(t *testing.T) (*ConsoleListener, *ConsolePeer) {
 
 	t.Cleanup(func() { _ = peer.Close() })
 
-	listener, err := ListenConsolePipe(peer)
+	listener, err := ListenConsoleAt(NewConsolePath(), peer)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,8 +6,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// IsReceiverBatchToken は復旧受付用の通常権限のバッチログオンを確認する。
-func IsReceiverBatchToken(token windows.Token) bool {
+// IsBatchToken は復旧受付用の通常権限のバッチログオンを確認する。
+func IsBatchToken(token windows.Token) bool {
 	var elevated, size uint32
 	const length = uint32(unsafe.Sizeof(elevated))
 	// IsElevated は照会失敗でも false になるため、結果の取得自体も確認する。

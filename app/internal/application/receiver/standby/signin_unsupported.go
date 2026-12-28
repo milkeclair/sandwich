@@ -7,4 +7,4 @@ import (
 	"errors"
 )
 
-func RunPhysicalSignIn(context.Context, string, string) error { return errors.ErrUnsupported }
+func RunConsoleLogin(context.Context, string, string) error { return errors.ErrUnsupported }

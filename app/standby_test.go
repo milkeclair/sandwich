@@ -70,7 +70,7 @@ func TestStandbyArgs(t *testing.T) {
 	}
 }
 
-func TestStandbyPhysicalSignInFlag(t *testing.T) {
+func TestConsoleFlag(t *testing.T) {
 	file := standbyFile(t)
 	called := false
 

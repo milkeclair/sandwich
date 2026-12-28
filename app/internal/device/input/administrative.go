@@ -26,9 +26,15 @@ type administrativeTargeter interface {
 	administrativeTarget(Event) *managerTarget
 }
 
+type AdministrativeGrant struct {
+	Channel  AdministrativeChannel
+	Approved func() bool
+}
+
 // ArmAdministrative はローカルで管理操作を許可した共有に補助チャネルを割り当てる。
 // approved は同じ許可が有効な間だけ true を返す。失敗時のチャネルの所有者は呼び出し側。
-func (g *Gate) ArmAdministrative(session string, channel AdministrativeChannel, approved func() bool) bool {
+func (g *Gate) ArmAdministrative(session string, grant AdministrativeGrant) bool {
+	channel, approved := grant.Channel, grant.Approved
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -136,15 +142,17 @@ func administrativeAction(event Event, target *managerTarget) (managerAction, bo
 	case aliveEvent:
 		return managerAction{Kind: keepaliveAction}, true
 	case keyEvent:
-		return administrativeKey(event, target)
+		return administrativeKey(keyPress{code: event.Code, down: event.Down}, target)
 	case buttonEvent:
 		if !event.Down {
 			return managerAction{}, false
 		}
 
-		return administrativePointer(clickAction, event, target)
+		event.Kind = clickAction
+
+		return administrativePointer(event, target)
 	case moveEvent:
-		return administrativePointer(event.Kind, event, target)
+		return administrativePointer(event, target)
 	case wheelEvent:
 		action := managerAction{Kind: wheelEvent, Scroll: event.Y, Target: target}
 		if event.Code != wheelPixels && event.Y != managerWheelStep && event.Y != -managerWheelStep {
@@ -157,27 +165,32 @@ func administrativeAction(event Event, target *managerTarget) (managerAction, bo
 	return managerAction{}, false
 }
 
-func administrativeKey(event Event, target *managerTarget) (managerAction, bool) {
-	if !event.Down {
+type keyPress struct {
+	code string
+	down bool
+}
+
+func administrativeKey(key keyPress, target *managerTarget) (managerAction, bool) {
+	if !key.down {
 		return managerAction{}, false
 	}
 
-	if character, ok := punctuation(event.Code); ok {
+	if character, ok := punctuation(key.code); ok {
 		return managerAction{Kind: textAction, Text: string(character), Target: target}, true
 	}
 
-	return managerAction{Kind: keyEvent, Code: event.Code, Target: target}, managerKey(event.Code)
+	return managerAction{Kind: keyEvent, Code: key.code, Target: target}, managerKey(key.code)
 }
 
-func administrativePointer(kind string, event Event, target *managerTarget) (managerAction, bool) {
+func administrativePointer(event Event, target *managerTarget) (managerAction, bool) {
 	if event.X < math.MinInt32 || event.X > math.MaxInt32 || event.Y < math.MinInt32 || event.Y > math.MaxInt32 {
 		return managerAction{}, false
 	}
 
 	x, y := int32(event.X), int32(event.Y)
-	action := managerAction{Kind: kind, Point: &managerPoint{X: &x, Y: &y}, Target: target}
+	action := managerAction{Kind: event.Kind, Point: &managerPoint{X: &x, Y: &y}, Target: target}
 
-	if kind == clickAction {
+	if event.Kind == clickAction {
 		action.Code = event.Code
 	}
 

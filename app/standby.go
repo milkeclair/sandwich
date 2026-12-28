@@ -29,7 +29,7 @@ func launchStandby(start startup) bool {
 
 	switch {
 	case slices.Contains(start.args, physicalStandbyFlag):
-		run = standby.RunPhysicalSignIn
+		run = standby.RunConsoleLogin
 	case slices.Contains(start.args, standbyFlag):
 		run = standby.Run
 	default:

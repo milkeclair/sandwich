@@ -8,4 +8,4 @@ type accelerator struct{}
 
 func (*accelerator) close() {}
 
-func (*accelerator) convert(_ *Encoder, _ *image.RGBA) bool { return false }
+func (*accelerator) convert(*Encoder, *image.RGBA) bool { return false }

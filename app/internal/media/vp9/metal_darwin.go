@@ -31,7 +31,7 @@ func (a *accelerator) close() {
 	}
 }
 
-func (a *accelerator) convert(encoder *Encoder, frame *image.RGBA) bool {
+func (a *accelerator) convert(encoder *Encoder, src *image.RGBA) bool {
 	if a.handle == nil {
 		raw := C.CString(kernel)
 		defer C.free(unsafe.Pointer(raw))
@@ -40,5 +40,5 @@ func (a *accelerator) convert(encoder *Encoder, frame *image.RGBA) bool {
 	if a.handle == nil {
 		return false
 	}
-	return C.metalConvert(a.handle, (*C.uchar)(unsafe.Pointer(&frame.Pix[0])), C.uint(frame.Rect.Dx()), C.uint(frame.Rect.Dy()), &encoder.codec.image) == 0
+	return C.metalConvert(a.handle, (*C.uchar)(unsafe.Pointer(&src.Pix[0])), C.uint(src.Rect.Dx()), C.uint(src.Rect.Dy()), &encoder.codec.image) == 0
 }

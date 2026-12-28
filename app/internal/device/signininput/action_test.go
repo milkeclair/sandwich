@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestPhysicalSignInActionRoundTrip(t *testing.T) {
+func TestActionRoundtrip(t *testing.T) {
 	var wire bytes.Buffer
 
 	want := Action{Kind: "text", Text: "@"}
@@ -22,7 +22,7 @@ func TestPhysicalSignInActionRoundTrip(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInRejectsUnboundedActions(t *testing.T) {
+func TestActionLimits(t *testing.T) {
 	var origin, outside int32 = 0, 65536
 	for _, action := range []Action{
 		{Kind: "key", Code: "ControlLeft"},
@@ -42,7 +42,7 @@ func TestPhysicalSignInRejectsUnboundedActions(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInRejectsInvalidWireAction(t *testing.T) {
+func TestInvalidAction(t *testing.T) {
 	packet := []byte{2, 1}
 	if _, err := Read(bytes.NewReader(packet)); !errors.Is(err, os.ErrInvalid) {
 		t.Fatal("入力サイズの上限を適用しなかった", err)

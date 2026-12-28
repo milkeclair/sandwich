@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package signinagent
 
 import (
@@ -11,9 +13,10 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
-func TestDesktopWorkerSendsLocalStopBeforeClosing(t *testing.T) {
-	t.Run("video", func(t *testing.T) { checkWorkerStop(t, true) })
-	t.Run("input", func(t *testing.T) { checkWorkerStop(t, false) })
+func TestWorkerStop(t *testing.T) {
+	const stopFromVideo, stopFromInput = true, false
+	t.Run("video", func(t *testing.T) { checkWorkerStop(t, stopFromVideo) })
+	t.Run("input", func(t *testing.T) { checkWorkerStop(t, stopFromInput) })
 }
 
 func checkWorkerStop(t *testing.T, stopInVideo bool) {
@@ -32,7 +35,7 @@ func checkWorkerStop(t *testing.T, stopInVideo bool) {
 
 	video, input := workerStopCallbacks(worker, stopInVideo)
 	done := make(chan error, 1)
-	go func() { done <- runDesktopWorker(ctx, worker, video, input) }()
+	go func() { done <- runDesktopWorker(ctx, worker, desktopTasks{video: video, input: input}) }()
 
 	var frame image.RGBA
 	if _, err := capture.ReadLocalFrame(service, &frame); !errors.Is(err, capture.ErrLocalStop) {
