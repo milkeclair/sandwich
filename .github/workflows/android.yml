@@ -1,6 +1,10 @@
 name: Android
 on:
   workflow_call:
+    inputs:
+      checks_only:
+        type: boolean
+        default: false
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,15 +49,23 @@ jobs:
           path: ${{ runner.temp }}/sandwich-native
           key: native-v1-${{ steps.native.outputs.key }}
       - uses: actions/cache@v6.1.0
+        if: ${{ !inputs.checks_only }}
         with:
           path: |
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2
           key: gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/go.sum', 'app/android/build.gradle') }}
-      - run: bash android/build.sh
+      - name: AndroidのFreeRDPとformeの検査
+        if: inputs.checks_only
+        run: bash android/build.sh --check-rdp
+        env:
+          CHECK_RDP: '1'
+      - if: ${{ !inputs.checks_only }}
+        run: bash android/build.sh
         env:
           CHECK_RDP: '1'
       - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !inputs.checks_only }}
         with:
           name: sandwich-android-arm64
           path: app/android/out/app/build/outputs/apk/debug/*.apk

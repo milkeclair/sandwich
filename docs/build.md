@@ -12,13 +12,19 @@ Windows x64 は MSYS2 の UCRT64 シェルでビルドします。Windows 版 CM
 pacman -S --needed make perl mingw-w64-ucrt-x86_64-{gcc,nasm,make,pkgconf,zlib}
 ```
 
-配布用 CI は FreeRDP の準備後に通常・復旧の両構成を forme で検査します。手元では下記の復旧用スクリプトに `CHECK_RDP=1` を指定します。
+PR 用 CI と配布用 CI は FreeRDP の準備後に通常・復旧の両構成を forme で検査します。手元では下記の復旧用スクリプトに `CHECK_RDP=1` を指定します。
 
 forme 0.5.0 では Go 標準の `NewGCMWithRandomNonce` に対して G407 が報告され、検査が停止します（[進捗](https://github.com/milkeclair/sandwich/issues/654)）。
 
-初回に `git config --local core.hooksPath .githooks` を実行します。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。actionlint と `gh actions-lock` が必要です。forme は初回に検査ツールを取得し、ハッシュを照合します。
+クローンごとに `git config --local core.hooksPath .githooks` を実行します。Git のフック設定はクローンで引き継がれません。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。actionlint と `gh actions-lock` が必要です。forme は初回に検査ツールを取得し、ハッシュを照合します。
 
 [govulncheck](https://go.dev/doc/security/vuln/) は push 前に本体と仲介の Go コードを検査します。配布用の `CHECK_RDP=1` では FreeRDP 連携も対象です。Go の脆弱性データベースへの接続が必要です。該当する呼び出しが見つかった場合と検査自体に失敗した場合は処理が止まります。
+
+## プルリクエストの検査
+
+PR の作成・更新時に `Pull request` ワークフローが動きます。仲介サーバーと共通画面、Linux・Windows・macOS の Go テスト・静的検査、Android のネイティブビルドと静的検査を実行します。すべてが成功した場合だけ `PR required checks` が成功します。main へのマージにはこのチェックの成功が必要です。配布パッケージの作成・アップロード・リリースは行いません。
+
+配布用の `desktop` ワークフローも共通の検査を利用し、タグの push または手動実行で配布用パッケージを作成します。
 
 ## ビルド
 
