@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package winconsole
 
 import "testing"
@@ -22,7 +24,7 @@ func TestRejectOtherDesktop(t *testing.T) {
 	}
 }
 
-func TestWinlogonDesktopRequiresMatchingThread(t *testing.T) {
+func TestDesktopThread(t *testing.T) {
 	secure := desktopScope{station: "WinSta0", thread: "Winlogon", input: "Winlogon"}
 	if !secure.onDesktop("Winlogon") || secure.onDesktop("Default") {
 		t.Fatal("通常デスクトップと Winlogon を区別できなかった")

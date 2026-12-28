@@ -13,14 +13,14 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func TestConsentLaunchWithoutExplicitApprovalFails(t *testing.T) {
+func TestConsentApproval(t *testing.T) {
 	logon := winconsole.PhysicalLogon{Session: 7, Started: 100}
 	if stream, err := LaunchConsentCapture(t.Context(), logon, nil); stream != nil || !errors.Is(err, os.ErrPermission) {
 		t.Fatal("確認画面の取得を許可のない要求で起動できた", err)
 	}
 }
 
-func TestLaunchCaptureChecksCanceledRequestFirst(t *testing.T) {
+func TestCanceledCapture(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -29,7 +29,7 @@ func TestLaunchCaptureChecksCanceledRequestFirst(t *testing.T) {
 	}
 }
 
-func TestCaptureJobEndsWhenSupervisorHandleCloses(t *testing.T) {
+func TestCaptureJob(t *testing.T) {
 	job, err := newCaptureJob()
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestCaptureJobEndsWhenSupervisorHandleCloses(t *testing.T) {
 	}
 }
 
-func TestClosingCaptureJobTerminatesAssignedProcess(t *testing.T) {
+func TestCaptureExit(t *testing.T) {
 	job, err := newCaptureJob()
 	if err != nil {
 		t.Fatal(err)

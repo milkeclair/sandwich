@@ -58,7 +58,7 @@ func TestChangedSDP(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInSignatureHasSeparateScope(t *testing.T) {
+func TestLoginSignature(t *testing.T) {
 	desc, pair := signedFor(t, PhysicalSignIn)
 
 	recipient := Recipient{Purpose: PhysicalSignIn, Origin: "https://example.org/", Self: pair.self, Peer: pair.peer}

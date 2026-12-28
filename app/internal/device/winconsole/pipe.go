@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package winconsole
 
 import (
@@ -7,12 +9,12 @@ import (
 
 const (
 	pipePrefix        = `\\.\pipe\sandwich-console-`
-	signInPipePrefix  = `\\.\pipe\sandwich-signin-`
+	loginPipePrefix   = `\\.\pipe\sandwich-signin-`
 	consentPipePrefix = `\\.\pipe\sandwich-consent-`
 	pipeNonceSize     = 16
 )
 
-func IsLocalConsolePipePath(path string) bool {
+func IsConsolePipe(path string) bool {
 	return validPipePath(path, pipePrefix)
 }
 

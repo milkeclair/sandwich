@@ -1,4 +1,4 @@
-//go:build integration && cgo && (windows || linux || (darwin && !ios))
+//go:build integration && freerdp && cgo && (windows || linux || (darwin && !ios))
 
 package viewer
 
@@ -8,24 +8,26 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"image"
+	"net"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/media/vp9"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
+	"github.com/pion/webrtc/v4"
 )
 
-type signInTestIdentity struct {
+type loginTestIdentity struct {
 	key    ed25519.PrivateKey
 	device pairing.Device
 	nonce  string
 }
 
-func signInIdentity(t *testing.T, salt string) signInTestIdentity {
+func signInIdentity(t *testing.T, salt string) loginTestIdentity {
 	t.Helper()
 
 	_, key, err := ed25519.GenerateKey(nil)
@@ -36,10 +38,19 @@ func signInIdentity(t *testing.T, salt string) signInTestIdentity {
 	device := authentication.Identity(key)
 	device.Binding = strings.Repeat(salt, 64)
 
-	return signInTestIdentity{key: key, device: device, nonce: strings.Repeat(salt, 36)}
+	return loginTestIdentity{key: key, device: device, nonce: strings.Repeat(salt, 36)}
 }
 
-func newSignInTestLink(t *testing.T, ctx context.Context, self, target signInTestIdentity) *peer.Link {
+type loginIdentities struct{ self, target loginTestIdentity }
+
+type loginFixture struct {
+	t   *testing.T
+	ctx context.Context
+}
+
+func (fixture loginFixture) openLink(ids loginIdentities) *peer.Link {
+	t, ctx := fixture.t, fixture.ctx
+	self, target := ids.self, ids.target
 	t.Helper()
 
 	setup := peer.Recovery{Purpose: authentication.PhysicalSignIn, Origin: "https://example.org"}
@@ -49,7 +60,11 @@ func newSignInTestLink(t *testing.T, ctx context.Context, self, target signInTes
 		return candidate == target.device, nil
 	}
 
-	link, err := peer.NewLoopbackLink(ctx, setup)
+	var settings webrtc.SettingEngine
+	settings.SetIncludeLoopbackCandidate(true)
+	settings.SetIPFilter(net.IP.IsLoopback)
+
+	link, err := peer.NewRoutedLink(ctx, peer.LinkRoute{Recovery: setup, Settings: settings})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,10 +74,17 @@ func newSignInTestLink(t *testing.T, ctx context.Context, self, target signInTes
 	return link
 }
 
-func negotiateSignIn(t *testing.T, ctx context.Context) (*peer.Link, *peer.Link, signInTestIdentity) {
+type loginPair struct {
+	host, viewer *peer.Link
+	viewerID     loginTestIdentity
+}
+
+func negotiateSignIn(t *testing.T, ctx context.Context) loginPair {
 	t.Helper()
 	hostID, viewerID := signInIdentity(t, "a"), signInIdentity(t, "b")
-	host, viewer := newSignInTestLink(t, ctx, hostID, viewerID), newSignInTestLink(t, ctx, viewerID, hostID)
+	fixture := loginFixture{t: t, ctx: ctx}
+	host := fixture.openLink(loginIdentities{self: hostID, target: viewerID})
+	viewer := fixture.openLink(loginIdentities{self: viewerID, target: hostID})
 
 	offer, err := host.Offer(ctx, hostID.key)
 	if err != nil {
@@ -78,43 +100,45 @@ func negotiateSignIn(t *testing.T, ctx context.Context) (*peer.Link, *peer.Link,
 		t.Fatal(err)
 	}
 
-	return host, viewer, viewerID
+	return loginPair{host: host, viewer: viewer, viewerID: viewerID}
 }
 
-func TestPhysicalSignInViewerHandsOffWithoutAnotherFrameRequest(t *testing.T) {
+func TestLoginHandoff(t *testing.T) {
 	const timeout = 8 * time.Second
 	ctx, cancel := context.WithTimeout(t.Context(), timeout)
 	defer cancel()
 
-	host, viewer, viewerID := negotiateSignIn(t, ctx)
+	pair := negotiateSignIn(t, ctx)
 	frames := make(chan []byte, 1)
 	result := make(chan error, 1)
 	next := make(chan struct{}, 1)
 	next <- struct{}{}
 	go func() {
-		result <- readPhysicalSignIn(ctx, viewer, next, nil, func(frame []byte) {
+		result <- readConsoleLogin(ctx, pair.viewer, loginControls{next: next, draw: func(frame []byte) {
 			frames <- append([]byte(nil), frame...)
-		})
+		}})
 	}()
 
-	completeSignInTest(t, ctx, host, frames)
+	fixture := loginFixture{t: t, ctx: ctx}
+	fixture.complete(pair.host, frames)
 
 	select {
 	case err := <-result:
-		if !errors.Is(err, errPhysicalSignInComplete) {
+		if !errors.Is(err, errLoginComplete) {
 			t.Fatalf("viewer did not recognize confirmed sign-in: %v", err)
 		}
 	case <-ctx.Done():
 		t.Fatal("viewer did not finish while waiting for another frame")
 	}
 
-	_, confirmed, matched := viewer.PhysicalSignInTarget(viewerID.nonce)
-	if !confirmed || !matched {
+	target, matched := pair.viewer.ConsoleLoginTarget(pair.viewerID.nonce)
+	if !target.Confirmed || !matched {
 		t.Fatal("viewer did not record the authenticated handoff")
 	}
 }
 
-func completeSignInTest(t *testing.T, ctx context.Context, host *peer.Link, frames <-chan []byte) {
+func (fixture loginFixture) complete(host *peer.Link, frames <-chan []byte) {
+	t, ctx := fixture.t, fixture.ctx
 	t.Helper()
 
 	stream, err := host.Open(ctx, authentication.PhysicalSignIn)
@@ -122,15 +146,15 @@ func completeSignInTest(t *testing.T, ctx context.Context, host *peer.Link, fram
 		t.Fatal(err)
 	}
 
-	sendSignInTestFrame(t, ctx, stream, frames)
+	fixture.sendFrame(stream, frames)
 	inputDone := make(chan error, 1)
 	go func() {
-		inputDone <- stream.ReceivePhysicalSignInInput(ctx, func(signininput.Action) error {
+		inputDone <- stream.ReceiveLoginInput(ctx, func(signininput.Action) error {
 			return errors.New("unexpected action")
 		})
 	}()
 
-	if err := stream.NotifyPhysicalSignInComplete(ctx); err != nil {
+	if err := stream.NotifyConsoleLogin(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -141,14 +165,15 @@ func completeSignInTest(t *testing.T, ctx context.Context, host *peer.Link, fram
 	host.Close()
 }
 
-func sendSignInTestFrame(t *testing.T, ctx context.Context, stream *peer.Stream, frames <-chan []byte) {
+func (fixture loginFixture) sendFrame(stream *peer.Stream, frames <-chan []byte) {
+	t, ctx := fixture.t, fixture.ctx
 	t.Helper()
 	var encoder vp9.Encoder
 	defer encoder.Close()
 	const size, fps = 64, 10
 	encoded := encoder.Encode(image.NewRGBA(image.Rect(0, 0, size, size)), fps)
 
-	if err := stream.SendPhysicalSignInFrame(ctx, encoded, time.Second/fps); err != nil {
+	if err := stream.SendLoginFrame(ctx, encoded, time.Second/fps); err != nil {
 		t.Fatal(err)
 	}
 

@@ -9,51 +9,59 @@ import (
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"golang.org/x/sys/windows"
 )
 
-// ServePhysicalSignIn は照合済みの端末間接続でログイン前の映像と入力を中継する。
-func ServePhysicalSignIn(ctx context.Context, link *peer.Link) error {
+// ServeConsoleLogin は照合済みの端末間接続でログイン前の映像と入力を中継する。
+func ServeConsoleLogin(ctx context.Context, link *peer.Link) error {
 	defer link.Close()
 
 	session := windows.WTSGetActiveConsoleSessionId()
-	if !winconsole.IsPhysicalSignInSession(session) {
+	if !winconsole.IsLoginSession(session) {
 		return os.ErrPermission
 	}
 
-	stream, err := openPhysicalSignIn(ctx, link)
+	stream, err := openConsoleLogin(ctx, link)
 	if err != nil {
 		return err
 	}
 
-	local, err := winconsole.DialPhysicalSignInReceiver()
+	local, err := winconsole.DialLoginReceiver()
 	if err != nil {
 		return err
 	}
 
 	var sent atomic.Bool
-	done := receiveSignInInput(ctx, link, stream, local, signInInput(session, sent.Load, local))
+	input := loginInput{link: link, stream: stream, local: local, session: session, shown: sent.Load}
+	done := input.receive(ctx)
 	defer func() { link.Close(); <-done }()
 
-	err = EncodePhysicalSignInVideo(ctx, local, capture.Display{}, func(encoded []byte) error {
-		if err := stream.SendPhysicalSignInFrame(ctx, encoded, time.Second/capture.PhysicalSignInFPS); err != nil {
+	err = EncodeConsoleVideo(ctx, LoginVideo{Local: local, Screen: capture.Display{}, Send: func(encoded []byte) error {
+		if err := stream.SendLoginFrame(ctx, encoded, time.Second/capture.ConsoleLoginFPS); err != nil {
 			return err
 		}
 
 		sent.Store(true)
 
 		return nil
-	})
+	}})
 
-	return notifyPhysicalSignIn(ctx, stream, session, err)
+	return notifyConsoleLogin(ctx, loginNotice{stream: stream, session: session, captureErr: err})
 }
 
-func notifyPhysicalSignIn(ctx context.Context, stream *peer.Stream, session uint32, captureErr error) error {
-	if !waitForPhysicalLogon(ctx, captureErr, func() (same, unlocked bool) {
+type loginNotice struct {
+	stream     *peer.Stream
+	session    uint32
+	captureErr error
+}
+
+func notifyConsoleLogin(ctx context.Context, notice loginNotice) error {
+	stream, session, captureErr := notice.stream, notice.session, notice.captureErr
+	if !awaitConsoleLogon(ctx, captureErr, func() (same, unlocked bool) {
 		return unlockedPhysicalSession(session)
 	}) {
 		if err := ctx.Err(); err != nil {
@@ -72,7 +80,7 @@ func notifyPhysicalSignIn(ctx context.Context, stream *peer.Stream, session uint
 		return os.ErrPermission
 	}
 
-	return stream.NotifyPhysicalSignInComplete(notify)
+	return stream.NotifyConsoleLogin(notify)
 }
 
 func unlockedPhysicalSession(session uint32) (same, unlocked bool) {
@@ -85,7 +93,7 @@ func unlockedPhysicalSession(session uint32) (same, unlocked bool) {
 	return windows.WTSGetActiveConsoleSessionId() == session, known && logon.Session == session
 }
 
-func openPhysicalSignIn(ctx context.Context, link *peer.Link) (*peer.Stream, error) {
+func openConsoleLogin(ctx context.Context, link *peer.Link) (*peer.Stream, error) {
 	const connectTimeout = 15 * time.Second
 	start, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
@@ -93,12 +101,21 @@ func openPhysicalSignIn(ctx context.Context, link *peer.Link) (*peer.Stream, err
 	return link.Open(start, authentication.PhysicalSignIn)
 }
 
-func receiveSignInInput(ctx context.Context, link *peer.Link, stream *peer.Stream, local *winconsole.ConsolePipe, apply func(signininput.Action) error) <-chan struct{} {
+type loginInput struct {
+	link    *peer.Link
+	stream  *peer.Stream
+	local   *winconsole.ConsolePipe
+	session uint32
+	shown   func() bool
+}
+
+func (input loginInput) receive(ctx context.Context) <-chan struct{} {
+	stream, local, link := input.stream, input.local, input.link
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 
-		if err := stream.ReceivePhysicalSignInInput(ctx, apply); err != nil {
+		if err := stream.ReceiveLoginInput(ctx, input.apply); err != nil {
 			_ = local.Close()
 			link.Close()
 		}
@@ -107,21 +124,20 @@ func receiveSignInInput(ctx context.Context, link *peer.Link, stream *peer.Strea
 	return done
 }
 
-func signInInput(session uint32, shown func() bool, local *winconsole.ConsolePipe) func(signininput.Action) error {
-	return func(action signininput.Action) error {
-		if !shown() || !winconsole.IsPhysicalSignInSession(session) {
-			return nil
-		}
-
-		err := local.SetWriteDeadline(time.Now().Add(time.Second))
-		if err == nil {
-			err = signininput.Write(local, action)
-		}
-
-		if err != nil && !winconsole.IsPhysicalSignInSession(session) {
-			return nil
-		}
-
-		return err
+func (input loginInput) apply(action signininput.Action) error {
+	session, shown, local := input.session, input.shown, input.local
+	if !shown() || !winconsole.IsLoginSession(session) {
+		return nil
 	}
+
+	err := local.SetWriteDeadline(time.Now().Add(time.Second))
+	if err == nil {
+		err = signininput.Write(local, action)
+	}
+
+	if err != nil && !winconsole.IsLoginSession(session) {
+		return nil
+	}
+
+	return err
 }

@@ -52,10 +52,17 @@ func showConsent(parent context.Context, consent *consoleagent.ShareConsent, str
 	stop := context.AfterFunc(ctx, func() { _ = local.Close() })
 	defer stop()
 
-	return publishConsent(ctx, local, stream, timer)
+	return publishConsent(ctx, consentOutput{local: local, stream: stream, timer: timer})
 }
 
-func publishConsent(ctx context.Context, local io.ReadWriteCloser, stream streaming, timer *time.Timer) (string, bool) {
+type consentOutput struct {
+	local  io.ReadWriteCloser
+	stream streaming
+	timer  *time.Timer
+}
+
+func publishConsent(ctx context.Context, output consentOutput) (string, bool) {
+	local, stream, timer := output.local, output.stream, output.timer
 	publisher := consentPublisher{channel: stream.channel, control: consentControl{id: uuid.NewString()}}
 	defer publisher.clear()
 
@@ -172,26 +179,4 @@ func (publisher *consentPublisher) encode() error {
 	}
 
 	return nil
-}
-
-func sendConsentChunks(ctx context.Context, channel *webrtc.DataChannel, data []byte) error {
-	for len(data) != 0 {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-
-		n := min(len(data), chunkSize)
-		if err := channel.Send(data[:n]); err != nil {
-			return err
-		}
-
-		data = data[n:]
-	}
-
-	return nil
-}
-
-func (publisher *consentPublisher) clear() {
-	clear(publisher.frame.Pix[:cap(publisher.frame.Pix)])
-	clear(publisher.encoded.Bytes())
 }

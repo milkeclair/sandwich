@@ -2,7 +2,7 @@ package wailsapi
 
 import "testing"
 
-func TestAdministrativeViewerRequiresStartedSharing(t *testing.T) {
+func TestInactiveSharing(t *testing.T) {
 	host, req := approvedHost(t)
 
 	local := req.Exchange.Local
@@ -28,7 +28,7 @@ func TestAdministrativeViewerRequiresStartedSharing(t *testing.T) {
 	}
 }
 
-func TestAdministrativeViewerRejectsChangedRegistration(t *testing.T) {
+func TestChangedRegistration(t *testing.T) {
 	host, req := approvedHost(t)
 
 	local := req.Exchange.Local

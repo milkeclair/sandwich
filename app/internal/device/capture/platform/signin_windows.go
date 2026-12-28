@@ -14,8 +14,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 )
 
-// WritePhysicalSignInFrames は認証済みのローカル通信路に限り、画面の生データを渡す。
-func WritePhysicalSignInFrames(
+// WriteLoginFrames は認証済みのローカル通信路に限り、画面の生データを渡す。
+func WriteLoginFrames(
 	ctx context.Context,
 	local interface {
 		io.Writer
@@ -23,12 +23,12 @@ func WritePhysicalSignInFrames(
 	},
 	delivered func(capture.Display),
 ) error {
-	return StreamPhysicalSignIn(ctx, func(display capture.Display, frame *image.RGBA) error {
+	return StreamConsoleLogin(ctx, func(display capture.Display, frame *image.RGBA) error {
 		if err := local.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 			return err
 		}
 
-		if err := capture.WriteLocalFrame(local, display, frame); err != nil {
+		if err := capture.WriteLocalFrame(local, capture.LocalFrame{Display: display, Pixels: frame}); err != nil {
 			return err
 		}
 
@@ -40,19 +40,19 @@ func WritePhysicalSignInFrames(
 	})
 }
 
-// StreamPhysicalSignIn はサインイン待ちの物理コンソールだけを取得する。
+// StreamConsoleLogin はサインイン待ちの物理コンソールだけを取得する。
 // フレームはエンコード前の BGRA。受け取り側は呼び出しが終わるまでに処理する。
-func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *image.RGBA) error) error {
+func StreamConsoleLogin(ctx context.Context, receive func(capture.Display, *image.RGBA) error) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if err := checkPhysicalSignIn(ctx, winconsole.OnPhysicalSignInDesktop, winconsole.PhysicalStopRequested); err != nil {
+	if err := checkConsoleLogin(ctx, desktopGuard{active: winconsole.OnLoginDesktop, stopped: winconsole.PhysicalStopRequested}); err != nil {
 		return err
 	}
 
 	screens := Screens()
 
-	if err := checkPhysicalSignIn(ctx, winconsole.OnPhysicalSignInDesktop, winconsole.PhysicalStopRequested); err != nil {
+	if err := checkConsoleLogin(ctx, desktopGuard{active: winconsole.OnLoginDesktop, stopped: winconsole.PhysicalStopRequested}); err != nil {
 		return err
 	}
 
@@ -61,14 +61,14 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 	}
 
 	desktops := make([]Desktop, len(screens))
-	defer closeSecureDesktopScreens(desktops)
+	defer closeDesktopScreens(desktops)
 
-	const interval = time.Second / capture.PhysicalSignInFPS
+	const interval = time.Second / capture.ConsoleLoginFPS
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for {
-		if err := captureSignInDisplays(ctx, screens, desktops, receive); err != nil {
+		if err := captureLoginDisplays(ctx, loginScreens{screens: screens, desktops: desktops, receive: receive}); err != nil {
 			return err
 		}
 
@@ -80,9 +80,16 @@ func StreamPhysicalSignIn(ctx context.Context, receive func(capture.Display, *im
 	}
 }
 
-func captureSignInDisplays(ctx context.Context, screens capture.Layout, desktops []Desktop, receive func(capture.Display, *image.RGBA) error) error {
+type loginScreens struct {
+	screens  capture.Layout
+	desktops []Desktop
+	receive  func(capture.Display, *image.RGBA) error
+}
+
+func captureLoginDisplays(ctx context.Context, capture loginScreens) error {
+	screens, desktops, receive := capture.screens, capture.desktops, capture.receive
 	for index, screen := range screens {
-		frame, err := physicalSignInFrame(ctx, winconsole.OnPhysicalSignInDesktop, winconsole.PhysicalStopRequested, func() *image.RGBA {
+		frame, err := consoleLoginFrame(ctx, desktopGuard{active: winconsole.OnLoginDesktop, stopped: winconsole.PhysicalStopRequested}, func() *image.RGBA {
 			return captureSecureDesktop(&desktops[index], screen)
 		})
 		if err != nil {

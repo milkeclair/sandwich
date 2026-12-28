@@ -27,11 +27,7 @@ type ConsoleListener struct {
 	path   string
 }
 
-func ListenConsolePipe(peer *ConsolePeer) (*ConsoleListener, error) {
-	return ListenConsolePipeAt(NewConsolePipePath(), peer)
-}
-
-func NewConsolePipePath() string {
+func NewConsolePath() string {
 	return newPipePath(pipePrefix)
 }
 
@@ -42,8 +38,8 @@ func newPipePath(prefix string) string {
 	return prefix + hex.EncodeToString(nonce[:])
 }
 
-func ListenConsolePipeAt(path string, peer *ConsolePeer) (*ConsoleListener, error) {
-	if peer == nil || !IsLocalConsolePipePath(path) || !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
+func ListenConsoleAt(path string, peer *ConsolePeer) (*ConsoleListener, error) {
+	if peer == nil || !IsConsolePipe(path) || !windows.GetCurrentProcessToken().IsElevated() || !OnDefaultDesktop() {
 		return nil, os.ErrPermission
 	}
 
@@ -179,28 +175,4 @@ func waitPipeConnect(ctx context.Context, handle windows.Handle, operation *wind
 	}
 
 	return err
-}
-
-func DialConsolePipe(path string, peer *ConsolePeer) (*ConsolePipe, error) {
-	if peer == nil || !IsLocalConsolePipePath(path) || !OnDefaultDesktop() {
-		return nil, os.ErrPermission
-	}
-
-	handle, err := dialLocalPipe(path, pipeClientAccess)
-	if err != nil {
-		return nil, err
-	}
-
-	return bindConsolePipe(handle, peer.CheckServer)
-}
-
-func dialLocalPipe(path string, access uint32) (windows.Handle, error) {
-	name, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return 0, err
-	}
-
-	const flags = windows.FILE_FLAG_OVERLAPPED | windows.SECURITY_SQOS_PRESENT | windows.SECURITY_IDENTIFICATION
-
-	return windows.CreateFile(name, access, 0, nil, windows.OPEN_EXISTING, flags, 0)
 }

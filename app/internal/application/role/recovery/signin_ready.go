@@ -1,3 +1,5 @@
+//go:build windows && amd64 && cgo
+
 package recovery
 
 import (
@@ -8,7 +10,7 @@ import (
 	"time"
 )
 
-func waitForPhysicalLogon(ctx context.Context, captureErr error, inspect func() (same, unlocked bool)) bool {
+func awaitConsoleLogon(ctx context.Context, captureErr error, inspect func() (same, unlocked bool)) bool {
 	if !errors.Is(captureErr, io.EOF) && !errors.Is(captureErr, io.ErrUnexpectedEOF) &&
 		!errors.Is(captureErr, os.ErrClosed) && !errors.Is(captureErr, os.ErrPermission) {
 		return false

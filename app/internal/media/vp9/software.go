@@ -2,7 +2,10 @@
 
 package vp9
 
+import "image"
+
 type accelerator struct{}
 
-func (*accelerator) close()                             {}
-func (*accelerator) convert(*Encoder, compression) bool { return false }
+func (*accelerator) close() {}
+
+func (*accelerator) convert(*Encoder, *image.RGBA) bool { return false }

@@ -15,6 +15,8 @@ import (
 type administrativeSetup struct {
 	devices *wailsapi.Devices
 	cancel  context.CancelFunc
+	window  application.Window
+	request administrativeRequest
 }
 
 type administrativeRequest struct {
@@ -35,20 +37,22 @@ func (desktop *runtimeState) prepareAdministrative(win application.Window, raw s
 
 	if request.Action != "administrative-prepare" || runtime.GOOS != osWindows ||
 		desktop.administrativeSetup != nil || !desktop.administrativeIdle() || !input.CanGrant() {
-		replyAdministrative(win, request.Seq, false)
+		replyAdministrative(win, administrativeResponse{seq: request.Seq})
 
 		return
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	setup := &administrativeSetup{devices: desktop.host.Devices, cancel: cancel}
+	setup := &administrativeSetup{devices: desktop.host.Devices, cancel: cancel, window: win, request: request}
 	desktop.administrativeSetup = setup
 
-	go desktop.runAdministrativeSetup(ctx, win, request, setup)
+	go desktop.runAdministrativeSetup(ctx, setup)
 }
 
-func (desktop *runtimeState) runAdministrativeSetup(ctx context.Context, win application.Window, request administrativeRequest, setup *administrativeSetup) {
+func (desktop *runtimeState) runAdministrativeSetup(ctx context.Context, setup *administrativeSetup) {
+	win, request := setup.window, setup.request
 	var channel input.AdministrativeChannel
+
 	if setup.devices.KnownAdministrativePeer(ctx, request.Device) {
 		channel, _ = consoleagent.Prepare(ctx, func() bool { return ctx.Err() == nil })
 	}
@@ -68,7 +72,7 @@ func (desktop *runtimeState) runAdministrativeSetup(ctx context.Context, win app
 	}
 
 	if desktop.window == win {
-		replyAdministrative(win, request.Seq, prepared)
+		replyAdministrative(win, administrativeResponse{seq: request.Seq, prepared: prepared})
 	}
 }
 
@@ -89,15 +93,20 @@ func (desktop *runtimeState) administrativeIdle() bool {
 	return desktop.host.Devices != nil && desktop.host.Stopped() && !desktop.host.Busy()
 }
 
-func replyAdministrative(win application.Window, seq int, prepared bool) {
+type administrativeResponse struct {
+	seq      int
+	prepared bool
+}
+
+func replyAdministrative(win application.Window, result administrativeResponse) {
 	notice := "準備できませんでした。受信停止と補助プログラムの導入状況を確認してください。"
-	if prepared {
+	if result.prepared {
 		notice = "管理操作を準備しました。受信を開始し、25秒以内にこの端末から接続してください。"
 	}
 
 	payload, _ := json.Marshal(struct {
 		Seq    int    `json:"seq"`
 		Notice string `json:"notice"`
-	}{Seq: seq, Notice: notice})
+	}{Seq: result.seq, Notice: notice})
 	win.ExecJS("window.deviceReply?.(" + string(payload) + ")")
 }

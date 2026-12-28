@@ -88,7 +88,7 @@ func TestWrongStream(t *testing.T) {
 	}
 }
 
-func TestPhysicalSignInStream(t *testing.T) {
+func TestLoginStream(t *testing.T) {
 	host, viewer := devices(t)
 	host.setup.Purpose, viewer.setup.Purpose = authentication.PhysicalSignIn, authentication.PhysicalSignIn
 	first, second := host.exchange(t, viewer)

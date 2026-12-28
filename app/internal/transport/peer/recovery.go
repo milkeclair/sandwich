@@ -41,7 +41,19 @@ type Link struct {
 
 // NewLink は通常共有とは独立したバイナリ通信用の接続を用意する。
 func NewLink(ctx context.Context, recovery Recovery) (*Link, error) {
-	return newLink(ctx, recovery, network{config: config()})
+	return NewRoutedLink(ctx, LinkRoute{Recovery: recovery, Config: config()})
+}
+
+// LinkRoute は復旧通信に使う WebRTC の接続設定を指定する。
+type LinkRoute struct {
+	Recovery Recovery
+	Config   webrtc.Configuration
+	Settings webrtc.SettingEngine
+}
+
+// NewRoutedLink は指定された経路の設定で、認証済みの復旧接続を開く。
+func NewRoutedLink(ctx context.Context, route LinkRoute) (*Link, error) {
+	return newLink(ctx, route.Recovery, network{config: route.Config, settings: route.Settings})
 }
 
 func newLink(ctx context.Context, recovery Recovery, route network) (*Link, error) {

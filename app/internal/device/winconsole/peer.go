@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package winconsole
 
 type pipePeer struct {
@@ -18,6 +20,8 @@ func (peer pipePeer) sameProcess(endpoint pipePeer) bool {
 	return peer.pid != 0 && peer.logon != "" && peer == endpoint
 }
 
-func matchesRegisteredService(pid, registered, session uint32) bool {
+func matchesRegisteredService(endpoint pipePeer, registered uint32) bool {
+	pid, session := endpoint.pid, endpoint.session
+
 	return pid != 0 && pid == registered && session == 0
 }

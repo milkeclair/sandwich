@@ -54,10 +54,19 @@ func receiveSeat(parent context.Context, uid int) error {
 
 	defer func() { _ = control.Close() }()
 
-	return listenSeat(ctx, stop, uid, socket, control)
+	return listenSeat(ctx, seatReceiver{stop: stop, uid: uid, socket: socket, control: control})
 }
 
-func listenSeat(ctx context.Context, stop context.CancelFunc, uid int, socket *net.UnixListener, control *net.UnixConn) error {
+type seatReceiver struct {
+	stop    context.CancelFunc
+	uid     int
+	socket  *net.UnixListener
+	control *net.UnixConn
+}
+
+func listenSeat(ctx context.Context, seat seatReceiver) error {
+	stop, uid, socket, control := seat.stop, seat.uid, seat.socket, seat.control
+
 	endpoint, err := seatEndpoint()
 	if err != nil {
 		return err

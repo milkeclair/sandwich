@@ -1,3 +1,5 @@
+//go:build windows && amd64
+
 package signinagent
 
 import (
@@ -15,7 +17,12 @@ type desktopPort interface {
 	SetWriteDeadline(time.Time) error
 }
 
-func runDesktopWorker(parent context.Context, pipe desktopPort, video, input func(context.Context) error) error {
+type desktopTasks struct {
+	video func(context.Context) error
+	input func(context.Context) error
+}
+
+func runDesktopWorker(parent context.Context, pipe desktopPort, tasks desktopTasks) error {
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
 
@@ -24,12 +31,12 @@ func runDesktopWorker(parent context.Context, pipe desktopPort, video, input fun
 
 	inputDone := make(chan error, 1)
 	go func() {
-		err := input(ctx)
+		err := tasks.input(ctx)
 		cancel(err)
 		inputDone <- err
 	}()
 
-	videoErr := video(ctx)
+	videoErr := tasks.video(ctx)
 	if parent.Err() == nil && (errors.Is(videoErr, capture.ErrLocalStop) || errors.Is(context.Cause(ctx), capture.ErrLocalStop)) {
 		notifyLocalStop(pipe)
 	}

@@ -4,11 +4,8 @@ package signinagent
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
-	"sync"
-	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
@@ -21,8 +18,8 @@ func LaunchCapture(ctx context.Context) (io.ReadWriteCloser, error) {
 
 	return launchDesktopCapture(ctx, desktopCapture{
 		session: session,
-		active:  func() bool { return winconsole.IsPhysicalSignInSession(session) },
-		listen:  winconsole.ListenPhysicalSignIn,
+		active:  func() bool { return winconsole.IsLoginSession(session) },
+		listen:  winconsole.ListenConsoleLogin,
 		args:    winconsole.PipeLaunch.Args,
 	})
 }
@@ -67,11 +64,11 @@ func launchDesktopCapture(ctx context.Context, capture desktopCapture) (io.ReadW
 		return nil, err
 	}
 
-	if !winconsole.InPhysicalSignInServiceSession() {
+	if !winconsole.InServiceSession() {
 		return nil, os.ErrPermission
 	}
 
-	service, err := winconsole.OpenPhysicalSignInServiceImage()
+	service, err := winconsole.OpenServiceImage()
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +94,7 @@ func launchDesktopCapture(ctx context.Context, capture desktopCapture) (io.ReadW
 }
 
 func startDesktopStream(ctx context.Context, capture desktopCapture, listener *winconsole.PhysicalDesktopListener) (io.ReadWriteCloser, error) {
-	worker, err := winconsole.OpenPhysicalSignInCaptureImage()
+	worker, err := winconsole.OpenCaptureImage()
 	if err != nil {
 		return nil, err
 	}
@@ -111,98 +108,12 @@ func startDesktopStream(ctx context.Context, capture desktopCapture, listener *w
 
 	launch := winconsole.PipeLaunch{PID: windows.GetCurrentProcessId(), Started: started, Path: listener.Path()}
 
-	process, job, err := startCaptureProcess(ctx, capture, worker.Path(), capture.args(launch))
+	process, job, err := startCaptureProcess(ctx, capture, workerCommand{path: worker.Path(), args: capture.args(launch)})
 	if err != nil {
 		return nil, err
 	}
 
 	defer func() { _ = windows.CloseHandle(process) }()
 
-	return attachDesktopStream(ctx, capture.active, listener, process, job)
-}
-
-func attachDesktopStream(ctx context.Context, active func() bool, listener *winconsole.PhysicalDesktopListener, process, job windows.Handle) (io.ReadWriteCloser, error) {
-	pipe, err := listener.Accept(ctx, process)
-	if err != nil {
-		_ = windows.CloseHandle(job)
-
-		return nil, err
-	}
-
-	stream := &captureStream{pipe: pipe, job: job, active: active, closed: make(chan struct{})}
-	if err := ctx.Err(); err != nil {
-		_ = stream.Close()
-
-		return nil, err
-	}
-
-	if !active() {
-		_ = stream.Close()
-
-		return nil, os.ErrPermission
-	}
-
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = stream.Close()
-		case <-stream.closed:
-		}
-	}()
-
-	return stream, nil
-}
-
-type captureStream struct {
-	pipe     *winconsole.PhysicalDesktopPipe
-	job      windows.Handle
-	active   func() bool
-	closed   chan struct{}
-	close    sync.Once
-	closeErr error
-}
-
-func (stream *captureStream) Read(data []byte) (int, error) {
-	if !stream.active() {
-		_ = stream.Close()
-
-		return 0, os.ErrPermission
-	}
-
-	size, err := stream.pipe.Read(data)
-	if !stream.active() {
-		clear(data[:size])
-		_ = stream.Close()
-
-		return 0, os.ErrPermission
-	}
-
-	if err != nil {
-		_ = stream.Close()
-	}
-
-	return size, err
-}
-
-func (stream *captureStream) Close() error {
-	stream.close.Do(func() {
-		stream.closeErr = errors.Join(windows.CloseHandle(stream.job), stream.pipe.Close())
-		close(stream.closed)
-	})
-
-	return stream.closeErr
-}
-
-func (stream *captureStream) Write(data []byte) (int, error) {
-	if !stream.active() {
-		_ = stream.Close()
-
-		return 0, os.ErrPermission
-	}
-
-	if err := stream.pipe.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
-		return 0, err
-	}
-
-	return stream.pipe.Write(data)
+	return attachDesktopStream(ctx, streamAttachment{active: capture.active, listener: listener, process: process, job: job})
 }

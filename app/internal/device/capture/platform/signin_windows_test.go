@@ -21,7 +21,7 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if !winconsole.OnPhysicalSignInDesktop() {
+	if !winconsole.OnLoginDesktop() {
 		t.Fatal("ローカルシステムが物理コンソールのサインイン待ち画面にいる必要があります")
 	}
 	screens := Screens()
@@ -40,7 +40,7 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 	reader, writer := net.Pipe()
 	defer reader.Close()
 	finished := make(chan error, 1)
-	go func() { finished <- WritePhysicalSignInFrames(ctx, writer, nil) }()
+	go func() { finished <- WriteLoginFrames(ctx, writer, nil) }()
 	var frame image.RGBA
 	defer func() { clear(frame.Pix[:cap(frame.Pix)]) }()
 	for remaining != 0 {

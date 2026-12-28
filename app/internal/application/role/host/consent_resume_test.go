@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestConsentReturnRequiresOriginalLogon(t *testing.T) {
+func TestResumeLogon(t *testing.T) {
 	if waitNormalDesktop(t.Context(), func() (bool, bool) { return false, true }) {
 		t.Fatal("別のログオンの通常デスクトップを引き継いだ")
 	}
@@ -22,7 +22,7 @@ func TestConsentReturnRequiresOriginalLogon(t *testing.T) {
 	}
 }
 
-func TestConsentReturnRejectsPriorCommands(t *testing.T) {
+func TestResumeCommands(t *testing.T) {
 	next := coordinates{Screen: 1, Generation: 3}
 	queue := make(chan command, 3)
 	queue <- command{Kind: "consent-resumed", Screen: 1, Generation: 2}

@@ -11,9 +11,9 @@ import (
 )
 
 var (
-	kernel32             = windows.NewLazySystemDLL("kernel32.dll")
-	namedPipeClientScope = kernel32.NewProc("GetNamedPipeClientSessionId")
-	namedPipeServerScope = kernel32.NewProc("GetNamedPipeServerSessionId")
+	kernel32        = windows.NewLazySystemDLL("kernel32.dll")
+	pipeClientScope = kernel32.NewProc("GetNamedPipeClientSessionId")
+	pipeServerScope = kernel32.NewProc("GetNamedPipeServerSessionId")
 )
 
 // ConsolePeer は起動した相手のプロセスを、PIDの再利用から区別する。
@@ -80,15 +80,22 @@ func (peer *ConsolePeer) activeLogon() string {
 
 // CheckClient はローカル専用に作った接続済みパイプのクライアントを確認する。
 func (peer *ConsolePeer) CheckClient(pipe windows.Handle) bool {
-	return peer.check(pipe, windows.GetNamedPipeClientProcessId, namedPipeClientScope, pipePeer.matches)
+	return peer.check(pipe, pipeIdentity{lookup: windows.GetNamedPipeClientProcessId, scope: pipeClientScope, matches: pipePeer.matches})
 }
 
 // CheckServer はローカル専用パイプに接続したときにサーバーを確認する。
 func (peer *ConsolePeer) CheckServer(pipe windows.Handle) bool {
-	return peer.check(pipe, windows.GetNamedPipeServerProcessId, namedPipeServerScope, pipePeer.matches)
+	return peer.check(pipe, pipeIdentity{lookup: windows.GetNamedPipeServerProcessId, scope: pipeServerScope, matches: pipePeer.matches})
 }
 
-func (peer *ConsolePeer) check(pipe windows.Handle, lookup func(windows.Handle, *uint32) error, scope *windows.LazyProc, matches func(pipePeer, pipePeer, uint32) bool) bool {
+type pipeIdentity struct {
+	lookup  func(windows.Handle, *uint32) error
+	scope   *windows.LazyProc
+	matches func(pipePeer, pipePeer, uint32) bool
+}
+
+func (peer *ConsolePeer) check(pipe windows.Handle, identity pipeIdentity) bool {
+	lookup, scope, matches := identity.lookup, identity.scope, identity.matches
 	peer.mu.Lock()
 	defer peer.mu.Unlock()
 

@@ -52,7 +52,7 @@ func TestSwitchIdle(t *testing.T) {
 	})
 }
 
-func TestDesktopLossStopsInputBeforeReporting(t *testing.T) {
+func TestDesktopLoss(t *testing.T) {
 	for _, test := range []lossCase{
 		{name: "desktop changed", kind: "alive", desktopLost: true},
 		{name: "explicit stop", kind: "stop"},
@@ -94,7 +94,7 @@ func checkDesktopLoss(t *testing.T, test lossCase) {
 			t.Fatal("入力停止と押下解除の前に通知した")
 		}
 	})
-	assertDesktopLoss(t, received, test.desktopLost)
+	assertDesktopLoss(t, desktopStatus{raw: received, lost: test.desktopLost})
 
 	if len(driver.events) != 1 {
 		t.Fatal("通常入力を継続した")
@@ -105,8 +105,15 @@ func checkDesktopLoss(t *testing.T, test lossCase) {
 	}
 }
 
-func assertDesktopLoss(t *testing.T, raw string, lost bool) {
+type desktopStatus struct {
+	raw  string
+	lost bool
+}
+
+func assertDesktopLoss(t *testing.T, status desktopStatus) {
 	t.Helper()
+
+	raw, lost := status.raw, status.lost
 
 	var reply permission
 	if json.Unmarshal([]byte(raw), &reply) != nil || reply.ID != sample || reply.Enabled || reply.DesktopLost != lost {

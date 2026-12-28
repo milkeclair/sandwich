@@ -5,9 +5,9 @@ import (
 	"context"
 	"io"
 
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/pairing"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
 const (
@@ -16,8 +16,8 @@ const (
 	signInAction       = 3
 )
 
-// NotifyPhysicalSignInComplete は同じ端末の物理サインインを確認した受信側が送る。
-func (s *Stream) NotifyPhysicalSignInComplete(ctx context.Context) error {
+// NotifyConsoleLogin は同じ端末の物理サインインを確認した受信側が送る。
+func (s *Stream) NotifyConsoleLogin(ctx context.Context) error {
 	link := s.link
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil || !link.signIn.notifying.CompareAndSwap(false, true) {
 		return pairing.ErrKey
@@ -44,8 +44,8 @@ func (s *Stream) NotifyPhysicalSignInComplete(ctx context.Context) error {
 	}
 }
 
-// WaitPhysicalSignInComplete は署名で照合した相手からの終了通知だけを受け入れる。
-func (s *Stream) WaitPhysicalSignInComplete(ctx context.Context) error {
+// AwaitConsoleLogin は署名で照合した相手からの終了通知だけを受け入れる。
+func (s *Stream) AwaitConsoleLogin(ctx context.Context) error {
 	link := s.link
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.receiver == nil {
 		return pairing.ErrKey
@@ -54,7 +54,7 @@ func (s *Stream) WaitPhysicalSignInComplete(ctx context.Context) error {
 	stop := context.AfterFunc(ctx, func() { _ = s.Close() })
 	defer stop()
 
-	if err := s.readSignInNotice(signInDone); err != nil {
+	if err := s.readLoginNotice(signInDone); err != nil {
 		return err
 	}
 
@@ -78,8 +78,8 @@ func (s *Stream) WaitPhysicalSignInComplete(ctx context.Context) error {
 	return nil
 }
 
-// SendPhysicalSignInAction は照合済みの操作側から、物理サインイン画面の操作を1件送る。
-func (s *Stream) SendPhysicalSignInAction(ctx context.Context, action signininput.Action) error {
+// SendLoginAction は照合済みの操作側から、物理サインイン画面の操作を1件送る。
+func (s *Stream) SendLoginAction(ctx context.Context, action signininput.Action) error {
 	link := s.link
 	if link.Purpose() != authentication.PhysicalSignIn || link.signIn.receiver == nil {
 		return pairing.ErrKey
@@ -111,8 +111,8 @@ func (s *Stream) SendPhysicalSignInAction(ctx context.Context, action signininpu
 	return err
 }
 
-// ReceivePhysicalSignInInput は受信側で操作と完了応答を同じ順序付き通信から読む。
-func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(signininput.Action) error) error {
+// ReceiveLoginInput は受信側で操作と完了応答を同じ順序付き通信から読む。
+func (s *Stream) ReceiveLoginInput(ctx context.Context, apply func(signininput.Action) error) error {
 	link := s.link
 	if apply == nil || link.Purpose() != authentication.PhysicalSignIn || link.signIn.sender == nil {
 		return pairing.ErrKey
@@ -129,7 +129,7 @@ func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(sign
 
 		switch kind[0] {
 		case signInAction:
-			if err := s.applySignInInput(ctx, apply); err != nil {
+			if err := s.applyLoginInput(ctx, apply); err != nil {
 				return err
 			}
 		case signInAcknowledged:
@@ -146,7 +146,7 @@ func (s *Stream) ReceivePhysicalSignInInput(ctx context.Context, apply func(sign
 	}
 }
 
-func (s *Stream) applySignInInput(ctx context.Context, apply func(signininput.Action) error) error {
+func (s *Stream) applyLoginInput(ctx context.Context, apply func(signininput.Action) error) error {
 	action, err := signininput.Read(s)
 	if err != nil {
 		return err
@@ -163,7 +163,7 @@ func (s *Stream) applySignInInput(ctx context.Context, apply func(signininput.Ac
 	return apply(action)
 }
 
-func (s *Stream) readSignInNotice(want byte) error {
+func (s *Stream) readLoginNotice(want byte) error {
 	var notice [1]byte
 	if _, err := io.ReadFull(s, notice[:]); err != nil {
 		return err
@@ -176,12 +176,17 @@ func (s *Stream) readSignInNotice(want byte) error {
 	return nil
 }
 
-// PhysicalSignInTarget は照合済みの操作側に引き継ぎ先とサインイン完了通知の有無を返す。
-func (link *Link) PhysicalSignInTarget(local string) (target pairing.Device, confirmed, ok bool) {
+type ConsoleLogin struct {
+	Device    pairing.Device
+	Confirmed bool
+}
+
+// ConsoleLoginTarget は照合済みの操作側に引き継ぎ先とサインイン完了通知の有無を返す。
+func (link *Link) ConsoleLoginTarget(local string) (ConsoleLogin, bool) {
 	if !link.accepted || !link.taken || link.Purpose() != authentication.PhysicalSignIn ||
 		link.signIn.receiver == nil || local != link.recovery.Local {
-		return pairing.Device{}, false, false
+		return ConsoleLogin{}, false
 	}
 
-	return link.recovery.Target, link.signIn.completed.Load(), true
+	return ConsoleLogin{Device: link.recovery.Target, Confirmed: link.signIn.completed.Load()}, true
 }

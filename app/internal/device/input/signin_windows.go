@@ -11,24 +11,32 @@ import (
 	"unsafe"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
-// ApplyPhysicalSignIn は Windows の物理サインイン画面に単発の操作を渡す。
+// ApplyConsoleLogin は Windows の物理サインイン画面に単発の操作を渡す。
 // display は取得プロセスが実際に配信した画面を使用する。
-func ApplyPhysicalSignIn(ctx context.Context, display capture.Display, action signininput.Action) error {
-	return applySecureDesktopAction(ctx, display.Bounds, action, winconsole.OnPhysicalSignInDesktop, nil)
+func ApplyConsoleLogin(ctx context.Context, display capture.Display, action signininput.Action) error {
+	return (secureScope{bounds: display.Bounds, allowed: winconsole.OnLoginDesktop}).apply(ctx, action)
 }
 
-// ApplyPhysicalConsent forwards one user action to the same consent window shown to the viewer.
+// ConsentInput binds input to the confirmation window already shown to the viewer.
+type ConsentInput struct {
+	Desktop  *winconsole.ConsentDesktop
+	Shown    image.Rectangle
+	Approved func() bool
+}
+
+// Apply forwards one user action to the same consent window shown to the viewer.
 // approved must check the current explicit consent-viewing grant, not a pre-login recovery grant.
-func ApplyPhysicalConsent(ctx context.Context, scope *winconsole.ConsentDesktop, shown image.Rectangle, action signininput.Action, approved func() bool) error {
+func (input ConsentInput) Apply(ctx context.Context, action signininput.Action) error {
+	scope, shown, approved := input.Desktop, input.Shown, input.Approved
 	if scope == nil || approved == nil {
 		return os.ErrInvalid
 	}
 
-	return applySecureDesktopAction(ctx, shown, action, func() bool {
+	return (secureScope{bounds: shown, hit: scope.HitTest, allowed: func() bool {
 		if !approved() {
 			return false
 		}
@@ -36,11 +44,17 @@ func ApplyPhysicalConsent(ctx context.Context, scope *winconsole.ConsentDesktop,
 		bounds, ok := scope.Bounds()
 
 		return ok && bounds == shown
-	}, scope.HitTest)
+	}}).apply(ctx, action)
 }
 
-func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, action signininput.Action, permitted func() bool, hit func(image.Point) bool) error {
-	if !action.Valid() || bounds.Empty() {
+type secureScope struct {
+	bounds  image.Rectangle
+	allowed func() bool
+	hit     func(image.Point) bool
+}
+
+func (scope secureScope) apply(ctx context.Context, action signininput.Action) error {
+	if !action.Valid() || scope.bounds.Empty() {
 		return os.ErrInvalid
 	}
 
@@ -48,7 +62,8 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 	defer runtime.UnlockOSThread()
 
 	stopped := false
-	active := func() bool {
+	permitted := scope.allowed
+	scope.allowed = func() bool {
 		if winconsole.PhysicalStopRequested() {
 			stopped = true
 
@@ -58,7 +73,7 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 		return ctx.Err() == nil && permitted() && ctx.Err() == nil
 	}
 
-	err := sendSecureDesktopAction(bounds, action, active, hit)
+	err := scope.send(action)
 
 	if stopped {
 		return capture.ErrLocalStop
@@ -67,21 +82,20 @@ func applySecureDesktopAction(ctx context.Context, bounds image.Rectangle, actio
 	return err
 }
 
-func sendSecureDesktopAction(bounds image.Rectangle, action signininput.Action, active func() bool, hit func(image.Point) bool) error {
-	if !active() || !managerModifiersReleased() {
+func (scope secureScope) send(action signininput.Action) error {
+	if !scope.allowed() || !managerModifiersReleased() {
 		return os.ErrPermission
 	}
 
 	if action.Point != nil {
-		layout := capture.Layout{{Bounds: bounds}}
-		if !applySecurePointer(layout, action, active, hit) {
+		if !scope.pointer(action) {
 			return os.ErrPermission
 		}
 
 		return nil
 	}
 
-	return applySecureKey(action, active)
+	return applySecureKey(action, scope.allowed)
 }
 
 func applySecureKey(action signininput.Action, active func() bool) error {
@@ -101,7 +115,9 @@ func applySecureKey(action signininput.Action, active func() bool) error {
 	return nil
 }
 
-func applySecurePointer(layout capture.Layout, action signininput.Action, active func() bool, hit func(image.Point) bool) bool {
+func (scope secureScope) pointer(action signininput.Action) bool {
+	layout := capture.Layout{{Bounds: scope.bounds}}
+	active, hit := scope.allowed, scope.hit
 	point, ok := layout.Point(0, image.Pt(int(*action.Point.X), int(*action.Point.Y)))
 
 	allowed := func() bool { return active() && (hit == nil || hit(point) && active()) }

@@ -122,7 +122,7 @@ func (e *Encoder) prepare(size layout, options compression) (*C.uchar, C.int, bo
 	start := time.Now()
 	var converted bool
 	if options.output.X != 0 {
-		converted = e.gpu.convert(e, options)
+		converted = e.gpu.convert(e, options.frame)
 	} else {
 		converted = C.convert(e.codec, pixels, size.stride, bgra) == 0
 	}

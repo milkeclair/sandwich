@@ -13,8 +13,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
+	"github.com/milkeclair/sandwich/app/internal/device/signininput"
 	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
-	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 	"golang.org/x/sys/windows"
 )
 
@@ -31,17 +31,17 @@ func Capture(ctx context.Context, args []string) error {
 		return captureConsent(ctx, args[1:])
 	}
 
-	if !winconsole.OnPhysicalSignInDesktop() {
+	if !winconsole.OnLoginDesktop() {
 		return os.ErrPermission
 	}
 
-	launch, err := winconsole.ParsePhysicalSignInLaunch(args)
+	launch, err := winconsole.ParseLoginLaunch(args)
 	if err != nil {
 		return err
 	}
 
 	return withCaptureService(launch, func(service windows.Handle) error {
-		pipe, err := winconsole.DialPhysicalSignInPipe(launch.Path, service)
+		pipe, err := winconsole.DialLoginPipe(launch.Path, service)
 		if err != nil {
 			return err
 		}
@@ -77,7 +77,7 @@ func withCaptureService(launch winconsole.PipeLaunch, serve func(windows.Handle)
 }
 
 func checkCaptureImage() (*winconsole.ConsoleImage, error) {
-	image, err := winconsole.OpenPhysicalSignInCaptureImage()
+	image, err := winconsole.OpenCaptureImage()
 	if err != nil {
 		return nil, err
 	}
@@ -94,22 +94,23 @@ func checkCaptureImage() (*winconsole.ConsoleImage, error) {
 func captureAndInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe) error {
 	ready := make(chan capture.Display, 1)
 	var first sync.Once
+	publish := func(display capture.Display) {
+		first.Do(func() { ready <- display })
+	}
 
-	return runDesktopWorker(ctx, pipe, func(run context.Context) error {
-		return platform.WritePhysicalSignInFrames(run, pipe, func(display capture.Display) {
-			first.Do(func() { ready <- display })
-		})
-	}, func(run context.Context) error {
+	return runDesktopWorker(ctx, pipe, desktopTasks{video: func(run context.Context) error {
+		return platform.WriteLoginFrames(run, pipe, publish)
+	}, input: func(run context.Context) error {
 		select {
 		case display := <-ready:
-			return readSignInInput(run, pipe, display)
+			return readLoginInput(run, pipe, display)
 		case <-run.Done():
 			return run.Err()
 		}
-	})
+	}})
 }
 
-func readSignInInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, display capture.Display) error {
+func readLoginInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, display capture.Display) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
@@ -123,7 +124,7 @@ func readSignInInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, 
 			return os.ErrPermission
 		}
 
-		if err := input.ApplyPhysicalSignIn(ctx, display, action); err != nil {
+		if err := input.ApplyConsoleLogin(ctx, display, action); err != nil {
 			return err
 		}
 	}

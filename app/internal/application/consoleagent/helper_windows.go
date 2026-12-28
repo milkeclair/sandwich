@@ -73,15 +73,23 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 
 	defer func() { _ = peer.Close() }()
 
-	return acceptHost(ctx, offer.Path, peer, func() bool {
+	return acceptHost(ctx, hostRequest{path: offer.Path, peer: peer, approved: func() bool {
 		event, err := windows.WaitForSingleObject(process, 0)
 
 		return err == nil && event == uint32(windows.WAIT_TIMEOUT)
-	})
+	}})
 }
 
-func acceptHost(ctx context.Context, path string, peer *winconsole.ConsolePeer, approved func() bool) error {
-	listener, err := winconsole.ListenConsolePipeAt(path, peer)
+type hostRequest struct {
+	path     string
+	peer     *winconsole.ConsolePeer
+	approved func() bool
+}
+
+func acceptHost(ctx context.Context, request hostRequest) error {
+	path, peer, approved := request.path, request.peer, request.approved
+
+	listener, err := winconsole.ListenConsoleAt(path, peer)
 	if err != nil {
 		return err
 	}
@@ -99,33 +107,40 @@ func acceptHost(ctx context.Context, path string, peer *winconsole.ConsolePeer, 
 	}
 
 	if consent == nil {
-		return input.ServeAdministrativeWindow(ctx, pipe, approved, "", nil)
+		return (input.AdministrativeWindow{Approved: approved}).Serve(ctx, pipe)
 	}
 
-	return serveHostWithConsent(ctx, pipe, approved, func(share <-chan string) {
-		serveConsentCompanion(ctx, consent, peer, logon, share)
-	})
+	companion := consoleCompanion{listener: consent, peer: peer, logon: logon}
+
+	return serveConsentHost(ctx, companionHost{pipe: pipe, approved: approved, companion: companion})
 }
 
 func listenHostCompanion(path string, peer *winconsole.ConsolePeer) (*winconsole.ConsentCompanionListener, winconsole.PhysicalLogon) {
 	logon, known := winconsole.CurrentPhysicalLogon()
-	if !known || winconsole.CheckPhysicalSignInService() != nil {
+	if !known || winconsole.CheckLoginService() != nil {
 		return nil, logon
 	}
 
-	listener, _ := winconsole.ListenConsentCompanion(path, peer, logon)
+	listener, _ := winconsole.ListenConsentCompanion(winconsole.ConsentEndpoint{Path: path, Peer: peer, Logon: logon})
 
 	return listener, logon
 }
 
-func serveHostWithConsent(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool, companion func(<-chan string)) error {
+type companionHost struct {
+	pipe      *winconsole.ConsolePipe
+	approved  func() bool
+	companion consoleCompanion
+}
+
+func serveConsentHost(ctx context.Context, host companionHost) error {
+	pipe, approved := host.pipe, host.approved
 	share := make(chan string, 1)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		companion(share)
+		host.companion.serve(ctx, share)
 	}()
-	err := input.ServeAdministrativeWindow(ctx, pipe, approved, "", func(id string) { share <- id })
+	err := (input.AdministrativeWindow{Approved: approved, Started: func(id string) { share <- id }}).Serve(ctx, pipe)
 	close(share)
 	<-done
 

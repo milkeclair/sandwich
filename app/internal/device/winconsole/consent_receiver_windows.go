@@ -12,10 +12,10 @@ import (
 
 const consentReceiverPath = `\\.\pipe\sandwich-consent-receiver`
 
-// DialPhysicalConsentReceiver opens the supervision path from the elevated console helper.
-func DialPhysicalConsentReceiver(logon PhysicalLogon) (*ConsolePipe, error) {
+// DialConsentReceiver opens the supervision path from the elevated console helper.
+func DialConsentReceiver(logon PhysicalLogon) (*ConsolePipe, error) {
 	self := windows.CurrentProcess()
-	if !windows.GetCurrentProcessToken().IsElevated() || !isConsentReceiverSession(self, logon) {
+	if !windows.GetCurrentProcessToken().IsElevated() || !isConsentSession(self, logon) {
 		return nil, os.ErrPermission
 	}
 
@@ -30,16 +30,16 @@ func DialPhysicalConsentReceiver(logon PhysicalLogon) (*ConsolePipe, error) {
 		return nil, os.ErrPermission
 	}
 
-	return dialSupervisorPipe(consentReceiverPath, func() bool { return isConsentReceiverSession(self, logon) })
+	return dialSupervisorPipe(consentReceiverPath, func() bool { return isConsentSession(self, logon) })
 }
 
 // AcceptConsentReceiver allows only the installed, elevated helper for the configured owner.
 func AcceptConsentReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDesktopPipe, PhysicalLogon, error) {
-	if !InPhysicalSignInServiceSession() || owner == nil || !owner.IsValid() {
+	if !InServiceSession() || owner == nil || !owner.IsValid() {
 		return nil, PhysicalLogon{}, os.ErrPermission
 	}
 
-	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;BA)", signInReceiverAccess)
+	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;BA)", loginReceiverAccess)
 
 	handle, err := createProtectedPipe(consentReceiverPath, dacl)
 	if err != nil {
@@ -63,18 +63,18 @@ func bindConsentReceiver(handle windows.Handle, owner *windows.SID) (*PhysicalDe
 		return nil, PhysicalLogon{}, os.ErrPermission
 	}
 
-	peer, err := pinConsentReceiver(handle, owner, logon)
+	peer, err := pinConsentReceiver(handle, consentOwner{sid: owner, logon: logon})
 	if err != nil {
 		_ = windows.CloseHandle(handle)
 
 		return nil, PhysicalLogon{}, err
 	}
 
-	pipe, err := bindPhysicalDesktopPipe(handle, peer, func() bool {
+	pipe, err := peer.bindDesktop(handle, pipePolicy{check: peer.CheckClient, scope: func() bool {
 		current, known := CurrentPhysicalLogon()
 
-		return InPhysicalSignInServiceSession() && logon.Matches(current, known)
-	}, peer.CheckClient)
+		return InServiceSession() && logon.Matches(current, known)
+	}})
 	if err != nil {
 		return nil, PhysicalLogon{}, err
 	}
@@ -82,7 +82,14 @@ func bindConsentReceiver(handle windows.Handle, owner *windows.SID) (*PhysicalDe
 	return pipe, logon, nil
 }
 
-func pinConsentReceiver(pipe windows.Handle, owner *windows.SID, logon PhysicalLogon) (*ConsolePeer, error) {
+type consentOwner struct {
+	sid   *windows.SID
+	logon PhysicalLogon
+}
+
+func pinConsentReceiver(pipe windows.Handle, scope consentOwner) (*ConsolePeer, error) {
+	owner, logon := scope.sid, scope.logon
+
 	process, err := openPipeClient(pipe)
 	if err != nil {
 		return nil, os.ErrPermission
@@ -97,14 +104,14 @@ func pinConsentReceiver(pipe windows.Handle, owner *windows.SID, logon PhysicalL
 
 	defer func() { _ = image.Close() }()
 
-	if !image.MatchesProcess(process) || !isConsentReceiverSession(process, logon) || !elevatedConsentOwner(process, owner) {
+	if !image.MatchesProcess(process) || !isConsentSession(process, logon) || !elevatedConsentOwner(process, owner) {
 		return nil, os.ErrPermission
 	}
 
 	return PinConsolePeer(process)
 }
 
-func isConsentReceiverSession(process windows.Handle, logon PhysicalLogon) bool {
+func isConsentSession(process windows.Handle, logon PhysicalLogon) bool {
 	pid, err := windows.GetProcessId(process)
 	if err != nil || pid == 0 || !processAlive(process) {
 		return false
