@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { build } from "esbuild";
+import { bundleWorker } from "./worker.ts";
 
 const { outputFiles } = await build({
 	entryPoints: ["src/main.tsx"],
@@ -14,6 +15,7 @@ const { outputFiles } = await build({
 	define: { "process.env.NODE_ENV": '"production"' },
 });
 await mkdir("../ui", { recursive: true });
+await bundleWorker();
 
 for (const file of outputFiles) {
 	await writeFile(`../ui/${basename(file.path)}`, file.contents);

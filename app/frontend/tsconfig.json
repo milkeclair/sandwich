@@ -6,6 +6,7 @@
 		"jsx": "react-jsx",
 		"types": ["node"],
 		"strict": true,
+		"allowImportingTsExtensions": true,
 		"noEmit": true
 	},
 	"include": ["src", "build.ts", "licenses.test.ts"]
