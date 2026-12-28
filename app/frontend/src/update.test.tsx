@@ -9,11 +9,6 @@ import { updates } from "./tests/updates";
 const checkIntervalMs = 21600000;
 const waitMs = 30000;
 
-function scheduleWithAccess() {
-	const hasRestarted = false;
-	const hasAccess = true;
-	updates.scheduleUpdate?.(hasRestarted, hasAccess);
-}
 it("アプリの準備完了をWailsの初期化通知の後に送る", () => {
 	const { events } = setup();
 	expect(
@@ -77,35 +72,10 @@ it("Androidは待受中のインストールを見送る", async () => {
 	expect(events.at(-1)).toBe("later");
 });
 
-it("認証付きの更新確認だけで起動時に鍵を開かない", () => {
+it("仲介の本人確認前でも起動時に公開版の更新を確認する", () => {
 	const { events } = setup();
-	scheduleWithAccess();
-	expect(events).not.toContain("check");
-});
-
-it("登録済み端末の読み込み後に初回の更新を確認する", async () => {
-	const { events } = setup();
-	scheduleWithAccess();
-	fireEvent.click(screen.getByRole("button", { name: "登録済み端末" }));
-	await screen.findByText("登録情報を読み込みました。");
-	expect(events.at(-1)).toBe("check");
-});
-
-it("受信開始によって鍵を読み込んだら受付中に更新を確認する", async () => {
-	const { events } = setup();
-	scheduleWithAccess();
-	window.startListening?.();
-	await screen.findByText("受付中 · まだ画面は送信していません");
-	expect(events.at(-1)).toBe("check");
-});
-
-it("Androidの認証付き更新は待受停止まで待つ", async () => {
-	const { events } = setup("android");
-	scheduleWithAccess();
-	window.startListening?.();
-	await screen.findByText("受付中 · まだ画面は送信していません");
-	fireEvent.click(screen.getByRole("button", { name: "受信を停止" }));
-	expect(events.at(-1)).toBe("check");
+	updates.scheduleUpdate?.(false);
+	expect(events.filter((event) => event === "check")).toHaveLength(1);
 });
 
 it("Androidの待受中に延期した定期確認は停止時に一度だけ実行する", async () => {

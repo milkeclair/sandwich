@@ -8,7 +8,7 @@ declare global {
 	}
 }
 export const updates: Window & {
-	scheduleUpdate?: (hasRestarted: boolean, hasAccess?: boolean) => void;
+	scheduleUpdate?: (hasRestarted: boolean) => void;
 	prepareUpdate?: () => void;
 	finishUpdate?: (failure?: string) => void;
 	updateReply?: (reply: Record<string, string>) => void;

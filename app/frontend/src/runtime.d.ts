@@ -13,7 +13,7 @@ declare global {
 		startSandwichHandoff?: () => void;
 		chrome?: { webview?: Bridge };
 		webkit?: { messageHandlers?: { external?: Bridge } };
-		scheduleUpdate?: (hasRestarted: boolean, hasAccess?: boolean) => void;
+		scheduleUpdate?: (hasRestarted: boolean) => void;
 		prepareUpdate?: () => void;
 		finishUpdate?: (failure?: string) => void;
 		updateReply?: (reply: Record<string, string>) => void;

@@ -33,11 +33,11 @@ it("配信先のない版では配布ページを開く", () => {
 	expect(events.at(-1)).toBe("releases");
 });
 
-it("認証が必要な場合は最新版と表示しない", () => {
+it("取得に失敗した場合は最新版と表示しない", () => {
 	setup();
 	inspect();
-	updates.updateReply?.({ outcome: "access", current: "47" });
-	expect(screen.getByText(/本人確認後/)).toBeTruthy();
+	updates.updateReply?.({ outcome: "failed", current: "47" });
+	expect(screen.getByText(/更新情報を取得できません/)).toBeTruthy();
 });
 
 it("新しい版を確認しても適用ボタンを押すまで取得しない", () => {
@@ -104,14 +104,14 @@ it("自動更新中に手動確認したら処理後に一度だけ実行する"
 	expect(events.filter((event) => event === "inspect")).toHaveLength(1);
 });
 
-it("更新の取得時に認証が切れたら再確認できる", () => {
+it("更新の取得時に通信が途切れたら再確認できる", () => {
 	const { events } = setup();
 	updates.scheduleUpdate?.(true);
 	inspect();
 	newer();
 	fireEvent.click(screen.getByRole("button", { name: "更新する" }));
-	updates.finishUpdate?.("access");
-	expect(screen.getByText(/本人確認後/)).toBeTruthy();
+	updates.finishUpdate?.("failed");
+	expect(screen.getByText(/更新情報を取得できません/)).toBeTruthy();
 	inspect();
 	expect(events.at(-1)).toBe("inspect");
 });

@@ -19,10 +19,6 @@ function description(reply: Record<string, string>) {
 			return `現在 #${current} · 新しい版 #${latest} があります。`;
 		case "current":
 			return `#${current} は最新です。`;
-		case "access":
-			return "更新の認証を確認できません。本人確認後にもう一度お試しください。";
-		case "origin":
-			return "更新に使う接続先と現在の設定が異なります。";
 		case "invalid":
 			return "更新情報を検証できません。";
 		default:
