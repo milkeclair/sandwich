@@ -34,7 +34,7 @@ func RunPhysicalSignIn(ctx context.Context, file, origin string) error {
 	}
 
 	return listen(ctx, listener{
-		endpointGuard: endpointGuard{file: file, origin: origin, check: check},
+		endpointGuard: {file: file, origin: origin, check: check},
 		configure: func(_ context.Context, devices *wailsapi.Devices) (*signaling.Recovery, error) {
 			return &signaling.Recovery{Offer: devices.OfferPhysicalSignIn, Serve: func(run context.Context, link *peer.Link) {
 				serving.Store(true)
