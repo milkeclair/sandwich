@@ -9,6 +9,7 @@ import (
 
 func TestInstalledExecutable(t *testing.T) {
 	t.Setenv("APPIMAGE", "/tmp/other")
+
 	path, err := installed()
 	if err != nil {
 		t.Fatal(err)
