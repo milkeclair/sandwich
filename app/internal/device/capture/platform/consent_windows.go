@@ -20,12 +20,12 @@ func StreamPhysicalConsent(ctx context.Context, consent *winconsole.ConsentDeskt
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if err := ctx.Err(); err != nil {
-		return err
+	if consent == nil {
+		return os.ErrPermission
 	}
 
-	if consent == nil || !consent.Active() {
-		return os.ErrPermission
+	if err := checkPhysicalSignIn(ctx, consent.Active, winconsole.PhysicalStopRequested); err != nil {
+		return err
 	}
 
 	screens := Screens()
@@ -51,6 +51,10 @@ func StreamPhysicalConsent(ctx context.Context, consent *winconsole.ConsentDeskt
 }
 
 func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesktop, screens capture.Layout, desktops []Desktop, receive func(image.Rectangle, *image.RGBA) error) error {
+	if err := checkPhysicalSignIn(ctx, consent.Active, winconsole.PhysicalStopRequested); err != nil {
+		return err
+	}
+
 	bounds, ok := consent.Bounds()
 	if !ok {
 		return os.ErrPermission
@@ -79,7 +83,7 @@ func captureConsentViewport(ctx context.Context, consent *winconsole.ConsentDesk
 		defer clear(frame.Pix)
 	}
 
-	if err := ctx.Err(); err != nil {
+	if err := checkPhysicalSignIn(ctx, consent.Active, winconsole.PhysicalStopRequested); err != nil {
 		return err
 	}
 
