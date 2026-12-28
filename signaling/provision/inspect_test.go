@@ -1,4 +1,4 @@
-package main
+package provision
 
 import (
 	"slices"
@@ -57,7 +57,7 @@ func TestPrefix(t *testing.T) {
 	rejected(t, inventory{apps: []app{{Hosts: []string{"*desk.example.org"}}}}, "重複")
 }
 func TestMiddle(t *testing.T) {
-	rejected(t, inventory{apps: []app{{Destinations: []struct{ URI string }{{"d*k.example.org"}}}}}, "重複")
+	rejected(t, inventory{apps: []app{{Destinations: []destination{{URI: "d*k.example.org"}}}}}, "重複")
 }
 func TestNested(t *testing.T) {
 	if matches("desk.dev.example.org", "*.example.org") {

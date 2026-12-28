@@ -1,4 +1,4 @@
-package main
+package provision
 
 import (
 	"errors"
@@ -16,15 +16,15 @@ type oauth struct {
 }
 
 type app struct {
-	OAuth        oauth                  `json:"oauth_configuration"`
-	ID           string                 `json:"id,omitempty"`
-	Domain       string                 `json:"domain"`
-	Name         string                 `json:"name"`
-	Type         string                 `json:"type"`
-	Duration     string                 `json:"session_duration"`
-	Policies     []policy               `json:"policies"`
-	Hosts        []string               `json:"self_hosted_domains,omitempty"`
-	Destinations []struct{ URI string } `json:"destinations,omitempty"`
+	OAuth        oauth         `json:"oauth_configuration"`
+	ID           string        `json:"id,omitempty"`
+	Domain       string        `json:"domain"`
+	Name         string        `json:"name"`
+	Type         string        `json:"type"`
+	Duration     string        `json:"session_duration"`
+	Policies     []policy      `json:"policies"`
+	Hosts        []string      `json:"self_hosted_domains,omitempty"`
+	Destinations []destination `json:"destinations,omitempty"`
 }
 type route struct{ Hostname, Service, Environment string }
 type script struct{ ID string }
