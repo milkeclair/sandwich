@@ -132,15 +132,7 @@ func administrativeAction(event Event, target *managerTarget) (managerAction, bo
 	case aliveEvent:
 		return managerAction{Kind: keepaliveAction}, true
 	case keyEvent:
-		if !event.Down {
-			return managerAction{}, false
-		}
-
-		if character, ok := punctuation(event.Code); ok {
-			return managerAction{Kind: textAction, Text: string(character), Target: target}, true
-		}
-
-		return managerAction{Kind: keyEvent, Code: event.Code, Target: target}, managerKey(event.Code)
+		return administrativeKey(event, target)
 	case buttonEvent:
 		if !event.Down {
 			return managerAction{}, false
@@ -159,6 +151,18 @@ func administrativeAction(event Event, target *managerTarget) (managerAction, bo
 	}
 
 	return managerAction{}, false
+}
+
+func administrativeKey(event Event, target *managerTarget) (managerAction, bool) {
+	if !event.Down {
+		return managerAction{}, false
+	}
+
+	if character, ok := punctuation(event.Code); ok {
+		return managerAction{Kind: textAction, Text: string(character), Target: target}, true
+	}
+
+	return managerAction{Kind: keyEvent, Code: event.Code, Target: target}, managerKey(event.Code)
 }
 
 func administrativePointer(kind string, event Event, target *managerTarget) (managerAction, bool) {
