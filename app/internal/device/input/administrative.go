@@ -29,10 +29,16 @@ func (g *Gate) ArmAdministrative(session string, channel AdministrativeChannel, 
 		return false
 	}
 
+	relay := &administrativeRelay{channel: channel, approved: approved}
+	start := managerAction{Kind: "begin", Share: session}
+	if !start.valid() || !relay.write(start) {
+		return false
+	}
+
 	g.disarmAdministrative()
 	g.driver.release()
 	g.route++
-	g.admin = &administrativeRelay{channel: channel, approved: approved}
+	g.admin = relay
 	return true
 }
 
@@ -63,6 +69,10 @@ func (relay administrativeRelay) forward(event Event) bool {
 		return true
 	}
 
+	return relay.write(action)
+}
+
+func (relay administrativeRelay) write(action managerAction) bool {
 	raw, err := json.Marshal(action)
 	if err != nil || relay.channel.SetDeadline(time.Now().Add(100*time.Millisecond)) != nil {
 		return false
