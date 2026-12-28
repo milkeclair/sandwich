@@ -18,6 +18,14 @@ func physicalSignInStreams(t *testing.T) (*Stream, *Stream, context.Context) {
 	ctx, cancel := context.WithTimeout(t.Context(), waitLimit)
 	t.Cleanup(cancel)
 
+	sender, receiver := openSignInTestStreams(t, ctx, first, second)
+
+	return sender, receiver, ctx
+}
+
+func openSignInTestStreams(t *testing.T, ctx context.Context, first, second *Link) (*Stream, *Stream) {
+	t.Helper()
+
 	sender, err := first.Open(ctx, authentication.PhysicalSignIn)
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +36,7 @@ func physicalSignInStreams(t *testing.T) (*Stream, *Stream, context.Context) {
 		t.Fatal(err)
 	}
 
-	return sender, receiver, ctx
+	return sender, receiver
 }
 
 func TestPhysicalSignInHandoffRequiresConfirmedNotice(t *testing.T) {
@@ -39,20 +47,11 @@ func TestPhysicalSignInHandoffRequiresConfirmedNotice(t *testing.T) {
 		t.Fatal("サインイン通知前に引き継ぎを確定した")
 	}
 
-	result := make(chan error, 1)
 	readDone := make(chan error, 1)
 	go func() {
 		readDone <- sender.ReceivePhysicalSignInInput(ctx, func(signininput.Action) error { return pairing.ErrKey })
 	}()
-	go func() { result <- sender.NotifyPhysicalSignInComplete(ctx) }()
-
-	if err := receiver.WaitPhysicalSignInComplete(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := <-result; err != nil {
-		t.Fatal(err)
-	}
+	confirmPhysicalSignIn(t, ctx, sender, receiver)
 
 	if err := <-readDone; err != nil {
 		t.Fatal(err)
@@ -89,6 +88,20 @@ func TestPhysicalSignInInputAndCompletionShareAuthenticatedStream(t *testing.T) 
 		t.Fatal(ctx.Err())
 	}
 
+	confirmPhysicalSignIn(t, ctx, sender, receiver)
+
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	if err := receiver.SendPhysicalSignInAction(ctx, want); !errors.Is(err, ErrClosed) {
+		t.Fatal("サインイン完了後に入力を送れた", err)
+	}
+}
+
+func confirmPhysicalSignIn(t *testing.T, ctx context.Context, sender, receiver *Stream) {
+	t.Helper()
+
 	notified := make(chan error, 1)
 	go func() { notified <- sender.NotifyPhysicalSignInComplete(ctx) }()
 
@@ -98,14 +111,6 @@ func TestPhysicalSignInInputAndCompletionShareAuthenticatedStream(t *testing.T) 
 
 	if err := <-notified; err != nil {
 		t.Fatal(err)
-	}
-
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-
-	if err := receiver.SendPhysicalSignInAction(ctx, want); !errors.Is(err, ErrClosed) {
-		t.Fatal("サインイン完了後に入力を送れた", err)
 	}
 }
 

@@ -64,9 +64,20 @@ func (link *Link) Answer(ctx context.Context, key ed25519.PrivateKey, offer auth
 		return authentication.Description{}, err
 	}
 
-	ready := webrtc.GatheringCompletePromise(link.conn)
-	if err = link.conn.SetLocalDescription(answer); err != nil {
+	if err := link.gatherAnswer(ctx, answer); err != nil {
 		return authentication.Description{}, err
+	}
+
+	signed, err := link.seal(ctx, key, link.conn.LocalDescription())
+	link.accepted = err == nil
+
+	return signed, err
+}
+
+func (link *Link) gatherAnswer(ctx context.Context, answer webrtc.SessionDescription) error {
+	ready := webrtc.GatheringCompletePromise(link.conn)
+	if err := link.conn.SetLocalDescription(answer); err != nil {
+		return err
 	}
 
 	timer := time.NewTimer(gatherTimeout)
@@ -76,15 +87,12 @@ func (link *Link) Answer(ctx context.Context, key ed25519.PrivateKey, offer auth
 	case <-ready:
 	case <-timer.C:
 	case <-ctx.Done():
-		return authentication.Description{}, ctx.Err()
+		return ctx.Err()
 	case <-link.done:
-		return authentication.Description{}, ErrClosed
+		return ErrClosed
 	}
 
-	signed, err := link.seal(ctx, key, link.conn.LocalDescription())
-	link.accepted = err == nil
-
-	return signed, err
+	return nil
 }
 
 // Accept は受信側で今回の要求に対応する応答を検証する。
