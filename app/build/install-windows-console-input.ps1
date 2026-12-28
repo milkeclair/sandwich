@@ -1,15 +1,35 @@
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 
-[CmdletBinding(SupportsShouldProcess)]
+[CmdletBinding(DefaultParameterSetName = 'Install', SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Install')]
+    [Parameter(Mandatory, ParameterSetName = 'InstallPhysicalSignIn')]
     [string] $HostExecutable,
 
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Install')]
+    [Parameter(Mandatory, ParameterSetName = 'InstallPhysicalSignIn')]
     [string] $InputExecutable,
 
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'InstallPhysicalSignIn')]
+    [string] $SignInServiceExecutable,
+
+    [Parameter(Mandatory, ParameterSetName = 'InstallPhysicalSignIn')]
+    [string] $SignInCaptureExecutable,
+
+    [Parameter(Mandatory, ParameterSetName = 'RegisterPhysicalSignIn')]
+    [switch] $RegisterPhysicalSignInService,
+
+    [Parameter(Mandatory, ParameterSetName = 'UnregisterPhysicalSignIn')]
+    [switch] $UnregisterPhysicalSignInService,
+
+    [Parameter(Mandatory, ParameterSetName = 'RegisterPhysicalSignIn')]
+    [Parameter(Mandatory, ParameterSetName = 'UnregisterPhysicalSignIn')]
+    [string] $ReceiverAccount,
+
+    [Parameter(Mandatory, ParameterSetName = 'Install')]
+    [Parameter(Mandatory, ParameterSetName = 'InstallPhysicalSignIn')]
+    [Parameter(Mandatory, ParameterSetName = 'RegisterPhysicalSignIn')]
     [ValidatePattern('^[a-fA-F0-9]{64}$')]
     [string] $PublisherCertificateSha256
 )
@@ -110,8 +130,6 @@ if (![Environment]::Is64BitProcess) {
     throw 'Use a 64-bit PowerShell process.'
 }
 
-$hostSource = Get-ConsoleSource $HostExecutable 'Sandwich.exe'
-$helperSource = Get-ConsoleSource $InputExecutable 'SandwichConsoleInput.exe'
 $root = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
 if ([string]::IsNullOrEmpty($root) -or ![System.IO.Directory]::Exists($root) -or
     [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot($root)).DriveType -ne 'Fixed' -or
@@ -120,10 +138,73 @@ if ([string]::IsNullOrEmpty($root) -or ![System.IO.Directory]::Exists($root) -or
 }
 
 $destination = Join-Path $root 'Sandwich'
+
+if ($RegisterPhysicalSignInService -or $UnregisterPhysicalSignInService) {
+    $account = [System.Security.Principal.NTAccount]::new($ReceiverAccount)
+    $sid = $account.Translate([System.Security.Principal.SecurityIdentifier]).Value
+    if ($sid -in 'S-1-5-18', 'S-1-5-19', 'S-1-5-20') {
+        throw 'Select the Windows user account that runs the limited Sandwich recovery task.'
+    }
+
+    $command = '"{0}" {1}' -f (Join-Path $destination 'SandwichSignInService.exe'), $sid
+    $existing = Get-CimInstance -ClassName Win32_Service -Filter "Name = 'SandwichSignIn'"
+    if ($existing -and ($existing.PathName -ne $command -or $existing.StartName -ne 'LocalSystem')) {
+        throw 'An incompatible SandwichSignIn service is already registered.'
+    }
+}
+
+if ($UnregisterPhysicalSignInService) {
+    if ($existing -and $PSCmdlet.ShouldProcess($ReceiverAccount, 'Stop and unregister the physical sign-in supervisor')) {
+        if ($existing.State -ne 'Stopped') {
+            Stop-Service -Name 'SandwichSignIn'
+        }
+        $result = Invoke-CimMethod -InputObject $existing -MethodName Delete
+        if ($result.ReturnValue -ne 0) {
+            throw "Could not unregister the physical sign-in supervisor. Windows returned $($result.ReturnValue)."
+        }
+    }
+    return
+}
+
+if ($RegisterPhysicalSignInService) {
+    if (![System.IO.Directory]::Exists($destination) -or
+        ([System.IO.File]::GetAttributes($destination) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw 'Install the signed physical sign-in bundle first.'
+    }
+    Assert-ConsoleAccess $destination
+    foreach ($name in 'Sandwich.exe', 'SandwichSignInService.exe', 'SandwichSignInCapture.exe') {
+        $image = Get-ConsoleSource (Join-Path $destination $name) $name
+        Assert-ConsoleAccess $image.FullName
+        Assert-ConsolePublisher $image.FullName $PublisherCertificateSha256
+    }
+
+    if ($existing) {
+        if ($existing.StartMode -ne 'Auto') {
+            throw 'An incompatible SandwichSignIn service is already registered.'
+        }
+        return
+    }
+
+    if ($PSCmdlet.ShouldProcess($ReceiverAccount, 'Register the physical sign-in supervisor as an automatic LocalSystem service')) {
+        New-Service -Name 'SandwichSignIn' -DisplayName 'Sandwich physical sign-in' `
+            -BinaryPathName $command -StartupType Automatic | Out-Null
+    }
+    return
+}
+
+$sources = @(
+    Get-ConsoleSource $HostExecutable 'Sandwich.exe'
+    Get-ConsoleSource $InputExecutable 'SandwichConsoleInput.exe'
+)
+if ($PSCmdlet.ParameterSetName -eq 'InstallPhysicalSignIn') {
+    $sources += Get-ConsoleSource $SignInServiceExecutable 'SandwichSignInService.exe'
+    $sources += Get-ConsoleSource $SignInCaptureExecutable 'SandwichSignInCapture.exe'
+}
+
 if (Test-Path -LiteralPath $destination) {
     throw 'The Sandwich installation directory already exists. No existing installation was modified.'
 }
-if (!$PSCmdlet.ShouldProcess($destination, 'Install the signed Sandwich application and console input helper')) {
+if (!$PSCmdlet.ShouldProcess($destination, 'Install the selected signed Sandwich executables')) {
     return
 }
 
@@ -135,23 +216,22 @@ if (Test-Path -LiteralPath $stage) {
 New-ConsoleStage $stage
 $published = $false
 try {
-    $hostPath = Join-Path $stage 'Sandwich.exe'
-    $helperPath = Join-Path $stage 'SandwichConsoleInput.exe'
-    Set-ConsoleImage $hostSource $hostPath
-    Set-ConsoleImage $helperSource $helperPath
     Assert-ConsoleAccess $stage
-    Assert-ConsoleAccess $hostPath
-    Assert-ConsoleAccess $helperPath
-    Assert-ConsolePublisher $hostPath $PublisherCertificateSha256
-    Assert-ConsolePublisher $helperPath $PublisherCertificateSha256
+    foreach ($source in $sources) {
+        $path = Join-Path $stage $source.Name
+        Set-ConsoleImage $source $path
+        Assert-ConsoleAccess $path
+        Assert-ConsolePublisher $path $PublisherCertificateSha256
+    }
 
     [System.IO.Directory]::Move($stage, $destination)
     $published = $true
 } finally {
     if (!$published) {
         try {
-            [System.IO.File]::Delete((Join-Path $stage 'Sandwich.exe'))
-            [System.IO.File]::Delete((Join-Path $stage 'SandwichConsoleInput.exe'))
+            foreach ($source in $sources) {
+                [System.IO.File]::Delete((Join-Path $stage $source.Name))
+            }
             [System.IO.Directory]::Delete($stage)
         } catch {
             Write-Warning "Could not clean the temporary installation directory: $stage"
