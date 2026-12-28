@@ -19,48 +19,48 @@ const navigation = new Set([
 	"Delete",
 ]);
 
-export function bindSignInInput(
+type Controls = { ready: () => boolean; send: (action: Action) => void };
+
+function keyInput(video: HTMLCanvasElement, { ready, send }: Controls) {
+	return (event: KeyboardEvent) => {
+		if (
+			!ready() ||
+			document.activeElement !== video ||
+			event.defaultPrevented ||
+			event.isComposing ||
+			event.metaKey ||
+			((event.ctrlKey || event.altKey) && !event.getModifierState("AltGraph"))
+		) {
+			return;
+		}
+
+		if (navigation.has(event.key)) {
+			event.preventDefault();
+			send({ kind: "key", code: event.key });
+		} else if ([...event.key].length === 1) {
+			event.preventDefault();
+			send({ kind: "text", text: event.key });
+		}
+	};
+}
+
+export function signInInput(
 	video: HTMLCanvasElement,
-	ready: () => boolean,
-	send: (action: Action) => void,
+	{ ready, send }: Controls,
 ) {
 	const listeners = new AbortController();
 	const options = { signal: listeners.signal };
-	let move = 0;
-
-	video.addEventListener(
-		"keydown",
-		(event) => {
-			if (
-				!ready() ||
-				document.activeElement !== video ||
-				event.defaultPrevented ||
-				event.isComposing ||
-				event.metaKey ||
-				((event.ctrlKey || event.altKey) && !event.getModifierState("AltGraph"))
-			) {
-				return;
-			}
-
-			if (navigation.has(event.key)) {
-				event.preventDefault();
-				send({ kind: "key", code: event.key });
-			} else if ([...event.key].length === 1) {
-				event.preventDefault();
-				send({ kind: "text", text: event.key });
-			}
-		},
-		options,
-	);
+	const motion = { frame: 0 };
+	video.addEventListener("keydown", keyInput(video, { ready, send }), options);
 
 	video.addEventListener(
 		"pointermove",
 		(event) => {
-			cancelAnimationFrame(move);
+			cancelAnimationFrame(motion.frame);
 			const point = position(video, event);
 
 			if (point && ready()) {
-				move = requestAnimationFrame(() => {
+				motion.frame = requestAnimationFrame(() => {
 					if (ready()) {
 						send({ kind: "move", point });
 					}
@@ -78,8 +78,9 @@ export function bindSignInInput(
 			}
 
 			const point = position(video, event);
+
 			if (point) {
-				cancelAnimationFrame(move);
+				cancelAnimationFrame(motion.frame);
 				video.focus({ preventScroll: true });
 				send({ kind: "click", point });
 			}
@@ -89,6 +90,6 @@ export function bindSignInInput(
 
 	return () => {
 		listeners.abort();
-		cancelAnimationFrame(move);
+		cancelAnimationFrame(motion.frame);
 	};
 }

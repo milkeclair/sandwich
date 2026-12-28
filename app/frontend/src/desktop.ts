@@ -1,3 +1,5 @@
+import { desktopImage } from "./desktopImage";
+import { draw as drawFrame } from "./session/draw";
 import { video } from "./viewerVideo";
 
 type Picture = { generation: number; image: string; codec?: string };
@@ -11,25 +13,13 @@ type Display = {
 
 function draw(
 	canvas: HTMLCanvasElement,
-	image: CanvasImageSource,
-	width: number,
-	height: number,
+	options: Parameters<typeof drawFrame>[1],
 ) {
-	const context = canvas.getContext("2d");
-
-	if (!context || !width || !height) {
+	if (!options.width || !options.height) {
 		throw Error();
 	}
 
-	if (canvas.width !== width) {
-		canvas.width = width;
-	}
-
-	if (canvas.height !== height) {
-		canvas.height = height;
-	}
-
-	context.drawImage(image, 0, 0);
+	drawFrame(canvas, options);
 }
 
 function frames(display: Display) {
@@ -73,15 +63,20 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 		}
 
 		frame.isWaiting = false;
+
 		try {
-			const image = createImage(picture, frame.generation);
+			const image = desktopImage(picture, frame.generation);
 			await image.decode();
 
 			if (frame.isClosed) {
 				return;
 			}
 
-			draw(canvas, image, image.naturalWidth, image.naturalHeight);
+			draw(canvas, {
+				image,
+				width: image.naturalWidth,
+				height: image.naturalHeight,
+			});
 
 			if (frame.generation !== picture.generation) {
 				frame.generation = picture.generation;
@@ -104,17 +99,31 @@ export function desktop(canvas: HTMLCanvasElement, display: Display) {
 	return { receive, close };
 }
 
+const signInHeader = {
+	video: 1,
+	generation: 1,
+	screen: 0,
+	count: 1,
+	codec: "VP9",
+};
+
 function signInDesktop(canvas: HTMLCanvasElement, display: Display) {
 	const { frame, close: cancel, request } = frames(display);
-	const generation = 1;
+	const { generation } = signInHeader;
 	const output = video(
 		{
 			draw(image) {
 				if (frame.isClosed) {
 					return;
 				}
+
 				try {
-					draw(canvas, image, image.displayWidth, image.displayHeight);
+					draw(canvas, {
+						image,
+						width: image.displayWidth,
+						height: image.displayHeight,
+					});
+
 					if (!frame.generation) {
 						frame.generation = generation;
 						display.shown(generation);
@@ -134,9 +143,7 @@ function signInDesktop(canvas: HTMLCanvasElement, display: Display) {
 		},
 		() => {},
 	);
-	output.header(
-		JSON.stringify({ video: 1, generation, screen: 0, count: 1, codec: "VP9" }),
-	);
+	output.header(JSON.stringify(signInHeader));
 
 	function close() {
 		cancel();
@@ -150,35 +157,37 @@ function signInDesktop(canvas: HTMLCanvasElement, display: Display) {
 		}
 	}
 
-	function receive(picture: Picture) {
-		if (!frame.isWaiting || frame.isClosed) {
-			return;
-		}
-		frame.isWaiting = false;
-		try {
-			if (picture.generation !== generation || picture.codec !== "VP9") {
-				throw Error();
-			}
-			output.receive({ screen: 0, codec: "video/VP9", value: picture.image });
-		} catch {
-			failed();
-		}
-	}
+	const receive = signInReceiver(frame, { output, failed });
 
 	return { receive, close };
 }
 
-function createImage(picture: Picture, generation: number) {
-	if (
-		!Number.isSafeInteger(picture.generation) ||
-		picture.generation < 1 ||
-		picture.generation < generation
-	) {
-		throw Error();
-	}
+function signInReceiver(
+	frame: ReturnType<typeof frames>["frame"],
+	{ output, failed }: { output: ReturnType<typeof video>; failed: () => void },
+) {
+	return (picture: Picture) => {
+		if (!frame.isWaiting || frame.isClosed) {
+			return;
+		}
 
-	const image = new Image();
-	image.src = `data:image/jpeg;base64,${picture.image}`;
+		frame.isWaiting = false;
 
-	return image;
+		try {
+			if (
+				picture.generation !== signInHeader.generation ||
+				picture.codec !== signInHeader.codec
+			) {
+				throw Error();
+			}
+
+			output.receive({
+				screen: signInHeader.screen,
+				codec: "video/VP9",
+				value: picture.image,
+			});
+		} catch {
+			failed();
+		}
+	};
 }
