@@ -12,7 +12,7 @@ import (
 
 func (d *desktop) open(_ context.Context) string {
 	d.close = platform.Projection.Stop
-	d.video = &projected{vp9Source: vp9Source{frame: platform.NewReader()}}
+	d.video = &projected{frame: platform.NewReader()}
 
 	return ""
 }
