@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type managerPoint struct{ X, Y *int32 }
@@ -19,6 +21,7 @@ type managerAction struct {
 	Kind   string
 	Point  *managerPoint
 	Code   string
+	Text   string
 	Scroll int
 }
 
@@ -80,6 +83,13 @@ func readManagerAction(reader *bufio.Reader) (managerAction, error) {
 }
 
 func (action managerAction) valid() bool {
+	if action.Kind == "text" {
+		return action.Point == nil && action.Code == "" && action.Scroll == 0 && managerText(action.Text)
+	}
+	if action.Text != "" {
+		return false
+	}
+
 	hasPoint := action.Point != nil && action.Point.X != nil && action.Point.Y != nil
 	switch action.Kind {
 	case "keepalive":
@@ -95,6 +105,20 @@ func (action managerAction) valid() bool {
 	}
 
 	return false
+}
+
+func managerText(text string) bool {
+	if text == "" || !utf8.ValidString(text) || utf8.RuneCountInString(text) > 32 {
+		return false
+	}
+
+	for _, character := range text {
+		if !unicode.IsPrint(character) {
+			return false
+		}
+	}
+
+	return true
 }
 
 func managerKey(code string) bool {
