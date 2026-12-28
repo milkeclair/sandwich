@@ -126,8 +126,9 @@ grep -Fxq 'FreeRDP / WinPR / OpenSSL' "$root/notices.txt"
 check_go() {
     [[ ${CHECK_RDP:-0} == 1 ]] || return 0
     bash build/vuln.sh -tags=production,freerdp
+    node --test --test-concurrency=1 build/forme.test.mts
     local failed=0
-    PATH="${forme_check_path:-$PATH}" GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go || failed=1
-    PATH="${forme_check_path:-$PATH}" GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration,freerdp,freerdp_static" frontend/node_modules/.bin/forme check go || failed=1
+    PATH="${forme_check_path:-$PATH}" GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" node build/forme.mts || failed=1
+    PATH="${forme_check_path:-$PATH}" GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration,freerdp,freerdp_static" node build/forme.mts || failed=1
     return "$failed"
 }

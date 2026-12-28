@@ -14,7 +14,7 @@ pacman -S --needed make perl mingw-w64-ucrt-x86_64-{gcc,nasm,make,pkgconf,zlib}
 
 PR 用 CI と配布用 CI は FreeRDP の準備後に通常・復旧の両構成を forme で検査します。手元では下記の復旧用スクリプトに `CHECK_RDP=1` を指定します。
 
-forme 0.5.0 では Go 標準の `NewGCMWithRandomNonce` に対して G407 が報告され、検査が停止します（[進捗](https://github.com/milkeclair/sandwich/issues/654)）。
+forme 0.5.0 のみ、Go の自動 nonce 生成と Windows の svc.Handler が要求する引数の[既知の指摘2件](https://github.com/milkeclair/sandwich/issues/960)を、対象ソースと診断が一致する場合に許容します。forme の版を変えると指摘がなくても検査が停止します。更新時は `app/build/forme.mts` とそのテストを削除し、pre-push と `rdp-libs.sh` を `frontend/node_modules/.bin/forme check go` の直接実行に戻して全環境で検査してください。
 
 クローンごとに `git config --local core.hooksPath .githooks` を実行します。Git のフック設定はクローンで引き継がれません。push 前に送信対象を一時展開し、整形・静的解析・テスト・ローカル Worker を検査します。actionlint と `gh actions-lock` が必要です。forme は初回に検査ツールを取得し、ハッシュを照合します。
 

@@ -5,6 +5,7 @@ source app/build/serial.sh
 actionlint .github/workflows/*.yml
 GH_ACTIONS_LOCK_REPO_ROOT="$PWD" gh actions-lock --verify-local --fail-on-warning
 for file in .github/release/*.sh app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
+(cd app && node --test --test-concurrency=1 build/forme.test.mts)
 go -C app test -p 1 -count=1 ./build
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
@@ -44,4 +45,4 @@ npm --prefix app/frontend run build
   exit 1
 )
 cd app
-GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go
+GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" node build/forme.mts
