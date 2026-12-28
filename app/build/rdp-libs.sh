@@ -126,7 +126,7 @@ grep -Fxq 'FreeRDP / WinPR / OpenSSL' "$root/notices.txt"
 check_go() {
     [[ ${CHECK_RDP:-0} == 1 ]] || return 0
     local failed=0
-    GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go || failed=1
-    GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration,freerdp,freerdp_static" frontend/node_modules/.bin/forme check go || failed=1
+    PATH="${forme_check_path:-$PATH}" GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration" frontend/node_modules/.bin/forme check go || failed=1
+    PATH="${forme_check_path:-$PATH}" GOFLAGS="${serial_go_flags:+$serial_go_flags }-tags=integration,freerdp,freerdp_static" frontend/node_modules/.bin/forme check go || failed=1
     return "$failed"
 }

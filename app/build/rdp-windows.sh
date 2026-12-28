@@ -29,7 +29,7 @@ binary="${1:-$root/sandwich.exe}"
 if [[ ${CHECK_RDP:-0} == 1 ]]; then
     # forme は Windows 絶対パスで ZIP を展開するため、検査時は Windows 標準の tar を優先する。
     windows_system_dir=$(cygpath -S)
-    PATH="$windows_system_dir:$PATH" check_go
+    forme_check_path="$windows_system_dir:$PATH" check_go
 fi
 go build -p 1 -trimpath -tags production,freerdp -ldflags "${2:--s -w -H windowsgui}" -o "$binary" .
 
