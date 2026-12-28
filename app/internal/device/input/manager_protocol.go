@@ -44,6 +44,7 @@ type managerSession struct {
 	approved func() bool
 	apply    func(managerAction) bool
 	started  func(string)
+	share    string
 }
 
 func serveManager(ctx context.Context, channel managerChannel, session managerSession) error {
@@ -60,6 +61,10 @@ func serveManager(ctx context.Context, channel managerChannel, session managerSe
 	if err != nil {
 		return err
 	}
+	if session.share != "" && session.share != share {
+		return os.ErrPermission
+	}
+
 	if session.started != nil {
 		session.started(share)
 	}
