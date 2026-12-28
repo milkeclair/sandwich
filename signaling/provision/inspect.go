@@ -60,8 +60,8 @@ func (i inventory) inspect(c config, update bool) (*app, error) {
 	if !bound && len(i.records) > 0 {
 		return nil, errors.New("既存の DNS レコードがあります")
 	}
-	if !bound && i.has(c.name) && !update {
-		return nil, errors.New("同名の Worker があります")
+	if !bound && update {
+		return nil, errors.New("ドメインの関連付けが未完了です。同じホスト名と許可メールで「新規構築」を選んでください")
 	}
 	var existing *app
 	for index := range i.apps {
@@ -84,6 +84,9 @@ func (i inventory) inspect(c config, update bool) (*app, error) {
 				return nil, errors.New("Access のホスト名が重複します")
 			}
 		}
+	}
+	if !bound && i.has(c.name) && existing == nil {
+		return nil, errors.New("同名の Worker があります")
 	}
 	if (bound || update) && (existing == nil || !i.has(c.name)) {
 		return nil, errors.New("配備済みの構成が一致しません")

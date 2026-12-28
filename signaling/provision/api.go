@@ -40,8 +40,19 @@ func (a api) send(req *http.Request, out any) error {
 		return errors.New("Cloudflare API と通信できません")
 	}
 	defer r.Body.Close()
-	if r.StatusCode == http.StatusForbidden && strings.Contains(req.URL.Path, "/access/apps") {
-		return accessDenied(req.Method, r.Body)
+	if r.StatusCode == http.StatusForbidden {
+		switch {
+		case strings.Contains(req.URL.Path, "/access/apps"):
+			return accessDenied(req.Method, r.Body)
+		case strings.HasSuffix(req.URL.Path, "/workers/domains") && req.Method == http.MethodPut:
+			return fmt.Errorf("Cloudflare がドメインの関連付けを拒否しました（HTTP 403%s）。workers-routes.write を確認してください", errorCode(r.Body))
+		case strings.Contains(req.URL.Path, "/workers/scripts/") && req.Method == http.MethodPut:
+			scope := "workers-scripts.edit"
+			if a.desktop != nil && !a.desktop.update {
+				scope = "workers-scripts.admin"
+			}
+			return fmt.Errorf("Cloudflare が Worker の配備を拒否しました（HTTP 403%s）。%s を確認してください", errorCode(r.Body), scope)
+		}
 	}
 	var reply struct {
 		Success bool
@@ -51,7 +62,7 @@ func (a api) send(req *http.Request, out any) error {
 		} `json:"result_info"`
 	}
 	if r.StatusCode/100 != 2 || json.NewDecoder(r.Body).Decode(&reply) != nil || !reply.Success || reply.Info.Pages > 1 || len(reply.Result) == 0 || string(reply.Result) == "null" {
-		return fmt.Errorf("Cloudflare %s %s HTTP %d の結果を照合できません", req.Method, req.URL.Path, r.StatusCode)
+		return fmt.Errorf("Cloudflare %s HTTP %d の結果を照合できません", req.Method, r.StatusCode)
 	}
 	if out == nil {
 		return nil
@@ -88,12 +99,16 @@ func (z zone) accessApps() string {
 	return "/zones/" + z.ID + "/access/apps"
 }
 
-func accessDenied(method string, body io.Reader) error {
+func errorCode(body io.Reader) string {
 	var response struct{ Errors []struct{ Code int } }
 	detail := ""
 	// 応答本文にはドメインやアカウント情報が含まれ得るため、数値コードだけを表示する。
 	if json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&response) == nil && len(response.Errors) > 0 && response.Errors[0].Code > 0 {
 		detail = fmt.Sprintf("、コード %d", response.Errors[0].Code)
 	}
-	return fmt.Errorf("Cloudflare Access が %s を拒否しました（HTTP 403%s）。対象ゾーンと OAuth の zone-access.write 権限を確認してください", method, detail)
+	return detail
+}
+
+func accessDenied(method string, body io.Reader) error {
+	return fmt.Errorf("Cloudflare Access が %s を拒否しました（HTTP 403%s）。対象ゾーンと OAuth の zone-access.write 権限を確認してください", method, errorCode(body))
 }

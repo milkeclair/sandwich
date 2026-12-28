@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -108,7 +109,11 @@ func (a api) upload(c config, account string, update bool) error {
 		return err
 	}
 	if err := a.request(http.MethodPost, path+"/subdomain", map[string]bool{"enabled": false, "previews_enabled": false}, nil); err != nil {
-		return errors.New("Worker を配備しました。workers.dev とプレビューの無効化を確認し、更新で再試行してください")
+		action := "新規構築"
+		if a.desktop.update {
+			action = "同梱版に更新"
+		}
+		return fmt.Errorf("Worker を配備しました。workers.dev とプレビューの無効化を確認し「%s」で再試行してください", action)
 	}
 	return nil
 }

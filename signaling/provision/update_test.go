@@ -7,14 +7,6 @@ import (
 	"testing"
 )
 
-func TestContinueSetup(t *testing.T) {
-	c := sample()
-	pending := inventory{scripts: []script{{c.name}}, apps: []app{c.application()}}
-	if _, err := pending.inspect(c, true); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestUnrelatedWorker(t *testing.T) {
 	c := sample()
 	pending := inventory{scripts: []script{{c.name}}}
