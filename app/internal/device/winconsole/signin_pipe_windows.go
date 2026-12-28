@@ -13,6 +13,10 @@ import (
 const signInServiceImage = "SandwichSignInService.exe"
 const signInCaptureImage = "SandwichSignInCapture.exe"
 
+func OpenPhysicalSignInServiceImage() (*ConsoleImage, error) {
+	return openConsoleImage(signInServiceImage)
+}
+
 func OpenPhysicalSignInCaptureImage() (*ConsoleImage, error) {
 	return openConsoleImage(signInCaptureImage)
 }
@@ -21,7 +25,7 @@ func OpenPhysicalSignInCaptureImage() (*ConsoleImage, error) {
 type PhysicalSignInListener struct{ listener *ConsoleListener }
 
 func ListenPhysicalSignIn() (*PhysicalSignInListener, error) {
-	if !inSystemServiceSession() {
+	if !InPhysicalSignInServiceSession() {
 		return nil, os.ErrPermission
 	}
 	path := newPipePath(signInPipePrefix)
@@ -51,7 +55,7 @@ func (listener *PhysicalSignInListener) Accept(ctx context.Context, worker windo
 		_ = windows.CloseHandle(handle)
 		return nil, err
 	}
-	return bindPhysicalSignInPipe(handle, peer, inSystemServiceSession, peer.CheckClient)
+	return bindPhysicalSignInPipe(handle, peer, InPhysicalSignInServiceSession, peer.CheckClient)
 }
 
 // DialPhysicalSignInPipe は保護デスクトップ側が起動元の監督プロセスに接続する。
@@ -120,7 +124,7 @@ func systemProcessSID(process windows.Handle) (string, error) {
 	return "S-1-5-18", nil
 }
 
-func inSystemServiceSession() bool {
+func InPhysicalSignInServiceSession() bool {
 	var id uint32
 	return localSystem(windows.GetCurrentProcessToken()) &&
 		windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &id) == nil && id == 0
