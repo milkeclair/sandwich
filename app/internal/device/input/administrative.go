@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const wheelPixels = "pixel"
+
 // AdministrativeChannel は承認済みの管理操作プロセスと通信する。
 type AdministrativeChannel interface {
 	io.WriteCloser
@@ -145,7 +147,7 @@ func administrativeAction(event Event, target *managerTarget) (managerAction, bo
 		return administrativePointer(event.Kind, event, target)
 	case wheelEvent:
 		action := managerAction{Kind: wheelEvent, Scroll: event.Y, Target: target}
-		if event.Code != "pixel" && event.Y != managerWheelStep && event.Y != -managerWheelStep {
+		if event.Code != wheelPixels && event.Y != managerWheelStep && event.Y != -managerWheelStep {
 			return managerAction{}, false
 		}
 
