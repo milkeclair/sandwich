@@ -77,6 +77,7 @@ func (receiver callback) management(wait context.Context, login managementLogin)
 func managementConfig(identifier string) oauth2.Config {
 	return oauth2.Config{
 		ClientID: identifier, RedirectURL: ManagementCallback,
+		Scopes:   []string{"workers-scripts.edit", "zone-access.write", "zone.read", "dns.read"},
 		Endpoint: oauth2.Endpoint{AuthURL: managementURL + "auth", TokenURL: managementURL + "token", AuthStyle: oauth2.AuthStyleInParams},
 	}
 }

@@ -66,3 +66,27 @@ func TestInvalidClient(t *testing.T) {
 		t.Fatal("不正なIDを許可しました")
 	}
 }
+
+func TestManagementScopes(t *testing.T) {
+	const expected = "workers-scripts.edit zone-access.write zone.read dns.read"
+
+	var scopes []string
+
+	_, err := ManagementToken(t.Context(), "example-client", func(address string) error {
+		target, parseErr := url.Parse(address)
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+
+		scopes = target.Query()["scope"]
+
+		return ErrAccess
+	})
+	if err == nil {
+		t.Fatal("認可を中止したのに成功しました")
+	}
+
+	if len(scopes) != 1 || scopes[0] != expected {
+		t.Fatalf("管理用の要求権限が異なります: %q", scopes)
+	}
+}
