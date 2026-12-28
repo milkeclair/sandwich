@@ -31,6 +31,8 @@
 <form id="cloudForm">
 <fieldset id="cloudFields">
 <label id="modeLabel">操作<select id="cloudAction"><option value="create">新規構築</option><option value="update">同梱版に更新</option></select></label>
+<button type="button" id="editClient" class="secondary" aria-controls="cloudRegistration" hidden>Client IDを変更</button>
+<div id="cloudRegistration" hidden>
 <details id="cloudGuide">
 <summary>初回のみ · Cloudflare で登録する</summary>
 <p>Zero Trust とメール認証を設定済みのアカウントで OAuth クライアントを作成します。公開範囲は Private のままにします。</p>
@@ -40,6 +42,7 @@
 <button id="registerCloud" type="button" class="secondary">Cloudflare で登録 ↗</button>
 </details>
 <label>Client ID<input id="cloudClient" required autocomplete="off" maxlength="128" spellcheck="false"></label>
+</div>
 <label>ホスト名<input id="cloudDomain" placeholder="desk.example.org" required spellcheck="false" autocomplete="off" maxlength="253"></label>
 <label id="emailLabel">許可するメールアドレス<input id="cloudEmails" placeholder="alice@example.org, bob@example.org" type="email" multiple required autocomplete="off"></label>
 </fieldset>

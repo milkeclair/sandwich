@@ -33,10 +33,10 @@ type cloudRequest struct {
 }
 
 type cloudReply struct {
-	Message string `json:"message"`
-	URL     string `json:"url,omitempty"`
-	Client  string `json:"client,omitempty"`
-	Pending bool   `json:"pending"`
+	Message string  `json:"message"`
+	URL     string  `json:"url,omitempty"`
+	Client  *string `json:"client,omitempty"`
+	Pending bool    `json:"pending"`
 }
 
 func sendCloud(win application.Window, reply cloudReply) {
@@ -89,7 +89,8 @@ func (desktop *runtimeState) startCloud(win application.Window, request cloudReq
 
 	switch request.Action {
 	case "load":
-		sendCloud(win, cloudReply{Client: storedClient(file)})
+		identifier := storedClient(file)
+		sendCloud(win, cloudReply{Client: &identifier})
 	case "register":
 		if desktop.app.Browser.OpenURL(registrationPage) != nil {
 			sendCloud(win, cloudReply{Message: "Cloudflare のアカウント設定から OAuth クライアントを開いてください。"})
@@ -115,7 +116,10 @@ type cloudJob struct {
 
 func (desktop *runtimeState) runCloud(ctx context.Context, win application.Window, job cloudJob) {
 	defer job.cancel()
-	report := func(text string) { sendCloud(win, cloudReply{Message: text, Pending: true}) }
+	report := func(reply cloudReply) {
+		reply.Pending = true
+		sendCloud(win, reply)
+	}
 	err := job.execute(ctx, browser(desktop.app, win), report)
 
 	reply := cloudReply{Message: "構成を確認しました。", URL: "https://" + strings.ToLower(strings.TrimSpace(job.request.Domain)) + "/"}

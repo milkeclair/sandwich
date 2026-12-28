@@ -81,3 +81,44 @@ it("スクリプトからの送信では配備できない", () => {
 	document.querySelector("#cloudForm")?.dispatchEvent(new Event("submit"));
 	expect(postMessage).not.toHaveBeenCalled();
 });
+
+it("初回は登録手順とClient ID欄を表示する", () => {
+	mount();
+	window.cloudReply?.({ message: "", pending: false, client: "" });
+	expect(document.querySelector("#cloudRegistration")).toMatchObject({
+		hidden: false,
+	});
+	expect(button("#editClient").hidden).toBe(true);
+});
+
+it("保存済みなら登録欄を隠し、検査後も表示を維持する", () => {
+	mount();
+	window.cloudReply?.({ message: "", pending: false, client: "saved-client" });
+	window.cloudReply?.({ message: "確認中", pending: true });
+	window.cloudReply?.({
+		message: "完了",
+		pending: false,
+		url: "https://desk.example.org/",
+	});
+	expect(document.querySelector("#cloudRegistration")).toMatchObject({
+		hidden: true,
+	});
+	expect(button("#editClient").hidden).toBe(false);
+});
+
+it("変更時だけ保存したIDを表示し再登録後に閉じる", () => {
+	mount();
+	window.cloudReply?.({ message: "", pending: false, client: "saved-client" });
+	trustedClick(button("#editClient"));
+	const registration = document.querySelector("#cloudRegistration");
+	expect(registration).toMatchObject({ hidden: false });
+	expect(document.querySelector("#cloudClient")).toMatchObject({
+		value: "saved-client",
+	});
+	window.cloudReply?.({
+		message: "完了",
+		pending: false,
+		client: "changed-client",
+	});
+	expect(registration).toMatchObject({ hidden: true });
+});

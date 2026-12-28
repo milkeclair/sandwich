@@ -51,6 +51,9 @@ function launch(event: MouseEvent) {
 	domain.value = url.replace(/^https:\/\//, "").replace(/\/$/, "");
 	action.value = domain.value ? "update" : "create";
 	control("cloudForm").dispatchEvent(new Event("input"));
+	control("cloudRegistration").hidden = true;
+	control("editClient").hidden = true;
+	busy(true);
 	control<HTMLDialogElement>("cloud").showModal();
 	send("load");
 }
@@ -63,7 +66,10 @@ function showResult(reply: Result) {
 	control<HTMLButtonElement>("runCloud").hidden = !!reply.url;
 	use.value = reply.url ?? "";
 
-	if (reply.client) {
+	if (reply.client !== undefined) {
+		control<HTMLDetailsElement>("cloudGuide").open = false;
+		control("cloudRegistration").hidden = !!reply.client;
+		control("editClient").hidden = !reply.client;
 		control<HTMLInputElement>("cloudClient").value = reply.client;
 	}
 }
@@ -119,6 +125,15 @@ export function bindCloud() {
 	bindForm();
 	window.cloudReply = showResult;
 	document.addEventListener("click", launch);
+	control("editClient").onclick = (event) => {
+		if (!event.isTrusted) {
+			return;
+		}
+
+		control("cloudRegistration").hidden = false;
+		control("editClient").hidden = true;
+		control<HTMLInputElement>("cloudClient").select();
+	};
 	control("registerCloud").onclick = (event) => {
 		if (event.isTrusted) {
 			send("register");

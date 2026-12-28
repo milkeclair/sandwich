@@ -26,19 +26,19 @@ func workerModule() (provision.Worker, error) {
 	return worker, err
 }
 
-func (job cloudJob) execute(ctx context.Context, open func(string) error, report func(string)) error {
+func (job cloudJob) execute(ctx context.Context, open func(string) error, report func(cloudReply)) error {
 	if job.request.Action != "verify" {
 		if err := job.deploy(ctx, open, report); err != nil {
 			return err
 		}
 	}
 
-	report("認証と受信再開の経路を確認しています。")
+	report(cloudReply{Message: "認証と受信再開の経路を確認しています。"})
 
 	return provision.Verify(ctx, job.request.Domain)
 }
 
-func (job cloudJob) deploy(ctx context.Context, open func(string) error, report func(string)) error {
+func (job cloudJob) deploy(ctx context.Context, open func(string) error, report func(cloudReply)) error {
 	request := job.request
 
 	site, err := provision.Plan(request.Domain, request.Emails, request.Action == "update")
@@ -55,7 +55,7 @@ func (job cloudJob) deploy(ctx context.Context, open func(string) error, report 
 		return errors.New("同梱された仲介サーバーを読み込めません。")
 	}
 
-	report("ブラウザで Cloudflare の管理権限を許可してください。")
+	report(cloudReply{Message: "ブラウザで Cloudflare の管理権限を許可してください。"})
 
 	token, err := signaling.ManagementToken(ctx, request.Client, open)
 	if err != nil {
@@ -66,7 +66,7 @@ func (job cloudJob) deploy(ctx context.Context, open func(string) error, report 
 		return errors.New("指定した Client ID を保存できません。")
 	}
 
-	report("配備先と許可条件を照合して、仲介サーバーを配備しています。")
+	report(cloudReply{Message: "配備先と許可条件を照合して、仲介サーバーを配備しています。", Client: &request.Client})
 
 	return site.Deploy(ctx, token, worker)
 }
