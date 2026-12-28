@@ -116,7 +116,7 @@ func (link *connection) checkOffer(o *Owner, purpose authentication.Purpose) str
 		return reasonInvalid
 	}
 
-	if purpose == authentication.VNC || purpose == authentication.RDP {
+	if purpose.IsRecovery() {
 		return reasonBusy
 	}
 

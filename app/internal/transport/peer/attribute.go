@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	rdpAttribute = "a=sandwich-rdp"
-	vncAttribute = "a=sandwich-vnc"
+	rdpAttribute    = "a=sandwich-rdp"
+	vncAttribute    = "a=sandwich-vnc"
+	signInAttribute = "a=sandwich-signin"
 )
 
 // OfferPurpose は振り分けだけに使う。復旧の許可にはLink.Answerで署名の照合が必要。
@@ -37,6 +38,8 @@ func OfferPurpose(sdp string) authentication.Purpose {
 			purpose = authentication.RDP
 		case vncAttribute:
 			purpose = authentication.VNC
+		case signInAttribute:
+			purpose = authentication.PhysicalSignIn
 		default:
 			return ""
 		}
@@ -64,8 +67,8 @@ func mark(sdp string, purpose authentication.Purpose) (string, error) {
 		attribute = rdpAttribute
 	case authentication.VNC:
 		attribute = vncAttribute
-	case authentication.Desktop:
-		return "", pairing.ErrKey
+	case authentication.PhysicalSignIn:
+		attribute = signInAttribute
 	default:
 		return "", pairing.ErrKey
 	}
