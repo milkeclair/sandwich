@@ -328,36 +328,21 @@ bash android/build.sh
 
 ## GitHub Actions
 
-通常のブランチへの push と PR はローカル検査を使います。手動の `desktop` は OS 指定か全環境の `all`、`Android` と `Windows codec` は個別検証用です。main に取り込んだコミットの `v*` タグを push するとリリース処理が走ります。
+PR は検査のみです。手動の `desktop`、`Android`、`Windows codec` は動作確認用です。外部 Action を変更したら `gh actions-lock` で固定先を更新し、差分を確認します。
 
-外部 Action を変更したら `gh extension install github/gh-actions-lock` で導入した `gh actions-lock` を実行し、[ロックファイル](../.github/workflows/actions.lock)の提供元とコミットを確認します。
+## 署名付きリリース
 
-## 独自ビルドの更新
+配布担当者は最初に次の設定を行います。通常のビルドに署名鍵は不要です。
 
-汎用版では不要です。独自ビルドでは `EDITION=private`、`DEFAULT_SIGNALING_URL=https://desk.example.org/`、`RELEASES_URL=https://github.com/owner/repo/releases` を設定します。初期 URL は配布物から読めます。保存済みの仲介先が優先されます。
+1. リポジトリ変数 `UPDATE_PUBLIC_KEY` に更新署名の Ed25519 公開鍵（小文字の16進数64桁）を登録します。
+2. GitHub の Environment `release` は main ブランチだけに限定し、必須レビューを設定します。署名専用の 1Password Environment だけを読み取れる `OP_SERVICE_ACCOUNT_TOKEN` を Environment secret に、`OP_ENVIRONMENT_ID`、`ANDROID_CERT_SHA256`、`MAC_SIGN_ID` を Environment variables に登録します。証明書の指紋は Android が SHA-256、Mac が SHA-1 です。
+3. 1Password に `ANDROID_KEYSTORE` と `MAC_KEYSTORE`（PKCS#12をBase64化）、`ANDROID_PASSWORD` と `MAC_PASSWORD`、`UPDATE_SIGNING_KEY`（PKCS#8 PEMをBase64化）を登録します。Androidの別名は `sandwich` です。署名鍵は継続して使用します。
 
-自動更新には次の3項目をまとめて指定します。
+「署名付きリリース」を main から実行し、未使用の安定版タグ（例 `v1.2.3`）を指定します。main の第一親のコミット数を更新番号として使います。署名を許可する前に対象コミット、ワークフロー、署名処理の変更を確認してください。4環境の成果物と署名付き更新情報が揃うと、GitHub Releases に下書きができます。
 
-| 変数 | 設定内容 |
-| --- | --- |
-| `UPDATE_URL` | 更新ファイルを置くディレクトリ。例は `https://downloads.example.org/updates/`。パスの各部分には英数字、ハイフン、アンダースコアを使用でき、末尾の `/` は必須です。 |
-| `UPDATE_PUBLIC_KEY` | 更新署名を検証する Ed25519 公開鍵の32バイトを小文字16進数で指定します。 |
-| `UPDATE_BUILD` | 版ごとに増やす正の整数（最大 2100000000）です。 |
+各端末での検証後に最新版として公開します。Windows は EXE、Linux は単体 ELF、Android は署名済み APK、Mac は初回用 DMG と更新用 ZIP です。更新用の4つの `.txt` と対応するファイルを同じリリースに残してください。下書きとプレリリースは自動更新の対象外です。
 
-- Mac は同じコード署名証明書を使い、`MAC_SIGN_ID` に SHA-1 指紋40桁、必要なら `MAC_SIGN_KEYCHAIN` にキーチェーンのパスを指定します。アドホック署名からの移行時は OS が再許可を求める場合があります。
-- Android は同じ鍵で署名します。自動適用は Android 12 以降で OS が許可し、受付を停止している場合に限ります。
-- 既存の Access 認証を使う場合だけ `UPDATE_ACCESS=1` とし、初期仲介先の `/updates/` を同じ Access アプリで保護します。仲介先が変わった場合や再ログインが必要な場合は更新を見送ります。転送先は追いません。
-
-署名環境に同じ `UPDATE_PUBLIC_KEY`、`UPDATE_BUILD` と `UPDATE_SIGNING_FILE`（秘密鍵の PEM ファイルへのパス）を設定します。鍵はリポジトリや配布物に含めません。
-
-```sh
-go -C app run ./build publish windows-amd64 ../dist/sandwich.exe ../dist/updates
-go -C app run ./build publish darwin-arm64 ../dist/sandwich.zip ../dist/updates
-go -C app run ./build publish linux-amd64 ../dist/sandwich ../dist/updates
-go -C app run ./build publish android-arm64 ../dist/sandwich.apk ../dist/updates
-```
-
-OS・CPU ごとに本体（`.bin`）、署名済み情報（`.txt`）の順で同名ファイルを上書きし、両方に `Cache-Control: no-store` を指定します。署名やハッシュが一致しなければ更新を見送ります。
+公開版は GitHub Releases から直接、署名済みの版番号とハッシュを確認して取得します。起動時と6時間ごとの確認に加え「更新を確認」からも実行できます。Android は OS のインストール許可が必要な場合があります。開発ビルドでは配布ページを開きます。
 
 ## 依存とライセンス
 
