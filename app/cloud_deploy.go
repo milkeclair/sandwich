@@ -64,9 +64,10 @@ func (job cloudJob) deploy(ctx context.Context, open func(string) error, report 
 		return errors.New("同梱された仲介サーバーを読み込めません。")
 	}
 
-	report(cloudReply{Message: "ブラウザで Cloudflare の管理権限を許可してください。"})
+	grant := signaling.ManagementGrant{ClientID: request.Client, Create: request.Action == createCloud}
+	report(cloudReply{Message: request.permission()})
 
-	token, err := signaling.ManagementToken(ctx, request.Client, open)
+	token, err := signaling.ManagementToken(ctx, grant, open)
 	if err != nil {
 		return err
 	}
@@ -78,4 +79,12 @@ func (job cloudJob) deploy(ctx context.Context, open func(string) error, report 
 	report(cloudReply{Message: "配備先と許可条件を照合して、仲介サーバーを配備しています。", Client: &request.Client})
 
 	return site.Deploy(ctx, token, worker)
+}
+
+func (request cloudRequest) permission() string {
+	if request.Action == createCloud {
+		return "新規構築には Workers Admin と Workers Routes Write が必要です。ブラウザで追加の2件も許可してください。"
+	}
+
+	return "ブラウザで Cloudflare の管理権限を許可してください。"
 }

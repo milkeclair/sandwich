@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/oauth2"
@@ -23,9 +24,14 @@ func ValidClient(identifier string) bool {
 	return clientPattern.MatchString(identifier)
 }
 
+type ManagementGrant struct {
+	ClientID string
+	Create   bool
+}
+
 // ManagementToken は配備のたびに利用者のブラウザで認可する。端末ログインの保存領域は使わない。
-func ManagementToken(ctx context.Context, identifier string, open func(string) error) (string, error) {
-	if !ValidClient(identifier) || open == nil {
+func ManagementToken(ctx context.Context, grant ManagementGrant, open func(string) error) (string, error) {
+	if !ValidClient(grant.ClientID) || open == nil {
 		return "", ErrAccess
 	}
 
@@ -44,7 +50,7 @@ func ManagementToken(ctx context.Context, identifier string, open func(string) e
 	server, stopped := receiver.serve(listener)
 	defer func() { _ = server.Close() }()
 
-	return receiver.management(wait, managementLogin{auth: managementConfig(identifier), stopped: stopped, open: open})
+	return receiver.management(wait, managementLogin{auth: managementConfig(grant), stopped: stopped, open: open})
 }
 
 type managementLogin struct {
@@ -71,13 +77,36 @@ func (receiver callback) management(wait context.Context, login managementLogin)
 		return "", ErrAccess
 	}
 
+	if raw := token.Extra("scope"); raw != nil {
+		scope, ok := raw.(string)
+		if !ok || !granted(auth.Scopes, scope) {
+			return "", errors.New("管理用 OAuth の許可が不足しています。新規構築では Workers Admin と Workers Routes Write も許可してください")
+		}
+	}
+
 	return token.AccessToken, nil
 }
 
-func managementConfig(identifier string) oauth2.Config {
+func managementConfig(grant ManagementGrant) oauth2.Config {
+	scopes := []string{"workers-scripts.edit", "zone-access.write", "zone.read", "dns.read"}
+	if grant.Create {
+		scopes = append(scopes, "workers-scripts.admin", "workers-routes.write")
+	}
+
 	return oauth2.Config{
-		ClientID: identifier, RedirectURL: ManagementCallback,
-		Scopes:   []string{"workers-scripts.edit", "zone-access.write", "zone.read", "dns.read"},
+		ClientID: grant.ClientID, RedirectURL: ManagementCallback,
+		Scopes:   scopes,
 		Endpoint: oauth2.Endpoint{AuthURL: managementURL + "auth", TokenURL: managementURL + "token", AuthStyle: oauth2.AuthStyleInParams},
 	}
+}
+
+func granted(required []string, scope string) bool {
+	permissions := strings.Fields(scope)
+	for _, name := range required {
+		if !slices.Contains(permissions, name) {
+			return false
+		}
+	}
+
+	return true
 }

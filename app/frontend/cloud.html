@@ -38,7 +38,8 @@
 <p>Zero Trust とメール認証を設定済みのアカウントで OAuth クライアントを作成します。公開範囲は Private のままにします。</p>
 <p>名前　Sandwich Setup<br>レスポンス　Code<br>グラント　Authorization Code<br>認証方式　None (PKCE)</p>
 <p>コールバック URL<br><code>http://127.0.0.1:51519/callback</code></p>
-<p>編集　Workers、Access: Apps and Policies（zone-access.write）<br>読み取り　Zone、DNS</p>
+<p>必須　Workers Editor（workers-scripts.edit）、Access: Apps and Policies（zone-access.write）、Zone Read（zone.read）、DNS Read（dns.read）</p>
+<p>オプション　Workers Admin（workers-scripts.admin）、Workers Routes Write（workers-routes.write）。この2件だけ「必須」をオフにします。</p>
 <button id="registerCloud" type="button" class="secondary">Cloudflare で登録 ↗</button>
 </details>
 <label>Client ID<input id="cloudClient" required autocomplete="off" maxlength="128" spellcheck="false"></label>

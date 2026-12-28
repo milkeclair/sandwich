@@ -3,6 +3,7 @@ package provision
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"time"
@@ -104,7 +105,14 @@ func (a api) provision(c config, z zone, i inventory, found *app) error {
 	if err := a.request(http.MethodGet, path+"/policies", nil, &policies); err != nil {
 		return err
 	}
-	if update {
+	exists := i.has(c.name)
+	if exists && !update {
+		// 再開時は今回の入力と既存 Worker の両方を Access と照合する。
+		if err := c.verify(policies); err != nil {
+			return err
+		}
+	}
+	if exists {
 		emails, err := a.currentEmails(account + "/workers/scripts/" + c.name)
 		if err != nil {
 			return err
@@ -115,11 +123,11 @@ func (a api) provision(c config, z zone, i inventory, found *app) error {
 		return err
 	}
 
-	if err := a.upload(c, account, update); err != nil {
+	if err := a.upload(c, account, exists); err != nil {
 		return err
 	}
 	if err := a.attach(c, z, i); err != nil {
-		return errors.New("Worker を配備しました。ドメインの関連付けを確認し、更新で再試行してください")
+		return fmt.Errorf("Worker は作成済みです。ドメインの関連付けを確認し「新規構築」で再試行してください。%w", err)
 	}
 	return nil
 }
