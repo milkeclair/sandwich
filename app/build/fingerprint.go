@@ -137,6 +137,7 @@ func (list *inputs) linuxPackages() error {
 	const configured = "/etc/os-release"
 	const vendor = "/usr/lib/os-release"
 	name := configured
+
 	target, err := os.Readlink(configured)
 	if err == nil && !filepath.IsAbs(target) {
 		target = filepath.Join(filepath.Dir(configured), target)
