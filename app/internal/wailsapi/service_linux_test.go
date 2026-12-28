@@ -169,7 +169,7 @@ func TestServiceLogout(t *testing.T) {
 		t.Error("復旧側がログイン情報の削除を受け付けました", err)
 	}
 
-	if value, err := owner.Cached(); err != nil || value != "login" {
+	if value, err := owner.profile.tickets.Read(); err != nil || value != "login" {
 		t.Fatal("通常画面のログインが消えました", err)
 	}
 }
