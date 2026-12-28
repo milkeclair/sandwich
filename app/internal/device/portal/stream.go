@@ -84,7 +84,8 @@ func (s *Session) ReadFrame(ctx context.Context, display capture.Display) *image
 // Preview は選択中のストリームを閉じずに、共有を許可された別のノードを一度だけ読み取る。
 func (s *Session) Preview(ctx context.Context, display capture.Display) *image.RGBA {
 	source := s.source(display.ID)
-	isolated := Session{desktop: source.desktop, handle: source.handle, projection: projection{layout: source.layout}}
+	video := projection{layout: source.layout}
+	isolated := Session{desktop: source.desktop, handle: source.handle, projection: video}
 	if !isolated.selectStream(ctx, display) {
 		return nil
 	}

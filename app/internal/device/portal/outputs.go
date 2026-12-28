@@ -11,8 +11,10 @@ import (
 	"time"
 )
 
-const maxOutputs = 64
-const outputGrantsPrefix = "screens:"
+const (
+	maxOutputs         = 64
+	outputGrantsPrefix = "screens:"
+)
 
 func (s *Session) shareOutputs(ctx context.Context, selection Selection) string {
 	tokens, valid := outputGrants(selection.Token)
@@ -25,10 +27,12 @@ func (s *Session) shareOutputs(ctx context.Context, selection Selection) string 
 	}
 
 	var updated []string
+
 	first, failure := s.shareOutput(ctx, tokens[0], selection.Save != nil)
 	if failure != "" {
 		return failure
 	}
+
 	if first != "" {
 		updated = append(updated, first)
 	}
@@ -50,15 +54,18 @@ func (s *Session) shareOutputs(ctx context.Context, selection Selection) string 
 
 func (s *Session) shareOutput(ctx context.Context, token string, remember bool) (string, string) {
 	var next string
+
 	selection := Selection{Token: token}
 	if remember {
 		selection.Save = func(_ context.Context, issued string) error {
 			next = issued
+
 			return nil
 		}
 	}
 
 	failure := s.share(ctx, share{selection: selection, service: cast})
+
 	return next, failure
 }
 
@@ -83,10 +90,12 @@ func (s *Session) shareAdditional(ctx context.Context, tokens []string, remember
 			other.Close()
 			break
 		}
+
 		if !s.include(other) {
 			other.Close()
 			continue
 		}
+
 		if next != "" {
 			updated = append(updated, next)
 		}
@@ -112,22 +121,26 @@ func (s *Session) include(other *Session) bool {
 	}
 
 	names := make(map[string]bool, len(current)+len(other.layout))
+
 	ids := make(map[uint32]bool, len(current))
 	for _, display := range current {
 		name, _ := s.Output(display.ID)
 		names[name] = true
 		ids[display.ID] = true
 	}
+
 	for _, display := range other.layout {
 		name := other.outputs[display.ID]
 		if ids[display.ID] || names[name] {
 			return false
 		}
+
 		names[name] = true
 	}
 
 	s.all = slices.Concat(current, other.layout)
 	s.extra = append(s.extra, other)
+
 	return true
 }
 
@@ -139,6 +152,7 @@ func monitorCount(ctx context.Context) int {
 	if err != nil {
 		return 1
 	}
+
 	var outputs []struct {
 		Name     string `json:"name"`
 		MirrorOf string `json:"mirrorOf"`
@@ -148,6 +162,7 @@ func monitorCount(ctx context.Context) int {
 	}
 
 	count := 0
+
 	for _, output := range outputs {
 		if output.Name != "" && (output.MirrorOf == "" || output.MirrorOf == "none") {
 			count++
@@ -181,5 +196,6 @@ func packOutputGrants(tokens []string) string {
 	}
 
 	encoded, _ := json.Marshal(tokens)
+
 	return outputGrantsPrefix + string(encoded)
 }
