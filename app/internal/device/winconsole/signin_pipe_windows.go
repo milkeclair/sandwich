@@ -21,26 +21,47 @@ func OpenPhysicalSignInCaptureImage() (*ConsoleImage, error) {
 	return openConsoleImage(signInCaptureImage)
 }
 
-// PhysicalSignInListener はセッション0の監督サービスが用意する映像と操作の待ち受け。
-type PhysicalSignInListener struct{ listener *ConsoleListener }
+// PhysicalDesktopListener はセッション0の監督サービスが用意する映像と操作の待ち受け。
+type PhysicalDesktopListener struct {
+	listener *ConsoleListener
+	scope    func() bool
+}
 
-func ListenPhysicalSignIn() (*PhysicalSignInListener, error) {
-	if !InPhysicalSignInServiceSession() {
+func ListenPhysicalSignIn() (*PhysicalDesktopListener, error) {
+	return listenPhysicalDesktop(signInPipePrefix, InPhysicalSignInServiceSession)
+}
+
+// ListenPhysicalConsent requires a separately approved UAC connection in the same physical logon.
+func ListenPhysicalConsent(logon PhysicalLogon, approved func() bool) (*PhysicalDesktopListener, error) {
+	if approved == nil {
 		return nil, os.ErrPermission
 	}
-	path := newPipePath(signInPipePrefix)
+	return listenPhysicalDesktop(consentPipePrefix, func() bool {
+		if !approved() || !InPhysicalSignInServiceSession() {
+			return false
+		}
+		current, ok := CurrentPhysicalLogon()
+		return ok && current == logon
+	})
+}
+
+func listenPhysicalDesktop(prefix string, scope func() bool) (*PhysicalDesktopListener, error) {
+	if !scope() {
+		return nil, os.ErrPermission
+	}
+	path := newPipePath(prefix)
 	handle, err := createProtectedPipe(path, "D:P(A;;GA;;;SY)", windows.PIPE_ACCESS_DUPLEX)
 	if err != nil {
 		return nil, err
 	}
-	return &PhysicalSignInListener{listener: &ConsoleListener{handle: handle, path: path}}, nil
+	return &PhysicalDesktopListener{listener: &ConsoleListener{handle: handle, path: path}, scope: scope}, nil
 }
 
-func (listener *PhysicalSignInListener) Path() string { return listener.listener.Path() }
-func (listener *PhysicalSignInListener) Close() error { return listener.listener.Close() }
+func (listener *PhysicalDesktopListener) Path() string { return listener.listener.Path() }
+func (listener *PhysicalDesktopListener) Close() error { return listener.listener.Close() }
 
 // Accept は監督サービス自身が起動したキャプチャプロセスのハンドルを受け取る。
-func (listener *PhysicalSignInListener) Accept(ctx context.Context, worker windows.Handle) (*PhysicalSignInPipe, error) {
+func (listener *PhysicalDesktopListener) Accept(ctx context.Context, worker windows.Handle) (*PhysicalDesktopPipe, error) {
 	handle := listener.listener.take()
 	if handle == 0 {
 		return nil, os.ErrClosed
@@ -55,12 +76,23 @@ func (listener *PhysicalSignInListener) Accept(ctx context.Context, worker windo
 		_ = windows.CloseHandle(handle)
 		return nil, err
 	}
-	return bindPhysicalSignInPipe(handle, peer, InPhysicalSignInServiceSession, peer.CheckClient)
+	return bindPhysicalDesktopPipe(handle, peer, listener.scope, peer.CheckClient)
 }
 
 // DialPhysicalSignInPipe は保護デスクトップ側が起動元の監督プロセスに接続する。
-func DialPhysicalSignInPipe(path string, service windows.Handle) (*PhysicalSignInPipe, error) {
-	if !validPipePath(path, signInPipePrefix) || !OnPhysicalSignInDesktop() {
+func DialPhysicalSignInPipe(path string, service windows.Handle) (*PhysicalDesktopPipe, error) {
+	return dialPhysicalDesktop(path, service, signInPipePrefix, OnPhysicalSignInDesktop)
+}
+
+func DialPhysicalConsentPipe(path string, service windows.Handle, consent *ConsentDesktop) (*PhysicalDesktopPipe, error) {
+	if consent == nil {
+		return nil, os.ErrPermission
+	}
+	return dialPhysicalDesktop(path, service, consentPipePrefix, consent.Active)
+}
+
+func dialPhysicalDesktop(path string, service windows.Handle, prefix string, scope func() bool) (*PhysicalDesktopPipe, error) {
+	if !validPipePath(path, prefix) || !scope() {
 		return nil, os.ErrPermission
 	}
 	peer, err := pinPhysicalSignInPeer(service, signInServiceImage)
@@ -75,26 +107,29 @@ func DialPhysicalSignInPipe(path string, service windows.Handle) (*PhysicalSignI
 	checkService := func(pipe windows.Handle) bool {
 		return peer.check(pipe, windows.GetNamedPipeServerProcessId, namedPipeServerScope, pipePeer.matchesService)
 	}
-	return bindPhysicalSignInPipe(handle, peer, OnPhysicalSignInDesktop, checkService)
+	return bindPhysicalDesktopPipe(handle, peer, scope, checkService)
 }
 
-// PhysicalSignInPipe は照合済みのパイプと、監視対象のプロセスを一緒に閉じる。
-type PhysicalSignInPipe struct {
+// PhysicalDesktopPipe は照合済みのパイプと、監視対象のプロセスを一緒に閉じる。
+type PhysicalDesktopPipe struct {
 	*ConsolePipe
 	peer *ConsolePeer
 }
 
-func (pipe *PhysicalSignInPipe) Close() error {
+func (pipe *PhysicalDesktopPipe) Close() error {
 	return errors.Join(pipe.ConsolePipe.Close(), pipe.peer.Close())
 }
 
-func bindPhysicalSignInPipe(handle windows.Handle, peer *ConsolePeer, scope func() bool, check func(windows.Handle) bool) (*PhysicalSignInPipe, error) {
+// Check revalidates the desktop scope and the peer before a protected action.
+func (pipe *PhysicalDesktopPipe) Check() error { return pipe.verify() }
+
+func bindPhysicalDesktopPipe(handle windows.Handle, peer *ConsolePeer, scope func() bool, check func(windows.Handle) bool) (*PhysicalDesktopPipe, error) {
 	pipe, err := bindScopedPipe(handle, check, scope)
 	if err != nil {
 		_ = peer.Close()
 		return nil, err
 	}
-	return &PhysicalSignInPipe{ConsolePipe: pipe, peer: peer}, nil
+	return &PhysicalDesktopPipe{ConsolePipe: pipe, peer: peer}, nil
 }
 
 func pinPhysicalSignInPeer(process windows.Handle, name string) (*ConsolePeer, error) {

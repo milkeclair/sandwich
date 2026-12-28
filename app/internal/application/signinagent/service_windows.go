@@ -92,7 +92,7 @@ func (service *signInService) serve(ctx context.Context) error {
 	return nil
 }
 
-func serveSignInReceiver(ctx context.Context, receiver *winconsole.PhysicalSignInPipe) {
+func serveSignInReceiver(ctx context.Context, receiver *winconsole.PhysicalDesktopPipe) {
 	defer receiver.Close()
 	stop := context.AfterFunc(ctx, func() { _ = receiver.Close() })
 	defer stop()
@@ -125,7 +125,7 @@ func forwardSignInInput(receiver io.Reader, worker io.Writer) {
 }
 
 type signInReceiverWriter struct {
-	receiver *winconsole.PhysicalSignInPipe
+	receiver *winconsole.PhysicalDesktopPipe
 }
 
 func (writer signInReceiverWriter) Write(data []byte) (int, error) {
