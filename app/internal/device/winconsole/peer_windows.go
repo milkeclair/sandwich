@@ -55,6 +55,22 @@ func (peer *ConsolePeer) Close() error {
 	return windows.CloseHandle(handle)
 }
 
+func (peer *ConsolePeer) activeLogon() string {
+	peer.mu.Lock()
+	defer peer.mu.Unlock()
+
+	if peer.process == 0 {
+		return ""
+	}
+
+	current, err := processPeer(peer.process)
+	if err != nil || !peer.expected.matches(current, windows.WTSGetActiveConsoleSessionId()) {
+		return ""
+	}
+
+	return current.logon
+}
+
 // CheckClient はローカル専用に作った接続済みパイプのクライアントを確認する。
 func (peer *ConsolePeer) CheckClient(pipe windows.Handle) bool {
 	return peer.check(pipe, windows.GetNamedPipeClientProcessId, namedPipeClientScope)
