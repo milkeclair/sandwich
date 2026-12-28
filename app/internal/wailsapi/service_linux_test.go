@@ -13,6 +13,7 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
+	"github.com/milkeclair/sandwich/app/internal/security/pairing"
 )
 
 func TestServiceMissingKey(t *testing.T) {
@@ -53,36 +54,46 @@ func TestServiceUnsealed(t *testing.T) {
 
 func TestServiceReopen(t *testing.T) {
 	path := testConfig(t)
+	expected, unlock := serviceReopenCredentials(t, filepath.Dir(path))
+	devices, err := openRegistration(t.Context(), registration{origin: firstOrigin, path: path, unlock: unlock})
+	clear(unlock)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer devices.Close()
+
+	if authentication.Identity(devices.profile.key) != expected || devices.profile.tickets.Key != nil {
+		t.Fatal("保管鍵を残さずに同じ署名鍵を復元できません")
+	}
+}
+
+func serviceReopenCredentials(t *testing.T, dir string) (pairing.Device, []byte) {
+	t.Helper()
 
 	_, root, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	first := openIdentity(t, identitySource{dir: filepath.Dir(path), root: root})
+	defer clear(root)
+
+	first := openIdentity(t, identitySource{dir: dir, root: root})
 	if err := first.rotate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	expected := authentication.Identity(first.profile.key)
 	first.Close()
-	signing := keystore.Signing{Dir: filepath.Dir(path), Root: root}
+	signing := keystore.Signing{Dir: dir, Root: root}
+
 	unlock, err := signing.ServiceCredential()
 	if err != nil {
 		t.Fatal(err)
 	}
-	clear(root)
 
-	devices, err := openRegistration(t.Context(), registration{origin: firstOrigin, path: path, unlock: unlock})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer devices.Close()
-	clear(unlock)
-
-	if authentication.Identity(devices.profile.key) != expected || devices.profile.tickets.Key != nil {
-		t.Fatal("保管鍵を残さずに同じ署名鍵を復元できません")
-	}
+	return expected, unlock
 }
 
 func TestServiceWrongKey(t *testing.T) {
