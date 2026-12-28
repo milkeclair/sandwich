@@ -13,6 +13,7 @@ npm --prefix app/frontend run build
   cd app
   bash build/vp9.sh
   go mod verify
+  bash build/vuln.sh -tags=production
   go run -p 1 ./build notices --check
   go test -p 1 -tags integration -count=1 ./build
   go test -count=1 -p 1 ./...
