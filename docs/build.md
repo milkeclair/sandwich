@@ -93,6 +93,44 @@ OpenSSL と FreeRDP は取得時にハッシュを確認し、静的リンクし
 - Linux は `bash build/rdp-linux.sh` で実行ファイルの共有ライブラリを通知一覧と照合します。
 - Android は `bash android/build.sh --check-rdp` で APK を作らず、arm64 版の共有ライブラリの依存と 16 KB ページ境界を検査します。
 
+### Windows の管理操作補助を検証用に導入する
+
+通常デスクトップの管理操作を検証するには、同じ発行元の Authenticode 署名付き `Sandwich.exe` と `SandwichConsoleInput.exe`、および信頼できる配布元から照合した発行元証明書の SHA-256 フィンガープリントが必要です。
+
+本体は上の Windows x64 の手順で `dist/` にビルドします。同じチェックアウトの `app/` で、補助もビルドします。
+
+```bash
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 bash build/serial.sh \
+    go build -p 1 -trimpath -ldflags '-s -w -H windowsgui' \
+    -o ../dist/SandwichConsoleInput.exe ./cmd/sandwich-console-input
+```
+
+署名担当者は、Windows SDK の [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) で両方に埋め込み署名を付けます。Windows の現在のユーザーの `My` 証明書ストアを使う場合、署名環境の PowerShell で `dist/` を開き、発行元証明書と RFC 3161 のタイムスタンプ先を指定します。
+
+```powershell
+$publisherThumbprint = '<証明書ストアで署名証明書を選ぶための拇印>'
+$timestampUrl = '<署名環境で承認済みのRFC 3161 URL>'
+foreach ($image in @('Sandwich.exe', 'SandwichConsoleInput.exe')) {
+    signtool sign /s My /sha1 $publisherThumbprint /fd SHA256 /tr $timestampUrl /td SHA256 $image
+    if ($LASTEXITCODE -ne 0) { throw "Signing failed for $image" }
+    signtool verify /pa /v $image
+    if ($LASTEXITCODE -ne 0) { throw "Signature verification failed for $image" }
+}
+```
+
+`/sha1` の値は証明書ストア内で署名証明書を特定するための拇印です。導入用の値には、発行元が別途提供する公開証明書の DER バイト列の SHA-256 を使います。
+
+管理者として 64 ビットの PowerShell を開き、[導入スクリプト](../app/build/install-windows-console-input.ps1)を実行します。
+
+```powershell
+.\app\build\install-windows-console-input.ps1 `
+    -HostExecutable 'C:\Downloads\Sandwich.exe' `
+    -InputExecutable 'C:\Downloads\SandwichConsoleInput.exe' `
+    -PublisherCertificateSha256 '<配布元から照合した64桁のSHA-256>'
+```
+
+2ファイルの署名、発行元とアクセス権の確認後、`Program Files\Sandwich` に配置します。既存の導入先がある場合は処理を中止します。表示された `Sandwich.exe` を通常権限で起動し、受信を停止してから、登録済み端末の「管理操作を準備」を使います。UAC の設定と標準 RDP の復旧受付の登録はこの導入では変更しません。
+
 ### Linux
 
 - libvpx・libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11、GdkPixbuf と開発用パッケージを用意します。
