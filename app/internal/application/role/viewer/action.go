@@ -70,8 +70,17 @@ func (p *Panel) apply(msg action) {
 		if msg.Generation == p.sent {
 			p.shown = p.sent
 		}
+	case "signin":
+		if p.signIn == nil || p.shown == 0 || msg.Generation != p.shown || p.shown != p.sent || msg.SignIn == nil || !msg.SignIn.Valid() {
+			return
+		}
+		select {
+		case p.signIn <- *msg.SignIn:
+		default:
+			p.abort()
+		}
 	case "move", "button", "key", "wheel", "reset":
-		if p.shown == 0 || msg.Generation != p.shown || p.shown != p.sent {
+		if p.signIn != nil || p.shown == 0 || msg.Generation != p.shown || p.shown != p.sent {
 			return
 		}
 

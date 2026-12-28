@@ -8,11 +8,12 @@ import (
 
 	"github.com/milkeclair/sandwich/app/internal/security/authentication"
 	"github.com/milkeclair/sandwich/app/internal/transport/peer"
+	"github.com/milkeclair/sandwich/app/internal/transport/signininput"
 )
 
 var errPhysicalSignInComplete = errors.New("物理コンソールのサインインが完了しました")
 
-func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct{}, draw func([]byte)) (result error) {
+func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct{}, commands <-chan signininput.Action, draw func([]byte)) (result error) {
 	stop := context.AfterFunc(ctx, link.Close)
 	defer stop()
 	start, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -28,6 +29,11 @@ func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct
 	cancel()
 
 	notice := make(chan error, 1)
+	inputDone := make(chan struct{})
+	go func() {
+		defer close(inputDone)
+		sendPhysicalSignInInput(ctx, link, stream, commands)
+	}()
 	go func() {
 		err := stream.WaitPhysicalSignInComplete(ctx)
 		notice <- err
@@ -37,6 +43,7 @@ func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct
 	}()
 	defer func() {
 		link.Close()
+		<-inputDone
 		if <-notice == nil && link.Recheck(ctx) == nil {
 			result = errPhysicalSignInComplete
 		}
@@ -68,5 +75,26 @@ func readPhysicalSignIn(ctx context.Context, link *peer.Link, next <-chan struct
 			return err
 		}
 		draw(sample.Data)
+	}
+}
+
+func sendPhysicalSignInInput(ctx context.Context, link *peer.Link, stream *peer.Stream, commands <-chan signininput.Action) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-link.Done():
+			return
+		case action, ok := <-commands:
+			if !ok {
+				return
+			}
+			if err := stream.SendPhysicalSignInAction(ctx, action); err != nil {
+				if !errors.Is(err, peer.ErrClosed) {
+					link.Close()
+				}
+				return
+			}
+		}
 	}
 }

@@ -8,6 +8,7 @@ import { end } from "./end";
 import { login } from "./login";
 import { query } from "./query";
 import { showPartner } from "./showPartner";
+import { bindSignInInput } from "./signInInput";
 import { statusText } from "./status";
 import { transport } from "./transport";
 
@@ -43,8 +44,24 @@ function attach(
 ) {
 	const { bridge, video, tray, finish } = options;
 	const { channel, post } = transport(session, bridge);
+	const physical = session.protocol === "physical-signin";
+	if (physical) {
+		session.enabled = false;
+	}
+	const stopInput = physical
+		? bindSignInInput(
+				video,
+				() =>
+					session === connection.current &&
+					session.active === true &&
+					channel.readyState === "open",
+				(signIn) => {
+					post({ kind: "signin", generation: session.generation, signIn });
+				},
+			)
+		: undefined;
 	session.channel = channel;
-	session.desktop = desktop(video, {
+	const screen = desktop(video, {
 		protocol: session.protocol,
 		next() {
 			if (session === connection.current) {
@@ -62,7 +79,7 @@ function attach(
 			session.generation = generation;
 			post({ kind: "shown", generation });
 			session.active = true;
-			if (session.protocol !== "physical-signin") {
+			if (!physical) {
 				enableInput(session);
 			}
 			clearTimeout(session.timer);
@@ -72,8 +89,8 @@ function attach(
 			showPartner(session);
 			tray("viewing");
 			statusText(
-				session.protocol === "physical-signin"
-					? "Windows のサインイン画面を表示中"
+				physical
+					? "Windows のサインイン画面を操作中"
 					: `${session.system}を操作中`,
 			);
 			video.focus();
@@ -84,6 +101,13 @@ function attach(
 			}
 		},
 	});
+	session.desktop = {
+		receive: screen.receive,
+		close() {
+			stopInput?.();
+			screen.close();
+		},
+	};
 
 	session.peer = {
 		close() {
