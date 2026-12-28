@@ -78,8 +78,8 @@ func runElevation(info *shellExecuteInfo) (windows.Handle, error) {
 	const disableOLE1DDE = 4
 
 	result, _, _ := beginApartment.Call(0, singleThreaded|disableOLE1DDE)
-	if int32(result) < 0 {
-		return 0, syscall.Errno(uint32(result))
+	if status := winconsole.HRESULT(result); status.Failed() {
+		return 0, syscall.Errno(status)
 	}
 
 	defer func() { _, _, _ = endApartment.Call() }()

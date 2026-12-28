@@ -1,6 +1,9 @@
 package winconsole
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"math"
+)
 
 // PhysicalLogon identifies one logged-on, unlocked physical console session.
 type PhysicalLogon struct {
@@ -29,7 +32,7 @@ func unlockedLogon(data []byte, active uint32) (PhysicalLogon, bool) {
 	const activeState = 0 // WTSActive
 
 	const unlocked = 1 // WTS_SESSIONSTATE_UNLOCK on supported Windows versions
-	if !sameConsole(session, active) || state != activeState || flags != unlocked || int64(started) <= 0 {
+	if !sameConsole(session, active) || state != activeState || flags != unlocked || started == 0 || started > math.MaxInt64 {
 		return PhysicalLogon{}, false
 	}
 

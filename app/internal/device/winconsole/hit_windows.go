@@ -21,7 +21,7 @@ func PhysicalPointInWindow(window windows.HWND, pid uint32, point image.Point) b
 		return false
 	}
 
-	packed := uintptr(uint64(uint32(point.X)) | uint64(uint32(point.Y))<<32)
+	packed := uintptr(packPoint(int32(point.X), int32(point.Y)))
 
 	child, _, _ := windowFromPhysicalPoint.Call(packed)
 	if windowPID(windows.HWND(child)) != pid {

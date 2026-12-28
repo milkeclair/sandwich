@@ -130,7 +130,7 @@ func AcceptSignInReceiver(ctx context.Context, owner *windows.SID) (*PhysicalDes
 
 	dacl := fmt.Sprintf("O:SYD:P(A;;GA;;;SY)(A;;%#x;;;%s)", signInReceiverAccess, owner.String())
 
-	handle, err := createProtectedPipe(signInReceiverPath, dacl, windows.PIPE_ACCESS_DUPLEX)
+	handle, err := createProtectedPipe(signInReceiverPath, dacl)
 	if err != nil {
 		return nil, err
 	}
