@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"net"
 	"runtime"
 	"testing"
 	"time"
@@ -36,7 +37,17 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 	remaining := len(screens)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	err := StreamPhysicalSignIn(ctx, func(screen capture.Display, frame *image.RGBA) error {
+	reader, writer := net.Pipe()
+	defer reader.Close()
+	finished := make(chan error, 1)
+	go func() { finished <- WritePhysicalSignInFrames(ctx, writer) }()
+	var frame image.RGBA
+	defer func() { clear(frame.Pix[:cap(frame.Pix)]) }()
+	for remaining != 0 {
+		screen, err := capture.ReadLocalFrame(reader, &frame)
+		if err != nil {
+			t.Fatal("サインイン画面のフレームを受信できません", err)
+		}
 		count, found := seen[screen]
 		if !found || frame.Rect.Size() != screen.Bounds.Size() {
 			t.Fatal("取得中に画面構成が変更されました")
@@ -44,14 +55,11 @@ func TestPhysicalSignInDesktopCapture(t *testing.T) {
 		seen[screen] = count + 1
 		if count+1 == samples {
 			remaining--
-			if remaining == 0 {
-				cancel()
-			}
 		}
-		return nil
-	})
-	if remaining != 0 || !errors.Is(err, context.Canceled) {
-		t.Fatal("すべての画面を連続取得できませんでした", err)
+	}
+	cancel()
+	if err := <-finished; !errors.Is(err, context.Canceled) {
+		t.Fatal("画面取得を終了できませんでした", err)
 	}
 	for i, screen := range screens {
 		size := screen.Bounds.Size()
