@@ -54,12 +54,13 @@ func (desktop *runtimeState) useEndpoint(next string) {
 	desktop.origin = next
 	desktop.handoffGeneration++
 	config := receiver.Config{
-		File: desktop.file, Origin: next, Status: desktop.tray.startup, Sharing: desktop.tray.share,
+		File: desktop.file, Origin: next,
 		Clipboard: desktop.clipPort(), Handoff: desktop.consoleHandoff,
+		Notify: receiver.Notifications{Startup: desktop.tray.startup, Sharing: desktop.tray.share},
 	}
 
 	if config.Handoff != nil {
-		config.Sharing = desktop.handoffStatus(desktop.handoffGeneration)
+		config.Notify.Sharing = desktop.handoffStatus(desktop.handoffGeneration)
 	}
 
 	desktop.host.Configure(config)

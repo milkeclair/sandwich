@@ -23,11 +23,15 @@ type Host struct {
 	paused  bool
 }
 
+type Notifications struct {
+	Startup, Sharing func(string)
+}
+
 type Config struct {
-	Clipboard       clipboard.Port
-	File, Origin    string
-	Status, Sharing func(string)
-	Handoff         func(context.Context) error
+	Clipboard    clipboard.Port
+	File, Origin string
+	Notify       Notifications
+	Handoff      func(context.Context) error
 }
 
 // Configure は接続先を変えても保存に失敗した停止指示を維持する。
@@ -48,8 +52,8 @@ func (h *Host) Configure(config Config) {
 		},
 	}
 	if runtime.GOOS != "android" {
-		current.Sharing = config.Sharing
-		signals.StartupStatus = config.Status
+		current.Sharing = config.Notify.Sharing
+		signals.StartupStatus = config.Notify.Startup
 		signals.CanApprove = input.CanApprove
 		signals.CanShare = input.CanApprove
 		signals.Start = func(local string, reply func(string)) {
