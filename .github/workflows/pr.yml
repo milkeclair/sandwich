@@ -1,0 +1,26 @@
+name: Pull request
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+    with:
+      target: all
+      checks_only: true
+  required:
+    name: PR required checks
+    if: ${{ always() }}
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: すべての検査の成功を確認する
+        env:
+          RESULT: ${{ needs.verify.result }}
+        run: |
+          echo "Verification: $RESULT"
+          test "$RESULT" = success
