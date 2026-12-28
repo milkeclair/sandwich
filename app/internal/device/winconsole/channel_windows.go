@@ -13,10 +13,15 @@ import (
 type ConsolePipe struct {
 	file  *os.File
 	check func(windows.Handle) bool
+	scope func() bool
 }
 
 func bindConsolePipe(handle windows.Handle, check func(windows.Handle) bool) (*ConsolePipe, error) {
-	if !OnDefaultDesktop() || !check(handle) {
+	return bindScopedPipe(handle, check, OnDefaultDesktop)
+}
+
+func bindScopedPipe(handle windows.Handle, check func(windows.Handle) bool, scope func() bool) (*ConsolePipe, error) {
+	if !scope() || !check(handle) {
 		_ = windows.CloseHandle(handle)
 
 		return nil, os.ErrPermission
@@ -29,7 +34,7 @@ func bindConsolePipe(handle windows.Handle, check func(windows.Handle) bool) (*C
 		return nil, os.ErrInvalid
 	}
 
-	return &ConsolePipe{file: file, check: check}, nil
+	return &ConsolePipe{file: file, check: check, scope: scope}, nil
 }
 
 func (pipe *ConsolePipe) Close() error { return pipe.file.Close() }
@@ -62,7 +67,7 @@ func (pipe *ConsolePipe) Write(data []byte) (int, error) {
 }
 
 func (pipe *ConsolePipe) verify() error {
-	if !OnDefaultDesktop() {
+	if !pipe.scope() {
 		return os.ErrPermission
 	}
 

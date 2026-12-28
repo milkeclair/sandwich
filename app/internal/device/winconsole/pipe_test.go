@@ -2,6 +2,14 @@ package winconsole
 
 import "testing"
 
+func TestPhysicalSignInPipeHasSeparateLocalNamespace(t *testing.T) {
+	const nonce = "0123456789abcdef0123456789abcdef"
+	if !validPipePath(signInPipePrefix+nonce, signInPipePrefix) || IsLocalConsolePipePath(signInPipePrefix+nonce) ||
+		validPipePath(pipePrefix+nonce, signInPipePrefix) || validPipePath(`\\host\pipe\sandwich-signin-`+nonce, signInPipePrefix) {
+		t.Fatal("物理サインインのパイプと通常・遠隔のパイプを区別できない")
+	}
+}
+
 func TestLocalPipePath(t *testing.T) {
 	const nonce = "0123456789abcdef0123456789abcdef"
 	if !IsLocalConsolePipePath(pipePrefix + nonce) {
