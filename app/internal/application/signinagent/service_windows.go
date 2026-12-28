@@ -62,18 +62,13 @@ func (service *signInService) Execute(_ []string, requests <-chan svc.ChangeRequ
 	for {
 		select {
 		case err := <-done:
-			if err != nil {
-				return false, uint32(windows.ERROR_GEN_FAILURE)
-			}
-
-			return false, 0
+			return false, serviceExitCode(err)
 		case request, open := <-requests:
 			if !open || request.Cmd == svc.Stop || request.Cmd == svc.Shutdown {
 				status <- svc.Status{State: svc.StopPending}
 				cancel()
-				_ = <-done
 
-				return false, 0
+				return false, serviceExitCode(<-done)
 			}
 
 			if request.Cmd == svc.Interrogate {
@@ -83,15 +78,16 @@ func (service *signInService) Execute(_ []string, requests <-chan svc.ChangeRequ
 	}
 }
 
-func (service *signInService) serveRecoveryAndConsent(ctx context.Context) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	consentDone := make(chan error, 1)
-	go func() { consentDone <- service.serveConsent(ctx) }()
-	err := service.serve(ctx)
-	cancel()
+func serviceExitCode(err error) uint32 {
+	if err != nil {
+		return uint32(windows.ERROR_GEN_FAILURE)
+	}
 
-	return errors.Join(err, <-consentDone)
+	return 0
+}
+
+func (service *signInService) serveRecoveryAndConsent(ctx context.Context) error {
+	return watchDesktopEndpoints(ctx, service.serve, service.serveConsent)
 }
 
 func (service *signInService) serve(ctx context.Context) error {
