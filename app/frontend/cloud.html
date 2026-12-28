@@ -1,0 +1,54 @@
+<style>
+#cloud{font:15px/1.55 system-ui;color:#18352d;background:#fff;width:min(92vw,510px);max-height:92vh;margin:auto;border:1px solid #cbd7d1;border-radius:18px;padding:22px;box-sizing:border-box;overflow:auto}
+#cloud::backdrop{background:#0c2b2466}
+#cloud h2{font-size:20px;margin:0}
+#cloud label{display:block;margin-top:12px;font-weight:600}
+#cloud input,#cloud select{display:block;border:1px solid #afc0b9;padding:9px 11px;box-sizing:border-box;border-radius:8px;width:100%;background:#fff;color:inherit;font:inherit;margin:4px 0 0}
+#cloud button,#openCloud{padding:9px 14px;border-radius:9px;font:inherit;cursor:pointer;background:#165746;color:white;border:1px solid #165746}
+#cloud .secondary,#openCloud{background:#f4f8f5;color:#165746;border-color:#bdcec5}
+#cloud button:disabled{opacity:.55;cursor:default}
+#cloud summary{cursor:pointer;color:#165746;font-weight:600}
+#cloud details{padding:12px 14px;margin:14px 0;background:#f4f8f5;border-radius:10px;overflow-wrap:anywhere}
+#cloud code{user-select:all}
+#cloud p{margin:8px 0}
+#cloud .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+#cloud fieldset{margin:0;border:0;padding:0;min-width:0}
+#cloudMessage{font-size:14px;padding:6px 0;overflow-wrap:anywhere}
+#cloudMessage:empty{padding:0;margin:16px 0 0}
+#cloud .commands{position:sticky;bottom:-22px;background:white;padding:8px 0}
+#cloud input,#cloud select{font-weight:400}
+#cloud select{background:#f8faf8}
+#cloud #modeLabel{display:flex;align-items:center;gap:16px;margin:4px 0}
+#modeLabel select{flex:1}
+#cloud fieldset:disabled{opacity:.7}
+#cloud [hidden]{display:none}
+</style>
+<dialog id="cloud" aria-labelledby="cloudTitle">
+<div class="actions">
+<h2 id="cloudTitle" style="margin-right:auto">仲介サーバー</h2>
+<button id="closeCloud" type="button" class="secondary">閉じる</button>
+</div>
+<form id="cloudForm">
+<fieldset id="cloudFields">
+<label id="modeLabel">操作<select id="cloudAction"><option value="create">新規構築</option><option value="update">同梱版に更新</option></select></label>
+<details id="cloudGuide">
+<summary>初回のみ · Cloudflare で登録する</summary>
+<p>Zero Trust とメール認証を設定済みのアカウントで OAuth クライアントを作成します。公開範囲は Private のままにします。</p>
+<p>名前　Sandwich Setup<br>レスポンス　Code<br>グラント　Authorization Code<br>認証方式　None (PKCE)</p>
+<p>コールバック URL<br><code>http://127.0.0.1:51519/callback</code></p>
+<p>編集　Workers、Access: Apps and Policies<br>読み取り　Zone、DNS</p>
+<button id="registerCloud" type="button" class="secondary">Cloudflare で登録 ↗</button>
+</details>
+<label>Client ID<input id="cloudClient" required autocomplete="off" maxlength="128" spellcheck="false"></label>
+<label>ホスト名<input id="cloudDomain" placeholder="desk.example.org" required spellcheck="false" autocomplete="off" maxlength="253"></label>
+<label id="emailLabel">許可するメールアドレス<input id="cloudEmails" placeholder="alice@example.org, bob@example.org" type="email" multiple required autocomplete="off"></label>
+</fieldset>
+<p id="cloudMessage" role="status" aria-live="polite"></p>
+<div class="actions commands">
+<button id="verifyCloud" type="button" class="secondary">接続先を検査</button>
+<button id="runCloud" type="submit">認可して構築</button>
+<button id="useCloud" type="button" hidden>接続先に入力</button>
+</div>
+</form>
+</dialog>
+<script>CLOUD_SCRIPT</script>

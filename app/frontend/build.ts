@@ -16,6 +16,20 @@ const { outputFiles } = await build({
 });
 await mkdir("../ui", { recursive: true });
 await bundleWorker();
+const wizard = await build({
+	entryPoints: ["src/cloud.ts"],
+	globalName: "sandwichSetup",
+	footer: { js: "sandwichSetup.bindCloud();" },
+	bundle: true,
+	minify: true,
+	write: false,
+	format: "iife",
+});
+const dialog = await readFile("cloud.html", "utf8");
+await writeFile(
+	"../ui/cloud.html",
+	dialog.replace("CLOUD_SCRIPT", () => wizard.outputFiles[0].text),
+);
 
 for (const file of outputFiles) {
 	await writeFile(`../ui/${basename(file.path)}`, file.contents);

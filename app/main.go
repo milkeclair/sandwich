@@ -36,7 +36,7 @@ const (
 	mainWidth   = 1050
 	mainHeight  = 780
 	setupWidth  = 560
-	setupHeight = 440
+	setupHeight = 650
 )
 
 func windowOptions(token string) application.WebviewWindowOptions {
@@ -44,7 +44,7 @@ func windowOptions(token string) application.WebviewWindowOptions {
 }
 
 func windowFor(token, extra string) application.WebviewWindowOptions {
-	markup := strings.Replace(screen, "<style>", "<style>"+styles, 1)
+	markup := strings.Replace(cloudMarkup(screen, token), "<style>", "<style>"+styles, 1)
 	init := "<script>" + extra + script + ";sandwichUI.local('" + token + "','" + runtime.GOOS + "')</script>"
 
 	return application.WebviewWindowOptions{Title: appName, Width: mainWidth, Height: mainHeight, HTML: strings.Replace(markup, "</html>", init+"</html>", 1)}
@@ -134,7 +134,9 @@ func (desktop *runtimeState) run() {
 
 	desktop.app = app
 	if desktop.origin == "" {
-		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: appName, Width: setupWidth, Height: setupHeight, HTML: strings.Replace(setupPage, "setup:NONCE:", desktop.setup, 1)})
+		setup := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: appName, Width: setupWidth, Height: setupHeight, HTML: strings.Replace(cloudMarkup(setupPage, desktop.token), "setup:NONCE:", desktop.setup, 1)})
+
+		desktop.window = setup
 		if runtime.GOOS == osDarwin {
 			desktop.removeHook = setup.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { app.Quit() })
 		}
