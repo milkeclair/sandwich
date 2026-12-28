@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 )
@@ -39,6 +40,9 @@ func (a api) send(req *http.Request, out any) error {
 		return errors.New("Cloudflare API と通信できません")
 	}
 	defer r.Body.Close()
+	if r.StatusCode == http.StatusForbidden && strings.Contains(req.URL.Path, "/access/apps") {
+		return accessDenied(req.Method, r.Body)
+	}
 	var reply struct {
 		Success bool
 		Result  json.RawMessage
@@ -77,4 +81,19 @@ func (a api) find(domain string) (zone, error) {
 		return zones[0], nil
 	}
 	return zone{}, errors.New("対象のゾーンが見つかりません")
+}
+
+// zone-access.write は対象ゾーンの Access API で使う。Workers の管理はアカウント単位。
+func (z zone) accessApps() string {
+	return "/zones/" + z.ID + "/access/apps"
+}
+
+func accessDenied(method string, body io.Reader) error {
+	var response struct{ Errors []struct{ Code int } }
+	detail := ""
+	// 応答本文にはドメインやアカウント情報が含まれ得るため、数値コードだけを表示する。
+	if json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&response) == nil && len(response.Errors) > 0 && response.Errors[0].Code > 0 {
+		detail = fmt.Sprintf("、コード %d", response.Errors[0].Code)
+	}
+	return fmt.Errorf("Cloudflare Access が %s を拒否しました（HTTP 403%s）。対象ゾーンと OAuth の zone-access.write 権限を確認してください", method, detail)
 }
