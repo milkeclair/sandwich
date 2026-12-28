@@ -5,11 +5,20 @@ package signinagent
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"unsafe"
 
+	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 	"golang.org/x/sys/windows"
 )
+
+func TestConsentLaunchWithoutExplicitApprovalFails(t *testing.T) {
+	logon := winconsole.PhysicalLogon{Session: 7, Started: 100}
+	if stream, err := LaunchConsentCapture(t.Context(), logon, nil); stream != nil || !errors.Is(err, os.ErrPermission) {
+		t.Fatal("確認画面の取得を許可のない要求で起動できた", err)
+	}
+}
 
 func TestLaunchCaptureChecksCanceledRequestFirst(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())

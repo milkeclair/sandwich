@@ -41,7 +41,7 @@ func ListenPhysicalConsent(logon PhysicalLogon, approved func() bool) (*Physical
 			return false
 		}
 		current, ok := CurrentPhysicalLogon()
-		return ok && current == logon
+		return logon.Matches(current, ok)
 	})
 }
 
