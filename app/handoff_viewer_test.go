@@ -1,3 +1,5 @@
+//go:build freerdp && cgo
+
 package main
 
 import "testing"

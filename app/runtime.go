@@ -41,12 +41,11 @@ type configuration struct {
 	handoffGeneration          uint64
 }
 
-type runtimeState struct {
+type runtimeStateCore struct {
 	windowSet
 	services
 	configuration
-	handoffViewer *viewerHandoff
-	lock          sync.Mutex
+	lock sync.Mutex
 }
 
 func (desktop *runtimeState) shutdown() {
