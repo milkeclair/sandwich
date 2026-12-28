@@ -104,6 +104,18 @@ func (desktop *runtimeState) ready(win application.Window) {
 
 	scheduleUpdate(win, restarted)
 
+	if restarted && desktop.managesWorker() {
+		if resume {
+			desktop.resumeCloud = func() { desktop.resumeReceiver(win) }
+		}
+
+		desktop.probeWorker(win, restarted)
+
+		return
+	}
+
+	desktop.checkWorker(win)
+
 	if (!restarted || resume) && !desktop.host.Stopped() {
 		if resume {
 			desktop.host.Listen()

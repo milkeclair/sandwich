@@ -52,6 +52,7 @@ func (desktop *runtimeState) configure(win application.Window, msg string) {
 func (desktop *runtimeState) useEndpoint(next string) {
 	desktop.cancelAdministrativeSetup()
 	desktop.closePanel()
+	desktop.resumeCloud = nil
 	desktop.origin = next
 	desktop.handoffGeneration++
 	config := receiver.Config{
@@ -97,7 +98,7 @@ func (desktop *runtimeState) endpointMessage(msg string, win application.Window)
 		result = "false"
 		if runtime.GOOS != osAndroid && desktop.changeEndpoint(raw) {
 			result = "true"
-			workerNotice(win, "", "", "")
+			workerNotice(win, workerOffer{})
 			desktop.checkWorker(win)
 		}
 	}

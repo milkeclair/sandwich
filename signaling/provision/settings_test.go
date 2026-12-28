@@ -37,7 +37,7 @@ func protected(req *http.Request) *http.Response {
 	r.Header.Set("WWW-Authenticate", `Bearer realm="OAuth", error="invalid_token", resource_metadata="https://`+host+`/.well-known/cloudflare-access-protected-resource`+req.URL.EscapedPath()+`"`)
 	return r
 }
-func probe(f transport) error { h := client(); h.Transport = f; return verify(host, h) }
+func probe(f transport) error { h := client(); h.Transport = f; return verify(host, h, "") }
 func TestRoutes(t *testing.T) {
 	seen := false
 	err := probe(func(r *http.Request) *http.Response {

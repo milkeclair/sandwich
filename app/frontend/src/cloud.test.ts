@@ -10,6 +10,7 @@ afterEach(() => {
 	document.body.replaceChildren();
 	delete window.cloudReply;
 	delete window.workerReply;
+
 	vi.unstubAllGlobals();
 });
 
@@ -136,7 +137,6 @@ it("版の確認は管理者の認可を開始しない", () => {
 		vi.advanceTimersByTime(sixHoursMs);
 		expect(postMessage.mock.calls).toEqual([
 			['sandwich:CLOUD_NONCE:cloud:{"action":"revision"}'],
-			['sandwich:CLOUD_NONCE:cloud:{"action":"revision"}'],
 		]);
 	} finally {
 		vi.useRealTimers();
@@ -149,9 +149,44 @@ it("通知からは編集中のURLではなく検査した仲介先を開く", (
 	const notice = document.createElement("button");
 	notice.id = "workerUpdate";
 	document.body.append(notice);
-	window.workerReply?.("https://desk.example.org/", "v0.1.0", "v0.2.0");
+	window.workerReply?.({
+		origin: "https://desk.example.org/",
+		current: "v0.1.0",
+		next: "v0.2.0",
+		joint: false,
+	});
 	trustedClick(notice);
 	expect(document.querySelector<HTMLInputElement>("#cloudDomain")?.value).toBe(
 		"desk.example.org",
 	);
+});
+
+it("更新後の案内は認可操作を待ち、放置した場合は閉じる", () => {
+	vi.useFakeTimers();
+	try {
+		const { postMessage } = mount();
+		const notice = document.createElement("button");
+		notice.id = "workerUpdate";
+		document.body.append(notice);
+		window.workerReply?.({
+			origin: "https://desk.example.org/",
+			current: "v0.9.0",
+			next: "v0.10.0",
+			joint: true,
+		});
+
+		expect(document.querySelector("#cloudTitle")?.textContent).toContain(
+			"v0.9.0 → v0.10.0",
+		);
+		expect(postMessage.mock.calls).toEqual([
+			['sandwich:CLOUD_NONCE:cloud:{"action":"load"}'],
+		]);
+		const minuteMs = 60_000;
+		vi.advanceTimersByTime(minuteMs);
+		expect(document.querySelector<HTMLDialogElement>("#cloud")?.open).toBe(
+			false,
+		);
+	} finally {
+		vi.useRealTimers();
+	}
 });

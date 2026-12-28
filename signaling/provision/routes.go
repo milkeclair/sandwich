@@ -25,7 +25,7 @@ func login(r *http.Response, target string) bool {
 	}
 	return fields[1] == target
 }
-func verify(raw string, h *http.Client) error {
+func verify(raw string, h *http.Client, expected string) error {
 	domain, err := hostname(raw)
 	if err != nil {
 		return err
@@ -37,6 +37,9 @@ func verify(raw string, h *http.Client) error {
 		}
 		r.Body.Close()
 		if path == "/v2/resume" {
+			if expected != "" && r.Header.Get("Sandwich-Revision") != expected {
+				return fmt.Errorf("仲介サーバーに %s が反映されていません", expected)
+			}
 			if r.StatusCode != 400 || r.Header.Get("Sandwich-Resume") != "v1" {
 				return fmt.Errorf("%s で受信再開を確認できません", path)
 			}

@@ -68,6 +68,12 @@ func (desktop *runtimeState) cloudMessage(win application.Window, input webMessa
 }
 
 func (desktop *runtimeState) cloudCommand(win application.Window, request cloudRequest) {
+	if request.Action == "dismiss" {
+		desktop.finishWorker()
+
+		return
+	}
+
 	if request.Action == "revision" {
 		desktop.checkWorker(win)
 
@@ -138,11 +144,13 @@ func (desktop *runtimeState) runCloud(ctx context.Context, win application.Windo
 	defer desktop.lock.Unlock()
 
 	desktop.cancelCloud = nil
+	desktop.finishWorker()
+
 	if win == desktop.window {
 		sendCloud(win, reply)
 
 		if reply.URL == desktop.origin && job.request.Action != verifyCloud {
-			workerNotice(win, "", "", "")
+			workerNotice(win, workerOffer{})
 		}
 	}
 }

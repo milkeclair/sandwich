@@ -55,3 +55,15 @@ func TestApplicationOnly(t *testing.T) {
 		t.Fatal("同じソースでも版が異なれば通知が必要です")
 	}
 }
+
+func TestVerifyDeployment(t *testing.T) {
+	h := client()
+	h.Transport = transport(func(req *http.Request) *http.Response {
+		res := protected(req)
+		res.Header.Set("Sandwich-Revision", "v0.9.0")
+		return res
+	})
+	if verify(host, h, "v0.10.0") == nil {
+		t.Fatal("古い配備を成功と判定しました")
+	}
+}

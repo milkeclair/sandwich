@@ -1,3 +1,5 @@
+import { offerWorker } from "./offerWorker";
+
 type Result = {
 	pending: boolean;
 	message: string;
@@ -7,7 +9,12 @@ type Result = {
 
 declare global {
 	interface Window {
-		workerReply?: (origin: string, current: string, next: string) => void;
+		workerReply?: (offer: {
+			origin: string;
+			current: string;
+			next: string;
+			joint: boolean;
+		}) => void;
 		cloudReply?: (reply: Result) => void;
 	}
 }
@@ -50,6 +57,7 @@ function launch(event: MouseEvent) {
 }
 
 function openDialog(url: string) {
+	control("cloudTitle").textContent = "仲介サーバー";
 	const action = control<HTMLSelectElement>("cloudAction");
 	const domain = control<HTMLInputElement>("cloudDomain");
 
@@ -125,7 +133,6 @@ function bindForm() {
 const revisionIntervalMs = 21_600_000;
 function scheduleWorker() {
 	if (document.getElementById("workerUpdate")) {
-		send("revision");
 		setInterval(() => send("revision"), revisionIntervalMs);
 	}
 }
@@ -137,10 +144,18 @@ export function bindCloud() {
 	const fields = control<HTMLFieldSetElement>("cloudFields");
 	bindForm();
 	window.cloudReply = showResult;
-	window.workerReply = (origin, current, next) => {
+	window.workerReply = ({ origin, current, next, joint }) => {
 		const button = control<HTMLButtonElement>("workerUpdate");
 		button.hidden = !origin;
 		button.textContent = `仲介サーバーを更新 ${current} → ${next}`;
+
+		if (joint && origin) {
+			offerWorker(dialog, {
+				title: button.textContent,
+				open: () => openDialog(origin),
+			});
+		}
+
 		button.onclick = (event) => {
 			if (event.isTrusted && origin) {
 				openDialog(origin);
@@ -178,5 +193,7 @@ export function bindCloud() {
 		if (fields.disabled) {
 			send("cancel");
 		}
+
+		send("dismiss");
 	};
 }

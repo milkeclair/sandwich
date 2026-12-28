@@ -39,7 +39,12 @@ func (job cloudJob) execute(ctx context.Context, open func(string) error, report
 
 	report(cloudReply{Message: "認証と受信再開の経路を確認しています。"})
 
-	return provision.Verify(ctx, job.request.Domain)
+	expected := ""
+	if job.request.Action != verifyCloud {
+		expected = update.Configured().Build
+	}
+
+	return provision.Verify(ctx, job.request.Domain, expected)
 }
 
 func (job cloudJob) deploy(ctx context.Context, open func(string) error, report func(cloudReply)) error {

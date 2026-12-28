@@ -28,3 +28,23 @@ func TestCloudDisabled(t *testing.T) {
 		t.Fatal("デスクトップ以外に管理用画面を追加しました")
 	}
 }
+
+func TestResumeAfterUpdate(t *testing.T) {
+	desktop := runtimeState{}
+	calls := 0
+	desktop.resumeCloud = func() { calls++ }
+	desktop.cancelCloud = func() {}
+	desktop.finishWorker()
+
+	if calls != 0 {
+		t.Fatal("配備中に受付を再開しました")
+	}
+
+	desktop.cancelCloud = nil
+	desktop.finishWorker()
+	desktop.finishWorker()
+
+	if calls != 1 {
+		t.Fatal("受付の再開回数", calls)
+	}
+}

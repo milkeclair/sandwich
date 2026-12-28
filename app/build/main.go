@@ -32,21 +32,9 @@ func run(args []string) error {
 
 	switch args[0] {
 	case "code":
-		if len(args) != pairSize || version.Code(args[1]) == 0 {
-			return errArguments
-		}
-
-		_, err := fmt.Println(version.Code(args[1]))
-
-		return err
+		return printCode(args)
 	case "flags":
-		if err := checkEdition(os.LookupEnv); err != nil {
-			return err
-		}
-
-		_, err := fmt.Println(updateFlags())
-
-		return err
+		return printFlags()
 	case "edition":
 		return checkEdition(os.LookupEnv)
 	case "publish":
@@ -68,4 +56,24 @@ func digest(content []byte) string {
 	sum := sha256.Sum256(content)
 
 	return hex.EncodeToString(sum[:])
+}
+
+func printCode(args []string) error {
+	if len(args) != pairSize || version.Code(args[1]) == 0 {
+		return errArguments
+	}
+
+	_, err := fmt.Println(version.Code(args[1]))
+
+	return err
+}
+
+func printFlags() error {
+	if err := checkEdition(os.LookupEnv); err != nil {
+		return err
+	}
+
+	_, err := fmt.Println(updateFlags())
+
+	return err
 }

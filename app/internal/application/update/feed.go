@@ -51,6 +51,7 @@ func (f Feed) parse(index string) (manifest, error) {
 
 func (f Feed) newer(parts []string) (manifest, error) {
 	current := tags.Code(f.Build)
+
 	next := tags.Code(parts[2])
 	if current == 0 || next == 0 {
 		return manifest{}, errInvalid
