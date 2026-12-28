@@ -154,6 +154,7 @@ func (desktop *runtimeState) stopTray(win application.Window) {
 		return
 	}
 
+	desktop.cancelAdministrativeSetup()
 	err := desktop.host.SetPaused(true)
 	desktop.tray.show(trayIdle)
 	win.ExecJS("window.listeningStopped?.()")

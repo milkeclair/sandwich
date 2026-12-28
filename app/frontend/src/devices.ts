@@ -7,6 +7,7 @@ type Action =
 	| "nickname"
 	| "recovery-list"
 	| "recovery-save"
+	| "administrative-prepare"
 	| "enroll"
 	| "enroll-host"
 	| "enable-host"
@@ -58,6 +59,10 @@ const directory = new Set<Action>([
 	"enroll-host",
 ]);
 function prefix(action: Action) {
+	if (action === "administrative-prepare") {
+		return "sandwich:administrative:";
+	}
+
 	if (action === "recovery-list" || action === "recovery-save") {
 		return "sandwich:recovery:";
 	}
@@ -75,7 +80,11 @@ function deliver(
 				pending.delete(seq);
 				reject(Error());
 			},
-			action === "list" || action === "begin" ? loginTimeout : timeout,
+			action === "list" ||
+				action === "begin" ||
+				action === "administrative-prepare"
+				? loginTimeout
+				: timeout,
 		);
 		pending.set(seq, (reply) => {
 			clearTimeout(expire);
