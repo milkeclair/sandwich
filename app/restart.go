@@ -34,7 +34,7 @@ func (desktop *runtimeState) handleUpdate(msg string, win application.Window) bo
 		ctx, cancel := context.WithCancel(context.Background())
 		updates.cancel = cancel
 		updates.answer = make(chan string, 1)
-		feed := update.Configured().WithAccess(desktop.origin, desktop.host.Devices.Cached)
+		feed := update.Configured()
 		job := updateCheck{feed: feed, win: win, app: desktop.app, answer: updates.answer}
 		go job.run(ctx)
 	case "sandwich:apply", "sandwich:resume", "sandwich:later":
@@ -51,11 +51,9 @@ func (desktop *runtimeState) handleUpdate(msg string, win application.Window) bo
 
 func scheduleUpdate(win application.Window, restarted bool) {
 	feed := update.Configured()
-	if feed.URL != "" {
+	if feed.Enabled() {
 		if restarted {
 			win.ExecJS("window.scheduleUpdate?.(true)")
-		} else if feed.RequiresAccess() {
-			win.ExecJS("window.scheduleUpdate?.(false,true)")
 		} else {
 			win.ExecJS("window.scheduleUpdate?.(false)")
 		}

@@ -24,12 +24,8 @@ dest="$root/app/src/main"
 mkdir -p "$dest/jniLibs/arm64-v8a"
 bash build/rdp-android.sh "$dest/jniLibs/arm64-v8a/libwails.so" "$update_flags"
 mkdir -p "$dest/assets"
-if [[ "${EDITION:-generic}" == private ]]; then
-    printf '%s' "$RELEASES_URL" > "$dest/assets/releases"
-else
-    printf '%s' https://github.com/milkeclair/sandwich/releases > "$dest/assets/releases"
-fi
-printf '%s' "${DEFAULT_SIGNALING_URL:-}" > "$dest/assets/endpoint"
+printf '%s' https://github.com/milkeclair/sandwich/releases > "$dest/assets/releases"
+: > "$dest/assets/endpoint"
 cp ui/screen.{html,css,js} "$dest/assets/"
 go run -p 1 ./build notices "$dest/assets/THIRD_PARTY_NOTICES.txt"
 cmp ui/THIRD_PARTY_NOTICES.txt "$dest/assets/THIRD_PARTY_NOTICES.txt"

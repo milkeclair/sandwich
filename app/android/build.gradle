@@ -9,7 +9,6 @@ android {
     buildFeatures { buildConfig = true }
 
     defaultConfig {
-        buildConfigField "boolean", "UPDATE_ACCESS", (System.getenv("UPDATE_ACCESS") == "1").toString()
         applicationId = 'com.milkeclair.sandwich'
         minSdk = 29
         targetSdk = 36

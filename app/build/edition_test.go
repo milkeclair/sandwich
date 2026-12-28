@@ -2,87 +2,54 @@ package main
 
 import "testing"
 
+const testKey = "abababababababababababababababababababababababababababababababab"
+
 func configError(settings map[string]string) error {
 	return checkEdition(func(name string) (string, bool) { value, found := settings[name]; return value, found })
 }
 
-func acceptConfig(t *testing.T, settings map[string]string) {
-	t.Helper()
-
-	if err := configError(settings); err != nil {
+func TestDevelopmentBuild(t *testing.T) {
+	if err := configError(nil); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func rejectConfig(t *testing.T, settings map[string]string) {
-	t.Helper()
-
-	if configError(settings) == nil {
-		t.Fatal("不正な設定を受理した")
+func TestReleaseBuild(t *testing.T) {
+	if err := configError(map[string]string{keyName: testKey, versionKey: "42"}); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// 汎用版は設定不要
-func TestEditionGeneric(t *testing.T) { acceptConfig(t, map[string]string{}) }
-
-// 汎用版への仲介先の混入を拒否
-func TestEditionMixed(t *testing.T) {
-	rejectConfig(t, map[string]string{"DEFAULT_SIGNALING_URL": "https://desk-1.example.org/"})
+func TestMissingVersion(t *testing.T) {
+	if configError(map[string]string{keyName: testKey}) == nil {
+		t.Fatal("版番号がありません")
+	}
 }
 
-// 専用版の仲介先と配布先を受理
-func TestEditionPrivate(t *testing.T) {
-	acceptConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://desk-1.example.org/", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
+func TestMissingKey(t *testing.T) {
+	if configError(map[string]string{versionKey: "42"}) == nil {
+		t.Fatal("公開鍵がありません")
+	}
 }
 
-// 専用版で仲介先が未設定なら拒否
-func TestEditionMissingRoot(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
+func TestReleaseEndpoint(t *testing.T) {
+	if configError(map[string]string{"DEFAULT_SIGNALING_URL": "https://example.org/"}) == nil {
+		t.Fatal("仲介先が含まれています")
+	}
 }
 
-// ルートだけのホスト名を拒否
-func TestEditionDot(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://./", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
-}
-
-// 空のラベルを拒否
-func TestEditionEmptyLabel(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://desk..example.org/", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
-}
-
-// ハイフンで終わるラベルを拒否
-func TestEditionHyphen(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://desk-.example.org/", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
-}
-
-// 64文字のラベルを拒否
-func TestEditionLength(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example.org/", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
-}
-
-// GitHub と異なるホストの配布先を拒否
-func TestEditionFork(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://desk-1.example.org/", "RELEASES_URL": "https://githubXcom/example/app/releases"})
-}
-
-// 無効なIPv4アドレスを拒否
-func TestEditionAddress(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://999.999.999.999/", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
-}
-
-// ホスト名が別のIPアドレス表記に変換される指定を拒否
-func TestEditionShortAddress(t *testing.T) {
-	rejectConfig(t, map[string]string{"EDITION": "private", "DEFAULT_SIGNALING_URL": "https://127.1/", "RELEASES_URL": "https://github.com/example/desk-app/releases"})
+func TestReleaseOrigin(t *testing.T) {
+	if configError(map[string]string{keyName: testKey, versionKey: "42", "UPDATE_URL": "https://example.org/"}) == nil {
+		t.Fatal("別の配布先が指定されています")
+	}
 }
 
 func TestBuildFlags(t *testing.T) {
-	t.Setenv(updateKey, "https://downloads.example.org/updates/")
-	t.Setenv(keyName, "demo")
-	t.Setenv(versionKey, "2")
-	t.Setenv(accessKey, "")
+	t.Setenv(keyName, testKey)
+	t.Setenv(versionKey, "42")
 
-	expected := "-X " + updatePackage + ".origin=https://downloads.example.org/updates/ -X " + updatePackage + ".publicKey=demo -X " + updatePackage + ".version=2"
+	expected := "-X " + updatePackage + ".publicKey=" + testKey + " -X " + updatePackage + ".version=42"
 	if updateFlags() != expected {
-		t.Fatal("ビルド引数が指定と異なる")
+		t.Fatal("署名検証の設定が異なります")
 	}
 }

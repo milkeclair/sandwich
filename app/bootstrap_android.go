@@ -99,7 +99,7 @@ func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C
 		state.lock.Unlock()
 		return 0
 	}
-	feed := update.Configured().WithAccess(state.origin, state.host.Devices.Cached)
+	feed := update.Configured()
 	state.lock.Unlock()
 	digest, err := feed.Download(context.Background(), C.GoString(path))
 	if err != nil || digest == "" {

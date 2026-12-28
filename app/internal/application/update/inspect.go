@@ -19,7 +19,7 @@ type Inspection struct {
 
 // Inspect は署名済みの更新情報だけを取得する。本体の取得と適用は既存の更新処理で行う。
 func (f Feed) Inspect(ctx context.Context) Inspection {
-	if f.URL == "" {
+	if !f.Enabled() {
 		return Inspection{State: "releases"}
 	}
 
@@ -47,10 +47,6 @@ func (f Feed) result(entry manifest, err error) Inspection {
 // Failure は配信先やローカルパスを含むエラー本文を画面に渡さない。
 func Failure(err error) string {
 	switch {
-	case errors.Is(err, errAccess):
-		return "access"
-	case errors.Is(err, errOrigin):
-		return "origin"
 	case errors.Is(err, errInvalid):
 		return "invalid"
 	default:

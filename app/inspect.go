@@ -8,10 +8,9 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// 呼び出し時はdesktop.lockの内側。OSの鍵の確認や通信中は接続操作を妨げない。
+// 呼び出し時はdesktop.lockの内側。通信中は接続操作を妨げない。
 func (desktop *runtimeState) inspectUpdate(win application.Window) {
-	devices := desktop.host.Devices
-	feed := update.Configured().WithAccess(desktop.origin, devices.Saved)
+	feed := update.Configured()
 	go func() {
 		result := feed.Inspect(context.Background())
 		desktop.lock.Lock()
@@ -19,10 +18,6 @@ func (desktop *runtimeState) inspectUpdate(win application.Window) {
 
 		if desktop.host.Devices == nil {
 			return
-		}
-
-		if desktop.host.Devices != devices {
-			result = update.Inspection{State: "origin"}
 		}
 
 		payload, err := json.Marshal(result)
@@ -37,7 +32,7 @@ func (desktop *runtimeState) releaseMessage(win application.Window, msg string) 
 	case "sandwich:inspect":
 		desktop.inspectUpdate(win)
 	case "sandwich:releases":
-		if err := desktop.app.Browser.OpenURL(releases); err != nil {
+		if err := desktop.app.Browser.OpenURL(update.Releases); err != nil {
 			win.ExecJS("document.getElementById('status').textContent='標準ブラウザを開けません。'")
 		}
 	default:

@@ -82,13 +82,10 @@ function schedule(
 		bridge.postMessage("sandwich:check");
 	}
 
-	return (hasRestarted: boolean, hasAccess = false) => {
+	return (hasRestarted: boolean) => {
 		update.enabled = true;
 
-		// 起動時に端末鍵を開くと、更新確認のためだけにOSの許可画面が出る。
-		if (hasAccess && !hasRestarted) {
-			connection.deferredCheck = check;
-		} else if (!hasRestarted) {
+		if (!hasRestarted) {
 			check();
 		}
 
