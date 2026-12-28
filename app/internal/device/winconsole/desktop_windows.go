@@ -23,28 +23,52 @@ func OnDefaultDesktop() bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
+	return consoleDesktop("Default") != 0
+}
+
+// OnPhysicalSignInDesktop はログオン済みユーザーのいない物理コンソールで、
+// ローカルシステムのスレッドが前面の Winlogon に所属することを確認する。
+// 呼び出し側は検査と保護画面の処理を同じ OS スレッドで行う。
+func OnPhysicalSignInDesktop() bool {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil || user == nil || user.User.Sid == nil || !user.User.Sid.IsWellKnown(windows.WinLocalSystemSid) {
+		return false
+	}
+	active := consoleDesktop("Winlogon")
+	if active == 0 {
+		return false
+	}
+	present, known := SessionHasUser(active)
+	return known && !present && consoleDesktop("Winlogon") == active
+}
+
+func consoleDesktop(name string) uint32 {
+	active := windows.WTSGetActiveConsoleSessionId()
 	station, _, _ := windowStation.Call()
 	current, _, _ := threadDesktop.Call(uintptr(windows.GetCurrentThreadId()))
 
 	const desktopReadObjects = 1
 	handle, _, _ := openInputDesktop.Call(0, 0, desktopReadObjects)
 	if handle == 0 {
-		return false
+		return 0
 	}
 	defer func() { _, _, _ = closeDesktop.Call(handle) }()
 
 	scope := desktopScope{station: objectName(station), thread: objectName(current), input: objectName(handle)}
-	if !scope.interactive() {
-		return false
+	if !scope.onDesktop(name) {
+		return 0
 	}
 
 	// 切断されたセッションでも OpenInputDesktop は復帰先を返すことがある。
 	var session uint32
-	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil {
-		return false
+	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil ||
+		!sameConsole(session, active) || active != windows.WTSGetActiveConsoleSessionId() {
+		return 0
 	}
-
-	return sameConsole(session, windows.WTSGetActiveConsoleSessionId())
+	return active
 }
 
 func objectName(handle uintptr) string {
