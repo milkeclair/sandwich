@@ -66,7 +66,9 @@ func (job cloudJob) deploy(ctx context.Context, open func(string) error, report 
 
 	report(cloudReply{Message: "ブラウザで Cloudflare の管理権限を許可してください。"})
 
-	token, err := signaling.ManagementToken(ctx, request.Client, open)
+	grant := signaling.ManagementGrant{ClientID: request.Client, Create: request.Action == "create"}
+
+	token, err := signaling.ManagementToken(ctx, grant, open)
 	if err != nil {
 		return err
 	}
