@@ -5,7 +5,7 @@ package main
 import "testing"
 
 func TestHandoffRetainsScreen(t *testing.T) {
-	desktop := &runtimeState{handoffViewer: &viewerHandoff{handoffSource: handoffSource{local: "verified"}}}
+	desktop := &runtimeState{handoffViewer: &viewerHandoff{local: "verified"}}
 	var ended bool
 
 	if !desktop.holdHandoffEnd("verified", func(bool) { ended = true }) || ended {
@@ -20,7 +20,7 @@ func TestHandoffRetainsScreen(t *testing.T) {
 }
 
 func TestHandoffOtherScreen(t *testing.T) {
-	desktop := &runtimeState{handoffViewer: &viewerHandoff{handoffSource: handoffSource{local: "verified"}}}
+	desktop := &runtimeState{handoffViewer: &viewerHandoff{local: "verified"}}
 
 	if desktop.holdHandoffEnd("other", func(bool) {}) {
 		t.Fatal("別のセッションの終了を保留しました")

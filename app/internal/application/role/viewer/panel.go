@@ -86,7 +86,7 @@ func (p *Panel) Run(ctx context.Context, link *peer.Link, view PanelView) error 
 	p.mu.Unlock()
 
 	if controls != nil {
-		return p.runPhysicalSignIn(ctx, link, controls, view.Draw)
+		return p.runLogin(ctx, link, loginDisplay{controls: controls, draw: view.Draw})
 	}
 
 	return p.runDesktop(ctx, link, view)
@@ -107,12 +107,17 @@ func (p *Panel) runDesktop(ctx context.Context, link *peer.Link, view PanelView)
 	return err
 }
 
-func (p *Panel) runPhysicalSignIn(ctx context.Context, link *peer.Link, controls <-chan signininput.Action, draw func(Picture)) error {
+type loginDisplay struct {
+	controls <-chan signininput.Action
+	draw     func(Picture)
+}
+
+func (p *Panel) runLogin(ctx context.Context, link *peer.Link, display loginDisplay) error {
 	defer p.Close()
 	defer link.Close()
 
 	return registration(link.Recheck).watch(ctx, func(run context.Context) error {
-		return readConsoleLogin(run, link, loginControls{next: p.request, commands: controls, draw: func(frame []byte) {
+		return readConsoleLogin(run, link, loginControls{next: p.request, commands: display.controls, draw: func(frame []byte) {
 			const generation = 1
 			p.mu.Lock()
 
@@ -124,7 +129,7 @@ func (p *Panel) runPhysicalSignIn(ctx context.Context, link *peer.Link, controls
 			p.mu.Unlock()
 
 			if !closed {
-				draw(Picture{Image: frame, Generation: generation, Codec: "VP9"})
+				display.draw(Picture{Image: frame, Generation: generation, Codec: "VP9"})
 			}
 		}})
 	})

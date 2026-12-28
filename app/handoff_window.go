@@ -55,7 +55,7 @@ func (desktop *runtimeState) beginHandoffViewer(target handoffTarget) {
 		return
 	}
 
-	handoff := &viewerHandoff{viewer: viewer, handoffSource: handoffSource{local: target.local, source: target.source}}
+	handoff := &viewerHandoff{viewer: viewer, local: target.local, source: target.source}
 	desktop.handoffViewer = handoff
 
 	application.InvokeAsync(func() { desktop.openHandoffWindow(handoff, string(payload)) })
