@@ -73,19 +73,22 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 
 	defer func() { _ = peer.Close() }()
 
-	listener, err := winconsole.ListenConsolePipeAt(offer.Path, peer)
+	return acceptHost(ctx, offer.Path, peer, func() bool {
+		event, err := windows.WaitForSingleObject(process, 0)
+
+		return err == nil && event == uint32(windows.WAIT_TIMEOUT)
+	})
+}
+
+func acceptHost(ctx context.Context, path string, peer *winconsole.ConsolePeer, approved func() bool) error {
+	listener, err := winconsole.ListenConsolePipeAt(path, peer)
 	if err != nil {
 		return err
 	}
 
 	defer func() { _ = listener.Close() }()
-	logon, known := winconsole.CurrentPhysicalLogon()
 
-	var consent *winconsole.ConsentCompanionListener
-	if known && winconsole.CheckPhysicalSignInService() == nil {
-		consent, _ = winconsole.ListenConsentCompanion(offer.Path, peer, logon)
-	}
-
+	consent, logon := listenHostCompanion(path, peer)
 	if consent != nil {
 		defer func() { _ = consent.Close() }()
 	}
@@ -95,22 +98,34 @@ func serveHost(ctx context.Context, offer winconsole.PipeLaunch, process windows
 		return err
 	}
 
-	approved := func() bool {
-		event, err := windows.WaitForSingleObject(process, 0)
-
-		return err == nil && event == uint32(windows.WAIT_TIMEOUT)
-	}
 	if consent == nil {
 		return input.ServeAdministrativeWindow(ctx, pipe, approved, "", nil)
 	}
 
+	return serveHostWithConsent(ctx, pipe, approved, func(share <-chan string) {
+		serveConsentCompanion(ctx, consent, peer, logon, share)
+	})
+}
+
+func listenHostCompanion(path string, peer *winconsole.ConsolePeer) (*winconsole.ConsentCompanionListener, winconsole.PhysicalLogon) {
+	logon, known := winconsole.CurrentPhysicalLogon()
+	if !known || winconsole.CheckPhysicalSignInService() != nil {
+		return nil, logon
+	}
+
+	listener, _ := winconsole.ListenConsentCompanion(path, peer, logon)
+
+	return listener, logon
+}
+
+func serveHostWithConsent(ctx context.Context, pipe *winconsole.ConsolePipe, approved func() bool, companion func(<-chan string)) error {
 	share := make(chan string, 1)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		serveConsentCompanion(ctx, consent, peer, logon, share)
+		companion(share)
 	}()
-	err = input.ServeAdministrativeWindow(ctx, pipe, approved, "", func(id string) { share <- id })
+	err := input.ServeAdministrativeWindow(ctx, pipe, approved, "", func(id string) { share <- id })
 	close(share)
 	<-done
 

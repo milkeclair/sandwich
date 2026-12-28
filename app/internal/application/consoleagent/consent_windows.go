@@ -190,7 +190,8 @@ func (relay *consentRelay) open(ctx context.Context, mode consoleMode, share str
 		return nil, err
 	}
 
-	wait, cancel := context.WithTimeout(ctx, 2*time.Second)
+	const timeout = 2 * time.Second
+	wait, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	pipe, err := relay.dialRound(wait, mode, winconsole.ConsoleRoundPath(nonce))
@@ -204,7 +205,8 @@ func (relay *consentRelay) open(ctx context.Context, mode consoleMode, share str
 }
 
 func (relay *consentRelay) dialRound(ctx context.Context, mode consoleMode, path string) (*winconsole.ConsolePipe, error) {
-	ticker := time.NewTicker(25 * time.Millisecond)
+	const interval = 25 * time.Millisecond
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	for ctx.Err() == nil {
