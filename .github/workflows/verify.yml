@@ -5,6 +5,12 @@ on:
       target:
         type: string
         required: true
+      release_build:
+        type: string
+        default: ''
+      release_key:
+        type: string
+        default: ''
       checks_only:
         type: boolean
         default: false
@@ -184,11 +190,26 @@ jobs:
             macOS) bash build/rdp-macos.sh ;;
             *) exit 1 ;;
           esac
+      - name: 配布用の公開鍵と版番号を設定
+        if: inputs.release_build != '' || inputs.release_key != ''
+        env:
+          NUMBER: ${{ inputs.release_build }}
+          PUBLIC_KEY: ${{ inputs.release_key }}
+        run: |
+          [[ $NUMBER =~ ^[1-9][0-9]{0,9}$ && $PUBLIC_KEY =~ ^[0-9a-f]{64}$ ]] || exit 1
+          echo "UPDATE_BUILD=$NUMBER" >> "$GITHUB_ENV"
+          echo "UPDATE_PUBLIC_KEY=$PUBLIC_KEY" >> "$GITHUB_ENV"
       - if: ${{ !inputs.checks_only && runner.os == 'Windows' }}
         shell: msys2 {0}
         run: bash build/package.sh dist
       - if: ${{ !inputs.checks_only && runner.os != 'Windows' }}
-        run: bash build/package.sh dist
+        run: |
+          if [[ "$RUNNER_OS" == macOS && -n ${UPDATE_BUILD:-} ]]; then
+            test "$(go env GOARCH)" = arm64
+            bash build/package.sh dist --intermediate
+          else
+            bash build/package.sh dist
+          fi
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ !inputs.checks_only && inputs.target != 'Windows cache benchmark' }}
         with:
@@ -201,3 +222,5 @@ jobs:
     uses: ./.github/workflows/android.yml
     with:
       checks_only: ${{ inputs.checks_only }}
+      release_build: ${{ inputs.release_build }}
+      release_key: ${{ inputs.release_key }}

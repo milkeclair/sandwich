@@ -4,7 +4,7 @@ export RAYON_NUM_THREADS=1 WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true
 source app/build/serial.sh
 actionlint .github/workflows/*.yml
 GH_ACTIONS_LOCK_REPO_ROOT="$PWD" gh actions-lock --verify-local --fail-on-warning
-for file in app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
+for file in .github/release/*.sh app/build/*.sh app/android/*.sh .githooks/{check,pre-push}; do bash -n "$file"; done
 go -C app test -p 1 -count=1 ./build
 npm ci --prefix app/frontend --no-audit --no-fund --prefer-offline
 npm ci --prefix signaling --no-audit --no-fund --prefer-offline
