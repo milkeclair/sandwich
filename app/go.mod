@@ -3,8 +3,8 @@ module github.com/milkeclair/sandwich/app
 go 1.27.5
 
 require (
-	github.com/coder/websocket v1.8.16
-	github.com/godbus/dbus/v5 v5.2.2
+	github.com/coder/websocket v1.8.17
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
 	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/pion/datachannel v1.6.4
@@ -13,13 +13,13 @@ require (
 	github.com/pion/rtp v1.10.6
 	github.com/pion/webrtc/v4 v4.2.30
 	github.com/pressly/goose/v3 v3.30.2
-	github.com/wailsapp/wails/v3 v3.1.0
+	github.com/wailsapp/wails/v3 v3.2.0
 	golang.org/x/oauth2 v0.38.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
-	github.com/ebitengine/purego v0.11.1 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect
 	github.com/pion/dtls/v3 v3.1.16 // indirect
