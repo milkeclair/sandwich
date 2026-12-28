@@ -33,7 +33,7 @@ func (desktop *runtimeState) prepareAdministrative(win application.Window, raw s
 		return
 	}
 
-	if request.Action != "administrative-prepare" || runtime.GOOS != "windows" ||
+	if request.Action != "administrative-prepare" || runtime.GOOS != osWindows ||
 		desktop.administrativeSetup != nil || !desktop.administrativeIdle() || !input.CanGrant() {
 		replyAdministrative(win, request.Seq, false)
 

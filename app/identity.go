@@ -4,6 +4,7 @@ const (
 	osAndroid   = "android"
 	osDarwin    = "darwin"
 	osLinux     = "linux"
+	osWindows   = "windows"
 	appName     = "sandwich"
 	trayIdle    = "idle"
 	traySharing = "sharing"
