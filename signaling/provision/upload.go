@@ -76,6 +76,7 @@ type workerSettings struct {
 	Bindings []struct {
 		Name string
 		Type string
+		Text string
 	} `json:"bindings"`
 }
 
@@ -94,15 +95,6 @@ func (s workerSettings) managed() bool {
 }
 func (a api) upload(c config, account string, update bool) error {
 	path := account + "/workers/scripts/" + c.name
-	if update {
-		var current workerSettings
-		if err := a.request(http.MethodGet, path+"/settings", nil, &current); err != nil {
-			return err
-		}
-		if !current.managed() {
-			return errors.New("アプリから構築した標準構成だけを更新できます")
-		}
-	}
 	worker := a.desktop.worker
 	req, err := worker.request(path, worker.metadata(c, update))
 	if err != nil {
@@ -111,5 +103,30 @@ func (a api) upload(c config, account string, update bool) error {
 	if err = a.send(req, nil); err != nil {
 		return err
 	}
-	return a.request(http.MethodPost, path+"/subdomain", map[string]bool{"enabled": false, "previews_enabled": false}, nil)
+	if err := a.request(http.MethodPost, path+"/subdomain", map[string]bool{"enabled": false, "previews_enabled": false}, nil); err != nil {
+		return errors.New("Worker を配備しました。workers.dev とプレビューの無効化を確認し、更新で再試行してください")
+	}
+	return nil
+}
+
+func (a api) currentEmails(path string) ([]string, error) {
+	var current workerSettings
+	if err := a.request(http.MethodGet, path+"/settings", nil, &current); err != nil {
+		return nil, err
+	}
+	if !current.managed() {
+		return nil, errors.New("アプリから構築した標準構成だけを更新できます")
+	}
+	for _, b := range current.Bindings {
+		if b.Name == "EMAIL" && b.Text != "" {
+			emails := strings.Split(b.Text, ",")
+			for _, entry := range emails {
+				if !address.MatchString(entry) {
+					return nil, errors.New("既存の許可メールを確認してください")
+				}
+			}
+			return emails, nil
+		}
+	}
+	return nil, errors.New("既存の許可メールを読み取れません")
 }

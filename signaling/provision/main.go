@@ -48,7 +48,7 @@ func (a api) process(c config, deploy bool) error {
 			return err
 		}
 	}
-	existing, err := i.inspect(c)
+	existing, err := i.inspect(c, a.desktop != nil && a.desktop.update)
 	if err != nil {
 		return err
 	}

@@ -46,6 +46,13 @@ type Site struct {
 }
 
 func Plan(domain, emails string, update bool) (Site, error) {
+	if update {
+		host, err := hostname(domain)
+		if err != nil {
+			return Site{}, errors.New("更新する仲介サーバーのホスト名を確認してください")
+		}
+		return Site{config: config{domain: host, name: workerName(host)}, update: true}, nil
+	}
 	values := map[string]string{"SANDWICH_DOMAIN": domain, "SANDWICH_EMAILS": emails}
 	c, err := settings(func(k string) (string, bool) { v, ok := values[k]; return v, ok })
 	if err != nil {
@@ -69,8 +76,8 @@ func (s Site) Deploy(ctx context.Context, token string, worker Worker) error {
 }
 
 func (a api) provision(c config, z zone, i inventory, found *app) error {
-	bound := i.bound(c.domain)
-	if a.desktop.update != bound {
+	update := a.desktop.update
+	if update && found == nil || !update && i.bound(c.domain) {
 		return errors.New("新規構築と更新の選択を確認してください")
 	}
 	account := "/accounts/" + z.Account.ID
@@ -98,15 +105,22 @@ func (a api) provision(c config, z zone, i inventory, found *app) error {
 	if err := a.request(http.MethodGet, path+"/policies", nil, &policies); err != nil {
 		return err
 	}
+	if update {
+		emails, err := a.currentEmails(account + "/workers/scripts/" + c.name)
+		if err != nil {
+			return err
+		}
+		c.emails = emails
+	}
 	if err := c.verify(policies); err != nil {
 		return err
 	}
 
-	if err := a.upload(c, account, bound); err != nil {
+	if err := a.upload(c, account, update); err != nil {
 		return err
 	}
 	if err := a.attach(c, z, i); err != nil {
-		return errors.New("Worker を配備しました。ドメインの関連付けを確認してください")
+		return errors.New("Worker を配備しました。ドメインの関連付けを確認し、更新で再試行してください")
 	}
 	return nil
 }

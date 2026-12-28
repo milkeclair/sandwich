@@ -16,13 +16,13 @@ func live(c config) inventory {
 }
 func rejected(t *testing.T, i inventory, reason string) {
 	t.Helper()
-	_, err := i.inspect(sample())
+	_, err := i.inspect(sample(), false)
 	if err == nil || !strings.Contains(err.Error(), reason) {
 		t.Fatal(err)
 	}
 }
 func TestNew(t *testing.T) {
-	a, e := (inventory{}).inspect(sample())
+	a, e := (inventory{}).inspect(sample(), false)
 	if a != nil || e != nil {
 		t.Fatal(a, e)
 	}
@@ -30,7 +30,7 @@ func TestNew(t *testing.T) {
 func TestExisting(t *testing.T) {
 	c := sample()
 	i := live(c)
-	a, e := i.inspect(c)
+	a, e := i.inspect(c, false)
 	if a != &i.apps[0] || e != nil {
 		t.Fatal(a, e)
 	}
@@ -95,7 +95,7 @@ func legacy() config { c := sample(); c.policy = "Desktop users"; c.name = "desk
 func TestLegacy(t *testing.T) {
 	c := legacy()
 	i := live(c)
-	a, e := i.inspect(c)
+	a, e := i.inspect(c, false)
 	if e != nil || a != &i.apps[0] {
 		t.Fatal(a, e)
 	}
@@ -115,7 +115,7 @@ func TestMismatch(t *testing.T) {
 	}
 }
 func TestMissing(t *testing.T) {
-	if _, e := (inventory{}).inspect(legacy()); e == nil {
+	if _, e := (inventory{}).inspect(legacy(), false); e == nil {
 		t.Fatal("配備先なし")
 	}
 }
