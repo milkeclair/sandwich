@@ -14,6 +14,7 @@ import (
 const ownerTag = "sandwich-setup-v1"
 
 type Worker struct {
+	Build     string
 	Script    string
 	Date      string
 	Namespace string
@@ -29,6 +30,7 @@ func (w Worker) metadata(c config, update bool) map[string]any {
 	data := map[string]any{
 		"main_module": "index.js", "compatibility_date": w.Date, "tags": []string{ownerTag},
 		"bindings": []map[string]any{
+			{"type": "plain_text", "name": "REVISION", "text": w.revision()},
 			{"type": "plain_text", "name": "EMAIL", "text": strings.Join(c.emails, ",")},
 			{"type": "durable_object_namespace", "name": "ROOMS", "class_name": "Room"},
 			{"type": "ratelimit", "name": "ATTEMPTS", "namespace_id": w.Namespace, "simple": map[string]int{"limit": w.Limit, "period": w.Period}},
@@ -81,7 +83,7 @@ type workerSettings struct {
 }
 
 func (s workerSettings) managed() bool {
-	required := map[string]string{"EMAIL": "plain_text", "ROOMS": "durable_object_namespace", "ATTEMPTS": "ratelimit"}
+	required := map[string]string{"REVISION": "plain_text", "EMAIL": "plain_text", "ROOMS": "durable_object_namespace", "ATTEMPTS": "ratelimit"}
 	if !slices.Equal(s.Tags, []string{ownerTag}) || len(s.Bindings) != len(required) {
 		return false
 	}
@@ -116,6 +118,13 @@ func (a api) currentEmails(path string) ([]string, error) {
 	}
 	if !current.managed() {
 		return nil, errors.New("アプリから構築した標準構成だけを更新できます")
+	}
+	for _, b := range current.Bindings {
+		if b.Name == "REVISION" {
+			if _, allowed := a.desktop.worker.compare(b.Text); !allowed {
+				return nil, errors.New("配備済みの版を確認できないか、同梱版より新しいため更新を中止しました")
+			}
+		}
 	}
 	for _, b := range current.Bindings {
 		if b.Name == "EMAIL" && b.Text != "" {

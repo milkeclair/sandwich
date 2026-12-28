@@ -7,16 +7,18 @@ export async function resume(
 	{
 		rooms,
 		attempts,
-	}: { rooms: DurableObjectNamespace<Room>; attempts: RateLimit },
+		revision,
+	}: {
+		rooms: DurableObjectNamespace<Room>;
+		attempts: RateLimit;
+		revision: string;
+	},
 ) {
 	const url = new URL(request.url);
 	const headers = request.headers;
 
 	if (request.method === "GET" && !headers.has("Upgrade") && !url.search) {
-		return new Response(null, {
-			status: 400,
-			headers: { "Cache-Control": "no-store", "Sandwich-Resume": "v1" },
-		});
+		return version(revision);
 	}
 
 	const key = encoded.safeParse(headers.get("X-Device-Key"));
@@ -99,6 +101,17 @@ async function open(
 			"X-Verified-Email": device.owner,
 			"X-Receiver-Permission": device.permission,
 			"X-Receiver-Key": device.key,
+		},
+	});
+}
+
+function version(revision: string) {
+	return new Response(null, {
+		status: 400,
+		headers: {
+			"Cache-Control": "no-store",
+			"Sandwich-Resume": "v1",
+			"Sandwich-Revision": revision,
 		},
 	});
 }

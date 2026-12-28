@@ -27,10 +27,10 @@ func TestUpdateKeepsEmails(t *testing.T) {
 	h := client()
 	h.Transport = transport(func(*http.Request) *http.Response {
 		response := reply(200)
-		response.Body = io.NopCloser(strings.NewReader(`{"success":true,"result":{"tags":["sandwich-setup-v1"],"bindings":[{"name":"ROOMS","type":"durable_object_namespace"},{"name":"EMAIL","type":"plain_text","text":"a@example.org,b@example.org"},{"name":"ATTEMPTS","type":"ratelimit"}]}}`))
+		response.Body = io.NopCloser(strings.NewReader(`{"success":true,"result":{"tags":["sandwich-setup-v1"],"bindings":[{"name":"REVISION","type":"plain_text","text":"` + workerFixture().revision() + `"},{"name":"ROOMS","type":"durable_object_namespace"},{"name":"EMAIL","type":"plain_text","text":"a@example.org,b@example.org"},{"name":"ATTEMPTS","type":"ratelimit"}]}}`))
 		return response
 	})
-	api := api{http: h}
+	api := api{http: h, desktop: &bundle{ctx: t.Context(), worker: workerFixture()}}
 	emails, err := api.currentEmails("/example")
 	if err != nil || strings.Join(emails, ",") != "a@example.org,b@example.org" {
 		t.Fatal(emails, err)
