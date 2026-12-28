@@ -1,5 +1,7 @@
 package host
 
+import "github.com/milkeclair/sandwich/app/internal/transport/signininput"
+
 type videoOptions struct {
 	clipInfo
 	Enabled               bool
@@ -20,10 +22,17 @@ type clipInfo struct {
 	Value string
 }
 
+type consentCommand struct {
+	ConsentID     string
+	ConsentFrame  uint32
+	ConsentAction signininput.Action
+}
+
 type command struct {
 	videoOptions
 	coordinates
 	keyState
+	consentCommand
 	Kind    string
 	Expired bool
 }
