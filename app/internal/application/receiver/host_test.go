@@ -75,3 +75,21 @@ func TestCloseDuringStartup(t *testing.T) {
 		}
 	})
 }
+
+func TestNotifications(t *testing.T) {
+	var startup, sharing string
+	var host Host
+	host.Configure(Config{
+		File: filepath.Join(t.TempDir(), "endpoint"), Origin: origin,
+		Status:  func(value string) { startup = value },
+		Sharing: func(value string) { sharing = value },
+	})
+	defer host.Close()
+
+	host.Signals.StartupStatus("ready")
+	host.Session.Sharing("active")
+
+	if startup != "ready" || sharing != "active" {
+		t.Fatal("受付と共有の通知がそれぞれの通知先に届きません")
+	}
+}

@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: app/go.mod
+          go-version-file: signaling/go.mod
           cache: false
       - uses: actions/setup-node@v7.2.0
         with:

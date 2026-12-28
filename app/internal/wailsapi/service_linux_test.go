@@ -166,11 +166,15 @@ func TestServiceLogout(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := owner.Write("login"); err != nil {
+	if err := owner.Write(savedGrant); err != nil {
 		t.Fatal(err)
 	}
 
-	service, err := openRegistration(t.Context(), registration{origin: firstOrigin, path: path, unlock: signingKey(t, identitySource{dir: filepath.Dir(path), root: root})})
+	if token, err := owner.Cached(); err != nil || token != "sample" {
+		t.Fatal("通常画面の認証を準備できません", err)
+	}
+
+	service, err := openRegistration(t.Context(), registration{origin: owner.profile.origin, path: path, unlock: signingKey(t, identitySource{dir: filepath.Dir(path), root: root})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +184,7 @@ func TestServiceLogout(t *testing.T) {
 		t.Error("復旧側がログイン情報の削除を受け付けました", err)
 	}
 
-	if value, err := owner.profile.tickets.Read(); err != nil || value != "login" {
+	if token, err := owner.Cached(); err != nil || token != "sample" {
 		t.Fatal("通常画面のログインが消えました", err)
 	}
 }
