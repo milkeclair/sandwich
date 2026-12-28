@@ -12,15 +12,19 @@ func (d *wayland) typeSymbol(value rune) bool {
 	const right = 0xffe2
 	index := strings.IndexRune(shifted, value)
 	held := d.keys[left] || d.keys[right]
+
 	if value == '¥' {
 		value = '\\'
 	}
+
 	if index >= 0 {
 		value = rune(base[index])
+
 		if !held {
 			if !d.key(left, 1) {
 				return false
 			}
+
 			defer d.key(left, 0)
 		}
 	} else if held {
@@ -28,10 +32,12 @@ func (d *wayland) typeSymbol(value rune) bool {
 			d.key(left, 0)
 			defer d.key(left, 1)
 		}
+
 		if d.keys[right] {
 			d.key(right, 0)
 			defer d.key(right, 1)
 		}
 	}
+
 	return d.key(value, 1) && d.key(value, 0)
 }

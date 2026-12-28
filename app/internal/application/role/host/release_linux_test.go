@@ -68,6 +68,7 @@ func sharedConnections(t *testing.T, count func() [2]int) [2]int {
 
 func TestPortalRelease(t *testing.T) {
 	session := remoteBus(t)
+
 	system, err := dbus.Connect("unix:path=/run/dbus/system_bus_socket")
 	if err != nil {
 		t.Fatal(err)

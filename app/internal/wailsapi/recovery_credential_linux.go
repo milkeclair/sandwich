@@ -19,35 +19,16 @@ func RecoveryCredential(ctx context.Context, origin string, out io.Writer) (stri
 
 	dir := filepath.Dir(path)
 	name := "sandwich-recovery-" + filepath.Base(dir)
+
 	if out == nil {
 		return name, nil
 	}
 
-	if trackRegistration(path) == nil {
-		return "", keystore.ErrLocked
-	}
-
-	devices := NewDevices(origin)
-	defer devices.Close()
-
-	if err := devices.load(ctx, existingOnly); err != nil {
-		return "", err
-	}
-
-	if devices.profile.store.DB == nil || devices.profile.sealed == nil {
-		return "", keystore.ErrLocked
-	}
-
-	allowed, err := devices.profile.store.Standby(ctx, devices.profile.sealed)
-	if err != nil || !allowed {
-		return "", keystore.ErrLocked
-	}
-
-	signing := keystore.Signing{Dir: dir, Root: devices.profile.tickets.Key}
-	key, err := signing.ServiceCredential()
+	key, err := recoveryCredentialKey(ctx, origin, path)
 	if err != nil {
 		return "", err
 	}
+
 	defer clear(key)
 
 	size, err := out.Write(key)
@@ -56,4 +37,30 @@ func RecoveryCredential(ctx context.Context, origin string, out io.Writer) (stri
 	}
 
 	return name, err
+}
+
+func recoveryCredentialKey(ctx context.Context, origin, path string) ([]byte, error) {
+	if trackRegistration(path) == nil {
+		return nil, keystore.ErrLocked
+	}
+
+	devices := NewDevices(origin)
+	defer devices.Close()
+
+	if err := devices.load(ctx, existingOnly); err != nil {
+		return nil, err
+	}
+
+	if devices.profile.store.DB == nil || devices.profile.sealed == nil {
+		return nil, keystore.ErrLocked
+	}
+
+	allowed, err := devices.profile.store.Standby(ctx, devices.profile.sealed)
+	if err != nil || !allowed {
+		return nil, keystore.ErrLocked
+	}
+
+	signing := keystore.Signing{Dir: filepath.Dir(path), Root: devices.profile.tickets.Key}
+
+	return signing.ServiceCredential()
 }

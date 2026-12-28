@@ -128,6 +128,7 @@ func (s *Session) start(ctx context.Context, resume Resume) string {
 
 func (s *Session) create(ctx context.Context, serviceName string) string {
 	created := s.request(ctx, call{method: serviceName + "CreateSession", opts: options{"session_handle_token": dbus.MakeVariant("share_" + rand.Text())}})
+
 	name, ok := created["session_handle"].Value().(string)
 	if !ok || !strings.HasPrefix(name, root+"/session/") || !dbus.ObjectPath(name).IsValid() {
 		return noSession
