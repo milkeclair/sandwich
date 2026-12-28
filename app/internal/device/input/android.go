@@ -24,14 +24,18 @@ func Poll(busy bool) string {
 	queue.Lock()
 	defer queue.Unlock()
 	queue.last = time.Now()
+
 	if busy {
 		return ""
 	}
+
 	item, ok := queue.pointer.Next()
 	if !ok {
 		return ""
 	}
+
 	raw, _ := json.Marshal(item)
+
 	return string(raw)
 }
 
@@ -44,11 +48,14 @@ func Halt() {
 
 func newDevice() device           { return &touch{} }
 func (*touch) foreground() uint32 { return 1 }
+
 func (*touch) safe() bool {
 	queue.Lock()
 	defer queue.Unlock()
+
 	return len(platform.Screens()) == 1 && time.Since(queue.last) < time.Second
 }
+
 func (t *touch) release() {
 	t.keys = mobile.Keyboard{}
 	queue.Lock()
@@ -59,11 +66,13 @@ func (t *touch) release() {
 func (t *touch) apply(event Event) bool {
 	queue.Lock()
 	defer queue.Unlock()
+
 	switch event.Kind {
 	case keyEvent:
 		if value, ok := punctuation(event.Code); ok {
 			return !event.Down || queue.pointer.Key(&mobile.Stroke{Code: string(value)})
 		}
+
 		return queue.pointer.Key(t.keys.Press(mobile.Key{Code: event.Code, Down: event.Down}))
 	case "move":
 		return queue.pointer.Move(image.Pt(event.X, event.Y))
@@ -74,5 +83,6 @@ func (t *touch) apply(event Event) bool {
 	case "wheel":
 		return queue.pointer.Wheel(event.Y)
 	}
+
 	return true
 }
