@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func TestAbandonedStreamClosesControl(t *testing.T) {
+func TestAbandonedStream(t *testing.T) {
 	greeter, receiver := responsePair(t)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
@@ -35,7 +35,7 @@ func TestAbandonedStreamClosesControl(t *testing.T) {
 	}
 }
 
-func TestRelayStreamClosesBothSockets(t *testing.T) {
+func TestRelayCancellation(t *testing.T) {
 	viewer, stream := responsePair(t)
 	local, screen := responsePair(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -70,8 +70,9 @@ type relayCheck struct {
 }
 
 func assertForward(t *testing.T, check relayCheck) {
-	from, destination, value := check.from, check.destination, check.value
 	t.Helper()
+
+	from, destination, value := check.from, check.destination, check.value
 
 	if _, err := io.WriteString(from, value); err != nil {
 		t.Fatal(err)
@@ -83,7 +84,7 @@ func assertForward(t *testing.T, check relayCheck) {
 	}
 }
 
-func TestRelayStreamDeliversReplyAfterViewerHalfClose(t *testing.T) {
+func TestRelayHalfClose(t *testing.T) {
 	viewer, stream := responsePair(t)
 	local, screen := responsePair(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
@@ -124,8 +125,9 @@ type relayEOF struct {
 }
 
 func assertRelayEOF(t *testing.T, check relayEOF) {
-	conn, message := check.conn, check.message
 	t.Helper()
+
+	conn, message := check.conn, check.message
 
 	var next [1]byte
 	if _, err := conn.Read(next[:]); !errors.Is(err, io.EOF) {
@@ -139,8 +141,9 @@ type relayWait struct {
 }
 
 func setRelayDeadlines(t *testing.T, wait relayWait) {
-	timeout, sockets := wait.timeout, wait.sockets
 	t.Helper()
+
+	timeout, sockets := wait.timeout, wait.sockets
 
 	for _, conn := range sockets {
 		if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {

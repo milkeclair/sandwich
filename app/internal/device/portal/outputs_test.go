@@ -29,7 +29,7 @@ func TestOutputGrantCompatibility(t *testing.T) {
 	}
 }
 
-func TestPortalGroupKeepsApprovedOutputs(t *testing.T) {
+func TestApprovedOutputs(t *testing.T) {
 	first := testOutput(10, "left")
 
 	second := testOutput(20, "right")

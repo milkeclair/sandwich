@@ -66,6 +66,7 @@ type seatReceiver struct {
 
 func listenSeat(ctx context.Context, seat seatReceiver) error {
 	stop, uid, socket, control := seat.stop, seat.uid, seat.socket, seat.control
+
 	endpoint, err := seatEndpoint()
 	if err != nil {
 		return err
