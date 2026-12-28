@@ -140,7 +140,7 @@ func TestAdministrativePreparationClosesWithHost(t *testing.T) {
 
 func TestStopReceivingCancelsAdministrativePreparation(t *testing.T) {
 	var host Host
-	host.Configure(Config{File: filepath.Join(t.TempDir(), "endpoint"), Origin: origin})
+	host.Configure(Config{File: filepath.Join(t.TempDir(), "endpoint"), Origin: "https://sandwich.example/"})
 	defer host.Close()
 
 	channel := &administrativeTestChannel{closed: make(chan struct{})}
