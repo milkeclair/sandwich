@@ -8,6 +8,8 @@ type Action =
 	| "recovery-list"
 	| "recovery-save"
 	| "administrative-prepare"
+	| "administrative-allow"
+	| "administrative-revoke"
 	| "enroll"
 	| "enroll-host"
 	| "enable-host"
@@ -59,7 +61,7 @@ const directory = new Set<Action>([
 	"enroll-host",
 ]);
 function prefix(action: Action) {
-	if (action === "administrative-prepare") {
+	if (action.startsWith("administrative-")) {
 		return "sandwich:administrative:";
 	}
 

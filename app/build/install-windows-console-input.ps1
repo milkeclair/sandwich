@@ -17,6 +17,12 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'InstallPhysicalSignIn')]
     [string] $SignInCaptureExecutable,
 
+    [Parameter(Mandatory, ParameterSetName = 'RegisterAdministrative')]
+    [switch] $RegisterAdministrativeHelper,
+
+    [Parameter(Mandatory, ParameterSetName = 'UnregisterAdministrative')]
+    [switch] $UnregisterAdministrativeHelper,
+
     [Parameter(Mandatory, ParameterSetName = 'RegisterPhysicalSignIn')]
     [switch] $RegisterPhysicalSignInService,
 
@@ -25,11 +31,14 @@ param(
 
     [Parameter(Mandatory, ParameterSetName = 'RegisterPhysicalSignIn')]
     [Parameter(Mandatory, ParameterSetName = 'UnregisterPhysicalSignIn')]
+    [Parameter(Mandatory, ParameterSetName = 'RegisterAdministrative')]
+    [Parameter(Mandatory, ParameterSetName = 'UnregisterAdministrative')]
     [string] $ReceiverAccount,
 
     [Parameter(Mandatory, ParameterSetName = 'Install')]
     [Parameter(Mandatory, ParameterSetName = 'InstallPhysicalSignIn')]
     [Parameter(Mandatory, ParameterSetName = 'RegisterPhysicalSignIn')]
+    [Parameter(Mandatory, ParameterSetName = 'RegisterAdministrative')]
     [ValidatePattern('^[a-fA-F0-9]{64}$')]
     [string] $PublisherCertificateSha256
 )
@@ -126,6 +135,40 @@ function Assert-ConsoleAccess([string] $Path) {
     }
 }
 
+function Register-ConsoleHelper([string] $TaskName, [string] $OwnerSid, [string] $Directory) {
+    $scheduler = New-Object -ComObject 'Schedule.Service'
+    $scheduler.Connect()
+    $folder = $scheduler.GetFolder('\')
+    $definition = $scheduler.NewTask(0)
+
+    $interactiveToken = 3
+    $definition.Principal.UserId = $OwnerSid
+    $definition.Principal.LogonType = $interactiveToken
+    $definition.Principal.RunLevel = 1 # TASK_RUNLEVEL_HIGHEST
+
+    $trigger = $definition.Triggers.Create(9) # TASK_TRIGGER_LOGON
+    $trigger.UserId = $OwnerSid
+    $action = $definition.Actions.Create(0) # TASK_ACTION_EXEC
+    $action.Path = Join-Path $Directory 'SandwichConsoleInput.exe'
+    $action.Arguments = '--administrative-broker'
+    $action.WorkingDirectory = $Directory
+
+    $definition.Settings.ExecutionTimeLimit = 'PT0S'
+    $definition.Settings.MultipleInstances = 2 # TASK_INSTANCES_IGNORE_NEW
+    $definition.Settings.DisallowStartIfOnBatteries = $false
+    $definition.Settings.StopIfGoingOnBatteries = $false
+
+    # TASK_CREATE | TASK_DONT_ADD_PRINCIPAL_ACE: 管理者と SYSTEM だけがタスクの定義を変更する。
+    $security = 'O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)'
+    $task = $folder.RegisterTaskDefinition($TaskName, $definition, 18, $OwnerSid, $null, $interactiveToken, $security)
+    try {
+        $task.Run($null) | Out-Null
+    } catch {
+        $folder.DeleteTask($TaskName, 0)
+        throw
+    }
+}
+
 if (![Environment]::Is64BitProcess) {
     throw 'Use a 64-bit PowerShell process.'
 }
@@ -139,7 +182,7 @@ if ([string]::IsNullOrEmpty($root) -or ![System.IO.Directory]::Exists($root) -or
 
 $destination = Join-Path $root 'Sandwich'
 
-if ($RegisterPhysicalSignInService -or $UnregisterPhysicalSignInService) {
+if ($RegisterPhysicalSignInService -or $UnregisterPhysicalSignInService -or $RegisterAdministrativeHelper -or $UnregisterAdministrativeHelper) {
     $account = [System.Security.Principal.NTAccount]::new($ReceiverAccount)
     $sid = $account.Translate([System.Security.Principal.SecurityIdentifier]).Value
     if ($sid -in 'S-1-5-18', 'S-1-5-19', 'S-1-5-20') {
@@ -151,6 +194,48 @@ if ($RegisterPhysicalSignInService -or $UnregisterPhysicalSignInService) {
     if ($existing -and ($existing.PathName -ne $command -or $existing.StartName -ne 'LocalSystem')) {
         throw 'An incompatible SandwichSignIn service is already registered.'
     }
+}
+
+if ($RegisterAdministrativeHelper -or $UnregisterAdministrativeHelper) {
+    if ([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $sid) {
+        throw 'Run the command as the administrator account that will receive Sandwich connections.'
+    }
+
+    $taskName = "Sandwich-Administration-$sid"
+    $existingTask = Get-ScheduledTask -TaskPath '\' -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($UnregisterAdministrativeHelper) {
+        $helper = Join-Path $destination 'SandwichConsoleInput.exe'
+        if ($existingTask -and ($existingTask.Actions.Count -ne 1 -or $existingTask.Actions[0].Execute -ne $helper -or
+            $existingTask.Actions[0].Arguments -ne '--administrative-broker')) {
+            throw 'An incompatible administrative helper task is already registered.'
+        }
+
+        if ($existingTask -and $PSCmdlet.ShouldProcess($taskName, 'Stop and unregister the administrative helper')) {
+            Stop-ScheduledTask -InputObject $existingTask
+            Unregister-ScheduledTask -InputObject $existingTask -Confirm:$false
+        }
+        return
+    }
+
+    if ($existingTask) {
+        throw 'The administrative helper task already exists.'
+    }
+
+    if (!$existing -or $existing.State -ne 'Running') {
+        throw 'Start the signed SandwichSignIn supervisor service for the same account first.'
+    }
+
+    Assert-ConsoleAccess $destination
+    foreach ($name in 'Sandwich.exe', 'SandwichConsoleInput.exe', 'SandwichSignInService.exe', 'SandwichSignInCapture.exe') {
+        $image = Get-ConsoleSource (Join-Path $destination $name) $name
+        Assert-ConsoleAccess $image.FullName
+        Assert-ConsolePublisher $image.FullName $PublisherCertificateSha256
+    }
+
+    if ($PSCmdlet.ShouldProcess($ReceiverAccount, 'Start the signed administrative helper at the interactive logon for the account')) {
+        Register-ConsoleHelper $taskName $sid $destination
+    }
+    return
 }
 
 if ($UnregisterPhysicalSignInService) {

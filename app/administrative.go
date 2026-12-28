@@ -35,6 +35,12 @@ func (desktop *runtimeState) prepareAdministrative(win application.Window, raw s
 		return
 	}
 
+	if request.Action == "administrative-allow" || request.Action == "administrative-revoke" {
+		desktop.saveAdministrative(win, request)
+
+		return
+	}
+
 	if request.Action != "administrative-prepare" || runtime.GOOS != osWindows ||
 		desktop.administrativeSetup != nil || !desktop.administrativeIdle() || !input.CanGrant() {
 		replyAdministrative(win, administrativeResponse{seq: request.Seq})
@@ -104,9 +110,34 @@ func replyAdministrative(win application.Window, result administrativeResponse) 
 		notice = "管理操作を準備しました。受信を開始し、25秒以内にこの端末から接続してください。"
 	}
 
+	administrativeNotice{seq: result.seq, text: notice}.send(win)
+}
+
+type administrativeNotice struct {
+	seq  int
+	text string
+}
+
+func (notice administrativeNotice) send(win application.Window) {
 	payload, _ := json.Marshal(struct {
 		Seq    int    `json:"seq"`
 		Notice string `json:"notice"`
-	}{Seq: result.seq, Notice: notice})
+	}{Seq: notice.seq, Notice: notice.text})
 	win.ExecJS("window.deviceReply?.(" + string(payload) + ")")
+}
+
+func (desktop *runtimeState) saveAdministrative(win application.Window, request administrativeRequest) {
+	notice := "管理操作の許可を更新できません。"
+	allowed := request.Action == "administrative-allow"
+
+	if runtime.GOOS == osWindows && desktop.host.Devices != nil &&
+		(!allowed || desktop.administrativeIdle() && input.CanGrant()) &&
+		desktop.host.Devices.SetupAdministrative(context.Background(), pairing.AdministrativeGrant{Device: request.Device, Allowed: allowed}) {
+		notice = "この端末の管理操作の許可を取り消しました。"
+		if allowed {
+			notice = "この端末に管理操作を許可しました。"
+		}
+	}
+
+	administrativeNotice{seq: request.Seq, text: notice}.send(win)
 }

@@ -29,7 +29,11 @@ type (
 		Device
 		Name      string `json:"name,omitempty"`
 		Automatic bool   `json:"automatic"`
-		Recovery  bool   `json:"recovery,omitempty"`
+		permissions
+	}
+	permissions struct {
+		Recovery       bool `json:"recovery,omitempty"`
+		Administrative bool `json:"administrative,omitempty"`
 	}
 )
 
@@ -115,12 +119,12 @@ func readEntries(rows *sql.Rows, err error) ([]Entry, error) {
 		var deviceID, binding, name string
 		var key []byte
 
-		var enabled, selected bool
-		if err := rows.Scan(&deviceID, &key, &binding, &enabled, &selected, &name); err != nil {
+		var enabled, selected, admin bool
+		if err := rows.Scan(&deviceID, &key, &binding, &enabled, &selected, &name, &admin); err != nil {
 			return nil, err
 		}
 
-		devices = append(devices, Entry{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key), Name: name, Automatic: enabled, Recovery: selected})
+		devices = append(devices, Entry{ID: deviceID, Binding: binding, Key: base64.RawURLEncoding.EncodeToString(key), Name: name, Automatic: enabled, Recovery: selected, Administrative: admin})
 	}
 
 	return devices, rows.Err()

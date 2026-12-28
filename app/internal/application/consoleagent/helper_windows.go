@@ -13,7 +13,19 @@ import (
 
 // Serve は正式に導入された補助実行ファイルの入口。Windows の承認を経た通常デスクトップだけを扱う。
 func Serve(ctx context.Context, args []string) error {
-	if !windows.GetCurrentProcessToken().IsElevated() || !winconsole.OnDefaultDesktop() {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		return os.ErrPermission
+	}
+
+	if err := checkHelperImage(); err != nil {
+		return err
+	}
+
+	if len(args) == 1 && args[0] == brokerFlag {
+		return serveBroker(ctx)
+	}
+
+	if !winconsole.OnDefaultDesktop() {
 		return os.ErrPermission
 	}
 
@@ -22,6 +34,17 @@ func Serve(ctx context.Context, args []string) error {
 		return err
 	}
 
+	process, err := approvedHost(offer)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = windows.CloseHandle(process) }()
+
+	return serveHost(ctx, offer, process)
+}
+
+func checkHelperImage() error {
 	helper, err := winconsole.OpenConsoleHelper()
 	if err != nil {
 		return err
@@ -33,14 +56,7 @@ func Serve(ctx context.Context, args []string) error {
 		return os.ErrPermission
 	}
 
-	process, err := approvedHost(offer)
-	if err != nil {
-		return err
-	}
-
-	defer func() { _ = windows.CloseHandle(process) }()
-
-	return serveHost(ctx, offer, process)
+	return nil
 }
 
 func approvedHost(offer winconsole.PipeLaunch) (windows.Handle, error) {

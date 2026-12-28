@@ -40,13 +40,18 @@ type administrativeViewer interface {
 	AdministrativeViewer(context.Context, string) (pairing.Device, bool)
 }
 
+type administrativeApproval interface {
+	AdministrativeAllowed(context.Context, pairing.Device) bool
+}
+
 type consentRelaySource interface {
 	TakeConsentRelay() consoleagent.ConsentRelay
 }
 
 func (slot *administrativeSlot) attach(viewer administrativeViewer) func(context.Context, string, *input.Gate) *consoleagent.ShareConsent {
 	return func(ctx context.Context, local string, gate *input.Gate) *consoleagent.ShareConsent {
-		if !slot.waiting() || ctx.Err() != nil {
+		_, grants := viewer.(administrativeApproval)
+		if ctx.Err() != nil || !grants && !slot.waiting() {
 			return nil
 		}
 
@@ -55,12 +60,17 @@ func (slot *administrativeSlot) attach(viewer administrativeViewer) func(context
 			return nil
 		}
 
-		channel := slot.take(device)
+		live, stop := context.WithCancel(ctx)
+		channel := slot.start(live, administrativeRequest{viewer: viewer, device: device, stop: stop})
+
 		if channel == nil {
+			stop()
+
 			return nil
 		}
 
-		if !gate.ArmAdministrative(local, input.AdministrativeGrant{Channel: channel, Approved: func() bool { return ctx.Err() == nil }}) {
+		if !gate.ArmAdministrative(local, input.AdministrativeGrant{Channel: channel, Approved: func() bool { return live.Err() == nil }}) {
+			stop()
 			_ = channel.Close()
 
 			return nil
@@ -71,8 +81,30 @@ func (slot *administrativeSlot) attach(viewer administrativeViewer) func(context
 			return nil
 		}
 
-		return consoleagent.BindShareConsent(ctx, local, source.TakeConsentRelay())
+		return consoleagent.BindShareConsent(live, local, source.TakeConsentRelay())
 	}
+}
+
+type administrativeRequest struct {
+	viewer administrativeViewer
+	device pairing.Device
+	stop   context.CancelFunc
+}
+
+func (slot *administrativeSlot) start(ctx context.Context, request administrativeRequest) input.AdministrativeChannel {
+	viewer, device := request.viewer, request.device
+	if channel := slot.take(device); channel != nil {
+		return channel
+	}
+
+	grants, ok := viewer.(administrativeApproval)
+	if !ok || !grants.AdministrativeAllowed(ctx, device) {
+		return nil
+	}
+
+	return connectGranted(ctx, watchGrant{allowed: func() bool {
+		return ctx.Err() == nil && grants.AdministrativeAllowed(ctx, device)
+	}, stop: request.stop})
 }
 
 func (slot *administrativeSlot) waiting() bool {

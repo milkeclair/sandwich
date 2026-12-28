@@ -41,3 +41,32 @@ func (d *Devices) AdministrativeViewer(ctx context.Context, local string) (pairi
 
 	return current.side.device, true
 }
+
+// SetupAdministrative stores an explicit approval for the exact registered device.
+func (d *Devices) SetupAdministrative(ctx context.Context, grant pairing.AdministrativeGrant) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.closed || d.profile.store.DB == nil {
+		return false
+	}
+
+	check, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+
+	return d.profile.store.SetAdministrative(check, grant) == nil
+}
+
+func (d *Devices) AdministrativeAllowed(ctx context.Context, device pairing.Device) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.closed || d.profile.store.DB == nil {
+		return false
+	}
+
+	check, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+
+	return d.profile.store.Administrative(check, device)
+}

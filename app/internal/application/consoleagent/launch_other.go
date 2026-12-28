@@ -12,3 +12,7 @@ import (
 func Prepare(context.Context, func() bool) (input.AdministrativeChannel, error) {
 	return nil, os.ErrPermission
 }
+
+func ConnectAdministrative(context.Context, func() bool) (input.AdministrativeChannel, error) {
+	return nil, os.ErrPermission
+}
