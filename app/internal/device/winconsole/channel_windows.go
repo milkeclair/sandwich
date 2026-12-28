@@ -53,14 +53,14 @@ func (pipe *ConsolePipe) SetWriteDeadline(deadline time.Time) error {
 	return pipe.file.SetWriteDeadline(deadline)
 }
 
-func (pipe *ConsolePipe) Read(data []byte) (int, error) {
+func (pipe *ConsolePipe) Read(chunk []byte) (int, error) {
 	if err := pipe.verify(); err != nil {
 		return 0, err
 	}
 
-	size, err := pipe.file.Read(data)
+	size, err := pipe.file.Read(chunk)
 	if failure := pipe.verify(); failure != nil {
-		clear(data[:size])
+		clear(chunk[:size])
 
 		return 0, failure
 	}
@@ -68,12 +68,12 @@ func (pipe *ConsolePipe) Read(data []byte) (int, error) {
 	return size, err
 }
 
-func (pipe *ConsolePipe) Write(data []byte) (int, error) {
+func (pipe *ConsolePipe) Write(chunk []byte) (int, error) {
 	if err := pipe.verify(); err != nil {
 		return 0, err
 	}
 
-	return pipe.file.Write(data)
+	return pipe.file.Write(chunk)
 }
 
 func (pipe *ConsolePipe) verify() error {

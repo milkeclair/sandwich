@@ -154,10 +154,10 @@ type loginInputWriter struct {
 	receiver *winconsole.PhysicalDesktopPipe
 }
 
-func (writer loginInputWriter) Write(data []byte) (int, error) {
+func (writer loginInputWriter) Write(frame []byte) (int, error) {
 	if err := writer.receiver.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 		return 0, err
 	}
 
-	return writer.receiver.Write(data)
+	return writer.receiver.Write(frame)
 }

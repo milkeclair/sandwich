@@ -89,7 +89,7 @@ func serveConsent(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, con
 	}
 
 	visible := make(chan struct{})
-	var first sync.Once
+	publish := sync.OnceFunc(func() { close(visible) })
 
 	return runDesktopWorker(ctx, pipe, desktopTasks{video: func(run context.Context) error {
 		return platform.StreamPhysicalConsent(run, consent, func(bounds image.Rectangle, frame *image.RGBA) error {
@@ -105,7 +105,7 @@ func serveConsent(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe, con
 				return err
 			}
 
-			first.Do(func() { close(visible) })
+			publish()
 
 			return nil
 		})

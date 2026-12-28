@@ -94,11 +94,12 @@ func checkCaptureImage() (*winconsole.ConsoleImage, error) {
 func captureAndInput(ctx context.Context, pipe *winconsole.PhysicalDesktopPipe) error {
 	ready := make(chan capture.Display, 1)
 	var first sync.Once
+	publish := func(display capture.Display) {
+		first.Do(func() { ready <- display })
+	}
 
 	return runDesktopWorker(ctx, pipe, desktopTasks{video: func(run context.Context) error {
-		return platform.WriteLoginFrames(run, pipe, func(display capture.Display) {
-			first.Do(func() { ready <- display })
-		})
+		return platform.WriteLoginFrames(run, pipe, publish)
 	}, input: func(run context.Context) error {
 		select {
 		case display := <-ready:

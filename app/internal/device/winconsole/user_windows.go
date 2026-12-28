@@ -28,15 +28,17 @@ func SessionHasUser(session uint32) (present, known bool) {
 	return sessionUserState(unsafe.Slice(name, size/unit))
 }
 
+const signedIn = true
+
 // IsLoginSession は指定した現地セッションにユーザーがログオンしていないかを調べる。
 // 前面の Winlogon デスクトップかどうかは取得プロセスが別途照合する。
 func IsLoginSession(session uint32) bool {
-	return physicalConsoleUser(session, false)
+	return physicalConsoleUser(session, !signedIn)
 }
 
 // IsConsoleSignedIn は同じ現地セッションにもユーザーがログオンしたかを調べる。
 func IsConsoleSignedIn(session uint32) bool {
-	return physicalConsoleUser(session, true)
+	return physicalConsoleUser(session, signedIn)
 }
 
 func physicalConsoleUser(session uint32, signedIn bool) bool {

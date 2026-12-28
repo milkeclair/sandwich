@@ -169,16 +169,16 @@ type captureStream struct {
 	closeErr error
 }
 
-func (stream *captureStream) Read(data []byte) (int, error) {
+func (stream *captureStream) Read(chunk []byte) (int, error) {
 	if !stream.active() {
 		_ = stream.Close()
 
 		return 0, os.ErrPermission
 	}
 
-	size, err := stream.pipe.Read(data)
+	size, err := stream.pipe.Read(chunk)
 	if !stream.active() {
-		clear(data[:size])
+		clear(chunk[:size])
 		_ = stream.Close()
 
 		return 0, os.ErrPermission
@@ -200,7 +200,7 @@ func (stream *captureStream) Close() error {
 	return stream.closeErr
 }
 
-func (stream *captureStream) Write(data []byte) (int, error) {
+func (stream *captureStream) Write(chunk []byte) (int, error) {
 	if !stream.active() {
 		_ = stream.Close()
 
@@ -211,5 +211,5 @@ func (stream *captureStream) Write(data []byte) (int, error) {
 		return 0, err
 	}
 
-	return stream.pipe.Write(data)
+	return stream.pipe.Write(chunk)
 }

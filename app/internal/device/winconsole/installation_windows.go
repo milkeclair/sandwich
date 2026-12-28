@@ -75,14 +75,15 @@ func openConsoleImage(executable string) (*ConsoleImage, error) {
 
 	directory := filepath.Join(root, "Sandwich")
 
-	dir, err := openInstalledPath(directory, true)
+	const isDirectory = true
+	dir, err := openInstalledPath(directory, isDirectory)
 	if err != nil {
 		return nil, err
 	}
 
 	path := filepath.Join(directory, executable)
 
-	file, err := openInstalledPath(path, false)
+	file, err := openInstalledPath(path, !isDirectory)
 	if err != nil {
 		_ = windows.CloseHandle(dir)
 

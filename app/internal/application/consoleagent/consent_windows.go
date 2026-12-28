@@ -131,12 +131,12 @@ func copyConsent(ctx context.Context, client, service *winconsole.ConsolePipe) {
 
 type consentWriter struct{ *winconsole.ConsolePipe }
 
-func (writer consentWriter) Write(data []byte) (int, error) {
+func (writer consentWriter) Write(chunk []byte) (int, error) {
 	if err := writer.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 		return 0, err
 	}
 
-	return writer.ConsolePipe.Write(data)
+	return writer.ConsolePipe.Write(chunk)
 }
 
 type consentRelay struct {

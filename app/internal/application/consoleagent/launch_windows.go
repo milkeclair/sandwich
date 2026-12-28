@@ -80,14 +80,14 @@ func (channel *Channel) SetDeadline(deadline time.Time) error {
 	return channel.pipe.SetDeadline(deadline)
 }
 
-func (channel *Channel) Write(data []byte) (int, error) {
+func (channel *Channel) Write(message []byte) (int, error) {
 	if channel.ctx.Err() != nil || !channel.approved() {
 		_ = channel.Close()
 
 		return 0, os.ErrPermission
 	}
 
-	return channel.pipe.Write(data)
+	return channel.pipe.Write(message)
 }
 
 // Launch は現地の承認フローからだけ使用する。Windows が昇格を承認するまで入力路を開かない。

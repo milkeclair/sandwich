@@ -66,6 +66,7 @@ func listenPhysicalDesktop(prefix string, scope func() bool) (*PhysicalDesktopLi
 }
 
 func (listener *PhysicalDesktopListener) Path() string { return listener.listener.Path() }
+
 func (listener *PhysicalDesktopListener) Close() error { return listener.listener.Close() }
 
 // Accept は監督サービス自身が起動したキャプチャプロセスのハンドルを受け取る。

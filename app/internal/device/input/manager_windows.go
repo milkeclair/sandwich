@@ -232,8 +232,10 @@ func (target administrativeWindow) apply(action managerAction) bool {
 		return target.stroke(action.Code)
 	case textAction:
 		return target.typeText(action.Text)
-	case moveEvent, clickAction:
-		return target.pointer(action)
+	case moveEvent:
+		return target.pointer(action.Point, "")
+	case clickAction:
+		return target.pointer(action.Point, action.Code)
 	case wheelEvent:
 		return target.cursorScoped() && mouse(mouseWheel, uint32(action.Scroll&math.MaxUint32))
 	}
@@ -243,8 +245,8 @@ func (target administrativeWindow) apply(action managerAction) bool {
 
 func managerModifiersReleased() bool {
 	for _, code := range []uintptr{windows.VK_SHIFT, windows.VK_CONTROL, windows.VK_MENU, windows.VK_LWIN, windows.VK_RWIN} {
-		state, _, _ := keyState.Call(code)
-		if state&0x8000 != 0 {
+		flags, _, _ := keyState.Call(code)
+		if flags&0x8000 != 0 {
 			return false
 		}
 	}
@@ -256,8 +258,8 @@ func (target administrativeWindow) contains(x, y int32) bool {
 	return winconsole.PointInWindow(winconsole.WindowTarget{Window: windows.HWND(target.hwnd), PID: target.pid}, image.Pt(int(x), int(y)))
 }
 
-func (target administrativeWindow) pointer(action managerAction) bool {
-	x, y := *action.Point.X, *action.Point.Y
+func (target administrativeWindow) pointer(point *managerPoint, button string) bool {
+	x, y := *point.X, *point.Y
 	if !target.contains(x, y) {
 		return false
 	}
@@ -266,7 +268,7 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 		return false
 	}
 
-	if action.Kind == moveEvent {
+	if button == "" {
 		return true
 	}
 
@@ -275,7 +277,7 @@ func (target administrativeWindow) pointer(action managerAction) bool {
 	}
 
 	flag := leftDown
-	if action.Code == rightButton {
+	if button == rightButton {
 		flag = rightDown
 	}
 

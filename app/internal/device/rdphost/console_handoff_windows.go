@@ -43,9 +43,9 @@ func PrepareHandoff() (ConsoleHandoff, error) {
 
 func (h ConsoleHandoff) ready() bool {
 	protocol, supported := sessionValue[uint16](h.remote, wtsProtocolClass)
-	state, connected := sessionValue[uint32](h.remote, wtsConnectState)
+	connection, connected := sessionValue[uint32](h.remote, wtsConnectState)
 
-	return supported && protocol == rdpProtocol && connected && state == windows.WTSActive &&
+	return supported && protocol == rdpProtocol && connected && connection == windows.WTSActive &&
 		consoleUser(h.console) == nil && windows.WTSGetActiveConsoleSessionId() == h.console
 }
 

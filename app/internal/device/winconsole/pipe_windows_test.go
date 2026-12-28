@@ -40,8 +40,8 @@ func TestPipeClosure(t *testing.T) {
 		t.Fatalf("相手の監視を閉じた後も送信できた: %v", err)
 	}
 
-	var data [2]byte
-	if _, err := server.Read(data[:]); !errors.Is(err, os.ErrPermission) {
+	var message [2]byte
+	if _, err := server.Read(message[:]); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("相手の監視を閉じた後も読み取れた: %v", err)
 	}
 }
@@ -60,9 +60,9 @@ func checkPipeRoundtrip(t *testing.T, pair localPipes) {
 		t.Fatal(err)
 	}
 
-	var data [2]byte
-	if _, err := io.ReadFull(server, data[:]); err != nil || string(data[:]) != "ok" {
-		t.Fatalf("照合済みの相手と通信できなかった: %q, %v", data, err)
+	var message [2]byte
+	if _, err := io.ReadFull(server, message[:]); err != nil || string(message[:]) != "ok" {
+		t.Fatalf("照合済みの相手と通信できなかった: %q, %v", message, err)
 	}
 }
 
