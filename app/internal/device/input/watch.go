@@ -7,32 +7,51 @@ func (g *Gate) watch(session string) {
 	defer ticker.Stop()
 
 	for range ticker.C {
-		g.mu.Lock()
-		if g.active != session {
-			g.mu.Unlock()
-
+		if !g.checkDesktop(session) {
 			return
 		}
-
-		safe := g.driver.safe()
-		late := time.Now().After(g.deadline)
-
-		g.expired = safe && late
-		if !safe || g.expired {
-			reply := g.reply
-			g.close()
-			g.mu.Unlock()
-			respond(reply, permission{ID: session, DesktopLost: !safe && !late})
-
-			return
-		}
-
-		if g.admin != nil && !g.admin.approved() {
-			g.disarmAdministrative()
-		}
-
-		g.mu.Unlock()
 	}
+}
+
+// CheckDesktop confirms the active input scope immediately when video capture stops.
+func (g *Gate) CheckDesktop(session string) bool {
+	g.checkDesktop(session)
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return !g.stopped && session != "" && g.lost == session
+}
+
+func (g *Gate) checkDesktop(session string) bool {
+	g.mu.Lock()
+	if g.active != session || session == "" {
+		g.mu.Unlock()
+
+		return false
+	}
+
+	safe := g.driver.safe()
+	late := time.Now().After(g.deadline)
+	g.expired = safe && late
+	if !safe || g.expired {
+		reply := g.reply
+		g.close()
+		lost := !safe && !late
+		if lost {
+			g.lost = session
+		}
+		g.mu.Unlock()
+		respond(reply, permission{ID: session, DesktopLost: lost})
+
+		return false
+	}
+
+	if g.admin != nil && !g.admin.approved() {
+		g.disarmAdministrative()
+	}
+
+	g.mu.Unlock()
+	return true
 }
 
 // BlockReason は共有開始時の検査結果をホストの画面にだけ表示するために返します。
