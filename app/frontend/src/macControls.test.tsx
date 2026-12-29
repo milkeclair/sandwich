@@ -4,13 +4,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { locked } from "./pointer/locked";
 import { query } from "./session/query";
 import { setup } from "./tests/monitor";
+import { resetMac } from "./tests/resetMac";
 import { trustedClick } from "./tests/trustedClick";
 
-afterEach(() => {
-	delete window.sandwichLock;
-	delete window.sandwichMotion;
-	delete window.sandwichIme;
-});
+afterEach(resetMac);
 
 function desktop() {
 	const postMessage = vi.fn();

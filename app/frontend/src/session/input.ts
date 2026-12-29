@@ -63,6 +63,7 @@ export function bindInput(
 	function transmit(kind: string, props = {}) {
 		if (kind === "reset" && connection.current) {
 			cancelMove(connection.current);
+			connection.current.fraction = undefined;
 			connection.current.inside = undefined;
 			connection.current.keys?.clear();
 			connection.current.drag = undefined;

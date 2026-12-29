@@ -1,13 +1,15 @@
 import { cancelMove } from "../pointer/cancelMove";
 import { locked } from "../pointer/locked";
 import { queueMove } from "../pointer/queueMove";
+import { relativeMode } from "../pointer/relativeMode";
 import { released } from "../pointer/released";
 import type { Controls, Services } from "../sessionActions";
-import type { Connection } from "../sessionState";
+import type { Connection, Session } from "../sessionState";
 import { bindWheel } from "./bindWheel";
 import { movement } from "./movement";
 
-type ReleaseOptions = {
+type ButtonOptions = {
+	video: HTMLCanvasElement;
 	stale: Controls["stale"];
 	controlling: Controls["controlling"];
 	move: (event: MouseEvent, mode?: { isWheel: boolean }) => boolean;
@@ -20,14 +22,6 @@ type BindMotionOptions = {
 	controlling: Controls["controlling"];
 	move: (event: MouseEvent, mode?: { isWheel: boolean }) => boolean;
 	endDrag: (event: PointerEvent) => void;
-};
-
-type BindPressOptions = {
-	video: HTMLCanvasElement;
-	stale: Controls["stale"];
-	controlling: Controls["controlling"];
-	move: (event: MouseEvent, mode?: { isWheel: boolean }) => boolean;
-	transmit: Services["transmit"];
 };
 
 type BindReleaseOptions = {
@@ -50,9 +44,13 @@ export function bindPointer(
 	bindWheel(connection, { ...controls, move });
 }
 
+function target(video: HTMLCanvasElement, session: Session) {
+	return relativeMode(video, session) ? { relative: true } : session.position;
+}
+
 function release(
 	connection: Pick<Connection, "current">,
-	{ stale, controlling, move, transmit }: ReleaseOptions,
+	{ video, stale, controlling, move, transmit }: ButtonOptions,
 ) {
 	return function endDrag(event: PointerEvent) {
 		if (
@@ -74,7 +72,7 @@ function release(
 		}
 
 		transmit("button", {
-			...connection.current.position,
+			...target(video, connection.current),
 			code,
 			down: false,
 		});
@@ -124,7 +122,7 @@ function bindMotion(
 
 function bindPress(
 	connection: Pick<Connection, "current">,
-	{ video, stale, controlling, move, transmit }: BindPressOptions,
+	{ video, stale, controlling, move, transmit }: ButtonOptions,
 ) {
 	video.onpointerdown = (event) => {
 		if (
@@ -151,7 +149,11 @@ function bindPress(
 
 		const code = event.button === 2 ? "right" : "left";
 		connection.current.drag = { id: event.pointerId, code };
-		transmit("button", { ...connection.current.position, code, down: true });
+		transmit("button", {
+			...target(video, connection.current),
+			code,
+			down: true,
+		});
 	};
 }
 

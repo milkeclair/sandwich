@@ -1,4 +1,5 @@
 import { cancelMove } from "../pointer/cancelMove";
+import { relativeMode } from "../pointer/relativeMode";
 import { scroll } from "../pointer/scroll";
 import type { Controls, Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
@@ -39,7 +40,12 @@ export function bindWheel(
 		const change = scroll(connection.current, { event, platform });
 
 		if (change) {
-			transmit("wheel", change);
+			transmit(
+				"wheel",
+				relativeMode(video, connection.current)
+					? { ...change, relative: true }
+					: change,
+			);
 		}
 	};
 }
