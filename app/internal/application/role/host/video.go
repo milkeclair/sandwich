@@ -32,6 +32,7 @@ type encodings struct {
 	senders  []*webrtc.RTPSender
 	tracks   []*videoTrack
 	requests []atomic.Bool
+	losses   []atomic.Bool
 	codec    string
 }
 
@@ -59,6 +60,7 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 	}
 
 	senderVideo.setRate(normalFPS)
+	senderVideo.losses = make([]atomic.Bool, count)
 	senderVideo.requests = make([]atomic.Bool, count)
 	capability := webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP9, ClockRate: videoClock, SDPFmtpLine: "profile-id=0"}
 	// 遅れて届く切替前の映像を識別するため、モニターごとにトラックを分ける。
@@ -75,13 +77,13 @@ func attach(conn *webrtc.PeerConnection, count int) (*video, error) {
 
 		senderVideo.senders = append(senderVideo.senders, sender)
 		senderVideo.tracks = append(senderVideo.tracks, newTrack(track))
-		go feedback(sender, &senderVideo.requests[index])
+		go senderVideo.feedback(sender, index)
 	}
 
 	return senderVideo, nil
 }
 
-func feedback(sender *webrtc.RTPSender, requested *atomic.Bool) {
+func (v *encodings) feedback(sender *webrtc.RTPSender, index int) {
 	for {
 		reports, _, err := sender.ReadRTCP()
 		if err != nil {
@@ -94,9 +96,13 @@ func feedback(sender *webrtc.RTPSender, requested *atomic.Bool) {
 		}
 
 		for _, report := range reports {
-			if keyframeRequested(report, uint32(encodings[0].SSRC)) {
-				requested.Store(true)
-				break
+			ssrc := uint32(encodings[0].SSRC)
+			if congested(report, ssrc) {
+				v.losses[index].Store(true)
+			}
+
+			if keyframeRequested(report, ssrc) {
+				v.requests[index].Store(true)
 			}
 		}
 	}

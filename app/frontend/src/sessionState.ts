@@ -40,12 +40,20 @@ type Motion = {
 	landing?: Landing;
 	returnEdge?: { side: Side; until: number; moved: boolean };
 };
+type Drawing = {
+	rendering?: {
+		screen: number;
+		generation: number;
+		start: number;
+		count: number;
+	};
+	lastDrawn?: number;
+	lastRefresh?: number;
+};
 type Playback = {
 	players?: Map<number, HTMLVideoElement>;
 	readers?: Map<number, ReadableStreamDefaultReader<VideoFrame>>;
 	playing?: HTMLVideoElement;
-	lastDrawn?: number;
-	lastRefresh?: number;
 	metrics?: Metrics;
 	settings?: Video;
 };
@@ -109,6 +117,7 @@ type Lifecycle = {
 export type Session = Partial<
 	Input &
 		Motion &
+		Drawing &
 		Playback &
 		Preload &
 		Identity &

@@ -1,5 +1,5 @@
-const freezeMs = 2000;
-const retryMs = 3000;
+const freezeMs = 500;
+const retryMs = 1000;
 const maxBuffered = 4096;
 
 // 映像トラックだけが停止しても、操作経路は接続済みのままになり得る。

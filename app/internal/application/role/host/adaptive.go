@@ -2,13 +2,18 @@ package host
 
 import "time"
 
+type workload struct {
+	busy     time.Duration
+	finished time.Time
+}
+
 type pressure struct {
+	workload
 	start      time.Time
 	frames     int
 	idle       int
-	busy       time.Duration
-	finished   time.Time
 	slow, fast int
+	rendered   *int
 }
 
 func (p *pressure) record(duration time.Duration) {
@@ -36,6 +41,11 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 	const low, high, spare = 0.85, 0.90, 0.65
 
 	ratio := float64(p.frames+p.idle) / (span.Seconds() * float64(fps))
+	if p.rendered != nil && p.idle == 0 {
+		ratio = min(ratio, float64(*p.rendered)/float64(fps))
+	}
+
+	p.rendered = nil
 	if ratio < low {
 		p.slow++
 		p.fast = 0

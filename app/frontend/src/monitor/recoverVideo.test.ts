@@ -3,8 +3,8 @@ import { test } from "vitest";
 import { recoverVideo } from "./recoverVideo";
 
 const firstDrawn = 1000;
-const firstRequest = 3000;
-const retryAt = 6000;
+const firstRequest = 1500;
+const retryAt = 2500;
 const fullBuffer = 4097;
 const pulseBytes = 16;
 
