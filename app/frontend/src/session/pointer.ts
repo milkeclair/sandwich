@@ -1,4 +1,5 @@
 import { cancelMove } from "../pointer/cancelMove";
+import { locked } from "../pointer/locked";
 import { queueMove } from "../pointer/queueMove";
 import { released } from "../pointer/released";
 import type { Controls, Services } from "../sessionActions";
@@ -104,7 +105,7 @@ function bindMotion(
 		}
 
 		// 固定中はイベントごとに移動量が届くため、最後の1件だけに間引くと距離が変わる。
-		if (document.pointerLockElement === video) {
+		if (locked(video)) {
 			move(event);
 
 			return;
@@ -144,7 +145,7 @@ function bindPress(
 			return;
 		}
 
-		if (document.pointerLockElement !== video) {
+		if (!locked(video)) {
 			video.setPointerCapture(event.pointerId);
 		}
 
