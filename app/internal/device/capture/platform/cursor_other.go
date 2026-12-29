@@ -6,4 +6,8 @@ import "image"
 
 const SupportsCursor = false
 
-func Cursor() (image.Point, bool) { return image.Point{}, false }
+type Pointer struct{}
+
+func (*Pointer) Icon() string { return "" }
+
+func (*Pointer) Read() (image.Point, bool) { return image.Point{}, false }
