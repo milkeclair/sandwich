@@ -15,7 +15,6 @@ type sharing struct {
 type ending struct{ kind, reason string }
 
 func (s *Session) connect(ctx context.Context, call sharing, screen display) ending {
-	desk, screens := screen.desk, screen.screens
 	failed := ending{kind: eventEnd, reason: "接続を終了しました。"}
 
 	restore := new(repairs)
@@ -27,16 +26,14 @@ func (s *Session) connect(ctx context.Context, call sharing, screen display) end
 
 	defer func() { _ = conn.Close() }()
 
-	video, err := attach(conn, len(screens))
+	video, err := attach(conn, len(screen.screens))
 	if err != nil {
 		return failed
 	}
 
-	video.repairs = restore
-
-	video.rate.estimate = estimate
-	if desk.video != nil {
-		video.source = desk.video
+	video.repairs, video.rate.estimate = restore, estimate
+	if screen.desk.video != nil {
+		video.source = screen.desk.video
 	}
 
 	defer func() { video.reset() }()

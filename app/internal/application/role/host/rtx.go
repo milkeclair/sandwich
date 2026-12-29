@@ -28,13 +28,13 @@ func (r *repairs) BindLocalStream(info *interceptor.StreamInfo, next interceptor
 	return interceptor.RTPWriterFunc(func(packet *rtp.Header, payload []byte, attrs interceptor.Attributes) (int, error) {
 		if packet.SSRC == ssrc {
 			if value, ok := r.types.Load(ssrc); ok {
-				pt, valid := value.(uint8)
-				if !valid || pt == 0 {
+				number, valid := value.(uint8)
+				if !valid || number == 0 {
 					return 0, nil
 				}
 
 				header := *packet
-				header.PayloadType = pt
+				header.PayloadType = number
 
 				return next.Write(&header, payload, attrs)
 			}
@@ -52,15 +52,15 @@ type replacement struct {
 func (t replacement) Bind(ctx webrtc.TrackLocalContext) (webrtc.RTPCodecParameters, error) {
 	codec, err := t.TrackLocal.Bind(ctx)
 	if err == nil && ctx.SSRCRetransmission() != 0 {
-		pt := repairType(codec.PayloadType, ctx.CodecParameters())
-		t.repairs.types.Store(uint32(ctx.SSRCRetransmission()), pt)
+		number := repairType(codec.PayloadType, ctx.CodecParameters())
+		t.repairs.types.Store(uint32(ctx.SSRCRetransmission()), number)
 	}
 
 	return codec, err
 }
 
-func repairType(pt webrtc.PayloadType, codecs []webrtc.RTPCodecParameters) uint8 {
-	apt := "apt=" + strconv.Itoa(int(pt))
+func repairType(number webrtc.PayloadType, codecs []webrtc.RTPCodecParameters) uint8 {
+	apt := "apt=" + strconv.Itoa(int(number))
 
 	for _, codec := range codecs {
 		if !strings.EqualFold(codec.MimeType, webrtc.MimeTypeRTX) {
