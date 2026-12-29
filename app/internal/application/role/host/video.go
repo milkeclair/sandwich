@@ -28,6 +28,7 @@ type refreshRate struct {
 }
 
 type encodings struct {
+	repairs  *repairs
 	senders  []*webrtc.RTPSender
 	tracks   []*videoTrack
 	requests []atomic.Bool
