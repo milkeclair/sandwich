@@ -88,8 +88,7 @@ export function channel(
 			) {
 				recoverVideo(session, {
 					now: performance.now(),
-					visible:
-						document.visibilityState === "visible" && document.hasFocus(),
+					visible: document.visibilityState === "visible",
 					playback: session,
 				});
 			}

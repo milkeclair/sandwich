@@ -38,9 +38,9 @@ it("映像情報が途切れても復旧要求を連打しない", async () => {
 	).toHaveLength(1);
 });
 
-it("表示を離れた間は映像の再送を求めない", async () => {
+it("非表示中は映像の再送を求めない", async () => {
 	const { wire } = stalled();
-	vi.spyOn(document, "hasFocus").mockReturnValue(false);
+	vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
 	await vi.advanceTimersByTimeAsync(pulseMs);
 	expect(wire.send).not.toHaveBeenCalledWith(request);
 });
@@ -72,4 +72,11 @@ it("モニターを移動した直後は以前のトラックを復旧しない"
 	Object.assign(current, { generation: 2 });
 	await vi.advanceTimersByTimeAsync(pulseMs);
 	expect(wire.send).not.toHaveBeenCalledWith(request);
+});
+
+it("別のウィンドウを操作中でも表示中の映像は復旧する", async () => {
+	const { wire } = stalled();
+	vi.spyOn(document, "hasFocus").mockReturnValue(false);
+	await vi.advanceTimersByTimeAsync(pulseMs);
+	expect(wire.send).toHaveBeenCalledWith(request);
 });
