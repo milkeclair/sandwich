@@ -50,7 +50,7 @@ type Drawing = {
 	lastDrawn?: number;
 	lastRefresh?: number;
 };
-type Playback = Drawing & {
+type Playback = {
 	players?: Map<number, HTMLVideoElement>;
 	readers?: Map<number, ReadableStreamDefaultReader<VideoFrame>>;
 	playing?: HTMLVideoElement;
@@ -117,6 +117,7 @@ type Lifecycle = {
 export type Session = Partial<
 	Input &
 		Motion &
+		Drawing &
 		Playback &
 		Preload &
 		Identity &
