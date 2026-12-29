@@ -12,7 +12,7 @@ afterEach(resetMac);
 async function capture() {
 	const { video, current, events } = setup({ postMessage: vi.fn() });
 	vi.spyOn(document, "hasFocus").mockReturnValue(true);
-	Object.assign(current.header, { relativeMouse: true });
+	Object.assign(current, { relativeMouse: true });
 	video.focus();
 	await trustedClick(query("#lockMouse"));
 	window.sandwichLock?.("locked");

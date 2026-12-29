@@ -2,6 +2,7 @@ import type { Bridge } from "../sessionTypes";
 import { query } from "./query";
 
 export function bindFullscreen(video: HTMLCanvasElement, bridge: Bridge) {
+	query("#full").hidden = !bridge;
 	const tools = query("#tools");
 	const fullscreen = { hasRequested: false };
 	query("#full").onclick = (event) => {

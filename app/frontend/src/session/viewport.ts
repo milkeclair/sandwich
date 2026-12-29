@@ -36,6 +36,7 @@ export function bindViewport(
 	);
 	bindLock(connection, { video, transmit, macCursor });
 	bindIme(connection, { video, transmit, macCursor });
+	bindMenu(connection, { video, hasTouch: !!touch });
 	tools.ontoggle = () => {
 		if (!tools.open && !video.hidden) {
 			video.focus({ preventScroll: true });
@@ -92,4 +93,28 @@ function bindVisibility(
 	window.addEventListener("pagehide", () =>
 		finish("接続を終了しました。", { pause: true }),
 	);
+}
+
+function bindMenu(
+	connection: Pick<Connection, "current">,
+	{ video, hasTouch }: { video: HTMLCanvasElement; hasTouch: boolean },
+) {
+	const tools = query("#tools");
+	function refresh() {
+		const session = connection.current;
+		const restricted = !!session?.consent || !!session?.desktop;
+		query("#imeOn").hidden = query("#imeOff").hidden =
+			restricted || !session?.enabled;
+
+		if (hasTouch) {
+			query("#touchControl").hidden =
+				!!session?.consent || session?.protocol === "physical-signin";
+		}
+
+		if (restricted) {
+			query("#quality").hidden = query("#rate").hidden = true;
+		}
+	}
+	tools.addEventListener("toggle", refresh);
+	video.addEventListener("inputchange", refresh);
 }

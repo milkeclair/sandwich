@@ -42,6 +42,7 @@ function pauseDesktop(session: Session, video: HTMLCanvasElement) {
 	clearTimeout(session.timer);
 	clearCursor(video);
 	video.width = 0;
+	video.dispatchEvent(new Event("inputchange"));
 	video.hidden = false;
 	query("#monitor").hidden = true;
 	query("#fps").disabled = query("#resolution").disabled = true;

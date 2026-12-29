@@ -39,6 +39,7 @@ export function showDesktop(
 		}
 
 		clearTimeout(session.timer);
+		video.dispatchEvent(new Event("inputchange"));
 		query("#monitor").hidden = query("#stats").hidden = true;
 		query("#size").textContent = `${video.width} × ${video.height}`;
 		video.hidden = query("#tools").hidden = false;

@@ -15,8 +15,6 @@ export function bindLock(
 	const button = query("#lockMouse");
 	const info = query("#lockInfo");
 	const tools = query("#tools");
-	button.hidden = !!window.sandwichAndroid;
-
 	const native = macCursor
 		? macLock(connection, { video, transmit, macCursor, changed, failed })
 		: undefined;
@@ -37,8 +35,59 @@ export function bindLock(
 		tools.open = true;
 	}
 
+	function changed() {
+		transmit("reset");
+		info.hidden = true;
+		tools
+			.querySelector("summary")
+			?.replaceChildren(locked(video) ? "固定中 · Escで解除" : "操作");
+	}
+	document.addEventListener("pointerlockchange", changed);
+	document.addEventListener("pointerlockerror", failed);
+	window.addEventListener("blur", release);
+	bindEscape(video, release);
+	bindRequest(connection, { video, native, failed, release });
+	query("#stage").addEventListener("sessionend", () => {
+		release();
+		button.hidden = true;
+		info.hidden = true;
+	});
+}
+
+type RequestOptions = {
+	video: HTMLCanvasElement;
+	native: ReturnType<typeof macLock> | undefined;
+	failed: () => void;
+	release: () => void;
+};
+
+function bindRequest(
+	connection: Pick<Connection, "current">,
+	{ video, native, failed, release }: RequestOptions,
+) {
+	const button = query("#lockMouse");
+	const tools = query("#tools");
+	const support = { failed: false };
+	const browser =
+		typeof video.requestPointerLock === "function" &&
+		typeof document.exitPointerLock === "function";
+	function available() {
+		const session = connection.current;
+
+		return Boolean(
+			session?.relativeMouse &&
+				session.enabled &&
+				!session.consent &&
+				!session.desktop &&
+				!session.login &&
+				!window.sandwichAndroid &&
+				!support.failed &&
+				(native || browser),
+		);
+	}
+
 	button.onclick = async (event) => {
-		if (!event.isTrusted || !connection.current?.enabled || video.hidden) {
+		if (!event.isTrusted || !available() || video.hidden) {
 			return;
 		}
 
@@ -51,25 +100,27 @@ export function bindLock(
 
 		try {
 			await video.requestPointerLock();
-		} catch {
+		} catch (error) {
+			if (error instanceof DOMException && error.name === "NotSupportedError") {
+				support.failed = true;
+				button.hidden = true;
+
+				return;
+			}
+
 			failed();
 		}
 	};
-	function changed() {
-		transmit("reset");
-		info.hidden = true;
-		tools
-			.querySelector("summary")
-			?.replaceChildren(locked(video) ? "固定中 · Escで解除" : "操作");
+	function refresh() {
+		button.hidden = !available();
+
+		if (button.hidden) {
+			query("#lockInfo").hidden = true;
+			release();
+		}
 	}
-	document.addEventListener("pointerlockchange", changed);
-	document.addEventListener("pointerlockerror", failed);
-	window.addEventListener("blur", release);
-	bindEscape(video, release);
-	query("#stage").addEventListener("sessionend", () => {
-		release();
-		info.hidden = true;
-	});
+	tools.addEventListener("toggle", refresh);
+	video.addEventListener("inputchange", refresh);
 }
 
 function bindEscape(video: HTMLCanvasElement, release: () => void) {
