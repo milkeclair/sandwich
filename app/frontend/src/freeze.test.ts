@@ -32,7 +32,8 @@ it("映像情報が途切れても操作経路から復旧を要求する", asyn
 
 it("映像情報が途切れても復旧要求を連打しない", async () => {
 	const { wire } = stalled();
-	await vi.advanceTimersByTimeAsync(pulseMs * 2);
+	const beforeRetry = 1599;
+	await vi.advanceTimersByTimeAsync(beforeRetry);
 	expect(
 		wire.send.mock.calls.filter(([text]) => text === request),
 	).toHaveLength(1);
@@ -79,4 +80,21 @@ it("別のウィンドウを操作中でも表示中の映像は復旧する", a
 	vi.spyOn(document, "hasFocus").mockReturnValue(false);
 	await vi.advanceTimersByTimeAsync(pulseMs);
 	expect(wire.send).toHaveBeenCalledWith(request);
+});
+
+it("生存通知直前の描画停止を次の生存通知まで待たない", async () => {
+	const { current, wire } = stalled();
+	await vi.advanceTimersByTimeAsync(pulseMs / 2);
+	Object.assign(current, { lastDrawn: performance.now() });
+	const untilCheck = 650;
+	await vi.advanceTimersByTimeAsync(untilCheck);
+	expect(wire.send).toHaveBeenCalledWith(request);
+});
+
+it("映像の判定頻度を上げても生存通知を増やさない", async () => {
+	const { wire } = stalled();
+	await vi.advanceTimersByTimeAsync(pulseMs * 2);
+	expect(
+		wire.send.mock.calls.filter(([text]) => text === '{"kind":"alive"}'),
+	).toHaveLength(2);
 });

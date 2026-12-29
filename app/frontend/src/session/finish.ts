@@ -15,6 +15,7 @@ function close(
 		| "stopConsent"
 		| "stopText"
 		| "pulse"
+		| "stall"
 		| "stats"
 		| "token"
 		| "timer"
@@ -36,6 +37,7 @@ function close(
 	cancelPreview(session, { shouldNotify: false });
 	cancelMove(session);
 	clearInterval(session.pulse);
+	clearInterval(session.stall);
 	delete window.sandwichPulse;
 	clearInterval(session.stats);
 	query("#metrics").hidden = true;

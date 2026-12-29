@@ -44,6 +44,7 @@ type Motion = {
 	returnEdge?: { side: Side; until: number; moved: boolean };
 };
 type Drawing = {
+	stall?: Timer;
 	rendering?: {
 		screen: number;
 		generation: number;
