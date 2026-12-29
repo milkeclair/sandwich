@@ -72,7 +72,7 @@ func (g *Gate) disarmAdministrative() {
 }
 
 func (g *Gate) administrativeTarget(event Event) *managerTarget {
-	if g.admin == nil {
+	if event.Relative || g.admin == nil {
 		return nil
 	}
 

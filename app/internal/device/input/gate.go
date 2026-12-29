@@ -21,9 +21,10 @@ type order struct {
 }
 
 type action struct {
-	X, Y int
-	Code string
-	Down bool
+	Relative bool `json:",omitempty"`
+	X, Y     int
+	Code     string
+	Down     bool
 }
 
 // Event は同じ接続内で順序付けられた操作です。

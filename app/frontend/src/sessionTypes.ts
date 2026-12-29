@@ -162,8 +162,11 @@ type ConsentHeader = {
 	[consentKey]?: string;
 	consentFrame?: number;
 };
-type StatusHeader = {
+type CursorHeader = {
 	cursorSync?: boolean;
+	relativeMouse?: boolean;
+};
+type StatusHeader = {
 	metrics?: unknown;
 	stop?: boolean;
 	expired?: boolean;
@@ -173,5 +176,5 @@ type StatusHeader = {
 	route?: { revision: number; kind: string };
 };
 export type Header = Readonly<
-	VideoHeader & Partial<Format & StatusHeader & ConsentHeader>
+	VideoHeader & Partial<Format & CursorHeader & StatusHeader & ConsentHeader>
 >;

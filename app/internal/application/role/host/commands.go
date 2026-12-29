@@ -6,6 +6,7 @@ const (
 	allowInput  = "allow"
 	shownInput  = "shown"
 	moveInput   = "move"
+	wheelInput  = "wheel"
 	buttonInput = "button"
 )
 
@@ -36,7 +37,8 @@ type consentCommand struct {
 }
 
 type controlInput struct {
-	Motion uint32
+	Relative bool
+	Motion   uint32
 	coordinates
 	keyState
 	consentCommand

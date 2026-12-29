@@ -75,3 +75,12 @@ func (c *Client) Key(code int32, state uint32) bool {
 func (c *Client) Wheel(step int32) bool {
 	return c.ptr != nil && (step == 1 || step == -1) && C.client_wheel(c.ptr, C.int(step)) != 0
 }
+
+// Delta は画面サイズで正規化せずに移動量を送る。
+func (c *Client) Delta(point image.Point) bool {
+	if point.X < -math.MaxInt16 || point.X > math.MaxInt16 || point.Y < -math.MaxInt16 || point.Y > math.MaxInt16 {
+		return false
+	}
+
+	return c.ptr != nil && C.client_delta(c.ptr, C.int(point.X), C.int(point.Y)) != 0
+}

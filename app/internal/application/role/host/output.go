@@ -12,7 +12,11 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-const fineWheel = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+const macOS = runtime.GOOS == "darwin"
+
+const relativeMouse = macOS || runtime.GOOS == "linux" || (runtime.GOOS == "windows" && runtime.GOARCH == "amd64")
+
+const fineWheel = runtime.GOOS == "windows" || macOS
 
 type delivery struct {
 	cadence cadence
@@ -107,7 +111,7 @@ func (target frameTarget) sendFrame(ctx context.Context, frame picture) bool {
 	channel, s := target.channel, target.view
 	encoded, elapsed := frame.encoded, frame.elapsed
 
-	header, _ := json.Marshal(map[string]any{"cursorSync": cursorSupport, "fineWheel": fineWheel, "edges": s.edges(), "generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(encoded), "encode": int(elapsed.Microseconds())})
+	header, _ := json.Marshal(map[string]any{"relativeMouse": relativeMouse, "cursorSync": cursorSupport, "fineWheel": fineWheel, "edges": s.edges(), "generation": s.Generation, "screen": s.Index, "count": len(s.Layout), "size": len(encoded), "encode": int(elapsed.Microseconds())})
 	if channel.SendText(string(header)) != nil {
 		return false
 	}
@@ -129,7 +133,7 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 	encoded, elapsed, captured := frame.encoded, frame.elapsed, frame.captured
 
 	if f.last == nil || time.Since(f.sent) >= time.Second {
-		header := map[string]any{"cursorSync": cursorSupport, "fineWheel": fineWheel, "edges": view.edges(), "codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
+		header := map[string]any{"relativeMouse": relativeMouse, "cursorSync": cursorSupport, "fineWheel": fineWheel, "edges": view.edges(), "codec": f.video.codec, "generation": view.Generation, "screen": view.Index, "count": len(view.Layout), "encode": int(elapsed.Microseconds()), "video": 1, "fps": f.video.fps}
 		header["route"] = f.video.rate.route
 		header["preview"] = len(view.Layout) > 1
 		header["width"], header["height"] = f.size.pixels.X, f.size.pixels.Y

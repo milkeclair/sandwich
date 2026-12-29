@@ -82,7 +82,10 @@ func (k *keyboard) blockReason() string { return k.reason }
 func (*keyboard) foreground() uint32 { return uint32(C.focusedDisplay()) }
 
 func (k *keyboard) apply(msg Event) bool {
-	var event C.CGEventRef
+	if msg.Relative {
+		return k.relative(msg)
+	}
+
 	switch msg.Kind {
 	case "focus":
 		C.focusMonitor(C.uint32_t(msg.Monitor))
@@ -90,7 +93,7 @@ func (k *keyboard) apply(msg Event) bool {
 	case keyEvent:
 		return k.key(msg)
 	case "move":
-		event = k.move(msg.X, msg.Y)
+		return k.post(k.move(msg.X, msg.Y))
 	case buttonEvent:
 		return k.button(msg)
 	case "wheel":
@@ -98,14 +101,12 @@ func (k *keyboard) apply(msg Event) bool {
 			return false
 		}
 		if msg.Code == wheelPixels {
-			event = C.scroll(C.int(msg.Y), 1)
-		} else {
-			event = C.scroll(C.int(msg.Y/wheelStep), 0)
+			return k.post(C.scroll(C.int(msg.Y), 1))
 		}
+		return k.post(C.scroll(C.int(msg.Y/wheelStep), 0))
 	default:
 		return false
 	}
-	return k.post(event)
 }
 
 func (k *keyboard) move(x, y int) C.CGEventRef {
