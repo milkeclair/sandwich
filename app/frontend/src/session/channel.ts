@@ -19,6 +19,7 @@ type ChannelOptions = Pick<
 >;
 
 const pulseMs = 900;
+const checkMs = 150;
 
 function heartbeat(
 	connection: Pick<Connection, "current">,
@@ -77,9 +78,8 @@ export function channel(
 			window.sandwichPulse = pulse;
 		}
 
-		session.pulse = setInterval(() => {
-			pulse();
-
+		session.pulse = setInterval(pulse, pulseMs);
+		session.stall = setInterval(() => {
 			// 映像情報の通知自体が途切れたときも、操作経路から復旧を要求できるようにする。
 			if (
 				connection.current === session &&
@@ -92,7 +92,7 @@ export function channel(
 					playback: session,
 				});
 			}
-		}, pulseMs);
+		}, checkMs);
 		session.generation = 1;
 		session.screen = 0;
 		wire.binaryType = "arraybuffer";
