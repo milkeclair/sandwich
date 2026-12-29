@@ -153,8 +153,12 @@ export function App() {
 								</select>
 							</label>
 							<button type="button" id="full">
-								全画面
+								全画面切替
 							</button>
+							<button id="lockMouse" type="button" hidden>
+								マウス固定
+							</button>
+							<small id="lockInfo" role="status" hidden></small>
 							<small id="size"></small>
 							<button type="button" id="stats">
 								性能

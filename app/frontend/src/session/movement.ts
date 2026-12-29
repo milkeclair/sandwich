@@ -1,4 +1,5 @@
 import { position as coordinates } from "../pointer/position";
+import { relative } from "../pointer/relative";
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 
@@ -10,7 +11,10 @@ export function movement(
 	}: { video: HTMLCanvasElement; transmit: Services["transmit"] },
 ) {
 	return function move(event: MouseEvent, { isWheel = false } = {}) {
-		const position = coordinates(video, event);
+		const position =
+			document.pointerLockElement === video
+				? relative(video, { event, origin: connection.current?.position })
+				: coordinates(video, event);
 
 		if (!position) {
 			return false;

@@ -27,6 +27,7 @@ function blocked(
 		!session?.enabled ||
 		session.role !== "viewer" ||
 		!session.edges?.length ||
+		document.pointerLockElement === video ||
 		event.pointerType !== "mouse" ||
 		event.buttons ||
 		session.drag ||
