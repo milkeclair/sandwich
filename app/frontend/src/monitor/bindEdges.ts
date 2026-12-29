@@ -81,8 +81,10 @@ function switchScreen(
 	) {
 		session.landing = { ...current, trusted: event.isTrusted };
 
-		// 映像の受信中にマウスがウィンドウ外へ出るとmacOS側の移動は取り消される。
-		if (macCursor && (current.side === "top" || current.side === "bottom")) {
+		const previewed = session.preloads?.previewMs !== undefined;
+		const vertical = current.side === "top" || current.side === "bottom";
+
+		if (macCursor && previewed && vertical) {
 			placeCursor(video, { target: session.landing, bridge: macCursor });
 		}
 	}

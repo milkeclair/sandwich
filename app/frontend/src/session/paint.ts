@@ -2,7 +2,7 @@ import type { Paint, Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Header, Metrics } from "../sessionTypes";
 
-import { draw } from "./draw";
+import { present } from "./present";
 
 type MatchesOptions = {
 	header: Partial<Header> | undefined;
@@ -70,6 +70,7 @@ export function painter(
 		if (
 			session !== connection.current ||
 			session.consent ||
+			(session.switchStart !== undefined && track.muted) ||
 			!width ||
 			!height
 		) {
@@ -86,12 +87,19 @@ export function painter(
 			return;
 		}
 
-		draw(video, {
-			image,
-			width,
-			height,
-			timing: session.metrics?.counters.draw,
-		});
+		const drawn = present(
+			{ video, session },
+			{
+				image,
+				width,
+				height,
+				timing: session.metrics?.counters.draw,
+			},
+		);
+
+		if (!drawn) {
+			return;
+		}
 
 		session.lastDrawn = performance.now();
 		session.lastRefresh = undefined;

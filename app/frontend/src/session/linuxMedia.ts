@@ -2,7 +2,7 @@ import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Display, Header } from "../sessionTypes";
 
-import { draw as paint } from "./draw";
+import { present } from "./present";
 
 type DecodedOptions = {
 	screen: number;
@@ -85,7 +85,7 @@ export function linuxMedia(
 		activate,
 	}: {
 		session: Session;
-		video: Parameters<typeof paint>[0];
+		video: Parameters<typeof present>[0]["video"];
 		activate: Services["activate"];
 	},
 ) {
@@ -112,13 +112,20 @@ export function linuxMedia(
 		}
 
 		// WebKitGTK の仮想画面では既定の描画経路で復号後の待ちが増える。
-		paint(video, {
-			image: frame,
-			timing: session.metrics?.counters.draw,
-			width: frame.displayWidth,
-			height: frame.displayHeight,
-			options: { willReadFrequently: true },
-		});
+		const drawn = present(
+			{ video, session },
+			{
+				image: frame,
+				timing: session.metrics?.counters.draw,
+				width: frame.displayWidth,
+				height: frame.displayHeight,
+				options: { willReadFrequently: true },
+			},
+		);
+
+		if (!drawn) {
+			return;
+		}
 
 		if (session.metrics) {
 			record(session, screen);
