@@ -101,6 +101,10 @@ export function painter(
 			return;
 		}
 
+		if (session.rendering) {
+			session.rendering.count++;
+		}
+
 		session.lastDrawn = performance.now();
 		session.lastRefresh = undefined;
 

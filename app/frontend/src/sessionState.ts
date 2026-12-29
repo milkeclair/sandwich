@@ -41,11 +41,18 @@ type Motion = {
 	returnEdge?: { side: Side; until: number; moved: boolean };
 };
 type Playback = {
+	rendering?: {
+		screen: number;
+		generation: number;
+		start: number;
+		count: number;
+	};
+	lastDrawn?: number;
+	lastRefresh?: number;
+} & {
 	players?: Map<number, HTMLVideoElement>;
 	readers?: Map<number, ReadableStreamDefaultReader<VideoFrame>>;
 	playing?: HTMLVideoElement;
-	lastDrawn?: number;
-	lastRefresh?: number;
 	metrics?: Metrics;
 	settings?: Video;
 };

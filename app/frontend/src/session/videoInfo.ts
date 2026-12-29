@@ -2,8 +2,8 @@ import { recoverVideo } from "../monitor/recoverVideo";
 import type { Services } from "../sessionActions";
 import type { Session } from "../sessionState";
 import type { Header } from "../sessionTypes";
-
 import { query } from "./query";
+import { reportFrames } from "./reportFrames";
 
 type VideoInfoOptions = {
 	fps: Services["fps"];
@@ -29,6 +29,7 @@ export function videoInfo(
 		| "players"
 		| "playing"
 		| "readers"
+		| "rendering"
 		| "screen"
 	>,
 	{ fps, play, adapt, pulse }: VideoInfoOptions,
@@ -60,11 +61,16 @@ export function videoInfo(
 		if (isCurrent) {
 			session.header = header;
 			play(session);
+			const now = performance.now();
+			const visible =
+				document.visibilityState === "visible" && document.hasFocus();
+
+			reportFrames(session, { now, visible });
 			adapt(session, header);
 			recoverVideo(session, {
 				playback: session,
-				now: performance.now(),
-				visible: document.visibilityState === "visible" && document.hasFocus(),
+				now,
+				visible,
 			});
 		}
 	};
