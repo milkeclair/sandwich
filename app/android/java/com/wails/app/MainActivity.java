@@ -20,6 +20,7 @@ import java.util.Locale;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
+    private boolean fullscreen;
     private WailsBridge bridge;
     private WebView view;
     private String endpoint;
@@ -94,6 +95,15 @@ public final class MainActivity extends Activity {
                     android.widget.Toast.makeText(this,"ブラウザを確認してください。",android.widget.Toast.LENGTH_LONG).show();
                 }
             }
+            return;
+        }
+        if ("sandwich:fullscreen".equals(body) || "sandwich:windowed".equals(body)) {
+            fullscreen = "sandwich:fullscreen".equals(body) && !fullscreen;
+            android.view.View decor = getWindow().getDecorView();
+            decor.setSystemUiVisibility(fullscreen
+                ? android.view.View.SYSTEM_UI_FLAG_FULLSCREEN | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                : android.view.View.SYSTEM_UI_FLAG_VISIBLE);
             return;
         }
         if ("sandwich:minimise".equals(body)) { moveTaskToBack(true); return; }

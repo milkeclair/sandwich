@@ -41,9 +41,7 @@ function close(
 	query("#metrics").hidden = true;
 	query("#metrics").textContent = "";
 
-	if (document.fullscreenElement) {
-		document.exitFullscreen().catch(() => {});
-	}
+	query("#stage").dispatchEvent(new Event("sessionend"));
 
 	if (session.token) {
 		host.native(

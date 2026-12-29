@@ -28,7 +28,7 @@ func (desktop *runtimeState) windowMessage(win application.Window, msg string) b
 		return true
 	}
 
-	if desktop.releaseMessage(win, msg) {
+	if desktop.releaseMessage(win, msg) || desktop.fullscreen(win, msg) {
 		return true
 	}
 

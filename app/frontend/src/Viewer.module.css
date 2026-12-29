@@ -1,5 +1,9 @@
 .stage:has(:global(#tools):not([hidden])) {
 	position: fixed;
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
+	padding-top: env(safe-area-inset-top, 0);
 	inset: 0;
 	z-index: 1;
 	background: #101716;
@@ -13,8 +17,9 @@ body:has(:global(#tools):not([hidden])) {
 	overflow: hidden;
 }
 .viewport {
-	position: absolute;
-	inset: 0;
+	position: relative;
+	min-height: 0;
+	grid-row: 2;
 	overflow: auto;
 	min-width: 0;
 	overscroll-behavior: contain;
@@ -30,17 +35,16 @@ body:has(:global(#tools):not([hidden])) {
 	outline: none;
 }
 .overlay:has(details:not([hidden])) {
-	position: absolute;
-	top: env(safe-area-inset-top, 0);
-	left: 50%;
-	transform: translateX(-50%);
+	position: relative;
+	grid-row: 1;
+	justify-self: center;
 	min-width: 0;
-	max-height: 100%;
+	max-height: 45vh;
 	overflow: auto;
 	z-index: 1;
 	border-radius: 0 0 14px 14px;
 	background: #142722f5;
-	box-shadow: 0 4px 18px #0003;
+
 	font-size: 14px;
 }
 .overlay:has(details[open]) {

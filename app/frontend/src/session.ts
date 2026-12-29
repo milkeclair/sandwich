@@ -2,6 +2,7 @@ import { bindRecovery } from "./bindRecovery";
 import { devices } from "./devices";
 import { bindDevices } from "./session/devices";
 import { ending } from "./session/finish";
+import { bindFullscreen } from "./session/fullscreen";
 import { handoffWindow } from "./session/handoff";
 import { bindHome } from "./session/home";
 import { bindHost } from "./session/host";
@@ -56,6 +57,7 @@ function bind(
 ) {
 	const { token, platform, bridge, request, finish, tray, connect } = options;
 	const updates = query("#updates");
+	bindFullscreen(options.view.video, bridge);
 	const retry = recovery(connection, { request, connect, finish });
 	const { transmit, scale, viewer } = bindMedia(connection, {
 		...options,
