@@ -7,7 +7,6 @@ const width = 480;
 const height = 320;
 const dwellMs = 2_000;
 
-const inset = 12;
 const edge = 16;
 const maximum = 65535;
 
@@ -73,14 +72,14 @@ function crossing(side: "top" | "bottom", { isTrusted = true } = {}) {
 	return { current, video, bridge, send };
 }
 
-it("上への移動で先読みを表示したら手元の矢印を下へ送る", () => {
+it("上への移動で先読みを表示したら手元の矢印を中央に置く", () => {
 	const { bridge, send, current } = crossing("top");
 	Object.assign(current, { preloads: { previewMs: 0 } });
 	vi.advanceTimersByTime(dwellMs - 1);
 	expect(bridge.postMessage).not.toHaveBeenCalled();
 	vi.advanceTimersByTime(1);
 	expect(bridge.postMessage).toHaveBeenCalledWith(
-		`sandwich:cursor:${JSON.stringify({ x: ((width / 2 / (width - 1)) * width) / window.innerWidth, y: (height - inset) / window.innerHeight })}`,
+		`sandwich:cursor:${JSON.stringify({ x: width / 2 / window.innerWidth, y: height / 2 / window.innerHeight })}`,
 	);
 	expect(send).not.toHaveBeenCalled();
 });
@@ -91,9 +90,7 @@ it("先読みがなければ下の映像が届いてから矢印を移動する"
 	expect(bridge.postMessage).not.toHaveBeenCalled();
 	arrive(current, { video, bridge });
 	expect(bridge.postMessage).toHaveBeenCalledOnce();
-	expect(JSON.parse(send.mock.calls[0]?.[0]).y).toBe(
-		Math.round((inset / height) * maximum),
-	);
+	expect(JSON.parse(send.mock.calls[0]?.[0]).y).toBe(Math.round(maximum / 2));
 });
 
 it("確定前にフォーカスを失えば矢印を動かさない", () => {
@@ -103,14 +100,14 @@ it("確定前にフォーカスを失えば矢印を動かさない", () => {
 	expect(bridge.postMessage).not.toHaveBeenCalled();
 });
 
-it("下に移動すると映像の上端から12px内側に手元の矢印を置く", () => {
+it("下に移動すると映像中央に手元の矢印を置く", () => {
 	const { bridge, current, video } = crossing("bottom");
 	vi.advanceTimersByTime(dwellMs);
 	arrive(current, { video, bridge });
 	const point = JSON.parse(
 		bridge.postMessage.mock.calls[0]?.[0].slice("sandwich:cursor:".length),
 	);
-	expect(point.y).toBe(inset / window.innerHeight);
+	expect(point.y).toBe(height / 2 / window.innerHeight);
 });
 
 it("切り替え先の縦横比が変わった場合は映像の余白を補正する", () => {
@@ -122,7 +119,7 @@ it("切り替え先の縦横比が変わった場合は映像の余白を補正�
 		bridge.postMessage.mock.calls.at(-1)?.[0].slice("sandwich:cursor:".length),
 	);
 	const margin = (height - video.height) / 2;
-	expect(point.y).toBe((margin + inset) / window.innerHeight);
+	expect(point.y).toBe((margin + video.height / 2) / window.innerHeight);
 });
 
 it("合成イベントでは手元の矢印を移動しない", () => {
