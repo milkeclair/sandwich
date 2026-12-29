@@ -43,6 +43,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	}
 	frames.sender.estimate = stream.video.rate.estimate.Target
 	defer frames.sender.stop()
+	defer frames.cursor.stop()
 	defer frames.video.preview.close()
 
 	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}

@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/json"
 	"image"
+	"sync/atomic"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
@@ -18,10 +19,24 @@ type cursorSample struct {
 	Y          int  `json:"y"`
 }
 
+type cursorUpdate struct {
+	sample cursorSample
+	ack    uint32
+	icon   string
+}
+
+type cursorPacket struct {
+	cursorSample
+	Ack  uint32 `json:"ack"`
+	Icon string `json:"icon,omitempty"`
+}
+
 type cursorFeed struct {
-	last    cursorSample
-	sent    time.Time
-	enabled bool
+	last   cursorUpdate
+	sent   time.Time
+	ack    atomic.Uint32
+	cancel chan struct{}
+	done   chan struct{}
 }
 
 func (view selection) cursor(point image.Point, visible bool) cursorSample {
@@ -40,25 +55,82 @@ func (view selection) cursor(point image.Point, visible bool) cursorSample {
 	return sample
 }
 
-func (feed *cursorFeed) publish(target frameTarget) {
-	if !cursorSupport || !feed.enabled || !target.view.shown || target.channel.BufferedAmount() > 0 {
-		return
-	}
+type cursorWire interface {
+	BufferedAmount() uint64
+	SendText(string) error
+}
 
-	current := target.view.cursor(platform.Cursor())
+func (feed *cursorFeed) start(view selection, channel cursorWire) {
+	feed.stop()
+	feed.cancel = make(chan struct{})
+	feed.done = make(chan struct{})
+	feed.ack.Store(0)
+	feed.sent = time.Time{}
+	go feed.run(view, channel)
+}
+
+func (feed *cursorFeed) stop() {
+	if feed.cancel != nil {
+		close(feed.cancel)
+		<-feed.done
+		feed.cancel = nil
+	}
+}
+
+func (feed *cursorFeed) run(view selection, channel cursorWire) {
+	defer close(feed.done)
+	const frequency = 60
+	timer := time.NewTicker(time.Second / frequency)
+	defer timer.Stop()
+	var pointer platform.Pointer
+
+	for {
+		select {
+		case <-feed.cancel:
+			return
+		case <-timer.C:
+			if channel.BufferedAmount() != 0 {
+				continue
+			}
+
+			// 取得中に次の移動が適用されても、新しい番号を古い位置に付けない。
+			ack := feed.ack.Load()
+			current := cursorUpdate{sample: view.cursor(pointer.Read()), ack: ack}
+			if current.sample.Cursor {
+				current.icon = pointer.Icon()
+			}
+
+			if !feed.send(current, channel) {
+				return
+			}
+		}
+	}
+}
+
+func (feed *cursorFeed) send(current cursorUpdate, channel cursorWire) bool {
 	if current == feed.last && time.Since(feed.sent) < time.Second {
-		return
+		return true
 	}
 
-	body, err := json.Marshal(current)
-	if err != nil || target.channel.SendText(string(body)) != nil {
-		return
+	packet := cursorPacket{cursorSample: current.sample, Ack: current.ack, Icon: current.icon}
+	if current.icon == feed.last.icon && !feed.sent.IsZero() {
+		packet.Icon = ""
+	} else if current.icon == "" && feed.last.icon != "" {
+		packet.Icon = "-"
+	}
+
+	body, err := json.Marshal(packet)
+	if err != nil || channel.SendText(string(body)) != nil {
+		return false
 	}
 
 	feed.last, feed.sent = current, time.Now()
+
+	return true
 }
 
-func (d *delivery) publish(target frameTarget) {
-	d.cursor.publish(target)
-	d.text.publish(target)
+func (feed *cursorFeed) confirm(cmd command, view selection) {
+	if cmd.Kind == moveInput && cmd.Motion != 0 && cmd.Generation == view.Generation && view.shown {
+		feed.ack.Store(cmd.Motion)
+	}
 }

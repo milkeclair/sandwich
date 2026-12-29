@@ -36,6 +36,7 @@ type consentCommand struct {
 }
 
 type controlInput struct {
+	Motion uint32
 	coordinates
 	keyState
 	consentCommand
