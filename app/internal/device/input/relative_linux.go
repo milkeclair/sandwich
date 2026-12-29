@@ -23,26 +23,30 @@ func (d *wayland) relative(event Event) bool {
 		if d.native == nil {
 			return d.session.Notify("PointerMotion", float64(event.X), float64(event.Y))
 		}
+
 		client := d.native[event.Monitor]
 
 		return client != nil && client.Delta(image.Pt(event.X, event.Y))
 	}
+
 	return false
 }
 
 // 固定開始時の reset で pointer と focus が空になるため、初動は共有中の出力と照合する。
-func (d *wayland) relativeTarget(id uint32) bool {
-	if id == 0 {
+func (d *wayland) relativeTarget(monitor uint32) bool {
+	if monitor == 0 {
 		return false
 	}
+
 	if d.pointer != 0 || d.focus != 0 {
-		return d.pointer == id || d.focus == id
+		return d.pointer == monitor || d.focus == monitor
 	}
+
 	if d.native != nil {
-		return d.native[id] != nil
+		return d.native[monitor] != nil
 	}
 
 	layout := d.session.Screens()
 
-	return len(layout) == 1 && layout[0].ID == id
+	return len(layout) == 1 && layout[0].ID == monitor
 }

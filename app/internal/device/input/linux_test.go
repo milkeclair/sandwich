@@ -30,6 +30,7 @@ func TestUnselectedMonitor(t *testing.T) {
 func TestRelativeReset(t *testing.T) {
 	driver := wayland{native: map[uint32]*virtual.Client{1: {}}}
 	driver.release()
+
 	if !driver.relativeTarget(1) {
 		t.Fatal("固定直後の共有出力を認識できない")
 	}
