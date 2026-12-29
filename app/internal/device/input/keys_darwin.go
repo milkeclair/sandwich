@@ -8,6 +8,8 @@ package input
 import "C"
 
 var macKeys = map[string]C.CGKeyCode{
+	"IMEOn":        C.kVK_JIS_Kana,
+	"IMEOff":       C.kVK_JIS_Eisu,
 	"KeyA":         C.kVK_ANSI_A,
 	"KeyS":         C.kVK_ANSI_S,
 	"KeyD":         C.kVK_ANSI_D,

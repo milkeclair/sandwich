@@ -1,6 +1,7 @@
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 import { bindTouch } from "../touch/bindTouch";
+import { bindIme } from "./bindIme";
 import { bindLock } from "./bindLock";
 
 import { query } from "./query";
@@ -21,6 +22,7 @@ export function bindViewport(
 		: undefined;
 	const tools = query("#tools");
 	bindLock(connection, { video, transmit });
+	bindIme(connection, { video, transmit });
 	tools.ontoggle = () => {
 		if (!tools.open && !video.hidden) {
 			video.focus({ preventScroll: true });

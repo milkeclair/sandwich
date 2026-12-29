@@ -2,6 +2,7 @@
 
 #define _GNU_SOURCE
 #include <sys/mman.h>
+#include <linux/input-event-codes.h>
 #include <unistd.h>
 #include <string.h>
 #include <time.h>
@@ -210,6 +211,12 @@ int client_wheel(struct client *c, int step) {
     return wl_display_flush(c->display) >= 0;
 }
 int client_key(struct client *c, uint32_t symbol, int down) {
+    // US 配列には変換・無変換のキーシンボルがない。
+    if (symbol == XKB_KEY_Henkan_Mode || symbol == XKB_KEY_Muhenkan) {
+        uint32_t key = symbol == XKB_KEY_Henkan_Mode ? KEY_HENKAN : KEY_MUHENKAN;
+        zwp_virtual_keyboard_v1_key(c->keyboard, now(), key, down);
+        return wl_display_flush(c->display) >= 0;
+    }
     const xkb_keysym_t *syms;
     for (xkb_keycode_t k = 8; k <= xkb_keymap_max_keycode(c->map); k++) {
         if (xkb_keymap_key_get_syms_by_level(c->map, k, 0, 0, &syms) != 1 || *syms != symbol)

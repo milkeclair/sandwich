@@ -159,6 +159,12 @@ export function App() {
 								マウス固定
 							</button>
 							<small id="lockInfo" role="status" hidden></small>
+							<button type="button" id="imeOn">
+								IME オン
+							</button>
+							<button type="button" id="imeOff">
+								IME オフ
+							</button>
 							<small id="size"></small>
 							<button type="button" id="stats">
 								性能

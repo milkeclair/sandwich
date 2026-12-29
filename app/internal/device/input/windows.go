@@ -73,6 +73,8 @@ func key(code uint16, down bool) bool {
 }
 
 var special = map[string]uint16{
+	"IMEOn":        windows.VK_IME_ON,
+	"IMEOff":       windows.VK_IME_OFF,
 	"Backspace":    windows.VK_BACK,
 	"Tab":          windows.VK_TAB,
 	"Enter":        windows.VK_RETURN,

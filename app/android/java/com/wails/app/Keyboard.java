@@ -34,6 +34,8 @@ final class Keyboard {
         if (code.matches("Key[A-Z]")) return KeyEvent.KEYCODE_A + code.charAt(3) - 'A';
         if (code.matches("Digit[0-9]")) return KeyEvent.KEYCODE_0 + code.charAt(5) - '0';
         switch (code) {
+            case "IMEOn": return KeyEvent.KEYCODE_HENKAN;
+            case "IMEOff": return KeyEvent.KEYCODE_MUHENKAN;
             case "ArrowUp": return KeyEvent.KEYCODE_DPAD_UP;
             case "ArrowDown": return KeyEvent.KEYCODE_DPAD_DOWN;
             case "ArrowLeft": return KeyEvent.KEYCODE_DPAD_LEFT;
