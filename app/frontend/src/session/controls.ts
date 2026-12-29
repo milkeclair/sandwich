@@ -103,6 +103,8 @@ function bindSettings(
 				: Number(resolution.value);
 
 		if (limit === session.header?.limit) {
+			transmit("quality", { fixed: resolution.value !== "auto" });
+
 			return video.focus();
 		}
 

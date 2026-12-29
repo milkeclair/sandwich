@@ -68,7 +68,11 @@ export function selector(
 		}
 
 		transmit("reset");
-		transmit("select", { screen, limit });
+		transmit("select", {
+			screen,
+			limit,
+			fixed: resolution.value !== "auto" || undefined,
+		});
 
 		if (session !== connection.current) {
 			return;
