@@ -6,11 +6,23 @@ import { observeRoute } from "./observeRoute";
 export function readDisplay(
 	session: Pick<
 		Session,
-		"count" | "edges" | "fineWheel" | "generation" | "route" | "screen"
+		| "cursorSync"
+		| "count"
+		| "edges"
+		| "fineWheel"
+		| "generation"
+		| "route"
+		| "screen"
 	>,
 	header: Pick<
 		Header,
-		"screen" | "generation" | "route" | "count" | "fineWheel" | "edges"
+		| "cursorSync"
+		| "screen"
+		| "generation"
+		| "route"
+		| "count"
+		| "fineWheel"
+		| "edges"
 	>,
 ) {
 	if (
@@ -19,6 +31,7 @@ export function readDisplay(
 	) {
 		observeRoute(session, header.route);
 		session.count = header.count;
+		session.cursorSync = header.cursorSync === true && !window.sandwichAndroid;
 		session.fineWheel = header.fineWheel === true;
 		session.edges =
 			Array.isArray(header.edges) && header.edges.length < header.count

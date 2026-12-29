@@ -2,6 +2,7 @@ import { cancelPreview } from "../monitor/cancelPreview";
 import { cancelMove } from "../pointer/cancelMove";
 import type { Session } from "../sessionState";
 import { consentKey, type Header } from "../sessionTypes";
+import { clearCursor } from "./clearCursor";
 import { query } from "./query";
 import { statusText } from "./status";
 
@@ -39,6 +40,7 @@ function pauseDesktop(session: Session, video: HTMLCanvasElement) {
 	session.wheel = undefined;
 	session.stopText?.();
 	clearTimeout(session.timer);
+	clearCursor(video);
 	video.width = 0;
 	video.hidden = false;
 	query("#monitor").hidden = true;

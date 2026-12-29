@@ -1,6 +1,7 @@
 import { cancelPreview } from "../monitor/cancelPreview";
 import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
+import { clearCursor } from "./clearCursor";
 
 import { showPreview } from "./showPreview";
 import { statusText } from "./status";
@@ -79,6 +80,7 @@ export function selector(
 			cancelPreview(session);
 		}
 
+		clearCursor(video);
 		suspend(session, { monitor, fps, resolution });
 		updateStats(session);
 

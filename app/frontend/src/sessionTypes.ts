@@ -163,6 +163,7 @@ type ConsentHeader = {
 	consentFrame?: number;
 };
 type StatusHeader = {
+	cursorSync?: boolean;
 	metrics?: unknown;
 	stop?: boolean;
 	expired?: boolean;

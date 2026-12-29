@@ -7,6 +7,7 @@ import { Reception } from "./Reception";
 import { Recovery } from "./Recovery";
 import { Resolution } from "./Resolution";
 import { Settings } from "./Settings";
+import cursorStyle from "./touch/Cursor.module.css";
 import { TouchCursor } from "./touch/TouchCursor";
 import { TouchMode } from "./touch/TouchMode";
 import viewer from "./Viewer.module.css";
@@ -181,6 +182,12 @@ export function App() {
 						style={{ objectFit: "contain", touchAction: "none" }}
 						hidden
 					></canvas>
+					<span
+						hidden
+						id="hostCursor"
+						aria-hidden="true"
+						className={cursorStyle.cursor}
+					/>
 					<TouchCursor />
 				</div>
 			</div>
