@@ -3,6 +3,7 @@
 package input
 
 import (
+	"image"
 	"math"
 	"unsafe"
 )
@@ -41,14 +42,14 @@ func (k *keyboard) acceptRelative(event Event) bool {
 	return monitorID(monitor) == event.Monitor
 }
 
-func moveMouse(event Event) bool {
-	if event.Relative {
-		movement := relativePacket(event.X, event.Y)
+func moveMouse(point image.Point, relative bool) bool {
+	if relative {
+		movement := relativePacket(point.X, point.Y)
 
 		return inject(&movement)
 	}
 
-	ok, _, _ := cursor.Call(uintptr(event.X), uintptr(event.Y))
+	ok, _, _ := cursor.Call(uintptr(point.X), uintptr(point.Y))
 
 	return ok != 0
 }

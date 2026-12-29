@@ -2,7 +2,10 @@
 
 package input
 
-import "math"
+import (
+	"image"
+	"math"
+)
 
 // 通常のデスクトップでも、権限の異なるウィンドウへの入力は拒否される。
 // 拒否された操作を別の画面で再送せず、共有停止の条件だけを確認する。
@@ -21,7 +24,7 @@ func (k *keyboard) apply(event Event) bool {
 	case buttonEvent:
 		return k.click(event.Code, event.Down) || k.safe()
 	case moveEvent:
-		return moveMouse(event) || k.safe()
+		return moveMouse(image.Pt(event.X, event.Y), event.Relative) || k.safe()
 	case wheelEvent:
 		if !event.validWheel() {
 			return false
