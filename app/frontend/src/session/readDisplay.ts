@@ -10,6 +10,7 @@ export function readDisplay(
 		| "count"
 		| "edges"
 		| "fineWheel"
+		| "relativeMouse"
 		| "generation"
 		| "route"
 		| "screen"
@@ -22,6 +23,7 @@ export function readDisplay(
 		| "route"
 		| "count"
 		| "fineWheel"
+		| "relativeMouse"
 		| "edges"
 	>,
 ) {
@@ -32,6 +34,7 @@ export function readDisplay(
 		observeRoute(session, header.route);
 		session.count = header.count;
 		session.cursorSync = header.cursorSync === true && !window.sandwichAndroid;
+		session.relativeMouse = header.relativeMouse === true;
 		session.fineWheel = header.fineWheel === true;
 		session.edges =
 			Array.isArray(header.edges) && header.edges.length < header.count

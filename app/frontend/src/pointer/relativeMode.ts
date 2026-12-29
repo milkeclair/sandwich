@@ -3,10 +3,10 @@ import { locked } from "./locked";
 
 export function relativeMode(
 	video: HTMLCanvasElement,
-	session: Pick<Session, "header" | "enabled" | "consent" | "login">,
+	session: Pick<Session, "relativeMouse" | "enabled" | "consent" | "login">,
 ) {
 	return (
-		session.header?.relativeMouse === true &&
+		session.relativeMouse === true &&
 		session.enabled &&
 		!session.consent &&
 		!session.login &&

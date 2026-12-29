@@ -2,7 +2,7 @@ export function Header() {
 	return (
 		<header>
 			<h1>🥪 sandwich</h1>
-			<button type="button" id="updates">
+			<button type="button" id="updates" hidden>
 				更新を確認
 			</button>
 			<button type="button" id="workerUpdate" hidden>

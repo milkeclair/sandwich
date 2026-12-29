@@ -153,7 +153,7 @@ export function App() {
 									<option value="200">200%</option>
 								</select>
 							</label>
-							<button type="button" id="full">
+							<button type="button" id="full" hidden>
 								全画面切替
 							</button>
 							<button id="lockMouse" type="button" hidden>

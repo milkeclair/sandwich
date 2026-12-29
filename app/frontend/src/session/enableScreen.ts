@@ -102,6 +102,7 @@ export function enableScreen({
 		updateStats(session);
 		clearTimeout(session.timer);
 		showVideo(video);
+		video.dispatchEvent(new Event("inputchange"));
 
 		try {
 			arrive(session, { video, bridge });

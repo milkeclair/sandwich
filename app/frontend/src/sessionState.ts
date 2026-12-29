@@ -32,6 +32,7 @@ type Input = {
 	fineWheel?: boolean;
 };
 type Cursor = {
+	relativeMouse?: boolean;
 	fraction?: Point;
 	cursorSync?: boolean;
 	moveId?: number;

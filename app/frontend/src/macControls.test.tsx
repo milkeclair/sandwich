@@ -22,6 +22,7 @@ function desktop() {
 
 async function capture() {
 	const view = desktop();
+	Object.assign(view.current, { relativeMouse: true });
 	await trustedClick(query("#lockMouse"));
 	window.sandwichLock?.("locked");
 
@@ -40,8 +41,9 @@ it("固定後の相対移動を操作先へ届ける", async () => {
 	window.sandwichMotion?.(delta, 0);
 	expect(JSON.parse(events.at(-1) ?? "null")).toMatchObject({
 		kind: "move",
-		x: 39322,
-		y: 32768,
+		relative: true,
+		x: delta,
+		y: 0,
 	});
 });
 
@@ -62,7 +64,8 @@ it("Escを押すと固定を解除し、相手にEscを送らない", async () =
 });
 
 it("固定完了前にフォーカスを失うと遅れた成功通知を採用しない", async () => {
-	const { video, postMessage } = desktop();
+	const { video, postMessage, current } = desktop();
+	Object.assign(current, { relativeMouse: true });
 	await trustedClick(query("#lockMouse"));
 	fireEvent.blur(window);
 	window.sandwichLock?.("locked");

@@ -83,6 +83,7 @@ export function manual(
 	},
 ) {
 	const button = query("#updates");
+	button.hidden = false;
 	bindInstall(connection, { update, bridge, available, button });
 
 	function inspect() {
