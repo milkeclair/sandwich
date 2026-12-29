@@ -7,6 +7,7 @@ import { beginConsent } from "./consent";
 import { restoreConsent } from "./consentResume";
 import { pictures } from "./pictures";
 import { readDisplay } from "./readDisplay";
+import { remoteCursor } from "./remoteCursor";
 import { syncText } from "./syncText";
 import { videoInfo } from "./videoInfo";
 
@@ -111,6 +112,10 @@ export function messages(
 
 		if (session.consent && header?.stop !== true && header?.lost !== true) {
 			return;
+		}
+
+		if (header?.cursor !== undefined) {
+			return remoteCursor(session, { video, packet: header });
 		}
 
 		if (header?.clipboard !== undefined) {

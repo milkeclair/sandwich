@@ -35,7 +35,12 @@ func (b *budget) reserve(now time.Time, packet packetCost) time.Duration {
 	rate := byteRate(packet.bps)
 	delta := min(now.Sub(b.last), time.Second)
 	b.last = now
-	b.credit = min(burstBytes*second, b.credit+int64(delta)*rate)
+	// 高帯域ではタイマーの発火が1ms遅れるだけで2パケット分を超える。
+	// 遅れを取り戻せる量を1ms分に限り、静止後も最大8パケットで区切る。
+	const ceiling = 8 * mtu
+	const ticksPerSecond = int64(time.Second / time.Millisecond)
+	capacity := min(ceiling, max(burstBytes, rate/ticksPerSecond))
+	b.credit = min(capacity*second, b.credit+int64(delta)*rate)
 
 	cost := int64(packet.size) * second
 	if cost > b.credit {

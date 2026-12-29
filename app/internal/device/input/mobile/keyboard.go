@@ -22,7 +22,7 @@ func supported(code string) bool {
 	}
 
 	switch code {
-	case "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backspace", "Delete", "Home", "End", "Enter", "Space", "Tab", "Escape", "PageUp", "PageDown", "Comma", "Period", "Slash", "Minus", "Equal":
+	case "IMEOn", "IMEOff", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backspace", "Delete", "Home", "End", "Enter", "Space", "Tab", "Escape", "PageUp", "PageDown", "Comma", "Period", "Slash", "Minus", "Equal":
 		return true
 	}
 

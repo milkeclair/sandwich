@@ -11,7 +11,7 @@ const (
 
 type videoOptions struct {
 	clipInfo
-	Enabled               bool
+	Enabled, CursorSync   bool
 	FPS, Limit, PreviewID int
 }
 

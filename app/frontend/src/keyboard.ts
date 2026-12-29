@@ -1,8 +1,16 @@
+import { ime } from "./ime";
+
 type Stroke = Pick<KeyboardEvent, "code"> &
 	Partial<
 		Pick<
 			KeyboardEvent,
-			"type" | "key" | "isComposing" | "metaKey" | "altKey" | "ctrlKey"
+			| "repeat"
+			| "type"
+			| "key"
+			| "isComposing"
+			| "metaKey"
+			| "altKey"
+			| "ctrlKey"
 		>
 	>;
 function mark(key: string) {
@@ -14,6 +22,7 @@ export function keyCode({
 	code,
 	key = "",
 	isComposing,
+	repeat,
 	metaKey,
 	altKey,
 	ctrlKey,
@@ -27,8 +36,14 @@ export function keyCode({
 	if (type === "keydown" && (metaKey || altKey)) {
 		return "";
 	}
-	// WindowsのWebView2では、英数字を押しても物理キーのcodeが空になることがある。
 
+	const mode = ime(code, key);
+
+	if (mode) {
+		return isComposing || repeat ? "" : mode;
+	}
+
+	// WindowsのWebView2では、英数字を押しても物理キーのcodeが空になることがある。
 	if (code !== "" || isComposing) {
 		return code;
 	}

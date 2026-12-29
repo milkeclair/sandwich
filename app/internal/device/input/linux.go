@@ -21,6 +21,7 @@ import (
 )
 
 var symbols = map[string]C.xkb_keysym_t{
+	"IMEOn": C.XKB_KEY_Henkan_Mode, "IMEOff": C.XKB_KEY_Muhenkan,
 	"ShiftLeft": C.XKB_KEY_Shift_L, "ShiftRight": C.XKB_KEY_Shift_R, "ControlLeft": C.XKB_KEY_Control_L, "ControlRight": C.XKB_KEY_Control_R,
 	"ArrowUp": C.XKB_KEY_Up, "ArrowDown": C.XKB_KEY_Down, "ArrowLeft": C.XKB_KEY_Left, "ArrowRight": C.XKB_KEY_Right,
 	"Enter": C.XKB_KEY_Return, "Escape": C.XKB_KEY_Escape, "Space": C.XKB_KEY_space, "Backspace": C.XKB_KEY_BackSpace,

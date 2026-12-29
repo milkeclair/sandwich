@@ -7,6 +7,7 @@ import { Reception } from "./Reception";
 import { Recovery } from "./Recovery";
 import { Resolution } from "./Resolution";
 import { Settings } from "./Settings";
+import cursorStyle from "./touch/Cursor.module.css";
 import { TouchCursor } from "./touch/TouchCursor";
 import { TouchMode } from "./touch/TouchMode";
 import viewer from "./Viewer.module.css";
@@ -153,7 +154,17 @@ export function App() {
 								</select>
 							</label>
 							<button type="button" id="full">
-								全画面
+								全画面切替
+							</button>
+							<button id="lockMouse" type="button" hidden>
+								マウス固定
+							</button>
+							<small id="lockInfo" role="status" hidden></small>
+							<button type="button" id="imeOn">
+								IME オン
+							</button>
+							<button type="button" id="imeOff">
+								IME オフ
 							</button>
 							<small id="size"></small>
 							<button type="button" id="stats">
@@ -171,6 +182,12 @@ export function App() {
 						style={{ objectFit: "contain", touchAction: "none" }}
 						hidden
 					></canvas>
+					<span
+						hidden
+						id="hostCursor"
+						aria-hidden="true"
+						className={cursorStyle.cursor}
+					/>
 					<TouchCursor />
 				</div>
 			</div>

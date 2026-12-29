@@ -30,6 +30,15 @@ function accepted(
 	return true;
 }
 
+function tap(code: string) {
+	return (
+		code === "At" ||
+		code.startsWith("Symbol:") ||
+		code === "IMEOn" ||
+		code === "IMEOff"
+	);
+}
+
 export function bindKeys(
 	connection: Pick<Connection, "current">,
 	{ video, stale, controlling, transmit }: BindKeysOptions,
@@ -50,7 +59,7 @@ export function bindKeys(
 		event.preventDefault();
 		const code = keyCode(event);
 
-		if (code === "At" || code.startsWith("Symbol:")) {
+		if (tap(code)) {
 			if (event.type === "keydown") {
 				transmit("key", { code, down: true });
 				transmit("key", { code, down: false });

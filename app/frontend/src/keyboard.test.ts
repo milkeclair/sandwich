@@ -90,3 +90,22 @@ test("Ctrl付きの記号は物理コードを維持する", () => {
 		"BracketLeft",
 	);
 });
+
+test("変換キーは操作先のIMEをオンにする", () => {
+	assert.equal(keyCode({ code: "Convert", key: "Process" }), "IMEOn");
+});
+test("無変換キーは操作先のIMEをオフにする", () => {
+	assert.equal(keyCode({ code: "NonConvert" }), "IMEOff");
+});
+test("かなキーで操作先のIMEをオンにする", () => {
+	assert.equal(keyCode({ code: "Lang1" }), "IMEOn");
+});
+test("英数キーで操作先のIMEをオフにする", () => {
+	assert.equal(keyCode({ code: "Lang2" }), "IMEOff");
+});
+test("物理番号が空でも無変換を識別する", () => {
+	assert.equal(keyCode({ code: "", key: "NonConvert" }), "IMEOff");
+});
+test("IMEの変換過程で生成された入力は送らない", () => {
+	assert.equal(keyCode({ code: "", key: "Convert", isComposing: true }), "");
+});

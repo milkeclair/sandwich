@@ -1,9 +1,10 @@
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 import { bindTouch } from "../touch/bindTouch";
+import { bindIme } from "./bindIme";
+import { bindLock } from "./bindLock";
 
 import { query } from "./query";
-import { statusText } from "./status";
 
 type BindViewportOptions = {
 	video: HTMLCanvasElement;
@@ -20,6 +21,8 @@ export function bindViewport(
 		? bindTouch(connection, { video, zoom, transmit })
 		: undefined;
 	const tools = query("#tools");
+	bindLock(connection, { video, transmit });
+	bindIme(connection, { video, transmit });
 	tools.ontoggle = () => {
 		if (!tools.open && !video.hidden) {
 			video.focus({ preventScroll: true });
@@ -39,19 +42,6 @@ export function bindViewport(
 		transmit("reset");
 		scale();
 		video.focus({ preventScroll: true });
-	};
-	query("#full").onclick = async () => {
-		try {
-			if (document.fullscreenElement) {
-				await document.exitFullscreen();
-			} else {
-				await query("#stage").requestFullscreen();
-			}
-		} catch {
-			statusText("全画面表示に対応していません。");
-		}
-
-		video.focus();
 	};
 	bindVisibility(connection, { transmit, finish });
 

@@ -58,11 +58,15 @@ func (f *output) command(cmd command, target controls) string {
 		return ""
 	}
 
-	initial := cmd.Kind == shownInput && !target.view.shown && cmd.Sync
+	initial := cmd.Kind == shownInput && !target.view.shown
 
 	reason := f.control(cmd, target)
 	if initial && target.view.shown && reason == "" {
-		f.text.begin()
+		f.cursor.enabled = cmd.CursorSync
+
+		if cmd.Sync {
+			f.text.begin()
+		}
 	}
 
 	return reason

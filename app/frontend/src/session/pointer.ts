@@ -103,6 +103,13 @@ function bindMotion(
 			return endDrag(event);
 		}
 
+		// 固定中はイベントごとに移動量が届くため、最後の1件だけに間引くと距離が変わる。
+		if (document.pointerLockElement === video) {
+			move(event);
+
+			return;
+		}
+
 		queueMove(session, {
 			event,
 			send(latest) {
@@ -137,7 +144,10 @@ function bindPress(
 			return;
 		}
 
-		video.setPointerCapture(event.pointerId);
+		if (document.pointerLockElement !== video) {
+			video.setPointerCapture(event.pointerId);
+		}
+
 		const code = event.button === 2 ? "right" : "left";
 		connection.current.drag = { id: event.pointerId, code };
 		transmit("button", { ...connection.current.position, code, down: true });

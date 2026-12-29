@@ -1,4 +1,5 @@
 import type { Handlers, Services } from "../sessionActions";
+import { clearCursor } from "./clearCursor";
 
 import { query } from "./query";
 
@@ -18,6 +19,7 @@ export function reset({
 	query("#resolution").value = "auto";
 	zoom.value = "100";
 	scale();
+	clearCursor(video);
 	video.width = 0;
 	monitor.hidden = true;
 	monitor.replaceChildren();

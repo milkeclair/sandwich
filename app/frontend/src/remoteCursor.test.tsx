@@ -1,0 +1,53 @@
+// @vitest-environment happy-dom
+import { fireEvent, screen } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { query } from "./session/query";
+import { remoteCursor } from "./session/remoteCursor";
+import { setup } from "./tests/monitor";
+import { headers } from "./viewerHeader";
+
+const packet = { cursor: true, screen: 1, generation: 2, x: 65535, y: 0 };
+function cursorView() {
+	const { current, video } = setup();
+	const session = Object.assign(current, { cursorSync: true });
+
+	return { session, video, cursor: query("#hostCursor") };
+}
+
+it("映像の上端の余白を含めて相手側の位置を表示する", () => {
+	const { session, video, cursor } = cursorView();
+	const size = 320;
+	video.getBoundingClientRect = () => new DOMRect(0, 0, size, size);
+	remoteCursor(session, { video, packet });
+	expect(cursor.style.transform).toBe("translate3d(320px,40px,0)");
+	expect(video.style.cursor).toBe("none");
+});
+
+it("前のモニターの座標を無視する", () => {
+	const { session, video, cursor } = cursorView();
+	remoteCursor(session, { video, packet: { ...packet, generation: 1 } });
+	expect(cursor.hidden).toBe(true);
+});
+
+it("タブを切り替えると元の矢印を消す", () => {
+	const { session, video, cursor } = cursorView();
+	remoteCursor(session, { video, packet });
+	fireEvent.click(screen.getByRole("tab", { name: "モニター 1" }));
+	expect(cursor.hidden).toBe(true);
+	expect(video.style.cursor).toBe("");
+});
+
+it("Linuxの映像デコーダーを変えずに座標を渡す", () => {
+	const received: string[] = [];
+	const read = headers(
+		{ screen: 1, generation: 2 },
+		{
+			notify: (raw) => received.push(raw),
+			reset: () => {
+				throw Error();
+			},
+		},
+	);
+	read(JSON.stringify(packet));
+	expect(received).toEqual([JSON.stringify(packet)]);
+});

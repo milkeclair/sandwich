@@ -32,6 +32,7 @@ type Input = {
 	fineWheel?: boolean;
 };
 type Motion = {
+	cursorSync?: boolean;
 	frame?: number;
 	motion?: PointerEvent;
 	edges?: Edge[];

@@ -62,6 +62,7 @@ export function enableScreen({
 			Session,
 			| "active"
 			| "channel"
+			| "cursorSync"
 			| "device"
 			| "email"
 			| "enabled"
@@ -82,6 +83,7 @@ export function enableScreen({
 			session.channel.send(
 				JSON.stringify({
 					kind: "shown",
+					cursorSync: session.cursorSync || undefined,
 					sync: requests.desktop ? true : undefined,
 					screen,
 					generation: session.generation,
