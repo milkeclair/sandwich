@@ -1,5 +1,6 @@
 import type { Session } from "../sessionState";
 import { cursorIcon } from "./cursorIcon";
+import { cursorVisibility } from "./cursorVisibility";
 import { placeCursor } from "./placeCursor";
 
 type CursorPacket = {
@@ -53,7 +54,8 @@ export function remoteCursor(
 	}
 
 	cursorIcon(cursor, packet.icon);
-	video.style.cursor = "none";
+	video.dataset.synced = "true";
+	cursorVisibility(video, { isActive: document.hasFocus() });
 	cursor.hidden = !packet.cursor;
 
 	if (!packet.cursor) {

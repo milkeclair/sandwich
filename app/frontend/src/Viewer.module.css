@@ -13,6 +13,7 @@ body:has(:global(#tools):not([hidden]))
 	:is(main > :not(.stage), body > details) {
 	visibility: hidden;
 }
+html:has(:global(#tools):not([hidden])),
 body:has(:global(#tools):not([hidden])) {
 	overflow: hidden;
 }
@@ -20,11 +21,14 @@ body:has(:global(#tools):not([hidden])) {
 	position: relative;
 	min-height: 0;
 	grid-row: 2;
-	overflow: auto;
+	overflow: clip;
 	min-width: 0;
 	overscroll-behavior: contain;
 }
-.viewport:has(canvas[hidden]) {
+.viewport[data-scroll] {
+	overflow: auto;
+}
+.viewport:has(> canvas[hidden]) {
 	display: none;
 }
 .viewport > canvas {
