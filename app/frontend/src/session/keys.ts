@@ -61,8 +61,7 @@ export function bindKeys(
 
 		if (tap(code)) {
 			if (event.type === "keydown") {
-				transmit("key", { code, down: true });
-				transmit("key", { code, down: false });
+				press(transmit, code);
 			}
 
 			return;
@@ -76,4 +75,13 @@ export function bindKeys(
 			transmit("key", { code, down: event.type === "keydown" });
 		}
 	}
+}
+
+function press(transmit: Services["transmit"], code: string) {
+	if (window.sandwichIme && (code === "IMEOn" || code === "IMEOff")) {
+		return window.sandwichIme(code);
+	}
+
+	transmit("key", { code, down: true });
+	transmit("key", { code, down: false });
 }
