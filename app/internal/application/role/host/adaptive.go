@@ -2,12 +2,16 @@ package host
 
 import "time"
 
+type workload struct {
+	busy     time.Duration
+	finished time.Time
+}
+
 type pressure struct {
+	workload
 	start      time.Time
 	frames     int
 	idle       int
-	busy       time.Duration
-	finished   time.Time
 	slow, fast int
 	rendered   *int
 }
