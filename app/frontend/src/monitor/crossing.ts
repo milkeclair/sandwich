@@ -85,18 +85,7 @@ function adjacent(
 		return;
 	}
 
-	const along = distance / Math.max(1, length - 1);
-
-	switch (side) {
-		case "left":
-			return { screen, x: 1, y: along };
-		case "right":
-			return { screen, x: 0, y: along };
-		case "top":
-			return { screen, x: along, y: 1 };
-		case "bottom":
-			return { screen, x: along, y: 0 };
-	}
+	return { screen, side };
 }
 
 export function crossing(
@@ -157,7 +146,7 @@ function destination(
 		const target = edge && adjacent(edge, { side, ratio, session });
 
 		if (target) {
-			return { ...target, side };
+			return target;
 		}
 	}
 }

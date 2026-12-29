@@ -21,8 +21,8 @@ export type Edge = {
 	offset: number;
 	length: number;
 };
-export type Landing = Point & {
-	side?: Side;
+export type Landing = {
+	side: Side;
 	screen: number;
 	trusted?: boolean;
 	placed?: Point;

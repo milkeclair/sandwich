@@ -1,12 +1,7 @@
 import { content } from "../pointer/content";
 import type { Bridge, Landing } from "../sessionTypes";
 
-import { inset } from "./inset";
-
-function destination(
-	video: HTMLCanvasElement,
-	target: Pick<Landing, "x" | "y">,
-) {
+function destination(video: HTMLCanvasElement) {
 	const viewport = video.parentElement;
 
 	if (
@@ -15,8 +10,8 @@ function destination(
 			viewport.scrollHeight > viewport.clientHeight)
 	) {
 		viewport.scrollTo(
-			target.x * video.clientWidth - viewport.clientWidth / 2,
-			target.y * video.clientHeight - viewport.clientHeight / 2,
+			(video.clientWidth - viewport.clientWidth) / 2,
+			(video.clientHeight - viewport.clientHeight) / 2,
 		);
 	}
 
@@ -26,12 +21,8 @@ function destination(
 		return;
 	}
 
-	const x =
-		box.left +
-		Math.min(box.width - inset, Math.max(inset, target.x * box.width));
-	const y =
-		box.top +
-		Math.min(box.height - inset, Math.max(inset, target.y * box.height));
+	const x = box.left + box.width / 2;
+	const y = box.top + box.height / 2;
 
 	if (x > 0 && x < window.innerWidth && y > 0 && y < window.innerHeight) {
 		return { x: x / window.innerWidth, y: y / window.innerHeight };
@@ -42,7 +33,7 @@ export function placeCursor(
 	video: HTMLCanvasElement,
 	{ target, bridge }: { target: Landing; bridge?: Bridge },
 ) {
-	const point = destination(video, target);
+	const point = destination(video);
 
 	if (!target.trusted || !point || !bridge) {
 		return;

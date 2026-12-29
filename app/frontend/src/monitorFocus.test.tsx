@@ -183,3 +183,12 @@ it("映像を操作中に別ウィンドウから戻ると最初のキーが届�
 		{ kind: "key", generation: 2, code: "KeyA", down: true },
 	]);
 });
+
+it("タブで移動したときは描画後も相手のカーソルを動かさない", () => {
+	const { events, draw } = switchScreen();
+	draw();
+	expect(events.slice(-2)).toEqual([
+		"draw",
+		'{"kind":"shown","screen":1,"generation":2}',
+	]);
+});

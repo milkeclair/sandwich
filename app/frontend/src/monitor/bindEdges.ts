@@ -82,9 +82,8 @@ function switchScreen(
 		session.landing = { ...current, trusted: event.isTrusted };
 
 		const previewed = session.preloads?.previewMs !== undefined;
-		const vertical = current.side === "top" || current.side === "bottom";
 
-		if (macCursor && previewed && vertical) {
+		if (macCursor && previewed) {
 			placeCursor(video, { target: session.landing, bridge: macCursor });
 		}
 	}
@@ -173,7 +172,7 @@ export function bindEdges(
 		}
 
 		if (timer.pending && matches(timer.pending, { session, target })) {
-			// 同じ辺に沿った移動では開始時刻を維持し、移動先の座標だけを更新する。
+			// 同じ辺に沿った移動では開始時刻を維持し、直近の位置で移動先を再確認する。
 			timer.pending.event = event;
 
 			return;

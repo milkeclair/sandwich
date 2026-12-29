@@ -57,16 +57,16 @@ it("画面が一枚の場合はタブを表示しない", () => {
 
 it("新しいモニターが描画されてから移動先にカーソルを置く", () => {
 	const { connection, draw, events } = viewer();
-	Object.assign(connection.current, { landing: { screen: 1, x: 0, y: 1 } });
+	Object.assign(connection.current, { landing: { screen: 1, side: "right" } });
 	draw();
 	expect(events).toEqual([
 		"draw",
 		'{"kind":"shown","screen":1,"generation":2}',
-		'{"kind":"move","generation":2,"x":0,"y":65535}',
+		'{"kind":"move","generation":2,"x":32768,"y":32768}',
 	]);
 });
 
-it("右の上下2台の境界上なら下側の左上に移る", () => {
+it("右の上下2台の境界上なら下側のモニターを選ぶ", () => {
 	const { video, current, move } = setup();
 	Object.assign(current, {
 		count: 3,
@@ -88,7 +88,7 @@ it("右の上下2台の境界上なら下側の左上に移る", () => {
 		clientY: middle,
 	});
 	vi.advanceTimersByTime(dwellMs);
-	expect(current).toMatchObject({ landing: { screen: 2, x: 0, y: 0 } });
+	expect(current).toMatchObject({ landing: { screen: 2, side: "right" } });
 });
 
 it("画面の高さが重ならない部分は端に行っても切り替えない", () => {
@@ -119,7 +119,7 @@ it("映像の余白を除いた下端から下の画面へ移る", () => {
 		clientY: (width + height) / 2,
 	});
 	vi.advanceTimersByTime(dwellMs);
-	expect(current).toMatchObject({ landing: { screen: 0, x: 0, y: 0 } });
+	expect(current).toMatchObject({ landing: { screen: 0, side: "bottom" } });
 });
 
 it("外から映像の端に入っただけでは隣へ移らない", () => {

@@ -1,11 +1,9 @@
-import { content } from "../pointer/content";
 import type { Session } from "../sessionState";
 import type { Bridge, Side } from "../sessionTypes";
 
-import { inset } from "./inset";
 import { placeCursor } from "./placeCursor";
 
-const maximum = 65535;
+const center = 32768;
 const cooldownMs = 300;
 const opposite: Record<Side, Side> = {
 	left: "right",
@@ -40,32 +38,18 @@ export function arrive(
 		return;
 	}
 
-	const box = content(video);
-
-	if (target.side) {
-		session.returnEdge = {
-			side: opposite[target.side],
-			until: performance.now() + cooldownMs,
-			moved: false,
-		};
-	}
-
-	const x = Math.round(
-		(box && target.side ? inward(target.x, box.width) : target.x) * maximum,
-	);
-	const y = Math.round(
-		(box && target.side ? inward(target.y, box.height) : target.y) * maximum,
-	);
-	session.position = { x, y };
+	session.returnEdge = {
+		side: opposite[target.side],
+		until: performance.now() + cooldownMs,
+		moved: false,
+	};
+	session.position = { x: center, y: center };
 	session.channel.send(
-		JSON.stringify({ kind: "move", generation: session.generation, x, y }),
+		JSON.stringify({
+			kind: "move",
+			generation: session.generation,
+			...session.position,
+		}),
 	);
 	placeCursor(video, { target, bridge });
-}
-
-function inward(ratio: number, length: number) {
-	const center = 0.5;
-	const distance = Math.min(inset / length, center);
-
-	return Math.min(1 - distance, Math.max(distance, ratio));
 }

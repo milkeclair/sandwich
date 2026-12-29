@@ -23,7 +23,7 @@ it("端を離れると滞在時間を持ち越さない", () => {
 	expect(current.screen).toBe(1);
 });
 
-it("同じ辺をなぞると最後の座標で2秒後に移動する", () => {
+it("同じ辺をなぞっても開始から2秒後に移動する", () => {
 	const { move, current, video } = setup();
 	move(middle);
 	move(right);
@@ -34,7 +34,7 @@ it("同じ辺をなぞると最後の座標で2秒後に移動する", () => {
 		clientY: 0,
 	});
 	vi.advanceTimersByTime(1);
-	expect(current).toMatchObject({ landing: { screen: 0, y: 0 } });
+	expect(current).toMatchObject({ landing: { screen: 0, side: "right" } });
 });
 
 it("サイドバーに移動して映像から外れると切り替えない", () => {
@@ -89,20 +89,20 @@ function landed() {
 	const fixture = setup();
 	const { current, video } = fixture;
 	Object.assign(current, {
-		landing: { screen: 1, x: 1, y: 0.5, side: "left" },
+		landing: { screen: 1, side: "left" },
 	});
 	arrive(current, { video, bridge: undefined });
 
 	return fixture;
 }
 
-it("カーソルを端から12px内側に移す", () => {
+it("左へ移動したら相手のカーソルを画面中央に置く", () => {
 	const { events } = landed();
-	const width = 320;
-	const maximum = 65535;
-	expect(JSON.parse(events.at(-1) ?? "null").x).toBe(
-		Math.round((1 - inset / width) * maximum),
-	);
+	const center = 32768;
+	expect(JSON.parse(events.at(-1) ?? "null")).toMatchObject({
+		x: center,
+		y: center,
+	});
 });
 
 it("外へ出て戻っても24px未満なら逆戻りしない", () => {
