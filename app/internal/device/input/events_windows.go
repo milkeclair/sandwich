@@ -7,6 +7,10 @@ import "math"
 // 通常のデスクトップでも、権限の異なるウィンドウへの入力は拒否される。
 // 拒否された操作を別の画面で再送せず、共有停止の条件だけを確認する。
 func (k *keyboard) apply(event Event) bool {
+	if event.Relative && !k.acceptRelative(event) {
+		return true
+	}
+
 	switch event.Kind {
 	case "focus":
 		_, _, _ = enumWindows.Call(focusWindow, uintptr(event.Monitor))
@@ -17,9 +21,7 @@ func (k *keyboard) apply(event Event) bool {
 	case buttonEvent:
 		return k.click(event.Code, event.Down) || k.safe()
 	case moveEvent:
-		ok, _, _ := cursor.Call(uintptr(event.X), uintptr(event.Y))
-
-		return ok != 0 || k.safe()
+		return moveMouse(event) || k.safe()
 	case wheelEvent:
 		if !event.validWheel() {
 			return false
