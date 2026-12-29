@@ -9,7 +9,9 @@ const width = 320;
 const height = 240;
 
 function playback(video: HTMLCanvasElement, events: string[]) {
-	const frame: { callback?: VideoFrameRequestCallback } = {};
+	const frame: { callback?: VideoFrameRequestCallback; ready: boolean } = {
+		ready: false,
+	};
 
 	vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
 	Object.defineProperty(video, "getContext", {
@@ -29,6 +31,7 @@ function playback(video: HTMLCanvasElement, events: string[]) {
 
 		if (element instanceof HTMLVideoElement) {
 			Object.defineProperties(element, {
+				readyState: { configurable: true, get: () => (frame.ready ? 2 : 0) },
 				videoWidth: { value: width },
 				videoHeight: { value: height },
 			});
@@ -47,6 +50,7 @@ function playback(video: HTMLCanvasElement, events: string[]) {
 			throw Error("描画処理が未登録です");
 		}
 
+		frame.ready = true;
 		frame.callback(0, {
 			presentedFrames: 1,
 			width,

@@ -52,7 +52,9 @@ function paintTarget() {
 it("映像要素にフレームがなければ元の表示を保つ", () => {
 	const { video, paint, activate } = paintTarget();
 	const before = [video.width, video.height];
-	paint(document.createElement("video"), { width, height });
+	const player = document.createElement("video");
+	Object.defineProperty(player, "readyState", { value: 0 });
+	paint(player, { width, height });
 	expect([video.width, video.height]).toEqual(before);
 	expect(activate).not.toHaveBeenCalled();
 });
