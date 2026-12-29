@@ -46,6 +46,23 @@ function decoder(value: number | undefined) {
 	return value === 1 ? "はい" : "いいえ";
 }
 
+function pipeline(sample: Record<string, number | undefined>) {
+	const frames = [sample.framesReceived, sample.decoded, sample.drawn]
+		.map((count) => count ?? "—")
+		.join("/");
+	const requests = [sample.nackCount, sample.pliCount, sample.firCount]
+		.map((count) => count ?? "—")
+		.join("/");
+
+	return [
+		`映像 受信/復号/描画 ${frames} 枚`,
+		`復旧要求 ${sample.refreshes ?? "—"} 回`,
+		`再送受信 ${sample.retransmitted ?? "—"} 個`,
+		`NACK/PLI/FIR ${requests} 回`,
+		`キーフレーム復号 ${sample.keyFramesDecoded ?? "—"} 枚`,
+	];
+}
+
 export function summary(
 	sample: Record<string, number | undefined>,
 	{ codec, lost }: Display,
@@ -53,6 +70,7 @@ export function summary(
 	return [
 		`操作側 ${codec}`,
 		format(sample.fps, " FPS"),
+		...pipeline(sample),
 		`描画落ち ${format(sample.drawLossPct, "%")}`,
 		`RTT ${format(sample.rttMs, " ms")}`,
 		`受信 ${format(sample.rxKbps, " kbps")}`,

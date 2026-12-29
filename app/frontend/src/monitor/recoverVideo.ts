@@ -3,7 +3,7 @@ const retryMs = 1000;
 const maxBuffered = 4096;
 
 // 映像トラックだけが停止しても、操作経路は接続済みのままになり得る。
-// 映像情報の受信を契機に、選択中のトラックの復旧を要求する。
+// 映像通知と生存確認の両方から呼ぶので、直近の要求時刻を共有する。
 type Display = { screen?: number; generation?: number };
 type Watch = Display & {
 	enabled?: boolean;
@@ -15,6 +15,7 @@ type Watch = Display & {
 	header?: Display & { codec?: string };
 };
 type Recovery = {
+	metrics?: { source: { refreshes?: number } };
 	players?: ReadonlyMap<number, unknown>;
 	readers?: ReadonlyMap<number, unknown>;
 	lastDrawn?: number;
@@ -52,4 +53,9 @@ export function recoverVideo(
 
 	channel.send(JSON.stringify({ kind: "refresh", screen, generation }));
 	playback.lastRefresh = now;
+
+	if (playback.metrics) {
+		const source = playback.metrics.source;
+		source.refreshes = (source.refreshes ?? 0) + 1;
+	}
 }

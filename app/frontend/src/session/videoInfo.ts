@@ -62,10 +62,9 @@ export function videoInfo(
 			session.header = header;
 			play(session);
 			const now = performance.now();
-			const visible =
-				document.visibilityState === "visible" && document.hasFocus();
+			const visible = document.visibilityState === "visible";
 
-			reportFrames(session, { now, visible });
+			reportFrames(session, { now, visible: visible && document.hasFocus() });
 			adapt(session, header);
 			recoverVideo(session, {
 				playback: session,

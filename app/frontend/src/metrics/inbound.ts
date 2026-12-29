@@ -5,6 +5,16 @@ interface Packets {
 	received: number;
 	lost: number;
 	retransmitted: number;
+	recovery: Recovery;
+	bytes: number;
+}
+
+interface Recovery {
+	nack: number;
+	pli: number;
+	fir: number;
+	keys: number;
+	freezes: number;
 }
 
 export interface Inbound {
@@ -49,6 +59,16 @@ function bufferTime(current: Inbound["buffer"], previous: Inbound["buffer"]) {
 	return (seconds * milliseconds) / frames;
 }
 
+function recovery(current: Recovery, previous: Recovery) {
+	return {
+		nackCount: delta(current.nack, previous.nack),
+		pliCount: delta(current.pli, previous.pli),
+		firCount: delta(current.fir, previous.fir),
+		keyFramesDecoded: delta(current.keys, previous.keys),
+		freezeCount: delta(current.freezes, previous.freezes),
+	};
+}
+
 function changes(current: Inbound, previous: Inbound) {
 	const received = delta(current.packets.received, previous.packets.received);
 	const missing = delta(current.packets.lost, previous.packets.lost);
@@ -65,7 +85,14 @@ function changes(current: Inbound, previous: Inbound) {
 			: undefined;
 
 	return {
-		packets: { received, missing, retransmitted, packetLossPct },
+		recovery: recovery(current.packets.recovery, previous.packets.recovery),
+		packets: {
+			received,
+			missing,
+			retransmitted,
+			packetLossPct,
+			videoBytes: delta(current.packets.bytes, previous.packets.bytes),
+		},
 		timing: {
 			bufferMs: bufferTime(current.buffer, previous.buffer),
 			decodeMs:
@@ -73,9 +100,11 @@ function changes(current: Inbound, previous: Inbound) {
 					? (seconds * milliseconds) / decoded
 					: undefined,
 		},
-		framesReceived: delta(current.frames.received, previous.frames.received),
-		framesDropped: delta(current.frames.dropped, previous.frames.dropped),
-		decoded,
+		frames: {
+			framesReceived: delta(current.frames.received, previous.frames.received),
+			framesDropped: delta(current.frames.dropped, previous.frames.dropped),
+			decoded,
+		},
 	};
 }
 
@@ -119,6 +148,14 @@ export function inbound(
 				received: video.packetsReceived,
 				lost: video.packetsLost,
 				retransmitted: video.retransmittedPacketsReceived,
+				recovery: {
+					nack: video.nackCount,
+					pli: video.pliCount,
+					fir: video.firCount,
+					keys: video.keyFramesDecoded,
+					freezes: video.freezeCount,
+				},
+				bytes: video.bytesReceived,
 			},
 		};
 		result.current = current;

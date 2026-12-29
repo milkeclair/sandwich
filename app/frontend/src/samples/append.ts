@@ -40,6 +40,13 @@ const fields = [
 	"received",
 	"missing",
 	"retransmitted",
+	"videoBytes",
+	"refreshes",
+	"nackCount",
+	"pliCount",
+	"firCount",
+	"keyFramesDecoded",
+	"freezeCount",
 	"packetLossPct",
 ];
 

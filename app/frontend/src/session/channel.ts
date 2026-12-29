@@ -1,3 +1,4 @@
+import { recoverVideo } from "../monitor/recoverVideo";
 import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Channel } from "../sessionTypes";
@@ -76,7 +77,22 @@ export function channel(
 			window.sandwichPulse = pulse;
 		}
 
-		session.pulse = setInterval(pulse, pulseMs);
+		session.pulse = setInterval(() => {
+			pulse();
+
+			// 映像情報の通知自体が途切れたときも、操作経路から復旧を要求できるようにする。
+			if (
+				connection.current === session &&
+				session.channel === wire &&
+				!session.consent
+			) {
+				recoverVideo(session, {
+					now: performance.now(),
+					visible: document.visibilityState === "visible",
+					playback: session,
+				});
+			}
+		}, pulseMs);
 		session.generation = 1;
 		session.screen = 0;
 		wire.binaryType = "arraybuffer";
