@@ -54,7 +54,8 @@ bool Hardware::configure(unsigned fps, unsigned bps) {
     return false;
   config = preset.presetCfg;
   config.profileGUID = NV_ENC_AV1_PROFILE_MAIN_GUID;
-  config.gopLength = 5 * fps;
+  // 定期キーフレームの送出待ちで画面が止まるため、開始時と復旧要求時に明示的に送る。
+  config.gopLength = NVENC_INFINITE_GOPLENGTH;
   config.frameIntervalP = 1;
   config.rcParams.rateControlMode = NV_ENC_PARAMS_RC_CBR;
   config.rcParams.averageBitRate = bps;
