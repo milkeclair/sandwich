@@ -12,9 +12,11 @@ import (
 	"github.com/pion/webrtc/v4"
 )
 
-const relativeMouse = runtime.GOOS == "windows" && runtime.GOARCH == "amd64"
+const macOS = runtime.GOOS == "darwin"
 
-const fineWheel = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+const relativeMouse = macOS || runtime.GOOS == "linux" || (runtime.GOOS == "windows" && runtime.GOARCH == "amd64")
+
+const fineWheel = runtime.GOOS == "windows" || macOS
 
 type delivery struct {
 	cadence cadence
