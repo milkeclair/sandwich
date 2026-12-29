@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { movement } from "./session/movement";
 import { query } from "./session/query";
 import { remoteCursor } from "./session/remoteCursor";
 import { setup } from "./tests/monitor";
@@ -50,4 +51,39 @@ it("Linuxの映像デコーダーを変えずに座標を渡す", () => {
 	);
 	read(JSON.stringify(packet));
 	expect(received).toEqual([JSON.stringify(packet)]);
+});
+
+function prediction() {
+	const view = cursorView();
+	const { video, session } = view;
+	remoteCursor(session, { video, packet });
+	const move = movement({ current: session }, { video, transmit: () => {} });
+	move(new MouseEvent("pointermove", { clientX: 0, clientY: 0 }));
+
+	return view;
+}
+
+it("移動の返信を受け取る前に手元の位置を表示する", () => {
+	const { cursor } = prediction();
+	expect(cursor.style.transform).toBe("translate3d(0px,0px,0)");
+});
+
+it("移動前の通知でカーソルを巻き戻さない", () => {
+	const { cursor, session, video } = prediction();
+	remoteCursor(session, { video, packet: { ...packet, ack: 0 } });
+	expect(cursor.style.transform).toBe("translate3d(0px,0px,0)");
+});
+
+it("最新の移動を反映した相手の座標で補正する", () => {
+	const { cursor, session, video } = prediction();
+	remoteCursor(session, { video, packet: { ...packet, ack: 1 } });
+	expect(cursor.style.transform).toBe("translate3d(320px,0px,0)");
+});
+
+it("操作先で非表示の矢印を手元の移動で再表示しない", () => {
+	const { cursor, session, video } = cursorView();
+	remoteCursor(session, { video, packet: { ...packet, cursor: false } });
+	const move = movement({ current: session }, { video, transmit: () => {} });
+	move(new MouseEvent("pointermove", { clientX: 0, clientY: 0 }));
+	expect(cursor.hidden).toBe(true);
 });

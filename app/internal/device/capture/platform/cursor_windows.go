@@ -17,10 +17,26 @@ type cursorInfo struct {
 
 const SupportsCursor = true
 
-func Cursor() (image.Point, bool) {
+type Pointer struct {
+	handle uintptr
+	icon   string
+}
+
+func (p *Pointer) Icon() string { return p.icon }
+
+func (p *Pointer) Read() (image.Point, bool) {
 	var info cursorInfo
 	info.size = uint32(unsafe.Sizeof(info))
 	ok, _, _ := getCursorInfo.Call(uintptr(unsafe.Pointer(&info)))
 
-	return image.Pt(int(info.x), int(info.y)), ok != 0 && info.flags == 1
+	if ok == 0 || info.flags != 1 {
+		return image.Point{}, false
+	}
+
+	if info.handle != p.handle {
+		p.handle = info.handle
+		p.icon = cursorIcon(info.handle)
+	}
+
+	return image.Pt(int(info.x), int(info.y)), true
 }

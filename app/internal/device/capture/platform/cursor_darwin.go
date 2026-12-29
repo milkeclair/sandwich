@@ -19,7 +19,11 @@ import "image"
 
 const SupportsCursor = true
 
-func Cursor() (image.Point, bool) {
+type Pointer struct{}
+
+func (*Pointer) Icon() string { return "" }
+
+func (*Pointer) Read() (image.Point, bool) {
 	var point C.CGPoint
 	if C.cursorLocation(&point) == 0 {
 		return image.Point{}, false

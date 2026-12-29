@@ -51,7 +51,7 @@ func (f *output) draw(ctx context.Context, target frameTarget) string {
 		return "画面構成が変わりました。再接続してください。"
 	}
 
-	f.delivery.publish(target)
+	f.text.publish(target)
 	f.publishPreview(ctx, target)
 
 	if target.channel.BufferedAmount() > maxBuffer {

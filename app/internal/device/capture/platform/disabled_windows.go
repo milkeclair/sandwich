@@ -11,3 +11,5 @@ import (
 func NewReader() func(capture.Display) *image.RGBA {
 	return func(capture.Display) *image.RGBA { return nil }
 }
+
+func cursorIcon(_ uintptr) string { return "" }

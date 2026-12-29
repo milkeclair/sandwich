@@ -1,8 +1,11 @@
-import { content } from "../pointer/content";
 import type { Session } from "../sessionState";
+import { cursorIcon } from "./cursorIcon";
+import { placeCursor } from "./placeCursor";
 
 type CursorPacket = {
 	cursor: boolean;
+	ack?: number;
+	icon?: string;
 	generation: number;
 	screen: number;
 	x: number;
@@ -18,7 +21,13 @@ function valid(axis: number) {
 export function remoteCursor(
 	session: Pick<
 		Session,
-		"screen" | "generation" | "cursorSync" | "enabled" | "consent"
+		| "screen"
+		| "generation"
+		| "cursorSync"
+		| "enabled"
+		| "consent"
+		| "moveId"
+		| "position"
 	>,
 	{ video, packet }: { video: HTMLCanvasElement; packet: CursorPacket },
 ) {
@@ -33,13 +42,9 @@ export function remoteCursor(
 	}
 
 	const cursor = document.getElementById("hostCursor");
-	const viewport = video.parentElement;
-	const box = content(video);
 
 	if (
 		!cursor ||
-		!viewport ||
-		!box ||
 		!valid(packet.x) ||
 		!valid(packet.y) ||
 		typeof packet.cursor !== "boolean"
@@ -47,15 +52,26 @@ export function remoteCursor(
 		return;
 	}
 
-	const rect = viewport.getBoundingClientRect();
-	const x =
-		box.left -
-		rect.left +
-		viewport.scrollLeft +
-		(packet.x / maximum) * box.width;
-	const y =
-		box.top - rect.top + viewport.scrollTop + (packet.y / maximum) * box.height;
+	cursorIcon(cursor, packet.icon);
 	video.style.cursor = "none";
 	cursor.hidden = !packet.cursor;
-	cursor.style.transform = `translate3d(${x}px,${y}px,0)`;
+
+	if (!packet.cursor) {
+		return;
+	}
+
+	// 送信済みの移動より前の応答で、手元の矢印を巻き戻さない。
+	if (
+		packet.ack !== undefined &&
+		session.moveId !== undefined &&
+		packet.ack !== session.moveId
+	) {
+		return;
+	}
+
+	placeCursor(video, packet);
+
+	if (document.pointerLockElement === video) {
+		session.position = { x: packet.x, y: packet.y };
+	}
 }

@@ -102,7 +102,10 @@ func (f *output) control(cmd command, target controls) string {
 
 		return ""
 	default:
-		return target.dispatch(cmd)
+		reason := target.dispatch(cmd)
+		f.cursor.confirm(cmd, *target.view)
+
+		return reason
 	}
 }
 
@@ -146,6 +149,7 @@ func (f *output) selectScreen(change screenChange, target controls) string {
 		return end
 	}
 
+	f.cursor.stop()
 	f.video.preview.discard()
 	f.sender.load = pressure{}
 	f.size = resolution{limit: change.limit}
