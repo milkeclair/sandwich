@@ -5,8 +5,10 @@ import { bindEdges } from "./monitor/bindEdges";
 
 const width = 480;
 const height = 320;
-const dwellMs = 200;
+const dwellMs = 2_000;
+
 const inset = 12;
+const edge = 16;
 const maximum = 65535;
 
 afterEach(() => {
@@ -65,7 +67,7 @@ function crossing(side: "top" | "bottom", { isTrusted = true } = {}) {
 	};
 	Reflect.apply(move, video, [{ ...mouse, clientY: height / 2 }]);
 	Reflect.apply(move, video, [
-		{ ...mouse, clientY: side === "top" ? 0 : height - 1 },
+		{ ...mouse, clientY: side === "top" ? edge : height - edge },
 	]);
 
 	return { current, video, bridge, send };

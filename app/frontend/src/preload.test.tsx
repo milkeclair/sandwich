@@ -8,24 +8,26 @@ import { headers } from "./viewerHeader";
 
 const middle = 120;
 const right = 319;
-const dwell = 200;
+const previewDelayMs = 1_800;
+const remainingMs = 200;
 const expiry = 500;
 
 const packet = { previewId: 1, screen: 0, generation: 2, image: "YQ==" };
 const bytes = JSON.stringify(packet).length;
 
 function ready() {
-	const view = setup();
-	Object.assign(view.current.header, { preview: true });
+	const { current, events, move } = setup();
+	Object.assign(current.header, { preview: true });
 	const bitmap = { width: 320, height: 180, close: vi.fn() };
 	vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
 
-	return {
-		current: view.current,
-		events: view.events,
-		move: view.move,
-		bitmap,
-	};
+	return { current, events, move, bitmap };
+}
+
+function startPreview(move: (x: number) => void) {
+	move(middle);
+	move(right);
+	vi.advanceTimersByTime(previewDelayMs);
 }
 
 function hover() {
@@ -37,21 +39,19 @@ function hover() {
 
 it("移動を確定するまでは表示も入力先も変えない", async () => {
 	const { move, current, events } = ready();
-	move(middle);
-	move(right);
+	startPreview(move);
 	await receivePreview(current, { header: packet, length: bytes });
-	vi.advanceTimersByTime(dwell - 1);
+	vi.advanceTimersByTime(remainingMs - 1);
 	expect(events).not.toContain("draw");
 	expect(current).toMatchObject({ screen: 1, enabled: true });
 });
 
-it("同じ端では一度だけ先読みし200msで描画しても通常映像まで入力を止める", async () => {
+it("同じ端では一度だけ先読みし2秒で描画しても通常映像まで入力を止める", async () => {
 	const { move, current, events, bitmap } = ready();
-	move(middle);
-	move(right);
+	startPreview(move);
 	move(right);
 	await receivePreview(current, { header: packet, length: bytes });
-	vi.advanceTimersByTime(dwell);
+	vi.advanceTimersByTime(remainingMs);
 	expect(
 		events.filter((entry) => entry.includes('"kind":"preview"')),
 	).toHaveLength(1);
@@ -74,7 +74,7 @@ it("タブから離れれば画像を解放して次の選択に流用しない"
 	expect(events).not.toContain("draw");
 });
 
-it("タブ選択時は200msを待たず描画する", async () => {
+it("タブ選択時は2秒を待たず描画する", async () => {
 	const { current, events } = ready();
 	const tab = hover();
 	await receivePreview(current, { header: packet, length: bytes });
@@ -84,8 +84,7 @@ it("タブ選択時は200msを待たず描画する", async () => {
 
 it("端から離れた後に復号された画像を解放する", async () => {
 	const { move, current, bitmap } = ready();
-	move(middle);
-	move(right);
+	startPreview(move);
 	const decoding = receivePreview(current, { header: packet, length: bytes });
 	move(middle);
 	await decoding;
@@ -184,4 +183,14 @@ it("通信経路から届く静止画では通常映像のヘッダーを上書�
 	expect(events).toContain("draw");
 	expect(current.header.screen).toBe(1);
 	expect(finish).not.toHaveBeenCalled();
+});
+
+it("先読み前に端を離れると要求を送らない", () => {
+	const { move, events } = ready();
+	move(middle);
+	move(right);
+	vi.advanceTimersByTime(previewDelayMs - 1);
+	move(middle);
+	vi.advanceTimersByTime(remainingMs + 1);
+	expect(events.some((raw) => raw.includes('"kind":"preview"'))).toBe(false);
 });

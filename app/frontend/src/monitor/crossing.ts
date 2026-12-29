@@ -3,7 +3,7 @@ import type { Box, Edge, Point, Side } from "../sessionTypes";
 
 type DestinationOptions = { side: Side; x: number; y: number; box: Box };
 
-const margin = 8;
+const margin = 16;
 const returnDistance = 24;
 
 function unlock(

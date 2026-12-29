@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { arrive } from "./monitor/arrive";
 import { setup } from "./tests/monitor";
 
-const dwellMs = 200;
+const dwellMs = 2_000;
 const cooldownMs = 300;
 const middle = 120;
 const right = 319;
@@ -23,7 +23,7 @@ it("端を離れると滞在時間を持ち越さない", () => {
 	expect(current.screen).toBe(1);
 });
 
-it("同じ辺をなぞると最後の座標で200ms後に移動する", () => {
+it("同じ辺をなぞると最後の座標で2秒後に移動する", () => {
 	const { move, current, video } = setup();
 	move(middle);
 	move(right);
@@ -133,12 +133,12 @@ it("300ms経過と24pxの移動後は逆側へ戻れる", () => {
 	expect(current.screen).toBe(0);
 });
 
-it("左端8pxで静止したまま隣へ移る", () => {
+it("左端16pxで静止したまま隣へ移る", () => {
 	const { move, current } = setup();
 	Object.assign(current, {
 		edges: [{ side: "left", screen: 0, span: 1080, offset: -9, length: 1080 }],
 	});
-	const edge = 8;
+	const edge = 16;
 	move(middle);
 	move(edge);
 	vi.advanceTimersByTime(dwellMs);
