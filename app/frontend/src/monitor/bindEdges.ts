@@ -1,7 +1,7 @@
 import { content } from "../pointer/content";
+import { locked } from "../pointer/locked";
 import type { Connection, Session } from "../sessionState";
 import type { Bridge, Landing, Timer, Wait } from "../sessionTypes";
-
 import { cancelPreview } from "./cancelPreview";
 import { crossing } from "./crossing";
 import { placeCursor } from "./placeCursor";
@@ -27,7 +27,7 @@ function blocked(
 		!session?.enabled ||
 		session.role !== "viewer" ||
 		!session.edges?.length ||
-		document.pointerLockElement === video ||
+		locked(video) ||
 		event.pointerType !== "mouse" ||
 		event.buttons ||
 		session.drag ||

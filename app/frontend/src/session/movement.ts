@@ -1,3 +1,4 @@
+import { locked } from "../pointer/locked";
 import { position as coordinates } from "../pointer/position";
 import { relative } from "../pointer/relative";
 import type { Services } from "../sessionActions";
@@ -17,11 +18,16 @@ export function movement(
 		transmit,
 	}: { video: HTMLCanvasElement; transmit: Services["transmit"] },
 ) {
-	return function move(event: MouseEvent, { isWheel = false } = {}) {
-		const position =
-			document.pointerLockElement === video
-				? relative(video, { event, origin: connection.current?.position })
-				: coordinates(video, event);
+	return function move(
+		event: Pick<
+			MouseEvent,
+			"type" | "movementX" | "movementY" | "clientX" | "clientY"
+		>,
+		{ isWheel = false } = {},
+	) {
+		const position = locked(video)
+			? relative(video, { event, origin: connection.current?.position })
+			: coordinates(video, event);
 
 		const session = connection.current;
 

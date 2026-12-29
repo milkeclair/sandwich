@@ -15,7 +15,13 @@ function coordinate(
 
 export function relative(
 	video: HTMLCanvasElement,
-	{ event, origin }: { event: MouseEvent; origin: Point | undefined },
+	{
+		event,
+		origin,
+	}: {
+		event: Pick<MouseEvent, "type" | "movementX" | "movementY">;
+		origin: Point | undefined;
+	},
 ) {
 	const box = content(video);
 

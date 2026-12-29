@@ -1,3 +1,4 @@
+import { locked } from "../pointer/locked";
 import type { Session } from "../sessionState";
 import { cursorIcon } from "./cursorIcon";
 import { cursorVisibility } from "./cursorVisibility";
@@ -73,7 +74,7 @@ export function remoteCursor(
 
 	placeCursor(video, packet);
 
-	if (document.pointerLockElement === video) {
+	if (locked(video)) {
 		session.position = { x: packet.x, y: packet.y };
 	}
 }

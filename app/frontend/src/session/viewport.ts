@@ -7,7 +7,7 @@ import { cursorVisibility } from "./cursorVisibility";
 
 import { query } from "./query";
 
-type BindViewportOptions = {
+type BindViewportOptions = Pick<Services, "macCursor"> & {
 	video: HTMLCanvasElement;
 	zoom: Services["zoom"];
 	transmit: Services["transmit"];
@@ -16,7 +16,7 @@ type BindViewportOptions = {
 
 export function bindViewport(
 	connection: Pick<Connection, "current">,
-	{ video, zoom, transmit, finish }: BindViewportOptions,
+	{ video, zoom, transmit, finish, macCursor }: BindViewportOptions,
 ) {
 	const touch = window.sandwichAndroid
 		? bindTouch(connection, { video, zoom, transmit })
@@ -34,8 +34,8 @@ export function bindViewport(
 	window.addEventListener("focus", () =>
 		cursorVisibility(video, { isActive: true }),
 	);
-	bindLock(connection, { video, transmit });
-	bindIme(connection, { video, transmit });
+	bindLock(connection, { video, transmit, macCursor });
+	bindIme(connection, { video, transmit, macCursor });
 	tools.ontoggle = () => {
 		if (!tools.open && !video.hidden) {
 			video.focus({ preventScroll: true });
