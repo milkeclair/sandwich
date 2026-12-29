@@ -57,6 +57,10 @@ func (s selection) event(cmd command) (input.Event, bool) {
 	}
 
 	event := input.Event{Monitor: s.Layout[s.Index].ID, Kind: cmd.Kind, Code: cmd.Code, Down: cmd.Down, Y: cmd.Y}
+	if cmd.Relative {
+		return relativeEvent(event, cmd)
+	}
+
 	switch cmd.Kind {
 	case moveInput, buttonInput:
 		p, ok := s.Layout.Point(s.Index, image.Pt(cmd.X, cmd.Y))
@@ -65,7 +69,7 @@ func (s selection) event(cmd command) (input.Event, bool) {
 		}
 
 		event.X, event.Y = p.X, p.Y
-	case "key", "wheel", resetInput:
+	case "key", wheelInput, resetInput:
 	default:
 		return input.Event{}, false
 	}
@@ -165,7 +169,7 @@ func (target controls) dispatch(cmd command) string {
 	view, apply := target.view, target.apply
 	screens := view.Layout
 
-	if !view.shown {
+	if !view.shown || (cmd.Relative && !relativeMouse) {
 		return ""
 	}
 
@@ -179,7 +183,7 @@ func (target controls) dispatch(cmd command) string {
 		return "画面構成が変わりました。再接続してください。"
 	}
 
-	if event.Kind == buttonInput && event.Down {
+	if event.Kind == buttonInput && event.Down && !event.Relative {
 		apply(input.Event{Kind: moveInput, Monitor: event.Monitor, X: event.X, Y: event.Y})
 	}
 

@@ -24,7 +24,7 @@ func waitResumeFrame(ctx context.Context, incoming <-chan command, position coor
 func discardPriorCommands(generation int, handle func(command) string) func(command) string {
 	return func(cmd command) string {
 		switch cmd.Kind {
-		case "select", shownInput, "reset", moveInput, buttonInput, "key", "wheel":
+		case "select", shownInput, "reset", moveInput, buttonInput, "key", wheelInput:
 			if cmd.Generation < generation {
 				return ""
 			}
