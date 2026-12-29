@@ -19,15 +19,15 @@ export function draw(
 ) {
 	const start = timing ? performance.now() : 0;
 
-	if (video.width !== width || video.height !== height) {
-		video.width = width;
-		video.height = height;
-	}
-
 	const context = video.getContext("2d", options);
 
 	if (!context) {
 		throw Error();
+	}
+
+	if (video.width !== width || video.height !== height) {
+		video.width = width;
+		video.height = height;
 	}
 
 	context.drawImage(image, 0, 0);

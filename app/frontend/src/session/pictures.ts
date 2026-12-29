@@ -4,6 +4,7 @@ import type { Header, Metrics } from "../sessionTypes";
 
 import { confirmConsent } from "./consentInput";
 import { draw } from "./draw";
+import { present } from "./present";
 
 const frameLimit = 16_777_216;
 const microsecondsPerMs = 1000;
@@ -61,6 +62,7 @@ function renderer(
 			if (
 				connection.current !== session ||
 				session.generation !== generation ||
+				session.screen !== screen ||
 				!!session.consent !== (header.consent === 1) ||
 				number <= order.painted
 			) {
@@ -84,17 +86,29 @@ function renderer(
 			}
 
 			order.painted = number;
-			draw(video, {
-				image: bitmap,
-				timing: session.metrics?.counters.draw,
-				width: bitmap.width,
-				height: bitmap.height,
-			});
-			activate(session, { screen, count });
+
+			if (showBitmap(session, { video, bitmap })) {
+				activate(session, { screen, count });
+			}
 		} finally {
 			bitmap.close();
 		}
 	};
+}
+
+function showBitmap(
+	session: Pick<Session, "switchStart" | "metrics">,
+	{ video, bitmap }: { video: HTMLCanvasElement; bitmap: ImageBitmap },
+) {
+	return present(
+		{ video, session },
+		{
+			image: bitmap,
+			width: bitmap.width,
+			height: bitmap.height,
+			timing: session.metrics?.counters.draw,
+		},
+	);
 }
 
 function drawConsent(

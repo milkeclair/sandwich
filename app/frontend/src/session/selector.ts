@@ -2,7 +2,6 @@ import { cancelPreview } from "../monitor/cancelPreview";
 import type { Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 
-import { query } from "./query";
 import { showPreview } from "./showPreview";
 import { statusText } from "./status";
 
@@ -32,7 +31,7 @@ function suspend(
 	session.enabled = false;
 	session.landing = undefined;
 	session.inside = undefined;
-	query("#size").textContent = "";
+
 	resolution.disabled = fps.disabled = true;
 
 	for (const tab of monitor.children) {
@@ -65,7 +64,6 @@ export function selector(
 
 		if (isSwitching) {
 			session.returnEdge = undefined;
-			video.parentElement?.scrollTo(0, 0);
 		}
 
 		transmit("reset");

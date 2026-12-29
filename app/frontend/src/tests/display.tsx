@@ -13,11 +13,19 @@ function playback(video: HTMLCanvasElement, events: string[]) {
 
 	vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
 	Object.defineProperty(video, "getContext", {
+		configurable: true,
 		value: () => ({ drawImage: () => events.push("draw") }),
 	});
 	const create = document.createElement.bind(document);
 	vi.spyOn(document, "createElement").mockImplementation((tag) => {
 		const element = create(tag);
+
+		if (element instanceof HTMLCanvasElement) {
+			Object.defineProperty(element, "getContext", {
+				configurable: true,
+				value: () => ({ drawImage: vi.fn() }),
+			});
+		}
 
 		if (element instanceof HTMLVideoElement) {
 			Object.defineProperties(element, {
