@@ -3,6 +3,7 @@ import type { Connection } from "../sessionState";
 import { bindTouch } from "../touch/bindTouch";
 import { bindIme } from "./bindIme";
 import { bindLock } from "./bindLock";
+import { cursorVisibility } from "./cursorVisibility";
 
 import { query } from "./query";
 
@@ -21,6 +22,18 @@ export function bindViewport(
 		? bindTouch(connection, { video, zoom, transmit })
 		: undefined;
 	const tools = query("#tools");
+	video.addEventListener("blur", () =>
+		cursorVisibility(video, { isActive: false }),
+	);
+	video.addEventListener("focus", () =>
+		cursorVisibility(video, { isActive: document.hasFocus() }),
+	);
+	window.addEventListener("blur", () =>
+		cursorVisibility(video, { isActive: false }),
+	);
+	window.addEventListener("focus", () =>
+		cursorVisibility(video, { isActive: true }),
+	);
 	bindLock(connection, { video, transmit });
 	bindIme(connection, { video, transmit });
 	tools.ontoggle = () => {
@@ -36,6 +49,7 @@ export function bindViewport(
 		const fit = zoom.value === "100";
 		video.style.setProperty("--zoom", fit ? "" : `${zoom.value}%`);
 		video.style.setProperty("--height", fit ? "" : "auto");
+		video.parentElement?.toggleAttribute("data-scroll", !fit);
 		video.parentElement?.scrollTo(0, 0);
 	}
 	zoom.onchange = () => {

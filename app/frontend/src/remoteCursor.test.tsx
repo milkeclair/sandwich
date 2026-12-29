@@ -87,3 +87,27 @@ it("操作先で非表示の矢印を手元の移動で再表示しない", () =
 	move(new MouseEvent("pointermove", { clientX: 0, clientY: 0 }));
 	expect(cursor.hidden).toBe(true);
 });
+
+it("操作画面を離れたら手元の矢印だけを残す", () => {
+	const { session, video, cursor } = cursorView();
+	remoteCursor(session, { video, packet });
+	fireEvent.blur(window);
+	expect(cursor.style.visibility).toBe("hidden");
+	expect(video.style.cursor).toBe("");
+});
+
+it("別のアプリへ移った後に座標が届いても相手の矢印を重ねない", () => {
+	const { session, video, cursor } = cursorView();
+	video.blur();
+	remoteCursor(session, { video, packet });
+	expect(cursor.style.visibility).toBe("hidden");
+});
+
+it("映像の拡大を解除するとスクロール範囲も戻る", () => {
+	const { video } = setup();
+	const zoom = query("#zoom");
+	fireEvent.change(zoom, { target: { value: "150" } });
+	expect(video.parentElement?.hasAttribute("data-scroll")).toBe(true);
+	fireEvent.change(zoom, { target: { value: "100" } });
+	expect(video.parentElement?.hasAttribute("data-scroll")).toBe(false);
+});
