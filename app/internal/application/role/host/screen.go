@@ -88,7 +88,7 @@ func (f *output) control(cmd command, target controls) string {
 	case shownInput:
 		return f.confirm(cmd.coordinates, target)
 	case "select":
-		return f.selectScreen(screenChange{position: cmd.coordinates, limit: cmd.Limit}, target)
+		return f.selectScreen(screenChange{position: cmd.coordinates, limit: cmd.Limit, fixed: cmd.Fixed}, target)
 	case "playback":
 		if target.view.shown && cmd.Generation == target.view.Generation && cmd.Screen == target.view.Index && cmd.FPS >= 0 && cmd.FPS <= fastFPS {
 			f.sender.load.rendered = &cmd.FPS
@@ -135,6 +135,7 @@ func (f *output) confirm(cmd coordinates, target controls) string {
 }
 
 type screenChange struct {
+	fixed    bool
 	position coordinates
 	limit    int
 }
@@ -152,7 +153,7 @@ func (f *output) selectScreen(change screenChange, target controls) string {
 	f.cursor.stop()
 	f.video.preview.discard()
 	f.sender.load = pressure{}
-	f.size = resolution{limit: change.limit}
+	f.size = resolution{limit: change.limit, fixed: change.fixed}
 	f.last = nil
 	f.metrics = nil
 	f.video.reset()

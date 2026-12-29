@@ -93,6 +93,14 @@ func (f *output) configure(cmd command, playback playback) {
 		return
 	}
 
+	if view.shown && cmd.Kind == "quality" {
+		f.size.fixed = cmd.Fixed
+		f.sender.load = pressure{}
+		f.cadence = cadence{}
+
+		return
+	}
+
 	if cmd.Kind == "rate" {
 		if !f.video.setRate(cmd.FPS) {
 			return

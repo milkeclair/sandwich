@@ -69,15 +69,6 @@ func (s *vp9Source) snapshot(display capture.Display, options captureOptions) ([
 	return encoded, time.Since(start)
 }
 
-func fit(size image.Point, limit int) image.Point {
-	short := min(size.X, size.Y)
-	if limit <= 0 || short <= limit {
-		return size
-	}
-
-	return image.Pt((size.X*limit+short/2)/short, (size.Y*limit+short/2)/short)
-}
-
 func (s *vp9Source) acquire(display capture.Display, size *resolution) *image.RGBA {
 	var frame *image.RGBA
 

@@ -11,8 +11,8 @@ const (
 
 type videoOptions struct {
 	clipInfo
-	Enabled, CursorSync   bool
-	FPS, Limit, PreviewID int
+	Enabled, CursorSync, Fixed bool
+	FPS, Limit, PreviewID      int
 }
 
 type coordinates struct {

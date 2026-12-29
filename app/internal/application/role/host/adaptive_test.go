@@ -113,3 +113,14 @@ func TestOldPlayback(t *testing.T) {
 		t.Fatal("切り替え前の描画数が残った")
 	}
 }
+
+func TestViewerAtThirty(t *testing.T) {
+	now := time.Now()
+	setting := quality{fps: 60, bps: 11_000_000, size: resolution{original: 1080, pixels: image.Pt(1920, 1080)}}
+	drawn := 34
+
+	load := pressure{start: now, frames: 60, rendered: &drawn, slow: 2}
+	if got := load.suggest(now.Add(time.Second), setting); got != 0 {
+		t.Fatal("送信できている画面が縮小された", got)
+	}
+}

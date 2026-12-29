@@ -32,7 +32,7 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 	fps, size := setting.fps, setting.size
 
 	span := now.Sub(p.start)
-	if p.start.IsZero() || span < time.Second || span >= 2*time.Second {
+	if size.fixed || p.start.IsZero() || span < time.Second || span >= 2*time.Second {
 		*p = pressure{start: now}
 
 		return size.limit
@@ -42,7 +42,9 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 
 	ratio := float64(p.frames+p.idle) / (span.Seconds() * float64(fps))
 	if p.rendered != nil && p.idle == 0 {
-		ratio = min(ratio, float64(*p.rendered)/float64(fps))
+		// 送信が追いついているのに操作側の描画だけが30fps前後のとき、
+		// 解像度を落としても描画周期は改善せず、文字だけが潰れる。
+		ratio = min(ratio, float64(*p.rendered)/float64(min(fps, normalFPS)))
 	}
 
 	p.rendered = nil
