@@ -23,6 +23,7 @@ interface History {
 }
 
 interface Source {
+	refreshes?: number;
 	isWebCodecs?: boolean;
 	host?: unknown;
 	track?: string;
@@ -46,6 +47,7 @@ function reset(metrics: Metrics, history: History) {
 		timing: { now, interval: now - history.start },
 		source: {
 			track: metrics.source.track,
+			refreshes: metrics.source.refreshes ?? 0,
 			isWebCodecs: metrics.source.isWebCodecs,
 			host: hostSample(metrics.source.host),
 		},
@@ -59,6 +61,7 @@ function reset(metrics: Metrics, history: History) {
 	history.transport = undefined;
 	history.video = undefined;
 	metrics.source.host = undefined;
+	metrics.source.refreshes = 0;
 	metrics.sample = undefined;
 	metrics.counters = counters();
 
@@ -77,19 +80,21 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 	const draw = counts.draw.report();
 	const decoded = source.isWebCodecs
 		? (decode?.count ?? 0)
-		: video?.interval?.decoded;
+		: video?.interval?.frames.decoded;
 	const packets = video?.interval?.packets;
 
-	const expected = received || video?.interval?.decoded;
+	const expected = received || video?.interval?.frames.decoded;
 	// 直接描画では動画要素からフレーム単位の復号時間を取得できない。
 	const sample = {
 		...host,
+		...video?.interval?.recovery,
+		refreshes: source.refreshes,
 		intervalMs: interval,
 		fps: interval > 0 ? (drawn * milliseconds) / interval : undefined,
 		drawn,
 		efficientDecoder: video?.efficient,
-		framesReceived: video?.interval?.framesReceived,
-		framesDropped: video?.interval?.framesDropped,
+		framesReceived: video?.interval?.frames.framesReceived,
+		framesDropped: video?.interval?.frames.framesDropped,
 		decoded,
 		drawLossPct: expected
 			? Math.max(0, percent * (1 - drawn / expected))
@@ -106,6 +111,7 @@ function measure(snapshot: ReturnType<typeof reset>, reports: RTCStatsReport) {
 		txKbps: transport?.txKbps,
 		jitterMs: video?.jitterMs,
 		bufferMs: video?.interval?.timing.bufferMs,
+		videoBytes: packets?.videoBytes,
 		received: packets?.received,
 		missing: packets?.missing,
 		retransmitted: packets?.retransmitted,
