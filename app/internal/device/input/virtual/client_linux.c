@@ -194,6 +194,11 @@ int client_sync(struct client *c) {
         return 0;
     return !c->invalid;
 }
+int client_delta(struct client *c, int x, int y) {
+    zwlr_virtual_pointer_v1_motion(c->pointer, now(), wl_fixed_from_int(x), wl_fixed_from_int(y));
+    zwlr_virtual_pointer_v1_frame(c->pointer);
+    return wl_display_flush(c->display) >= 0;
+}
 int client_move(struct client *c, int x, int y, int w, int h) {
     zwlr_virtual_pointer_v1_motion_absolute(c->pointer, now(), x, y, w, h);
     zwlr_virtual_pointer_v1_frame(c->pointer);

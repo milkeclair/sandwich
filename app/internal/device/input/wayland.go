@@ -35,6 +35,10 @@ func (d *wayland) button(b int32, press uint32) bool {
 func (d *wayland) foreground() uint32 { return d.focus }
 
 func (d *wayland) apply(event Event) bool {
+	if event.Relative {
+		return d.relative(event)
+	}
+
 	switch event.Kind {
 	case "focus":
 		return d.selectFocus(event.Monitor)
