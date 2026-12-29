@@ -55,7 +55,7 @@ it("720pを選ぶと同じモニターに解像度だけを要求する", () => 
 	fireEvent.change(resolution, { target: { value: "720" } });
 	expect(transmit.mock.calls).toEqual([
 		["reset"],
-		["select", { screen: 1, limit: 720 }],
+		["select", { screen: 1, limit: 720, fixed: true }],
 	]);
 });
 it("自動ではホストの提案を採用し新しい画面まで入力を止める", () => {
@@ -75,7 +75,7 @@ it("原寸の指定を自動調整で上書きしない", () => {
 	} = viewer();
 	fireEvent.change(resolution, { target: { value: "0" } });
 	adapt(session, { limit: 0, suggested: 720 });
-	expect(transmit).not.toHaveBeenCalled();
+	expect(transmit.mock.calls).toEqual([["quality", { fixed: true }]]);
 });
 it("ドラッグ操作中は自動変更を見送る", () => {
 	const {
@@ -97,7 +97,7 @@ it("登録済みの設定を復元するときは目標FPSを先に送る", () =
 	expect(transmit.mock.calls).toEqual([
 		["rate", { fps: 30 }],
 		["reset"],
-		["select", { screen: 1, limit: 720 }],
+		["select", { screen: 1, limit: 720, fixed: true }],
 	]);
 });
 it("自動で一段下げた値は保存しない", () => {
@@ -142,4 +142,29 @@ it("キーを離した後は新しい調整の提案を受け付ける", () => {
 		["reset"],
 		["select", { screen: 1, limit: 900 }],
 	]);
+});
+
+it("自動選択中と同じ720pを指定しても固定を通知する", () => {
+	const { session, resolution, transmit } = viewer();
+	const limit = 720;
+	session.header.limit = limit;
+	fireEvent.change(resolution, { target: { value: "720" } });
+	expect(transmit.mock.calls).toEqual([["quality", { fixed: true }]]);
+});
+
+it("原寸設定を復元するときも画質優先を通知する", () => {
+	const {
+		session,
+		settings: { restore },
+		transmit,
+	} = viewer();
+	restore(session, { resolution: "0", fps: 60 });
+	expect(transmit.mock.calls).toEqual([["quality", { fixed: true }]]);
+});
+
+it("原寸から自動に戻すと同じ寸法でも固定を解除する", () => {
+	const { resolution, transmit } = viewer();
+	fireEvent.change(resolution, { target: { value: "0" } });
+	fireEvent.change(resolution, { target: { value: "auto" } });
+	expect(transmit).toHaveBeenLastCalledWith("quality", { fixed: false });
 });

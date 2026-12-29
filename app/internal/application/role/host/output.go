@@ -15,6 +15,7 @@ import (
 const fineWheel = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
 
 type delivery struct {
+	cadence cadence
 	cursor  cursorFeed
 	text    sharingText
 	last    []byte
@@ -100,31 +101,6 @@ func (f *output) publish(ctx context.Context, target frameTarget, frame picture)
 	f.last, f.sent = frame.encoded, time.Now()
 
 	return ""
-}
-
-func (f *output) capture(view selection) picture {
-	// モニター・解像度・FPS変更後の先頭は独立画像になる。旧画面の再送待ちを
-	// ここで取り込まないと、制限時間の終了後にもう一度全画面を送ってしまう。
-	if f.last == nil {
-		f.video.refreshed = time.Time{}
-	}
-
-	f.video.refresh(view.Index)
-
-	var timing *timings
-	if f.metrics != nil {
-		timing = &f.metrics.frame
-	}
-
-	started := time.Now()
-	if len(f.video.losses) > view.Index && f.video.losses[view.Index].Swap(false) && f.last != nil {
-		f.video.rate.reduce(started)
-	}
-
-	f.video.rate.update(started, f.video.rate.estimate.Target())
-	encoded, elapsed := f.video.snapshot(view.Layout[view.Index], captureOptions{fps: f.video.fps, bps: f.video.rate.bps, size: &f.size, measured: timing})
-
-	return picture{encoded: encoded, elapsed: elapsed, captured: started}
 }
 
 func (target frameTarget) sendFrame(ctx context.Context, frame picture) bool {

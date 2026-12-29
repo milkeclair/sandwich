@@ -123,7 +123,7 @@ func (frames *output) handle(ctx context.Context, target controls, params frameO
 			return ""
 		}
 
-		if cmd.Kind == "rate" || cmd.Kind == "metrics" {
+		if cmd.Kind == "rate" || cmd.Kind == "metrics" || cmd.Kind == "quality" {
 			frames.configure(cmd, playback{view: *target.view, ticker: params.ticker})
 
 			return ""

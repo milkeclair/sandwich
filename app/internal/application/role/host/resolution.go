@@ -6,6 +6,7 @@ import (
 )
 
 type resolution struct {
+	fixed    bool
 	limit    int
 	original int
 	pixels   image.Point
@@ -37,4 +38,13 @@ func (s resolution) higher() int {
 	}
 
 	return 0
+}
+
+func fit(size image.Point, limit int) image.Point {
+	short := min(size.X, size.Y)
+	if limit <= 0 || short <= limit {
+		return size
+	}
+
+	return image.Pt((size.X*limit+short/2)/short, (size.Y*limit+short/2)/short)
 }

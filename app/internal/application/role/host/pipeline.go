@@ -41,6 +41,10 @@ func (p *pacer) drain(ctx context.Context) error {
 }
 
 func (f *output) nextPicture(ctx context.Context, view selection) (picture, error) {
+	if f.size.fixed && f.last != nil && time.Now().Before(f.cadence.next) {
+		return picture{encoded: []byte{}}, nil
+	}
+
 	if f.sender.wait == nil {
 		return f.capture(view), nil
 	}

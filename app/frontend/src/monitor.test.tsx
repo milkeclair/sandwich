@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { query } from "./session/query";
 import { viewer } from "./tests/display";
 import { setup } from "./tests/monitor";
 
@@ -157,4 +158,16 @@ it("右端から17pxでは2秒待っても移動しない", () => {
 	move(width - outside);
 	vi.advanceTimersByTime(dwellMs);
 	expect(current.screen).toBe(1);
+});
+
+it("タブで別のモニターを選んでも原寸固定を伝える", () => {
+	const { events } = setup();
+	query("#resolution").value = "0";
+	fireEvent.click(screen.getByRole("tab", { name: "モニター 1" }));
+	expect(JSON.parse(events.at(-1) ?? "null")).toMatchObject({
+		kind: "select",
+		screen: 0,
+		limit: 0,
+		fixed: true,
+	});
 });

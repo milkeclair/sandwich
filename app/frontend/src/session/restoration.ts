@@ -30,15 +30,16 @@ export function restoration({
 			transmit("rate", { fps: settings.fps });
 		}
 
-		if (
-			settings.resolution !== "auto" &&
-			Number(settings.resolution) !== session.header?.limit
-		) {
-			if (session.screen === undefined) {
-				return;
-			}
+		if (settings.resolution === "auto" || session.screen === undefined) {
+			return;
+		}
 
-			select(session.screen, Number(settings.resolution));
+		const limit = Number(settings.resolution);
+
+		if (limit === session.header.limit) {
+			transmit("quality", { fixed: true });
+		} else {
+			select(session.screen, limit);
 		}
 	};
 }
