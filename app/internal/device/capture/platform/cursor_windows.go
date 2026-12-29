@@ -32,9 +32,11 @@ func (p *Pointer) Read() (image.Point, bool) {
 	if ok == 0 || info.flags != 1 {
 		return image.Point{}, false
 	}
+
 	if info.handle != p.handle {
 		p.handle = info.handle
 		p.icon = cursorIcon(info.handle)
 	}
+
 	return image.Pt(int(info.x), int(info.y)), true
 }
