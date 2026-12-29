@@ -338,7 +338,9 @@ PR は検査のみです。手動の `desktop`、`Android`、`Windows codec` は
 2. GitHub の Environment `release` は main ブランチだけに限定し、必須レビューを設定します。署名専用の 1Password Environment だけを読み取れる `OP_SERVICE_ACCOUNT_TOKEN` を Environment secret に、`OP_ENVIRONMENT_ID`、`ANDROID_CERT_SHA256`、`MAC_SIGN_ID` を Environment variables に登録します。証明書の指紋は Android が SHA-256、Mac が SHA-1 です。
 3. 1Password に `ANDROID_KEYSTORE` と `MAC_KEYSTORE`（PKCS#12をBase64化）、`ANDROID_PASSWORD` と `MAC_PASSWORD`、`UPDATE_SIGNING_KEY`（PKCS#8 PEMをBase64化）を登録します。Androidの別名は `sandwich` です。署名鍵は継続して使用します。
 
-「署名付きリリース」を main から実行し、未使用の安定版タグ（例 `v1.2.3`）を指定します。アプリ、更新情報、同梱する仲介サーバーには同じタグを使います。各項目は 0〜999 で、余分な先頭のゼロは使えません。Android の versionCode は major × 1,000,000 + minor × 1,000 + patch + 1 です。署名を許可する前に対象コミット、ワークフロー、署名処理の変更を確認してください。4環境の成果物と署名付き更新情報が揃うと、GitHub Releases に下書きができます。
+「署名付きリリース」を main から実行し、未使用の安定版タグ（例 `v1.2.3`）を指定します。アプリ、更新情報、同梱する仲介サーバーには同じタグを使います。各項目は 0〜999 で、余分な先頭のゼロは使えません。Android の versionCode は major × 1,000,000 + minor × 1,000 + patch + 1 です。
+
+4環境のビルドが成功したら、対象コミットと署名処理の変更を確認し、実行画面の「Review deployments」で `release` を1回承認します。macOS の同じジョブで Android、Mac、更新情報の順に署名します。署名と照合がすべて成功すると、別のジョブが GitHub Releases に下書きを作成します。
 
 各端末での検証後に最新版として公開します。Windows は EXE、Linux は単体 ELF、Android は署名済み APK、Mac は初回用 DMG と更新用 ZIP です。更新用の4つの `.txt` と対応するファイルを同じリリースに残してください。下書きとプレリリースは自動更新の対象外です。
 
