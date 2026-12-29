@@ -31,8 +31,11 @@ type Input = {
 	position?: Point;
 	fineWheel?: boolean;
 };
-type Motion = {
+type Cursor = {
 	cursorSync?: boolean;
+	moveId?: number;
+};
+type Motion = {
 	frame?: number;
 	motion?: PointerEvent;
 	edges?: Edge[];
@@ -116,6 +119,7 @@ type Lifecycle = {
 };
 export type Session = Partial<
 	Input &
+		Cursor &
 		Motion &
 		Drawing &
 		Playback &

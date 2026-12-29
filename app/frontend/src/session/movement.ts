@@ -1,7 +1,14 @@
 import { position as coordinates } from "../pointer/position";
 import { relative } from "../pointer/relative";
 import type { Services } from "../sessionActions";
-import type { Connection } from "../sessionState";
+import type { Connection, Session } from "../sessionState";
+import { placeCursor } from "./placeCursor";
+
+function predicts(
+	session: Pick<Session, "enabled" | "consent" | "cursorSync">,
+) {
+	return session.cursorSync && !session.consent && session.enabled;
+}
 
 export function movement(
 	connection: Pick<Connection, "current">,
@@ -16,13 +23,9 @@ export function movement(
 				? relative(video, { event, origin: connection.current?.position })
 				: coordinates(video, event);
 
-		if (!position) {
-			return false;
-		}
-
 		const session = connection.current;
 
-		if (!session || session.generation === undefined) {
+		if (!position || session?.generation === undefined) {
 			return false;
 		}
 
@@ -41,7 +44,14 @@ export function movement(
 			? { ...position, generation: session.generation }
 			: undefined;
 		session.position = position;
-		transmit("move", position);
+
+		if (predicts(session)) {
+			session.moveId = (session.moveId ?? 0) + 1;
+			placeCursor(video, position);
+			transmit("move", { ...position, motion: session.moveId });
+		} else {
+			transmit("move", position);
+		}
 
 		return true;
 	};

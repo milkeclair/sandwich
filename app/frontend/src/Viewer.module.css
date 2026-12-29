@@ -27,7 +27,7 @@ body:has(:global(#tools):not([hidden])) {
 .viewport:has(canvas[hidden]) {
 	display: none;
 }
-.viewport canvas {
+.viewport > canvas {
 	display: block;
 	width: var(--zoom, 100%);
 	height: var(--height, 100%);
