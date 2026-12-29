@@ -40,6 +40,7 @@ func (p *pressure) suggest(now time.Time, setting quality) int {
 	if p.rendered != nil && p.idle == 0 {
 		ratio = min(ratio, float64(*p.rendered)/float64(fps))
 	}
+
 	p.rendered = nil
 	if ratio < low {
 		p.slow++

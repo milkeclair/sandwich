@@ -27,6 +27,7 @@ func TestLossBurst(t *testing.T) {
 	rate.reduce(now)
 	rate.reduce(now.Add(500 * time.Millisecond))
 	rate.update(now.Add(time.Second), 26_000_000)
+
 	if rate.bps != 18_000_000 {
 		t.Fatal(rate.bps)
 	}
@@ -37,6 +38,7 @@ func TestLossRecovery(t *testing.T) {
 	rate := bitrate{bps: 24_000_000}
 	rate.reduce(now)
 	rate.update(now.Add(2*time.Second), 26_000_000)
+
 	if rate.bps != 22_500_000 {
 		t.Fatal(rate.bps)
 	}
@@ -47,6 +49,7 @@ func TestLowerEstimate(t *testing.T) {
 	rate := bitrate{bps: 24_000_000}
 	rate.reduce(now)
 	rate.update(now, 8_000_000)
+
 	if rate.bps != 8_000_000 {
 		t.Fatal(rate.bps)
 	}

@@ -100,6 +100,7 @@ func (v *encodings) feedback(sender *webrtc.RTPSender, index int) {
 			if congested(report, ssrc) {
 				v.losses[index].Store(true)
 			}
+
 			if keyframeRequested(report, ssrc) {
 				v.requests[index].Store(true)
 			}

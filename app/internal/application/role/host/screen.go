@@ -93,6 +93,7 @@ func (f *output) control(cmd command, target controls) string {
 		if target.view.shown && cmd.Generation == target.view.Generation && cmd.Screen == target.view.Index && cmd.FPS >= 0 && cmd.FPS <= fastFPS {
 			f.sender.load.rendered = &cmd.FPS
 		}
+
 		return ""
 	case "refresh":
 		if target.view.shown && cmd.Generation == target.view.Generation && cmd.Screen == target.view.Index {

@@ -7,7 +7,7 @@ function viewer() {
 	const messages: string[] = [];
 	const session = {
 		enabled: true,
- players:new Map([[1,document.createElement("video")]]),
+		players: new Map([[1, document.createElement("video")]]),
 		screen: 1,
 		generation: 2,
 		channel: {
@@ -47,15 +47,16 @@ test("モニター変更前の描画数を送信しない", () => {
 });
 
 test("映像停止中は0fpsも通知する", () => {
- const {session,messages}=viewer();
- session.rendering.count=0;
- reportFrames(session,{now,visible:true});
- assert.equal(JSON.parse(messages[0]).fps,0);
+	const { session, messages } = viewer();
+	session.rendering.count = 0;
+	reportFrames(session, { now, visible: true });
+	assert.equal(JSON.parse(messages[0]).fps, 0);
 });
 
 test("混雑時に描画通知を操作経路に追加しない", () => {
- const {session,messages}=viewer();
- session.channel.bufferedAmount=5000;
- reportFrames(session,{now,visible:true});
- assert.equal(messages.length,0);
+	const { session, messages } = viewer();
+	const buffered = 5000;
+	session.channel.bufferedAmount = buffered;
+	reportFrames(session, { now, visible: true });
+	assert.equal(messages.length, 0);
 });

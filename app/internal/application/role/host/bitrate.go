@@ -61,6 +61,7 @@ func congested(packet rtcp.Packet, ssrc uint32) bool {
 	if !ok {
 		return false
 	}
+
 	// FractionLost は直近区間の損失率を 1/256 単位で表す。
 	const threshold = 3
 	for _, block := range report.Reports {
@@ -68,6 +69,7 @@ func congested(packet rtcp.Packet, ssrc uint32) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -76,6 +78,7 @@ func (b *bitrate) reduce(now time.Time) {
 	if now.Sub(b.reduced) < time.Second || b.bps <= floor {
 		return
 	}
+
 	b.bps = max(floor, b.bps-b.bps/4)
 	b.reduced = now
 	b.changed = now

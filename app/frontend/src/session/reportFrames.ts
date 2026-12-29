@@ -6,7 +6,13 @@ const limit = 4096;
 export function reportFrames(
 	session: Pick<
 		Session,
-		"channel" | "enabled" | "screen" | "generation" | "rendering" | "players" | "readers"
+		| "channel"
+		| "enabled"
+		| "screen"
+		| "generation"
+		| "rendering"
+		| "players"
+		| "readers"
 	>,
 	{ now, visible }: { now: number; visible: boolean },
 ) {
@@ -17,7 +23,7 @@ export function reportFrames(
 		!session.enabled ||
 		screen === undefined ||
 		generation === undefined ||
- (!session.players?.has(screen) && !session.readers?.has(screen)) ||
+		(!session.players?.has(screen) && !session.readers?.has(screen)) ||
 		channel?.readyState !== "open" ||
 		channel.bufferedAmount > limit
 	) {

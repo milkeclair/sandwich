@@ -40,7 +40,7 @@ type Motion = {
 	landing?: Landing;
 	returnEdge?: { side: Side; until: number; moved: boolean };
 };
-type Playback = {
+type Drawing = {
 	rendering?: {
 		screen: number;
 		generation: number;
@@ -49,7 +49,8 @@ type Playback = {
 	};
 	lastDrawn?: number;
 	lastRefresh?: number;
-} & {
+};
+type Playback = Drawing & {
 	players?: Map<number, HTMLVideoElement>;
 	readers?: Map<number, ReadableStreamDefaultReader<VideoFrame>>;
 	playing?: HTMLVideoElement;

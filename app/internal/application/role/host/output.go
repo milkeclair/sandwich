@@ -120,6 +120,7 @@ func (f *output) capture(view selection) picture {
 	if len(f.video.losses) > view.Index && f.video.losses[view.Index].Swap(false) && f.last != nil {
 		f.video.rate.reduce(started)
 	}
+
 	f.video.rate.update(started, f.video.rate.estimate.Target())
 	encoded, elapsed := f.video.snapshot(view.Layout[view.Index], captureOptions{fps: f.video.fps, bps: f.video.rate.bps, size: &f.size, measured: timing})
 
