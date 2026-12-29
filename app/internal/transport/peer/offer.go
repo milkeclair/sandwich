@@ -18,9 +18,9 @@ func New() (*webrtc.PeerConnection, error) {
 }
 
 // NewSender はこの接続に限って送信側の帯域推定を有効にする。
-func NewSender() (*webrtc.PeerConnection, *Bandwidth, error) {
+func NewSender(repairs interceptor.Factory) (*webrtc.PeerConnection, *Bandwidth, error) {
 	estimate := new(Bandwidth)
-	conn, err := connect(estimate, network{config: config()})
+	conn, err := connect(estimate, network{config: config(), repairs: repairs})
 
 	return conn, estimate, err
 }
@@ -30,6 +30,7 @@ func config() webrtc.Configuration {
 }
 
 type network struct {
+	repairs  interceptor.Factory
 	settings webrtc.SettingEngine
 	config   webrtc.Configuration
 }
@@ -45,6 +46,10 @@ func connect(estimate *Bandwidth, route network) (*webrtc.PeerConnection, error)
 		if err := estimate.install(engine, registry); err != nil {
 			return nil, err
 		}
+	}
+
+	if route.repairs != nil {
+		registry.Add(route.repairs)
 	}
 
 	if err := webrtc.RegisterDefaultInterceptors(engine, registry); err != nil {

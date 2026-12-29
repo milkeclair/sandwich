@@ -15,6 +15,7 @@ func TestAV1Transport(t *testing.T) {
 		t.Fatal("AV1の合意を検出できません")
 	}
 
+	stream.repairs = new(repairs)
 	if err := stream.useAV1(stream.source); err != nil {
 		t.Fatal(err)
 	}

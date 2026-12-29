@@ -60,7 +60,7 @@ func (v *video) useAV1(src source) error {
 			return err
 		}
 
-		if err := sender.ReplaceTrack(track); err != nil {
+		if err := sender.ReplaceTrack(replacement{track, v.repairs}); err != nil {
 			return err
 		}
 

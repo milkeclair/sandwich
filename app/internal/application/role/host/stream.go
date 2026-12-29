@@ -18,7 +18,8 @@ func (s *Session) connect(ctx context.Context, call sharing, screen display) end
 	desk, screens := screen.desk, screen.screens
 	failed := ending{kind: eventEnd, reason: "接続を終了しました。"}
 
-	conn, estimate, err := peer.NewSender()
+	restore := new(repairs)
+	conn, estimate, err := peer.NewSender(restore)
 	if err != nil {
 		return failed
 	}
@@ -30,6 +31,7 @@ func (s *Session) connect(ctx context.Context, call sharing, screen display) end
 		return failed
 	}
 
+	video.repairs = restore
 	video.rate.estimate = estimate
 	if desk.video != nil {
 		video.source = desk.video
