@@ -21,8 +21,7 @@ func (w *screenWindow) UnFullscreen() { w.full = false }
 
 func TestFullWindow(t *testing.T) {
 	win := &screenWindow{}
-	desktop := runtimeState{}
-	desktop.window = win
+	desktop := runtimeState{window: win}
 	desktop.windowMessage(win, "sandwich:fullscreen")
 
 	if !win.full {
@@ -32,8 +31,7 @@ func TestFullWindow(t *testing.T) {
 
 func TestWindowed(t *testing.T) {
 	win := &screenWindow{full: true}
-	desktop := runtimeState{}
-	desktop.window = win
+	desktop := runtimeState{window: win}
 	desktop.windowMessage(win, "sandwich:windowed")
 
 	if win.full {
@@ -43,8 +41,7 @@ func TestWindowed(t *testing.T) {
 
 func TestForeignFullscreen(t *testing.T) {
 	win := &screenWindow{}
-	desktop := runtimeState{}
-	desktop.window = &screenWindow{}
+	desktop := runtimeState{window: &screenWindow{}}
 	desktop.windowMessage(win, "sandwich:fullscreen")
 
 	if win.full {
