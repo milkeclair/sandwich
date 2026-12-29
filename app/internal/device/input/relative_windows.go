@@ -9,10 +9,10 @@ import (
 
 var monitorAtPoint = user.NewProc("MonitorFromPoint")
 
-func relativePacket(event Event) packet {
+func relativePacket(x, y int) packet {
 	const move = 0x0001
 	// MOUSEINPUT の dx, dy は符号付き LONG。絶対座標フラグを付けない。
-	return packet{fields: [4]uint32{uint32(event.X & math.MaxUint32), uint32(event.Y & math.MaxUint32), 0, move}}
+	return packet{fields: [4]uint32{uint32(x & math.MaxUint32), uint32(y & math.MaxUint32), 0, move}}
 }
 
 func (k *keyboard) acceptRelative(event Event) bool {
@@ -43,7 +43,7 @@ func (k *keyboard) acceptRelative(event Event) bool {
 
 func moveMouse(event Event) bool {
 	if event.Relative {
-		movement := relativePacket(event)
+		movement := relativePacket(event.X, event.Y)
 
 		return inject(&movement)
 	}
