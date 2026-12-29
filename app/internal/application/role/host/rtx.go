@@ -24,19 +24,23 @@ func (r *repairs) BindLocalStream(info *interceptor.StreamInfo, next interceptor
 	if ssrc == 0 || info.PayloadTypeRetransmission == 0 {
 		return next
 	}
-	return interceptor.RTPWriterFunc(func(h *rtp.Header, payload []byte, attrs interceptor.Attributes) (int, error) {
-		if h.SSRC == ssrc {
+
+	return interceptor.RTPWriterFunc(func(packet *rtp.Header, payload []byte, attrs interceptor.Attributes) (int, error) {
+		if packet.SSRC == ssrc {
 			if value, ok := r.types.Load(ssrc); ok {
 				pt, valid := value.(uint8)
 				if !valid || pt == 0 {
 					return 0, nil
 				}
-				header := *h
+
+				header := *packet
 				header.PayloadType = pt
+
 				return next.Write(&header, payload, attrs)
 			}
 		}
-		return next.Write(h, payload, attrs)
+
+		return next.Write(packet, payload, attrs)
 	})
 }
 
@@ -51,20 +55,24 @@ func (t replacement) Bind(ctx webrtc.TrackLocalContext) (webrtc.RTPCodecParamete
 		pt := repairType(codec.PayloadType, ctx.CodecParameters())
 		t.repairs.types.Store(uint32(ctx.SSRCRetransmission()), pt)
 	}
+
 	return codec, err
 }
 
 func repairType(pt webrtc.PayloadType, codecs []webrtc.RTPCodecParameters) uint8 {
 	apt := "apt=" + strconv.Itoa(int(pt))
+
 	for _, codec := range codecs {
 		if !strings.EqualFold(codec.MimeType, webrtc.MimeTypeRTX) {
 			continue
 		}
+
 		for item := range strings.SplitSeq(codec.SDPFmtpLine, ";") {
 			if strings.TrimSpace(item) == apt {
 				return uint8(codec.PayloadType)
 			}
 		}
 	}
+
 	return 0
 }
