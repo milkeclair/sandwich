@@ -73,8 +73,9 @@ function crossing(side: "top" | "bottom", { isTrusted = true } = {}) {
 	return { current, video, bridge, send };
 }
 
-it("上に移動すると新しい映像が届く前に手元の矢印を下へ送る", () => {
-	const { bridge, send } = crossing("top");
+it("上への移動で先読みを表示したら手元の矢印を下へ送る", () => {
+	const { bridge, send, current } = crossing("top");
+	Object.assign(current, { preloads: { previewMs: 0 } });
 	vi.advanceTimersByTime(dwellMs - 1);
 	expect(bridge.postMessage).not.toHaveBeenCalled();
 	vi.advanceTimersByTime(1);
@@ -84,10 +85,10 @@ it("上に移動すると新しい映像が届く前に手元の矢印を下へ�
 	expect(send).not.toHaveBeenCalled();
 });
 
-it("下に移動すると上端へ移し、同じ寸法の映像到着時には手元を動かし直さない", () => {
+it("先読みがなければ下の映像が届いてから矢印を移動する", () => {
 	const { bridge, send, current, video } = crossing("bottom");
 	vi.advanceTimersByTime(dwellMs);
-	expect(bridge.postMessage).toHaveBeenCalledOnce();
+	expect(bridge.postMessage).not.toHaveBeenCalled();
 	arrive(current, { video, bridge });
 	expect(bridge.postMessage).toHaveBeenCalledOnce();
 	expect(JSON.parse(send.mock.calls[0]?.[0]).y).toBe(
@@ -103,8 +104,9 @@ it("確定前にフォーカスを失えば矢印を動かさない", () => {
 });
 
 it("下に移動すると映像の上端から12px内側に手元の矢印を置く", () => {
-	const { bridge } = crossing("bottom");
+	const { bridge, current, video } = crossing("bottom");
 	vi.advanceTimersByTime(dwellMs);
+	arrive(current, { video, bridge });
 	const point = JSON.parse(
 		bridge.postMessage.mock.calls[0]?.[0].slice("sandwich:cursor:".length),
 	);
