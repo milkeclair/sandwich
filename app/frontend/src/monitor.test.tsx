@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { viewer } from "./tests/display";
 import { setup } from "./tests/monitor";
 
-const dwellMs = 200;
+const dwellMs = 2_000;
 const width = 320;
 const height = 240;
 const middle = 120;
@@ -26,10 +26,11 @@ it("タブを選ぶと古い入力を解放し、切り替え完了まで再選�
 	]);
 });
 
-it("右端で199msでは切り替わらず200msで右隣を選ぶ", () => {
+it("右端から16pxでは1,999msまで待ち、2秒で右隣を選ぶ", () => {
 	const { move, events } = setup();
 	move(middle);
-	move(right);
+	const edge = 16;
+	move(width - edge);
 	vi.advanceTimersByTime(dwellMs - 1);
 	expect(events.map((raw) => JSON.parse(raw).kind)).not.toContain("select");
 	vi.advanceTimersByTime(1);
@@ -145,6 +146,15 @@ it("タッチで端までスワイプしても切り替えない", () => {
 		clientX: right,
 		clientY: middle,
 	});
+	vi.advanceTimersByTime(dwellMs);
+	expect(current.screen).toBe(1);
+});
+
+it("右端から17pxでは2秒待っても移動しない", () => {
+	const { move, current } = setup();
+	const outside = 17;
+	move(middle);
+	move(width - outside);
 	vi.advanceTimersByTime(dwellMs);
 	expect(current.screen).toBe(1);
 });
