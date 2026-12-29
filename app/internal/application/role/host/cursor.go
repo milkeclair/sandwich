@@ -96,6 +96,7 @@ func (feed *cursorFeed) run(view selection, channel cursorWire) {
 			// 取得中に次の移動が適用されても、新しい番号を古い位置に付けない。
 			ack := feed.ack.Load()
 			current := cursorUpdate{sample: view.cursor(pointer.Read()), ack: ack}
+
 			if current.sample.Cursor {
 				current.icon = pointer.Icon()
 			}
