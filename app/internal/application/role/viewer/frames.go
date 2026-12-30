@@ -10,7 +10,6 @@ import (
 
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
-	"github.com/pion/rtp/codecs"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media/samplebuilder"
 )
@@ -36,13 +35,15 @@ func screenIndex(track *webrtc.TrackRemote) (int, bool) {
 
 func (call *stream) read(ctx context.Context, track *webrtc.TrackRemote) {
 	index, ok := screenIndex(track)
-	if !ok || track.Codec().MimeType != webrtc.MimeTypeVP9 {
+
+	codec := track.Codec().MimeType
+	if !ok || (codec != webrtc.MimeTypeVP9 && (codec != webrtc.MimeTypeAV1 || !call.av1)) {
 		call.end()
 
 		return
 	}
 
-	builder := newBuilder(track.SSRC())
+	builder := trackBuilder(track)
 	call.frames[index].Store(builder.counts)
 
 	for {
@@ -82,7 +83,7 @@ func (call *stream) refresh(index int) bool {
 	return call.peer.WriteRTCP([]rtcp.Packet{loss}) == nil
 }
 
-func (call *stream) frame(ctx context.Context, index int, encoded []byte) bool {
+func (call *stream) frame(ctx context.Context, info videoInfo, encoded []byte) bool {
 	if len(encoded) == 0 || len(encoded) > maxFrame {
 		return false
 	}
@@ -91,17 +92,9 @@ func (call *stream) frame(ctx context.Context, index int, encoded []byte) bool {
 		return false
 	}
 
-	call.emit(event{Kind: "frame", Screen: index, Codec: webrtc.MimeTypeVP9, Value: base64.StdEncoding.EncodeToString(encoded)})
+	call.emit(event{Kind: "frame", videoInfo: info, Value: base64.StdEncoding.EncodeToString(encoded)})
 
 	return true
-}
-
-// 1枚で数百パケットになるため、遅延の上限をパケット数だけで決めない。
-func newBuilder(ssrc webrtc.SSRC) *assembler {
-	return &assembler{
-		counts:        &videoTrack{ssrc: ssrc},
-		SampleBuilder: samplebuilder.New(maxLate, &codecs.VP9Packet{}, videoClock, samplebuilder.WithMaxTimeDelay(maxDelay), samplebuilder.WithRTPHeaders(true)),
-	}
 }
 
 type delivery struct {
@@ -118,6 +111,7 @@ type arrival struct {
 }
 
 type assembler struct {
+	codec  string
 	counts *videoTrack
 	starts arrivals
 	delivery
@@ -131,7 +125,7 @@ func (a *assembler) Push(pkt *rtp.Packet) {
 	// 途中からの受信や欠落がある間は、遅着パケットを待つ余地を残す。
 	if !a.started || pkt.SequenceNumber != a.next {
 		// 最初から独立画像の先頭を受け取った場合は、次の画像を待つ必要がない。
-		a.waiting = a.started || len(pkt.Payload) == 0 || pkt.Payload[0]&(beginning|predicted) != beginning
+		a.waiting = a.started || !a.independent(pkt.Payload)
 		a.started = true
 		a.gap = pkt.Timestamp
 	}
@@ -183,7 +177,7 @@ func (call *stream) reserve(ctx context.Context) bool {
 
 func (call *stream) drain(ctx context.Context, index int, builder *assembler) bool {
 	for sample := builder.Pop(); sample != nil; sample = builder.Pop() {
-		if !call.frame(ctx, index, sample.Data) {
+		if !call.frame(ctx, videoInfo{Screen: index, Codec: builder.codec}, sample.Data) {
 			return false
 		}
 	}
@@ -194,5 +188,5 @@ func (call *stream) drain(ctx context.Context, index int, builder *assembler) bo
 func (a *assembler) needsRefresh(pkt *rtp.Packet) bool {
 	// Pionは差分画像の全パケットにVP9のPビットを立てる。復旧用の画像は
 	// 受信だけで再要求間隔を超えることがあるため、差分が届くまで待つ。
-	return a.lost && len(pkt.Payload) > 0 && pkt.Payload[0]&predicted != 0
+	return a.lost && a.dependent(pkt.Payload)
 }

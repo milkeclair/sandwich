@@ -22,6 +22,7 @@ type shutdown struct {
 
 type playback struct {
 	frames  [maxScreens]atomic.Pointer[videoTrack]
+	av1     bool
 	sound   atomic.Bool
 	channel atomic.Pointer[webrtc.DataChannel]
 	queued  chan struct{}
@@ -100,7 +101,7 @@ func (v *Session) Handle(raw string, reply func(string)) {
 	}
 
 	if cmd.Kind == "offer" && v.active == nil {
-		v.start(incomingOffer{id: cmd.ID, sdp: cmd.Value}, reply)
+		v.start(incomingOffer{id: cmd.ID, sdp: cmd.Value, av1: cmd.Codec == webrtc.MimeTypeAV1}, reply)
 
 		return
 	}
@@ -139,12 +140,15 @@ func (v *Session) dispatch(cmd event) {
 	}
 }
 
-type incomingOffer struct{ id, sdp string }
+type incomingOffer struct {
+	id, sdp string
+	av1     bool
+}
 
 func (v *Session) start(offer incomingOffer, reply func(string)) {
 	conn, err := peer.New()
 
-	call := &stream{peer: conn, id: offer.id, reply: reply}
+	call := &stream{peer: conn, av1: offer.av1, id: offer.id, reply: reply}
 	if err != nil {
 		call.end()
 

@@ -1,11 +1,13 @@
 package viewer
 
 import (
+	"strings"
+
 	"github.com/pion/webrtc/v4"
 )
 
-// Linux の WebCodecs にはVP9用の復旧・フレーム解析を経由して渡す。
-func restrictVideo(conn *webrtc.PeerConnection) error {
+// WebCodecs が対応を確認したときだけ AV1 も回答に含める。
+func restrictVideo(conn *webrtc.PeerConnection, av1 bool) error {
 	for _, stream := range conn.GetTransceivers() {
 		if stream.Kind() != webrtc.RTPCodecTypeVideo {
 			continue
@@ -14,7 +16,7 @@ func restrictVideo(conn *webrtc.PeerConnection) error {
 		var allowed []webrtc.RTPCodecParameters
 
 		for _, codec := range stream.Receiver().GetParameters().Codecs {
-			if codec.MimeType == webrtc.MimeTypeVP9 && codec.SDPFmtpLine == "profile-id=0" {
+			if acceptedCodec(codec, av1) {
 				allowed = append(allowed, codec)
 			}
 		}
@@ -29,4 +31,19 @@ func restrictVideo(conn *webrtc.PeerConnection) error {
 	}
 
 	return nil
+}
+
+func acceptedCodec(codec webrtc.RTPCodecParameters, av1 bool) bool {
+	if codec.MimeType == webrtc.MimeTypeAV1 && av1 && codec.ClockRate == videoClock {
+		for item := range strings.SplitSeq(codec.SDPFmtpLine, ";") {
+			key, value, _ := strings.Cut(strings.TrimSpace(item), "=")
+			if strings.EqualFold(key, "profile") && value != "0" {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	return codec.MimeType == webrtc.MimeTypeVP9 && codec.SDPFmtpLine == "profile-id=0"
 }
