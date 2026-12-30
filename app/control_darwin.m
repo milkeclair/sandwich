@@ -5,7 +5,7 @@
 #import <WebKit/WebKit.h>
 
 static NSWindow *viewer;
-static id events, resigned, closed;
+static id events, resigned, closed, selection, focused;
 static BOOL locked, acceptedMovement;
 
 static WKWebView *browser(NSView *root) {
@@ -63,9 +63,8 @@ static void inputMode(BOOL japanese) {
     notifyViewer(japanese ? @"window.sandwichIme?.('IMEOn')" : @"window.sandwichIme?.('IMEOff')");
 }
 
-static void sourceChanged(CFNotificationCenterRef center, void *observer, CFStringRef name,
-                          const void *object, CFDictionaryRef userInfo) {
-    if (viewer != observer || !NSApp.active || !viewer.keyWindow) return;
+static void currentMode(NSWindow *window) {
+    if (viewer != window || !NSApp.active || !window.keyWindow) return;
     TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
     if (!source) return;
     NSArray *languages = TISGetInputSourceProperty(source, kTISPropertyInputSourceLanguages);
@@ -75,7 +74,7 @@ static void sourceChanged(CFNotificationCenterRef center, void *observer, CFStri
         [identifier isEqualToString:@"com.apple.keylayout.US"] ||
         [identifier hasSuffix:@".Roman"]) {
         inputMode(NO);
-    } else if ([languages.firstObject isEqualToString:@"ja"] && !ascii.boolValue) {
+    } else if ([identifier hasSuffix:@".Japanese"] || ([languages.firstObject isEqualToString:@"ja"] && !ascii.boolValue)) {
         inputMode(YES);
     }
     CFRelease(source);
@@ -104,9 +103,9 @@ static void stopViewer(void) {
     if (events) [NSEvent removeMonitor:events];
     [NSNotificationCenter.defaultCenter removeObserver:resigned];
     [NSNotificationCenter.defaultCenter removeObserver:closed];
-    CFNotificationCenterRemoveObserver(CFNotificationCenterGetDistributedCenter(), viewer,
-                                       kTISNotifySelectedKeyboardInputSourceChanged, NULL);
-    events = resigned = closed = nil;
+    [NSNotificationCenter.defaultCenter removeObserver:selection];
+    [NSNotificationCenter.defaultCenter removeObserver:focused];
+    events = resigned = closed = selection = focused = nil;
     viewer = nil;
 }
 
@@ -132,7 +131,12 @@ void observeViewer(void *handle, int active) {
     closed = [center addObserverForName:NSWindowWillCloseNotification object:window queue:nil usingBlock:^(NSNotification *note) {
         stopViewer();
     }];
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDistributedCenter(), window,
-                                    sourceChanged, kTISNotifySelectedKeyboardInputSourceChanged,
-                                    NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    selection = [center addObserverForName:NSTextInputContextKeyboardSelectionDidChangeNotification
+                   object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+        dispatch_async(dispatch_get_main_queue(), ^{ currentMode(window); });
+    }];
+    focused = [center addObserverForName:NSWindowDidBecomeKeyNotification object:window
+                 queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+        dispatch_async(dispatch_get_main_queue(), ^{ currentMode(window); });
+    }];
 }
