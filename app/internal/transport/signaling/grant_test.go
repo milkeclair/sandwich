@@ -23,9 +23,9 @@ func (f oauthTransport) RoundTrip(request *http.Request) (*http.Response, error)
 
 func useTransport(t *testing.T, send oauthTransport) {
 	t.Helper()
-	previous := client
-	t.Cleanup(func() { client = previous })
-	client = &http.Client{Transport: send, CheckRedirect: previous.CheckRedirect}
+	previous := client.Transport
+	t.Cleanup(func() { client.Transport = previous })
+	client.Transport = send
 }
 
 func answerJSON(code int, body string) *http.Response {

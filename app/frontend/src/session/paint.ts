@@ -69,6 +69,7 @@ export function painter(
 	) => {
 		if (
 			session !== connection.current ||
+			session.suspended ||
 			session.consent ||
 			(session.switchStart !== undefined && track.muted) ||
 			!width ||

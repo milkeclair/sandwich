@@ -34,13 +34,13 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 		}()
 	}
 
-	defer shareAudio(ctx, stream.sound)()
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
 	frames := output{
 		video: stream.video,
 		text:  sharingText{port: s.Clipboard, channel: stream.channel, notify: screen.notify},
 	}
+	defer frames.shareAudio(ctx, stream.sound)()
 	frames.sender.estimate = stream.video.rate.estimate.Target
 	defer frames.sender.stop()
 	defer frames.cursor.stop()
@@ -109,11 +109,11 @@ func (frames *output) handle(ctx context.Context, target controls, params frameO
 			return end
 		}
 
-		if cmd.Kind == "consent-ready" || cmd.Kind == "consent-resume-ready" {
-			if params.enableConsent != nil {
-				params.enableConsent(cmd.Kind == "consent-resume-ready")
-			}
+		if frames.suspended(cmd, target) {
+			return ""
+		}
 
+		if params.consent(cmd.Kind) {
 			return ""
 		}
 
@@ -131,4 +131,16 @@ func (frames *output) handle(ctx context.Context, target controls, params frameO
 
 		return frames.command(cmd, target)
 	}
+}
+
+func (params frameOptions) consent(kind string) bool {
+	if kind != "consent-ready" && kind != "consent-resume-ready" {
+		return false
+	}
+
+	if params.enableConsent != nil {
+		params.enableConsent(kind == "consent-resume-ready")
+	}
+
+	return true
 }

@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
     }
 
     private void receive(String body) {
-        if (body == null || view.receive(body)) return;
+        if (body == null || view.receive(body) || ViewerService.receive(this, bridge, body)) return;
         String clipboard = "sandwich:clipboard:";
         if (body.startsWith(clipboard)) {
             if (textSync != null) textSync.receive(body.substring(clipboard.length()));
@@ -277,6 +277,7 @@ public final class MainActivity extends Activity {
         if (updates != null) updates.close();
         if (bridge != null) {
             if (sharing != null) sharing.end("終了しました。");
+            ViewerService.release(this, bridge);
             bridge.close();
         }
         if (view != null) { view.unbind(); view.destroy(); }

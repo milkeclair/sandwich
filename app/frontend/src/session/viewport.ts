@@ -1,6 +1,7 @@
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 import { bindTouch } from "../touch/bindTouch";
+import { background } from "./background";
 import { bindIme } from "./bindIme";
 import { bindLock } from "./bindLock";
 import { cursorVisibility } from "./cursorVisibility";
@@ -71,6 +72,7 @@ function bindVisibility(
 		finish,
 	}: { transmit: Services["transmit"]; finish: Services["finish"] },
 ) {
+	const change = background(connection, { transmit, finish });
 	document.addEventListener("visibilitychange", () => {
 		if (!window.sandwichAndroid || !connection.current) {
 			return;
@@ -86,10 +88,7 @@ function bindVisibility(
 			return;
 		}
 
-		if (document.hidden && connection.current.role === "viewer") {
-			transmit("reset");
-			finish("バックグラウンドに移動したため切断しました。");
-		}
+		change?.(connection.current);
 	});
 	window.addEventListener("pagehide", () =>
 		finish("接続を終了しました。", { pause: true }),

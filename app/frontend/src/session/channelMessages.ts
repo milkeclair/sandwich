@@ -88,6 +88,7 @@ export function messages(
 			| "pulse"
 			| "active"
 			| "consent"
+			| "suspended"
 			| "resume"
 		>;
 		pulse: () => void;
@@ -106,11 +107,15 @@ export function messages(
 			return restoreConsent(connection, { session, video, header });
 		}
 
+		if (session.suspended && header?.consent !== undefined) {
+			return finish("確認画面に切り替わったため切断しました。");
+		}
+
 		if (header?.consent !== undefined) {
 			return begin(beginConsent(session, { header, video }));
 		}
 
-		if (session.consent && header?.stop !== true && header?.lost !== true) {
+		if (inactive(session, header)) {
 			return;
 		}
 
@@ -146,4 +151,15 @@ export function messages(
 			}
 		}
 	};
+}
+
+function inactive(
+	session: Pick<Session, "consent" | "suspended">,
+	header: Pick<Header, "stop" | "lost">,
+) {
+	return (
+		(session.consent || session.suspended) &&
+		header?.stop !== true &&
+		header?.lost !== true
+	);
 }
