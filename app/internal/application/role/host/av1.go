@@ -80,9 +80,19 @@ func (v *video) selectEncoder(screens capture.Layout) error {
 	}
 
 	encoder := hardwareSource(screens)
+	if portal, ok := v.source.(interface{ accelerate(capture.Layout) source }); ok {
+		encoder = portal.accelerate(screens)
+	}
+
 	if encoder == nil {
 		return nil
 	}
 
-	return v.useAV1(encoder)
+	if err := v.useAV1(encoder); err != nil {
+		encoder.reset()
+
+		return err
+	}
+
+	return nil
 }

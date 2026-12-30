@@ -354,4 +354,4 @@ PR は検査のみです。手動の `desktop`、`Android`、`Windows codec` は
 
 ### Windows の映像処理
 
-`bash build/vp9.sh` は Windows で NVENC の MIT ヘッダーも取得し、SHA-256 を照合します。DLL は配布物に含めません。DXGI で各モニターを取得し、縮小は D3D11 で行います。接続時に全モニターで NVENC の AV1 が初期化でき、相手も AV1 を受け取れる場合に利用します。それ以外は VP9 を使います。Windows の縦回転画面は VP9 で回転を補正します。
+`bash build/vp9.sh` は Windows と Linux で NVENC の MIT ヘッダーも取得し、SHA-256 を照合します。ドライバーは配布物に含めません。Linux は既存の NVIDIA ドライバーの CUDA デバイス 0 を使い、ポータルで許可した映像を圧縮します。Windows は DXGI で各モニターを取得し、縮小は D3D11 で行います。接続時に全モニターで NVENC の AV1 が初期化でき、相手も AV1 を受け取れる場合に利用します。それ以外は VP9 を使います。Windows の縦回転画面は VP9 で回転を補正します。
