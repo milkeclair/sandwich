@@ -14,6 +14,7 @@ type buffers struct {
 }
 
 type lifecycle struct {
+	compression      *compressed
 	started, updated bool
 	ready, done      chan struct{}
 }
@@ -54,6 +55,7 @@ func (s *Stream) Stop() {
 	}
 
 	s.started, s.updated = false, false
+	s.compression = nil
 	s.latest, s.reading = nil, nil
 	s.done = nil
 	s.ready = nil

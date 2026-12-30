@@ -1,6 +1,9 @@
 package projection
 
-import "image"
+import (
+	"bytes"
+	"image"
+)
 
 // Request は仮想ディスプレイだけを縮小する。入力座標は端末の画面寸法を使う。
 func (s *Stream) Request(size image.Point) bool {
@@ -52,4 +55,75 @@ func (s *Stream) PublishSize(pixels []byte, plane Plane) bool {
 	}
 
 	return s.publish(pixels, plane.Stride)
+}
+
+// Offer はハードウェアで実際に初期化できた場合だけ呼ばれる。
+func (s *Stream) Offer() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.done != nil && !s.started {
+		s.compression = new(compressed)
+	}
+}
+
+// Settings は同じ再送要求を複数回渡さない。
+func (s *Stream) Settings() Plan {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	encoder := s.compression
+	if !s.started || encoder == nil {
+		return Plan{}
+	}
+
+	plan := encoder.Plan
+	encoder.Refresh = false
+
+	return plan
+}
+
+type Packet struct {
+	Revision uint32
+	Data     []byte
+	Key      bool
+}
+
+func (s *Stream) PublishEncoded(frame Packet) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	encoder := s.compression
+	if !s.started || encoder == nil || frame.Revision == 0 || frame.Revision != encoder.Revision {
+		return
+	}
+
+	const maxBytes = 1 << 24
+	const pending = 3
+
+	if len(frame.Data) == 0 || len(frame.Data) > maxBytes {
+		encoder.refresh()
+
+		return
+	}
+
+	if frame.Key {
+		encoder.queue = nil
+		encoder.waiting = false
+		encoder.Refresh = false
+	} else if len(encoder.queue) >= pending {
+		// 差分を途中から送ると壊れるため、次の独立画像まで待つ。
+		encoder.refresh()
+	}
+
+	if encoder.waiting {
+		return
+	}
+
+	encoder.queue = append(encoder.queue, bytes.Clone(frame.Data))
+
+	if s.ready != nil {
+		close(s.ready)
+		s.ready = nil
+	}
 }
