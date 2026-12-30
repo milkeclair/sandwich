@@ -14,8 +14,8 @@ func (view selection) remoteCursor(cursor pointerImage) cursorUpdate {
 
 	point := cursor.position
 	if desktop := display.Portal.Desktop; !desktop.Empty() {
-		point.X = scaled(point.X, desktop.Dx(), display.Bounds.Dx())
-		point.Y = scaled(point.Y, desktop.Dy(), display.Bounds.Dy())
+		point.X = axis{from: desktop.Dx(), to: display.Bounds.Dx()}.scaled(point.X)
+		point.Y = axis{from: desktop.Dy(), to: display.Bounds.Dy()}.scaled(point.Y)
 	}
 
 	current := cursorUpdate{sample: view.cursor(point, cursor.visible)}
@@ -26,7 +26,10 @@ func (view selection) remoteCursor(cursor pointerImage) cursorUpdate {
 	return current
 }
 
-func scaled(value, from, to int) int {
+type axis struct{ from, to int }
+
+func (a axis) scaled(value int) int {
+	from, to := a.from, a.to
 	if value < 0 || value >= from {
 		return -1
 	}
