@@ -119,3 +119,14 @@ it("相手の位置を受け取ったらタッチ用の矢印を重ねない", (
 	remoteCursor(session, { video, packet });
 	expect(local.hidden).toBe(true);
 });
+
+it("移動前の非表示通知で現在のカーソルを点滅させない", () => {
+	const { cursor, session, video } = prediction();
+	const hidden = { ...packet, cursor: false, ack: 0 };
+
+	remoteCursor(session, { video, packet: hidden });
+	expect(cursor.hidden).toBe(false);
+
+	remoteCursor(session, { video, packet: { ...hidden, ack: 1 } });
+	expect(cursor.hidden).toBe(true);
+});
