@@ -9,10 +9,17 @@ const width = 320;
 const height = 240;
 const middle = 120;
 
-export function setup(macCursor?: { postMessage(message: string): void }) {
+export function setup(
+	macCursor?: { postMessage(message: string): void },
+	platform = macCursor ? "darwin" : "",
+) {
 	vi.useFakeTimers();
 	const { connection, video, draw, events } = viewer();
-	const transmit = bindInput(connection, { video, finish: vi.fn() });
+	const transmit = bindInput(connection, {
+		video,
+		finish: vi.fn(),
+		platform,
+	});
 	const monitor = query("#monitor");
 	bindControls(connection, {
 		macCursor,
