@@ -77,3 +77,27 @@ it("復旧画面では通常のIME操作とマウス固定を表示しない", (
 		["#imeOn", "#imeOff", "#lockMouse"].filter((id) => !query(id).hidden),
 	).toEqual([]);
 });
+
+it("タッチ対応PCで操作方式を選べる", () => {
+	const contacts = 5;
+	vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(contacts);
+	setup();
+	expect(query("#touchControl").hidden).toBe(false);
+});
+
+it("キーボード非対応のホストにはIMEを表示しない", () => {
+	const { current, refresh } = tools();
+	readDisplay(current, { ...current.header, touchOnly: true });
+	refresh();
+	expect(query("#imeOn").hidden).toBe(true);
+});
+
+it("映像にカーソルを含む場合は別の矢印を重ねない", () => {
+	const { current } = tools();
+	readDisplay(current, {
+		...current.header,
+		cursorSync: true,
+		embeddedCursor: true,
+	});
+	expect(current).toMatchObject({ cursorSync: false, embeddedCursor: true });
+});

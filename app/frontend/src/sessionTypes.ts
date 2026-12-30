@@ -163,6 +163,8 @@ type ConsentHeader = {
 	consentFrame?: number;
 };
 type CursorHeader = {
+	embeddedCursor?: boolean;
+	touchOnly?: boolean;
 	cursorSync?: boolean;
 	relativeMouse?: boolean;
 };

@@ -146,3 +146,18 @@ it("操作側の登録が失効したときは受付を再開しない", async (
 	await Promise.resolve();
 	expect(host.log.modes.at(-1)).toBe("idle");
 });
+
+it("Linuxでは利用できない全体ショートカットを案内しない", async () => {
+	const host = await listening({
+		platform: "linux",
+		token: "test",
+		automatic: true,
+	});
+	host.event(
+		"message",
+		JSON.stringify({ type: "request", device, nonce: crypto.randomUUID() }),
+	);
+	await screen.findByText("端末間の通信を確立しています…");
+	host.native("active");
+	expect(screen.getByText("遠隔操作中 · 「切断」で共有停止")).toBeTruthy();
+});

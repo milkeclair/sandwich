@@ -96,6 +96,14 @@ type DeltaOptions = Pick<Services, "video" | "transmit"> & {
 };
 
 function sendDelta(session: Session, { event, video, transmit }: DeltaOptions) {
+	if (
+		event.type === "wheel" &&
+		session.generation !== undefined &&
+		session.wheel?.generation !== session.generation
+	) {
+		session.wheel = { x: 0, y: 0, generation: session.generation };
+	}
+
 	if (event.type !== "pointermove") {
 		return;
 	}

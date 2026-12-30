@@ -7,10 +7,12 @@ export function readDisplay(
 	session: Pick<
 		Session,
 		| "cursorSync"
+		| "embeddedCursor"
 		| "count"
 		| "edges"
 		| "fineWheel"
 		| "relativeMouse"
+		| "touchOnly"
 		| "generation"
 		| "route"
 		| "screen"
@@ -18,12 +20,14 @@ export function readDisplay(
 	header: Pick<
 		Header,
 		| "cursorSync"
+		| "embeddedCursor"
 		| "screen"
 		| "generation"
 		| "route"
 		| "count"
 		| "fineWheel"
 		| "relativeMouse"
+		| "touchOnly"
 		| "edges"
 	>,
 ) {
@@ -33,7 +37,9 @@ export function readDisplay(
 	) {
 		observeRoute(session, header.route);
 		session.count = header.count;
-		session.cursorSync = header.cursorSync === true && !window.sandwichAndroid;
+		session.embeddedCursor = header.embeddedCursor === true;
+		session.cursorSync = header.cursorSync === true && !session.embeddedCursor;
+		session.touchOnly = header.touchOnly === true;
 		session.relativeMouse = header.relativeMouse === true;
 		session.fineWheel = header.fineWheel === true;
 		session.edges =

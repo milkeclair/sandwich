@@ -111,6 +111,8 @@ function listen({ connection, parent, contact, reset }: Input, options: Touch) {
 		if (
 			!session ||
 			!available(session, event) ||
+			session.consent ||
+			session.protocol === "physical-signin" ||
 			video.hidden ||
 			event.type === "pointercancel"
 		) {

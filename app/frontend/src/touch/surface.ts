@@ -95,7 +95,7 @@ function display({
 
 		Object.assign(lens, constrain(frame.view, lens));
 		video.style.transform = `translate(${lens.x}px,${lens.y}px) scale(${lens.zoom})`;
-		cursor.hidden = !at;
+		cursor.hidden = !at || video.hasAttribute("data-synced");
 
 		if (at) {
 			const point = offset(at, frame);

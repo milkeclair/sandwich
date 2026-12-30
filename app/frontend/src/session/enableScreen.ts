@@ -63,6 +63,7 @@ export function enableScreen({
 			| "active"
 			| "channel"
 			| "cursorSync"
+			| "embeddedCursor"
 			| "device"
 			| "email"
 			| "enabled"
@@ -101,8 +102,7 @@ export function enableScreen({
 		tray("viewing");
 		updateStats(session);
 		clearTimeout(session.timer);
-		showVideo(video);
-		video.dispatchEvent(new Event("inputchange"));
+		showVideo(video, session.embeddedCursor);
 
 		try {
 			arrive(session, { video, bridge });
@@ -118,9 +118,16 @@ export function enableScreen({
 	};
 }
 
-function showVideo(video: HTMLCanvasElement) {
+function showVideo(video: HTMLCanvasElement, hasCursor?: boolean) {
+	if (hasCursor) {
+		video.dataset.synced = "true";
+		video.style.cursor = "none";
+		document.getElementById("touchCursor")?.setAttribute("hidden", "");
+	}
+
 	video.hidden = query("#tools").hidden = false;
 	query("#size").textContent = `${video.width} × ${video.height}`;
 	statusText("操作中");
 	video.focus();
+	video.dispatchEvent(new Event("inputchange"));
 }

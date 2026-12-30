@@ -18,9 +18,10 @@ export function bindViewport(
 	connection: Pick<Connection, "current">,
 	{ video, zoom, transmit, finish, macCursor }: BindViewportOptions,
 ) {
-	const touch = window.sandwichAndroid
-		? bindTouch(connection, { video, zoom, transmit })
-		: undefined;
+	const touch =
+		window.sandwichAndroid || navigator.maxTouchPoints > 0
+			? bindTouch(connection, { video, zoom, transmit })
+			: undefined;
 	const tools = query("#tools");
 	video.addEventListener("blur", () =>
 		cursorVisibility(video, { isActive: false }),
@@ -104,7 +105,7 @@ function bindMenu(
 		const session = connection.current;
 		const restricted = !!session?.consent || !!session?.desktop;
 		query("#imeOn").hidden = query("#imeOff").hidden =
-			restricted || !session?.enabled;
+			restricted || !session?.enabled || !!session.touchOnly;
 
 		if (hasTouch) {
 			query("#touchControl").hidden =

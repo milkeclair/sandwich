@@ -56,6 +56,7 @@ export function remoteCursor(
 
 	cursorIcon(cursor, packet.icon);
 	video.dataset.synced = "true";
+	document.getElementById("touchCursor")?.setAttribute("hidden", "");
 	cursorVisibility(video, { isActive: document.hasFocus() });
 	cursor.hidden = !packet.cursor;
 
@@ -74,7 +75,7 @@ export function remoteCursor(
 
 	placeCursor(video, packet);
 
-	if (locked(video)) {
+	if (locked(video) || window.sandwichAndroid) {
 		session.position = { x: packet.x, y: packet.y };
 	}
 }
