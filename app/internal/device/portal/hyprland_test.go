@@ -60,7 +60,7 @@ func TestNoEmbeddedCursor(t *testing.T) {
 	}
 }
 
-func TestCursorOnlyForSelectedOutput(t *testing.T) {
+func TestSelectedCursor(t *testing.T) {
 	selected := testOutput(10, "Virtual-1")
 	const embedded = false
 	const independent = true
@@ -71,7 +71,7 @@ func TestCursorOnlyForSelectedOutput(t *testing.T) {
 	}
 }
 
-func TestNoCursorWithoutGrant(t *testing.T) {
+func TestMissingGrant(t *testing.T) {
 	selected := testOutput(10, "Virtual-1")
 	selected.outputs = nil
 	const embedded = false
