@@ -4,6 +4,7 @@ import android.webkit.WebView;
 
 final class WailsBridge {
     static { System.loadLibrary("wails"); }
+    static native boolean viewing(String id);
     static native boolean download(String path);
     private static native void nativeInit(WailsBridge bridge);
     private static native String nativeHandleMessage(String message);

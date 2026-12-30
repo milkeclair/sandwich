@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private Sharing sharing;
     private Updates updates;
     private LogExport logs;
+    private TextSync textSync;
 
     private static String address(String raw) {
         String value = raw.trim().toLowerCase(Locale.ROOT);
@@ -56,6 +57,11 @@ public final class MainActivity extends Activity {
 
     private void receive(String body) {
         if (body == null) return;
+        String clipboard = "sandwich:clipboard:";
+        if (body.startsWith(clipboard)) {
+            if (textSync != null) textSync.receive(body.substring(clipboard.length()));
+            return;
+        }
         String metrics = "sandwich:metrics:";
         if (body.startsWith(metrics)) {
             logs.choose(body.substring(metrics.length()), "sandwich.jsonl");
@@ -120,6 +126,11 @@ public final class MainActivity extends Activity {
             view.requestLayout();
             view.postInvalidateOnAnimation();
         }
+    }
+
+    @Override public void onWindowFocusChanged(boolean active) {
+        super.onWindowFocusChanged(active);
+        if (textSync != null) textSync.focus(active);
     }
 
     @Override protected void onResume() {
@@ -232,6 +243,7 @@ public final class MainActivity extends Activity {
             sharing = new Sharing(this, bridge);
             sharing.resumed(hasWindowFocus());
             logs = new LogExport(this, bridge);
+            textSync = new TextSync(this, bridge);
             WebViewCompat.addWebMessageListener(view,"sandwichAndroid",Collections.singleton(origin),
                 (web, message, source, main, reply) -> {
                     if (!main || !origin.equals(source.toString()) || !WailsBridge.PAGE.equals(web.getUrl())) return;
@@ -260,6 +272,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        if (textSync != null) textSync.stop();
         if (updates != null) updates.close();
         if (bridge != null) {
             if (sharing != null) sharing.end("終了しました。");

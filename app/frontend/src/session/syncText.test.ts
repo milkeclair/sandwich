@@ -56,3 +56,20 @@ it("切断後は遅れて届いた応答を送らない", () => {
 	delayed?.("alice", "QQ==");
 	expect(send).not.toHaveBeenCalled();
 });
+
+it("Androidでは新規コピーの通知を使い接続前の内容を読み出さない",()=>{
+ vi.useFakeTimers();
+ const postMessage=vi.fn();
+ vi.stubGlobal("sandwichAndroid",{postMessage});
+ const session:Session={active:true,enabled:true,nonce:"test",channel:{readyState:"open",bufferedAmount:0,send:vi.fn()}};
+ try{
+ syncText(session,{clipboard:"start"});
+ const period=1000;
+ vi.advanceTimersByTime(period);
+ expect(postMessage.mock.calls).toEqual([['sandwich:clipboard:{"action":"start","id":"test"}']]);
+ }finally{
+ session.stopText?.();
+ vi.unstubAllGlobals();
+ vi.useRealTimers();
+ }
+});

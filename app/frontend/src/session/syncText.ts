@@ -13,7 +13,7 @@ type Screen = Pick<
 type Packet = { clipboard: unknown; value?: unknown };
 
 export function syncText(session: Screen, packet: Packet) {
-	const bridge = requests.desktop;
+	const bridge = requests.desktop ?? window.sandwichAndroid;
 	const id = session.nonce;
 	const wire = session.channel;
 
@@ -60,7 +60,7 @@ function start(session: Screen, { notify, wire, id }: Transfer) {
 		label.hidden = false;
 	}
 
-	const read = setInterval(() => {
+	const read = window.sandwichAndroid ? undefined : setInterval(() => {
 		if (
 			session.enabled &&
 			wire.readyState === "open" &&
@@ -72,6 +72,8 @@ function start(session: Screen, { notify, wire, id }: Transfer) {
 	replies.textReply = (nonce, value) => {
 		if (
 			nonce === id &&
+ (!window.sandwichAndroid || (document.hasFocus() && !document.hidden)) &&
+ wire.bufferedAmount<=backlogLimit &&
 			session.enabled &&
 			session.stopText &&
 			wire.readyState === "open" &&

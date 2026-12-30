@@ -85,7 +85,7 @@ export function enableScreen({
 				JSON.stringify({
 					kind: "shown",
 					cursorSync: session.cursorSync || undefined,
-					sync: requests.desktop ? true : undefined,
+					sync: requests.desktop || window.sandwichAndroid ? true : undefined,
 					screen,
 					generation: session.generation,
 				}),
