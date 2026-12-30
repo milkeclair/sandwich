@@ -26,6 +26,7 @@ public final class Share extends Service {
     private final HandlerThread worker = new HandlerThread("capture");
     private MediaProjection projection;
     private Playback playback;
+    private Hardware hardware;
     private ImageReader reader;
     private int density;
     private VirtualDisplay display;
@@ -44,6 +45,7 @@ public final class Share extends Service {
         halt();
         Gestures.release();
         main.removeCallbacksAndMessages(null);
+        if (hardware != null) hardware.close();
         if (display != null) display.release();
         if (projection != null) projection.stop();
         if (reader != null) reader.close();
@@ -92,6 +94,7 @@ public final class Share extends Service {
             },main);
             density = metrics.densityDpi;
             if (!prepare(width, height, Gestures.keyboard()) || onReady == null) { finish(); return START_NOT_STICKY; }
+            hardware = Hardware.probe(width, height);
             onReady.run();
             tick();
         } catch (Exception e) { finish(); }
@@ -114,7 +117,7 @@ public final class Share extends Service {
             finish();
             return;
         }
-        if (started() && reader == null) {
+        if (started() && display == null) {
             try { startVideo(); }
             catch (RuntimeException error) { finish(); return; }
         }
@@ -136,6 +139,15 @@ public final class Share extends Service {
             new Thread(playback,"playback").start();
         }
         worker.start();
+        if (hardware != null && hardware.selected()) {
+            display = projection.createVirtualDisplay("sandwich", width, height, density,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, hardware.surface(), null, main);
+            if (display == null) throw new IllegalStateException();
+            Handler handler = new Handler(worker.getLooper());
+            handler.post(() -> hardware.pump(display, density, handler, () -> main.post(this::finish)));
+            return;
+        }
+        if (hardware != null) hardware.close();
         reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
         reader.setOnImageAvailableListener(this::publish, new Handler(worker.getLooper()));
         display = projection.createVirtualDisplay("sandwich", width, height, density,
