@@ -1,7 +1,9 @@
 package viewer
 
 import (
+	"github.com/pion/rtp/codecs/av1/obu"
 	"github.com/pion/rtp/codecs/vp9"
+	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
@@ -30,7 +32,7 @@ func (a *assembler) Pop() *media.Sample {
 			continue
 		}
 
-		drop := a.lost && !keyframe(sample.Data)
+		drop := a.lost && !a.keyframe(sample.Data)
 		a.counts.record(drop, a.starts.take(sample.PacketTimestamp))
 
 		if drop {
@@ -43,7 +45,13 @@ func (a *assembler) Pop() *media.Sample {
 	}
 }
 
-func keyframe(payload []byte) bool {
+func (a *assembler) keyframe(payload []byte) bool {
+	if a.codec == webrtc.MimeTypeAV1 {
+		header, err := obu.ParseOBUHeader(payload)
+
+		return err == nil && header.Type == obu.OBUSequenceHeader
+	}
+
 	var h vp9.Header
 
 	return h.Unmarshal(payload) == nil && h.Profile == 0 && !h.ShowExistingFrame && !h.NonKeyFrame

@@ -1,14 +1,13 @@
 /// <reference lib="es2026.typedarrays" />
+
+import { av1Config } from "./av1Config";
+import { chunk } from "./chunk";
 import { timeline } from "./frames";
+import { independent } from "./independent";
 import { headers } from "./viewerHeader";
 import type { Media } from "./viewerTypes";
 
 const microseconds = 1000;
-const profileMask = 0xfc;
-const profileZero = 0x80;
-const syncCode = Array.from("\x49\x83\x42", (byte) => byte.charCodeAt(0));
-const payload = "data" satisfies keyof EncodedVideoChunkInit;
-
 type Queue = {
 	decoder?: VideoDecoder;
 	pending: number;
@@ -24,17 +23,6 @@ type Output = {
 	failed: () => void;
 };
 type Packet = { screen: number; codec: string; value: string };
-
-function chunk(
-	bytes: Uint8Array<ArrayBuffer>,
-	{ key, timestamp }: { key: boolean; timestamp: number },
-) {
-	return new EncodedVideoChunk({
-		type: key ? "key" : "delta",
-		timestamp,
-		[payload]: bytes,
-	});
-}
 
 function playback(
 	queue: Queue,
@@ -91,9 +79,11 @@ function start(
 	queue: Pick<Queue, "decoder">,
 	{
 		show,
+		codec,
 		failed,
 		acknowledge,
 	}: {
+		codec: string;
 		show: (frame: VideoFrame) => void;
 		failed: () => void;
 		acknowledge: () => void;
@@ -117,7 +107,11 @@ function start(
 	});
 	instance.ondequeue = acknowledge;
 	queue.decoder = instance;
-	instance.configure({ codec: "vp09.00.41.08", optimizeForLatency: true });
+	instance.configure(
+		codec === "video/AV1"
+			? av1Config
+			: { codec: "vp09.00.41.08", optimizeForLatency: true },
+	);
 
 	return instance;
 }
@@ -141,7 +135,7 @@ export function video(
 	{ draw, decoded, notify, painted, failed }: Output,
 	refresh: (screen: number) => void,
 ) {
-	const current = { screen: 0, generation: 0 };
+	const current = { screen: 0, generation: 0, codec: "VP9" };
 	const queue: Queue = { frames: timeline(), pending: 0, animation: 0 };
 	const show = playback(queue, { current, draw, decoded });
 	function acknowledge() {
@@ -162,17 +156,14 @@ export function video(
 	function decode({ screen, codec, value }: Packet) {
 		if (
 			screen !== current.screen ||
-			codec !== "video/VP9" ||
+			codec !== `video/${current.codec}` ||
 			!current.generation
 		) {
 			return;
 		}
 
 		const bytes = Uint8Array.fromBase64(value);
-		// Profile 0 で既存フレームの再表示を除き、同期コードまで確認する。
-		const key =
-			(bytes[0] & profileMask) === profileZero &&
-			syncCode.every((byte, index) => bytes[index + 1] === byte);
+		const key = independent(bytes, codec);
 
 		if (!queue.decoder && !key) {
 			// 映像が画面情報より先に届くと、パケット欠落がなくても復号の基準を失う。
@@ -182,7 +173,7 @@ export function video(
 		}
 
 		const decoder =
-			queue.decoder ?? start(queue, { show, failed, acknowledge });
+			queue.decoder ?? start(queue, { codec, show, failed, acknowledge });
 		decoder.decode(
 			chunk(bytes, { key, timestamp: queue.frames.receive(performance.now()) }),
 		);

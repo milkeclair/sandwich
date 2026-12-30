@@ -18,7 +18,7 @@ func (call *stream) answer(ctx context.Context, sdp string) error {
 		return err
 	}
 
-	if err := restrictVideo(call.peer); err != nil {
+	if err := restrictVideo(call.peer, call.av1); err != nil {
 		return err
 	}
 

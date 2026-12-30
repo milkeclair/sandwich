@@ -232,7 +232,7 @@ Windows の Sandwich で受信を停止し、対象端末の「管理操作を�
 ### Linux
 
 - libvpx・libyuv の静的ライブラリ、PipeWire、GTK 4、WebKitGTK 6.0、libsecret、Wayland、xkbcommon、libX11、GdkPixbuf と開発用パッケージを用意します。
-- 操作側は WebCodecs と `Uint8Array.fromBase64` を備えた WebKitGTK、GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
+- 操作側は WebCodecs と `Uint8Array.fromBase64` を備えた WebKitGTK、GStreamer が必要です。Omarchy では `gst-inspect-1.0 vp9parse` と `gst-inspect-1.0 vp9dec` で確認します。AV1 の復号に対応する場合は接続時に WebCodecs で確認し、受信候補に加えます。音声共有には PipeWire の PulseAudio 互換サービスと `parec` が必要です。
 - 端末鍵は Secret Service に保存します。ホストにはロック状態を通知する systemd-logind、Wayland、XDG Desktop Portal の ScreenCast と PipeWire が必要です。Hyprland は仮想キーボードとポインター、ほかの環境は RemoteDesktop を使います。ポータルで選択したモニターを共有します。
 
 復旧受付の `--standby` は、受付プロセスと同じ所有者の WayVNC ソケットだけを使います。ログイン画面が前面を離れたら受付を終了します。`SO_PEERPIDFD` で接続相手のプロセスを監視できない場合は接続を拒否します。
