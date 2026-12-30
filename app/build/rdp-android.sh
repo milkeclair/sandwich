@@ -5,11 +5,11 @@ set -euo pipefail
 export ANDROID_NDK_ROOT="${ANDROID_NDK_HOME:?}"
 export PATH="${ANDROID_BIN:?}:$PATH"
 export GOOS=android GOARCH=arm64 CGO_ENABLED=1
-export CC="$ANDROID_BIN/aarch64-linux-android36-clang"
-export CXX="$ANDROID_BIN/aarch64-linux-android36-clang++"
+export CC="$ANDROID_BIN/aarch64-linux-android34-clang"
+export CXX="$ANDROID_BIN/aarch64-linux-android34-clang++"
 ssl_target=android-arm64
 platform=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake"
-    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-36
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-34
     -DWITH_TIMEZONE_ICU=OFF -DWITH_UNICODE_BUILTIN=ON -DWITH_PULSE=OFF
     -DWITH_ALSA=OFF -DWITH_SYSTEMD=OFF -DWITH_FUSE=OFF -DWITH_URBDRC=OFF)
 libs="-ldl -llog -landroid -lm"

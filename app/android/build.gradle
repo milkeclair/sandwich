@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = 'com.milkeclair.sandwich'
-        minSdk = 36
+        minSdk = 34
         targetSdk = 36
         versionCode = (System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger()
         versionName = System.getenv("UPDATE_VERSION") ?: "v0.0.0"

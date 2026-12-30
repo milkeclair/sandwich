@@ -39,7 +39,7 @@ elif [[ -n ${SANDWICH_NATIVE_CACHE:-} || ! -f "$cache/lib/libyuv.a" ]]; then
       android-arm64)
         build=arm64-android-gcc
         bin="${ANDROID_BIN:?android/build.sh から実行してください}"
-        export CC="$bin/aarch64-linux-android36-clang" CXX="$bin/aarch64-linux-android36-clang++"
+        export CC="$bin/aarch64-linux-android34-clang" CXX="$bin/aarch64-linux-android34-clang++"
         export AS="$CC" LD="$CC" AR="$bin/llvm-ar" NM="$bin/llvm-nm" STRIP="$bin/llvm-strip" RANLIB="$bin/llvm-ranlib"
         ;;
       *) echo "対象外のビルド環境 $target-$arch" >&2;exit 1 ;;
