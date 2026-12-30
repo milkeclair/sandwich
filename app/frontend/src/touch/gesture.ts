@@ -1,4 +1,5 @@
 import { position } from "../pointer/position";
+import { sendMotion } from "../pointer/sendMotion";
 import type { Services } from "../sessionActions";
 import type { Session } from "../sessionState";
 import type { Point } from "../sessionTypes";
@@ -112,7 +113,7 @@ function outside(view: Pick<Surface, "geometry">, at: Point) {
 function tap(touch: Pick<Activity, "session" | "options">, start?: Point) {
 	const {
 		session,
-		options: { mode, view, transmit },
+		options: { video, mode, view, transmit },
 	} = touch;
 	const at =
 		mode.value === "pad"
@@ -128,7 +129,7 @@ function tap(touch: Pick<Activity, "session" | "options">, start?: Point) {
 	if (at) {
 		session.position = at;
 		view.paint(mode.value === "pad" ? session.position : undefined);
-		transmit("move", at);
+		sendMotion(session, { video, transmit, position: at, payload: at });
 		transmit("button", { ...at, code: "left", down: true });
 		transmit("button", { ...at, code: "left", down: false });
 	}

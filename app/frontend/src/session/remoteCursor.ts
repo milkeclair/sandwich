@@ -1,8 +1,8 @@
 import { locked } from "../pointer/locked";
+import { placeCursor } from "../pointer/placeCursor";
 import type { Session } from "../sessionState";
 import { cursorIcon } from "./cursorIcon";
 import { cursorVisibility } from "./cursorVisibility";
-import { placeCursor } from "./placeCursor";
 
 type CursorPacket = {
 	cursor: boolean;
