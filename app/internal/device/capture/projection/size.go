@@ -67,6 +67,19 @@ func (s *Stream) Offer() {
 	}
 }
 
+func (s *Stream) SelectAV1(format Format) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.started || s.compression == nil {
+		return false
+	}
+
+	s.compression.replace(format)
+
+	return true
+}
+
 // Settings は同じ再送要求を複数回渡さない。
 func (s *Stream) Settings() Plan {
 	s.mu.Lock()
@@ -83,10 +96,30 @@ func (s *Stream) Settings() Plan {
 	return plan
 }
 
-type Packet struct {
-	Revision uint32
-	Data     []byte
-	Key      bool
+func (s *Stream) Encoded(format Format) []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	encoder := s.compression
+	if !s.started || encoder == nil || encoder.Revision == 0 {
+		return nil
+	}
+
+	if encoder.Size != format.Size || encoder.FPS != format.FPS {
+		encoder.replace(format)
+	} else {
+		encoder.BPS = format.BPS
+	}
+
+	if len(encoder.queue) == 0 {
+		return []byte{}
+	}
+
+	payload := encoder.queue[0]
+	encoder.queue[0] = nil
+	encoder.queue = encoder.queue[1:]
+
+	return payload
 }
 
 func (s *Stream) PublishEncoded(frame Packet) {

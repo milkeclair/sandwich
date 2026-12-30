@@ -157,3 +157,12 @@ func (s *Stream) Frame(d capture.Display) *image.RGBA {
 
 	return s.reading
 }
+
+func (s *Stream) Refresh() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.compression != nil {
+		s.compression.refresh()
+	}
+}
