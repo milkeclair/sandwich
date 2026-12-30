@@ -9,6 +9,8 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture"
 )
 
+const sessionClosed = "org.freedesktop.portal.Session.Closed"
+
 func (s *Session) Active() bool {
 	if !s.active() {
 		return false
@@ -31,7 +33,7 @@ func (s *Session) active() bool {
 	for {
 		select {
 		case signal := <-s.events:
-			if signal == nil || signal.Name == "org.freedesktop.DBus.NameOwnerChanged" || signal.Path == s.handle && signal.Name == "org.freedesktop.portal.Session.Closed" {
+			if signal == nil || signal.Name == "org.freedesktop.DBus.NameOwnerChanged" || signal.Path == s.handle && signal.Name == sessionClosed {
 				_ = s.bus.Close()
 
 				return false

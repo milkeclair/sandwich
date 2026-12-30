@@ -22,6 +22,7 @@ type captureSource struct {
 }
 
 type desktop struct {
+	disconnect func()
 	captureSource
 	local string
 	gate  *input.Gate
@@ -105,7 +106,7 @@ func (s *Session) run(ctx context.Context, call sharing) {
 	result := ending{kind: eventEnd, reason: "接続を終了しました。"}
 	defer func() { call.notify(s.finish(call.cancel, result.kind), result.reason) }()
 
-	desk := &desktop{restore: s.Restore, local: call.local, screens: platform.Screens, gate: input.New(), close: func() {}}
+	desk := &desktop{disconnect: func() { s.Disconnect(call.local) }, restore: s.Restore, local: call.local, screens: platform.Screens, gate: input.New(), close: func() {}}
 	if failure := desk.open(ctx); failure != "" {
 		result.reason = failure
 
