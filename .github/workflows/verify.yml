@@ -85,7 +85,7 @@ jobs:
             '["ubuntu-24.04"]'
           ) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ inputs.target == 'Windows cache benchmark' && 45 || 25 }}
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 25 }}
     defaults:
       run:
         working-directory: app
