@@ -102,8 +102,9 @@ export function App() {
 					<p id="identity"></p>
 					<small>
 						許可すると相手は全モニターを操作でき、再生音が共有されます。
-						{!window.sandwichAndroid &&
-							"PCの共有中は新しくコピーしたテキストも同期します。"}
+						{window.sandwichAndroid
+							? "相手が新しくコピーしたテキストをこの端末で受け取ります。"
+							: "PCの共有中は新しくコピーしたテキストも同期します。"}
 					</small>
 				</div>
 				<button type="button" id="reject" className={styles.stop}>

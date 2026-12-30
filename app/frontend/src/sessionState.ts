@@ -113,8 +113,11 @@ type Activity = {
 	challenge?: string;
 	stop?: string;
 };
-type Lifecycle = {
+type Clipboard = {
+	sendOnly?: boolean;
 	stopText?: () => void;
+};
+type Lifecycle = {
 	pulse?: Timer;
 	stats?: Timer;
 	timer?: Timer;
@@ -134,6 +137,7 @@ export type Session = Partial<
 		Protocol &
 		Activity &
 		Consent &
+		Clipboard &
 		Lifecycle &
 		Progress
 >;
