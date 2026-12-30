@@ -105,3 +105,7 @@ func TestPortalExit(t *testing.T) {
 		t.Fatal("ポータル終了後も共有状態が残った")
 	}
 }
+
+func TestShortcutUnavailable(t *testing.T) {
+	WatchStop(t.Context(), func() { t.Error("停止キー未登録で共有を停止した") })
+}

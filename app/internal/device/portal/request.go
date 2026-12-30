@@ -38,7 +38,7 @@ func (s *Session) response(ctx context.Context, path dbus.ObjectPath) options {
 
 			return nil
 		case signal := <-s.events:
-			if signal == nil || signal.Name == "org.freedesktop.portal.Session.Closed" {
+			if signal == nil || signal.Name == sessionClosed {
 				return nil
 			}
 
