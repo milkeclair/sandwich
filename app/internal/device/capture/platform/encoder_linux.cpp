@@ -1,6 +1,7 @@
 //go:build linux && !android && cgo
 
 #include "native/nvEncodeAPI.h"
+#include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
 #include <new>
@@ -106,13 +107,21 @@ int Hardware::encode(const unsigned char *pixels, int stride, int bps, bool key,
   return int(lock.bitstreamSizeInBytes);
 }
 
+extern "C" void closeEncoder(void *p) {
+  if (!p) return;
+  static_cast<Hardware *>(p)->~Hardware();
+  std::free(p);
+}
+
 extern "C" void *openEncoder(int w, int h, int fps, int bps) {
-  Hardware *encoder = new(std::nothrow) Hardware;
-  if (encoder && encoder->start(w, h, fps, bps)) return encoder;
-  delete encoder;
+  // Linux 版の配布物で C++ ランタイムを必須にしない。
+  void *storage = std::malloc(sizeof(Hardware));
+  if (!storage) return nullptr;
+  auto encoder = new (storage) Hardware();
+  if (encoder->start(w, h, fps, bps)) return encoder;
+  closeEncoder(storage);
   return nullptr;
 }
-extern "C" void closeEncoder(void *p) { delete static_cast<Hardware *>(p); }
 extern "C" int compressFrame(void *p, const unsigned char *src, int stride,
                              int bps, int key, void **data) {
   return static_cast<Hardware *>(p)->encode(src, stride, bps, key != 0, data);

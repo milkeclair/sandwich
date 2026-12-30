@@ -3,6 +3,7 @@
 package platform
 
 /*
+#cgo CXXFLAGS: -fno-exceptions
 #cgo LDFLAGS: -ldl
 void *openEncoder(int,int,int,int);
 void closeEncoder(void *);
