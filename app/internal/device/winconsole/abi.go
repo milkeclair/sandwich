@@ -20,7 +20,8 @@ func CoordinateBits(value int32) uint32 {
 	return uint32(int64(value) & math.MaxUint32)
 }
 
-func packPoint(x, y int32) uint64 {
+// PackPoint encodes a signed Windows POINT passed by value.
+func PackPoint(x, y int32) uint64 {
 	const axisBits = 32
 
 	return uint64(CoordinateBits(x)) | uint64(CoordinateBits(y))<<axisBits

@@ -55,14 +55,6 @@ export function remoteCursor(
 	}
 
 	cursorIcon(cursor, packet.icon);
-	video.dataset.synced = "true";
-	document.getElementById("touchCursor")?.setAttribute("hidden", "");
-	cursorVisibility(video, { isActive: document.hasFocus() });
-	cursor.hidden = !packet.cursor;
-
-	if (!packet.cursor) {
-		return;
-	}
 
 	// 送信済みの移動より前の応答で、手元の矢印を巻き戻さない。
 	if (
@@ -70,6 +62,15 @@ export function remoteCursor(
 		session.moveId !== undefined &&
 		packet.ack !== session.moveId
 	) {
+		return;
+	}
+
+	video.dataset.synced = "true";
+	document.getElementById("touchCursor")?.setAttribute("hidden", "");
+	cursorVisibility(video, { isActive: document.hasFocus() });
+	cursor.hidden = !packet.cursor;
+
+	if (!packet.cursor) {
 		return;
 	}
 

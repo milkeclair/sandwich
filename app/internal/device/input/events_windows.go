@@ -26,7 +26,7 @@ func (k *keyboard) apply(event Event) bool {
 
 		return k.stroke(event.Code, event.Down) || k.safe()
 	case buttonEvent:
-		return k.click(event.Code, event.Down) || k.safe()
+		return k.applyButton(event)
 	case moveEvent:
 		return moveMouse(image.Pt(event.X, event.Y), event.Relative) || k.safe()
 	case wheelEvent:
@@ -39,6 +39,18 @@ func (k *keyboard) apply(event Event) bool {
 	}
 
 	return false
+}
+
+func (k *keyboard) applyButton(event Event) bool {
+	if event.Down && !event.Relative && !absoluteClickReady(event) {
+		return k.safe()
+	}
+
+	return k.click(event.Code, event.Down) || k.safe()
+}
+
+func (k *keyboard) applyFocusPointer(event Event) bool {
+	return k.apply(event)
 }
 
 func (k *keyboard) release() {

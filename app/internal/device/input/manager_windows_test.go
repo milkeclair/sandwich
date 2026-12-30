@@ -48,3 +48,33 @@ func hiddenAdministrativeWindow(t *testing.T, owner uintptr) uintptr {
 
 	return hwnd
 }
+
+func TestManagerRebind(t *testing.T) {
+	start := administrativeWindow{hwnd: 42, pid: 7}
+	next := administrativeWindow{hwnd: 43, pid: 8}
+	window := managedWindow{target: start}
+	open := func() (administrativeWindow, error) { return next, nil }
+
+	if window.bind(&managerTarget{Window: uint64(start.hwnd), PID: start.pid}, open) || window.target != start {
+		t.Fatal("以前の操作を新しい前面に渡した")
+	}
+
+	if !window.bind(&managerTarget{Window: uint64(next.hwnd), PID: next.pid}, open) || window.target != next {
+		t.Fatal("照合済みの新しい前面を採用できなかった")
+	}
+}
+
+func TestAbsoluteClickPoint(t *testing.T) {
+	position := physicalPoint{X: -30, Y: 20}
+	event := Event{X: -30, Y: 20, Monitor: 4}
+
+	if !position.matches(event, 4) || position.matches(event, 3) {
+		t.Fatal("クリック前のモニターを照合できなかった")
+	}
+
+	event.X++
+
+	if position.matches(event, 4) {
+		t.Fatal("移動していない座標でクリックを受け付けた")
+	}
+}
