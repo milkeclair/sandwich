@@ -27,6 +27,7 @@ declare global {
 		sandwichMotion?: (x: number, y: number) => void;
 		sandwichLock?: (status: "locked" | "released" | "failed") => void;
 		sandwichIme?: (code: "IMEOn" | "IMEOff") => void;
+		sandwichKeep?: (id: string, action: "pulse" | "stop" | "ended") => void;
 		sandwichPulse?: () => void;
 	}
 }

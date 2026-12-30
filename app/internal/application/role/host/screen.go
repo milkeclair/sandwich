@@ -85,8 +85,8 @@ type controls struct {
 
 func (f *output) control(cmd command, target controls) string {
 	switch cmd.Kind {
-	case "alive":
-		target.apply(input.Event{Kind: "alive"})
+	case aliveInput:
+		target.apply(input.Event{Kind: aliveInput})
 
 		return ""
 	case shownInput:

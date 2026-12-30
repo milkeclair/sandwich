@@ -169,6 +169,7 @@ type CursorHeader = {
 	relativeMouse?: boolean;
 };
 type StatusHeader = {
+	canPause?: boolean;
 	metrics?: unknown;
 	stop?: boolean;
 	expired?: boolean;
