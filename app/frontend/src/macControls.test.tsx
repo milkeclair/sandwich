@@ -101,3 +101,26 @@ it("映像から離れた状態では入力ソース変更を送らない", () =
 	window.sandwichIme?.("IMEOn");
 	expect(events.map((raw) => JSON.parse(raw).kind)).not.toContain("key");
 });
+
+it("入力メニューでフォーカスを失った間の最終モードを復帰時に送る", () => {
+	const { events } = desktop();
+	vi.spyOn(document, "hasFocus").mockReturnValue(false);
+	window.sandwichIme?.("IMEOn");
+	window.sandwichIme?.("IMEOff");
+	vi.spyOn(document, "hasFocus").mockReturnValue(true);
+	fireEvent.focus(window);
+	expect(events.map((raw) => JSON.parse(raw).code)).toEqual([
+		"IMEOff",
+		"IMEOff",
+	]);
+});
+
+it("フォーカス復帰前にモニターが変わったらIMEを持ち越さない", () => {
+	const { events, current } = desktop();
+	vi.spyOn(document, "hasFocus").mockReturnValue(false);
+	window.sandwichIme?.("IMEOn");
+	current.generation += 1;
+	vi.spyOn(document, "hasFocus").mockReturnValue(true);
+	fireEvent.focus(window);
+	expect(events).toEqual([]);
+});
