@@ -3,6 +3,7 @@
 #include <d3d11.h>
 
 class Hardware {
+  static constexpr auto format = NV_ENC_BUFFER_FORMAT_ARGB;
   HMODULE library{};
   NV_ENCODE_API_FUNCTION_LIST api{};
   NV_ENC_INITIALIZE_PARAMS init{};
