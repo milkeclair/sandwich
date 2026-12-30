@@ -60,20 +60,22 @@ function start(session: Screen, { notify, wire, id }: Transfer) {
 		label.hidden = false;
 	}
 
-	const read = window.sandwichAndroid ? undefined : setInterval(() => {
-		if (
-			session.enabled &&
-			wire.readyState === "open" &&
-			wire.bufferedAmount <= backlogLimit
-		) {
-			notify("read");
-		}
-	}, pollMs);
+	const read = window.sandwichAndroid
+		? undefined
+		: setInterval(() => {
+				if (
+					session.enabled &&
+					wire.readyState === "open" &&
+					wire.bufferedAmount <= backlogLimit
+				) {
+					notify("read");
+				}
+			}, pollMs);
 	replies.textReply = (nonce, value) => {
 		if (
 			nonce === id &&
- (!window.sandwichAndroid || (document.hasFocus() && !document.hidden)) &&
- wire.bufferedAmount<=backlogLimit &&
+			(!window.sandwichAndroid || (document.hasFocus() && !document.hidden)) &&
+			wire.bufferedAmount <= backlogLimit &&
 			session.enabled &&
 			session.stopText &&
 			wire.readyState === "open" &&
