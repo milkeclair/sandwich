@@ -1,5 +1,17 @@
 name: desktop
 on:
+  push:
+    branches: [main]
+    paths:
+      - app/go.mod
+      - app/go.sum
+      - app/build/*.go
+      - app/build/native-cache.sh
+      - app/build/cache-key.sh
+      - app/build/rdp-*.sh
+      - app/build/vp9.sh
+      - app/build/opus.sh
+      - app/build/Info.plist
   workflow_dispatch:
     inputs:
       target:
@@ -17,4 +29,5 @@ jobs:
   verify:
     uses: ./.github/workflows/verify.yml
     with:
-      target: ${{ inputs.target }}
+      target: ${{ github.event_name == 'push' && 'all' || inputs.target }}
+      checks_only: ${{ github.event_name == 'push' }}
