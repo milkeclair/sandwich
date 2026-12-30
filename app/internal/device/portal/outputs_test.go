@@ -72,7 +72,7 @@ func TestSharedPosition(t *testing.T) {
 
 	first.place(map[string]image.Rectangle{"left": image.Rect(-640, 0, 0, 480), "right": image.Rect(0, 0, 640, 480)})
 
-	if display := first.screens()[1]; display != second.layout[0] || display.Desktop.Empty() || !display.Bounds.Min.Eq(image.Point{}) {
+	if display := first.screens()[1]; display != second.layout[0] || display.Portal.Desktop.Empty() || !display.Bounds.Min.Eq(image.Point{}) {
 		t.Fatal(display)
 	}
 }

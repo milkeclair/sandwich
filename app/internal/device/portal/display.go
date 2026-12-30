@@ -48,7 +48,7 @@ func displays(value dbus.Variant) capture.Layout {
 		}
 
 		bounds := image.Rect(0, 0, int(dims.W), int(dims.H))
-		layout = append(layout, capture.Display{ID: item.ID, Bounds: bounds, Desktop: placement(item.Props["position"], bounds)})
+		layout = append(layout, capture.Display{ID: item.ID, Bounds: bounds, Portal: capture.Portal{Desktop: placement(item.Props["position"], bounds)}})
 	}
 
 	return layout
