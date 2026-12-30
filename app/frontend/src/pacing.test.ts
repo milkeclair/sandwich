@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from "vitest";
+import { summary } from "./metrics/summary";
 import { createMetrics } from "./performance";
 import { append } from "./samples/append";
 import { clear } from "./samples/clear";
@@ -54,4 +55,9 @@ it("先行取得と送信側のエンコーダーをログに含める", async (
 	await metrics.read(peer);
 	append(metrics.sample ?? {});
 	expect(JSON.parse(text())).toMatchObject({ hostOverlaps: 4, av1Encoder: 1 });
+});
+
+it("Androidのハードウェア圧縮を区別する", () => {
+	const label = summary({ hostFrames: 30, av1Encoder: 2 }, { codec: "AV1" });
+	expect(label).toContain("AV1 (MediaCodec)");
 });

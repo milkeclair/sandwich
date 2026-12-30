@@ -170,7 +170,10 @@ func (f *output) report() map[string]int64 {
 	report["estimatedBps"] = int64(f.video.rate.estimate.Target())
 
 	report["videoLimit"] = int64(f.size.limit)
-	if f.video.codec == av1Codec {
+	if f.video.codec == av1Codec && runtime.GOOS == "android" {
+		const mediaCodec = 2
+		report["av1Encoder"] = mediaCodec
+	} else if f.video.codec == av1Codec {
 		report["av1Encoder"] = 1
 	} else {
 		report["av1Encoder"] = 0

@@ -1,3 +1,4 @@
+const encoders = ["VP9 (libvpx)", "AV1 (NVENC)", "AV1 (MediaCodec)"];
 const mega = 1_000_000;
 const microseconds = 1000;
 
@@ -27,7 +28,7 @@ function details(sample: Record<string, number | undefined>) {
 	];
 
 	if (sample.av1Encoder !== undefined) {
-		result.push(sample.av1Encoder === 1 ? "AV1 (NVENC)" : "VP9 (libvpx)");
+		result.push(encoders[sample.av1Encoder] ?? "未取得");
 	}
 
 	return result;
