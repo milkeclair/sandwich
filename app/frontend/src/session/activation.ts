@@ -5,6 +5,7 @@ import { enableScreen } from "./enableScreen";
 
 type Registration = Pick<
 	Session,
+	| "suspended"
 	| "consent"
 	| "generation"
 	| "screen"
@@ -77,15 +78,10 @@ export function activation(
 		}
 	}
 
-	return function activate(
-		session: Pick<
-			Session,
-			"channel" | "consent" | "enabled" | "registered" | "registering"
-		>,
-		target: Switch,
-	) {
+	return function activate(session: Registration, target: Switch) {
 		if (
 			session.consent ||
+			session.suspended ||
 			session.enabled ||
 			session.registering ||
 			session.channel?.readyState !== "open"

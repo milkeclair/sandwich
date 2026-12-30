@@ -74,7 +74,7 @@ export function channel(
 		session.channel = wire;
 		const pulse = heartbeat(connection, { session, wire });
 
-		if (platform === "darwin" && token) {
+		if ((platform === "darwin" && token) || window.sandwichAndroid) {
 			window.sandwichPulse = pulse;
 		}
 
@@ -99,6 +99,10 @@ export function channel(
 		wire.onclose = () => {
 			if (connection.current !== session) {
 				return;
+			}
+
+			if (session.suspended) {
+				return finish("通信が切断されました。");
 			}
 
 			if (session.active || session.resume) {

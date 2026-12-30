@@ -105,6 +105,7 @@ type Consent = {
 	consentView?: { id: string; shown: number };
 	stopConsent?: () => void;
 };
+type Background = { keeping?: boolean; suspended?: boolean };
 type Activity = {
 	active?: boolean;
 	waiting?: boolean;
@@ -136,6 +137,7 @@ export type Session = Partial<
 		Registration &
 		Protocol &
 		Activity &
+		Background &
 		Consent &
 		Clipboard &
 		Lifecycle &

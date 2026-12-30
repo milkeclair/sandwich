@@ -58,22 +58,7 @@ export function enableScreen({
 	finish,
 }: EnableScreenOptions) {
 	return function enable(
-		session: Pick<
-			Session,
-			| "active"
-			| "channel"
-			| "cursorSync"
-			| "embeddedCursor"
-			| "device"
-			| "email"
-			| "enabled"
-			| "generation"
-			| "inputSince"
-			| "preloads"
-			| "settings"
-			| "switchStart"
-			| "timer"
-		>,
+		session: Session,
 		{ screen, count }: { screen: number; count: number },
 	) {
 		if (session.channel?.readyState !== "open") {
@@ -96,6 +81,7 @@ export function enableScreen({
 
 		if (!session.active) {
 			showPartner(session);
+			startService(session);
 		}
 
 		showControls(session, { monitor, fps, screen, count });
@@ -116,6 +102,12 @@ export function enableScreen({
 			restore(session, settings);
 		}
 	};
+}
+
+function startService(session: Pick<Session, "header" | "nonce">) {
+	if (session.header?.canPause && session.nonce) {
+		window.sandwichAndroid?.postMessage(`sandwich:keep:${session.nonce}`);
+	}
 }
 
 function showVideo(video: HTMLCanvasElement, hasCursor?: boolean) {
