@@ -8,7 +8,6 @@ import (
 )
 
 const (
-	wheelStep        = 120
 	leftButton int32 = 0x110
 )
 
@@ -76,8 +75,22 @@ func (d *wayland) wheel(event Event) bool {
 		return true
 	}
 
-	if event.Y != wheelStep && event.Y != -wheelStep {
+	if !event.validWheel() {
 		return false
+	}
+
+	if event.Code == wheelPixels {
+		// 既存の離散入力と同じく、一目盛りを10単位に換算する。
+		const units = 10
+
+		amount := -float64(event.Y) * units / wheelStep
+		if d.native == nil {
+			return d.session.Notify("PointerAxis", float64(0), amount)
+		}
+
+		client := d.native[event.Monitor]
+
+		return client != nil && client.Scroll(amount)
 	}
 
 	direction := int32(1)

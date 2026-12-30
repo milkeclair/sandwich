@@ -1,5 +1,5 @@
-import { content } from "../pointer/content";
 import type { Point } from "../sessionTypes";
+import { content } from "./content";
 
 const maximum = 65535;
 

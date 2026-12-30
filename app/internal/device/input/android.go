@@ -70,6 +70,10 @@ func (t *touch) apply(event Event) bool {
 
 	switch event.Kind {
 	case keyEvent:
+		if TouchOnly.Load() {
+			return true
+		}
+
 		if value, ok := punctuation(event.Code); ok {
 			return !event.Down || queue.pointer.Key(&mobile.Stroke{Code: string(value)})
 		}
@@ -78,6 +82,10 @@ func (t *touch) apply(event Event) bool {
 	case "move":
 		return queue.pointer.Move(image.Pt(event.X, event.Y))
 	case buttonEvent:
+		if event.Code == "right" && event.Down {
+			return queue.pointer.Hold(image.Pt(event.X, event.Y))
+		}
+
 		if event.Code == "left" {
 			return queue.pointer.Button(image.Pt(event.X, event.Y), event.Down)
 		}

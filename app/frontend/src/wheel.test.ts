@@ -10,7 +10,7 @@ const half = step / 2;
 const fraction = 0.5;
 const pause = 250;
 
-function viewer(hasFineWheel = true) {
+function viewer(hasFineWheel = true, platform = "darwin") {
 	vi.useFakeTimers();
 	const video = document.createElement("canvas");
 	video.tabIndex = 0;
@@ -34,10 +34,7 @@ function viewer(hasFineWheel = true) {
 		channel,
 		fineWheel: hasFineWheel,
 	};
-	const transmit = bindInput(
-		{ current },
-		{ video, finish: vi.fn(), platform: "darwin" },
-	);
+	const transmit = bindInput({ current }, { video, finish: vi.fn(), platform });
 	function wheel(deltaY: number, deltaMode = 0) {
 		video.dispatchEvent(
 			wheelEvent({
@@ -125,4 +122,17 @@ it("時間を置いた別の操作には端数を持ち越さない", () => {
 	vi.advanceTimersByTime(pause);
 	wheel(half);
 	expect(deltas).toEqual([]);
+});
+
+it("Windowsの小さな移動量を維持する", () => {
+	const { wheel, deltas } = viewer(undefined, "windows");
+	wheel(2);
+	expect(deltas).toEqual([-2]);
+});
+
+it("Waylandからの小数スクロールを合算する", () => {
+	const { wheel, deltas } = viewer(undefined, "linux");
+	wheel(fraction);
+	wheel(fraction);
+	expect(deltas).toEqual([-1]);
 });

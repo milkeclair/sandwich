@@ -168,6 +168,7 @@ export function startApp(token = "", platform = "") {
 	const home = query("#home");
 	const connection: Connection = {
 		current: null,
+		platform,
 		administrative: !!token && platform === "windows",
 	};
 

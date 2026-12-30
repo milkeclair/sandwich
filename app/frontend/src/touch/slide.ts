@@ -1,3 +1,4 @@
+import { sendMotion } from "../pointer/sendMotion";
 import type { Services } from "../sessionActions";
 import type { Point } from "../sessionTypes";
 import { relative } from "./relative";
@@ -5,6 +6,7 @@ import type { surface } from "./surface";
 
 const center = 32768;
 type Options = {
+	video: HTMLCanvasElement;
 	view: Pick<
 		NonNullable<ReturnType<typeof surface>>["actions"],
 		"geometry" | "focus"
@@ -12,9 +14,9 @@ type Options = {
 	transmit: Services["transmit"];
 };
 type Press = { origin: Point; last: Point; moving?: boolean };
-type Target = { position?: Point };
+type Target = Parameters<typeof sendMotion>[0];
 export function slide(
-	{ view, transmit }: Options,
+	{ video, view, transmit }: Options,
 	gesture: { press: Press; session: Target; point: Point },
 ) {
 	const { press, session, point } = gesture;
@@ -27,7 +29,6 @@ export function slide(
 
 	const at = session.position ?? { x: center, y: center };
 	const next = relative(view.geometry(), { at, delta });
-	session.position = next;
 	view.focus(next);
-	transmit("move", next);
+	sendMotion(session, { video, transmit, position: next, payload: next });
 }

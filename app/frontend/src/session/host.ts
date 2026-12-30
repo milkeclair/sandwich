@@ -26,7 +26,9 @@ function bindReply(
 		tray,
 		retry,
 		finish,
+		stop,
 	}: {
+		stop: string;
 		tray: Services["tray"];
 		retry: Services["retry"];
 		finish: Services["finish"];
@@ -58,9 +60,6 @@ function bindReply(
 				const phase = session.active
 					? "遠隔操作中"
 					: "共有中・相手の画面表示を待っています";
-				const stop = window.sandwichAndroid
-					? "「切断」で共有停止"
-					: "F12 で切断";
 				statusText(`${phase} · ${stop}`);
 				query("#identity").textContent = "";
 				break;
@@ -126,10 +125,19 @@ function bindConsent(
 }
 
 export function bindHost(
-	connection: Pick<Connection, "current">,
+	connection: Pick<Connection, "current" | "platform">,
 	{ bridge, tray, request, finish, retry }: BindHostOptions,
 ) {
-	bindReply(connection, { tray, retry, finish });
+	const stop =
+		connection.platform === "windows" || connection.platform === "darwin"
+			? "F12 で切断"
+			: "「切断」で共有停止";
+	bindReply(connection, { tray, retry, finish, stop });
+
+	if (connection.platform === "linux") {
+		bindStopKey(connection);
+	}
+
 	bindConsent(connection, { bridge, finish, request, approve });
 	function approve(
 		session: Pick<Session, "device" | "nonce" | "role" | "token">,
@@ -173,4 +181,18 @@ export function bindHost(
 	}
 
 	return { approve, native };
+}
+
+function bindStopKey(connection: Pick<Connection, "current">) {
+	document.addEventListener("keydown", (event) => {
+		if (
+			event.isTrusted &&
+			event.key === "F12" &&
+			connection.current?.role === "host" &&
+			connection.current.sharing
+		) {
+			event.preventDefault();
+			query("#end").click();
+		}
+	});
 }

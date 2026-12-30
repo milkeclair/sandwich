@@ -52,7 +52,7 @@ export function bindKeys(
 			return;
 		}
 
-		if (!controlling(event)) {
+		if (connection.current?.touchOnly || !controlling(event)) {
 			return;
 		}
 

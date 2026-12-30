@@ -7,7 +7,7 @@ export ANDROID_NDK_HOME=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type
 # Apple Silicon でも NDK のホスト名は darwin-x86_64。
 host=$(go env GOHOSTOS)
 export ANDROID_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$host-x86_64/bin"
-test -x "$ANDROID_BIN/aarch64-linux-android29-clang"
+test -x "$ANDROID_BIN/aarch64-linux-android34-clang"
 bash build/vp9.sh android
 if [[ $# == 1 ]]; then
     exec bash build/rdp-android.sh

@@ -63,7 +63,9 @@ function screens(
 
 	const output = display(connection, {
 		bridge:
-			platform === "darwin" || platform === "windows" ? bridge : undefined,
+			platform === "darwin" || platform === "windows" || platform === "linux"
+				? bridge
+				: undefined,
 		...view,
 		tray,
 		request,

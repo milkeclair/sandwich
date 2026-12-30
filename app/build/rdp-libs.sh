@@ -48,7 +48,7 @@ if [[ -z ${SANDWICH_NATIVE_CACHE:-} ]] || ! native_cache_hit "$rdp" "${required[
     (
         cd "$root/ssl"
         set -- "$ssl_target"
-        if [[ $ssl_target == android-arm64 ]]; then set -- "$@" -D__ANDROID_API__=29; fi
+        if [[ $ssl_target == android-arm64 ]]; then set -- "$@" -D__ANDROID_API__=34; fi
         if [[ $ssl_target == mingw64 ]]; then set -- "$@" no-asm; fi
         ./Configure "$@" no-shared no-tests no-module no-autoload-config --prefix="$prefix" --libdir=lib
         make -j"$build_jobs" build_libs

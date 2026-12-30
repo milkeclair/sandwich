@@ -45,3 +45,17 @@ func TestAmbiguousOutput(t *testing.T) {
 		t.Fatal("出力を区別できない")
 	}
 }
+
+func TestEmbeddedCursor(t *testing.T) {
+	opts := options{}
+	if !selectCursor(opts, dbus.MakeVariant(uint32(3))) || opts["cursor_mode"].Value() != uint32(2) {
+		t.Fatal(opts)
+	}
+}
+
+func TestNoEmbeddedCursor(t *testing.T) {
+	opts := options{}
+	if selectCursor(opts, dbus.MakeVariant(uint32(5))) || opts["cursor_mode"].Value() != nil {
+		t.Fatal(opts)
+	}
+}

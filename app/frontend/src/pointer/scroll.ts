@@ -25,7 +25,7 @@ export function scroll(
 ) {
 	const direction = -Math.sign(event.deltaY);
 
-	if (platform !== "darwin") {
+	if (!session.fineWheel && platform !== "darwin") {
 		return { y: direction * step };
 	}
 

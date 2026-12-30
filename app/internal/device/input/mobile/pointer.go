@@ -45,6 +45,10 @@ func (p *Pointer) Button(point image.Point, down bool) bool {
 	return p.push(Gesture{Kind: kind, X: point.X, Y: point.Y})
 }
 
+func (p *Pointer) Hold(point image.Point) bool {
+	return p.held || p.push(Gesture{Kind: "hold", X: point.X, Y: point.Y})
+}
+
 func (p *Pointer) Wheel(delta int) bool {
 	if p.held || delta == 0 || delta < -wheelUnit || delta > wheelUnit {
 		return true

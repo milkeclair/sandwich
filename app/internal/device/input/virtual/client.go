@@ -72,6 +72,12 @@ func (c *Client) Key(code int32, state uint32) bool {
 	return C.client_key(c.ptr, symbol, down) != 0
 }
 
+func (c *Client) Scroll(amount float64) bool {
+	const maximum = 10
+
+	return c.ptr != nil && amount >= -maximum && amount <= maximum && amount != 0 && C.client_scroll(c.ptr, C.double(amount)) != 0
+}
+
 func (c *Client) Wheel(step int32) bool {
 	return c.ptr != nil && (step == 1 || step == -1) && C.client_wheel(c.ptr, C.int(step)) != 0
 }

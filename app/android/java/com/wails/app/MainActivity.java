@@ -224,8 +224,7 @@ public final class MainActivity extends Activity {
             try { bridge = new WailsBridge(view,url,getFilesDir().getAbsolutePath(),seed); }
             finally { Arrays.fill(seed,(byte)0); }
             failure = "操作画面を準備できません。";
-            if (android.os.Build.VERSION.SDK_INT >= 31 &&
-                    checkSelfPermission(android.Manifest.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION)
+            if (checkSelfPermission(android.Manifest.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION)
                         == android.content.pm.PackageManager.PERMISSION_GRANTED &&
                     getPackageManager().canRequestPackageInstalls()) {
                 updates = new Updates(this, bridge);

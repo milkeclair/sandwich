@@ -32,6 +32,8 @@ type Input = {
 	fineWheel?: boolean;
 };
 type Cursor = {
+	embeddedCursor?: boolean;
+	touchOnly?: boolean;
 	relativeMouse?: boolean;
 	fraction?: Point;
 	cursorSync?: boolean;
@@ -147,6 +149,7 @@ type ConnectionState = {
 	sound: Sound;
 	current?: Session | null;
 	deferredCheck?: () => void;
+	platform?: string;
 	administrative?: boolean;
 };
 type Reception = {

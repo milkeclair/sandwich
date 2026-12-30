@@ -19,7 +19,7 @@ export function bindIme(
 	if (macCursor) {
 		const recent = { code: "", at: 0 };
 		window.sandwichIme = (code) => {
-			if (!viewerFocused(connection, video)) {
+			if (connection.current?.touchOnly || !viewerFocused(connection, video)) {
 				return;
 			}
 
@@ -43,6 +43,7 @@ export function bindIme(
 			if (
 				!event.isTrusted ||
 				!session?.enabled ||
+				session.touchOnly ||
 				session.role !== "viewer" ||
 				session.consent ||
 				video.hidden

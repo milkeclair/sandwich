@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-var screens = Layout{{1, image.Rect(0, 0, 1920, 1080)}, {2, image.Rect(-1920, 0, 0, 1080)}, {3, image.Rect(0, -1440, 2560, 0)}, {4, image.Rect(2560, 0, 4480, 1080)}}
+var screens = Layout{{ID: 1, Bounds: image.Rect(0, 0, 1920, 1080)}, {ID: 2, Bounds: image.Rect(-1920, 0, 0, 1080)}, {ID: 3, Bounds: image.Rect(0, -1440, 2560, 0)}, {ID: 4, Bounds: image.Rect(2560, 0, 4480, 1080)}}
 
 func TestLeft(t *testing.T) {
 	p, ok := screens.Point(1, image.Pt(65535, 65535))

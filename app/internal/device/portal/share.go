@@ -10,7 +10,10 @@ type share struct {
 }
 
 func (s *Session) share(ctx context.Context, source share) string {
-	if s.request(ctx, call{method: cast + "SelectSources", opts: source.selection.sources(), args: []any{s.handle}}) == nil {
+	opts := source.selection.sources()
+
+	embedded := s.embedCursor(ctx, opts)
+	if s.request(ctx, call{method: cast + "SelectSources", opts: opts, args: []any{s.handle}}) == nil {
 		return noSources
 	}
 
@@ -21,6 +24,10 @@ func (s *Session) share(ctx context.Context, source share) string {
 
 	if reason := s.configure(granted, source.service == cast); reason != "" {
 		return reason
+	}
+
+	for index := range s.layout {
+		s.layout[index].Portal.EmbeddedCursor = embedded
 	}
 
 	if !source.selection.remember(ctx, granted) {

@@ -4,8 +4,6 @@ package portal
 
 import (
 	"context"
-	"encoding/json"
-	"os/exec"
 	"slices"
 	"time"
 )
@@ -18,9 +16,8 @@ func (s *Session) shareOutputs(ctx context.Context, selection Selection) string 
 		return noRestore
 	}
 
-	if len(tokens) == 0 {
-		tokens = make([]string, monitorCount(ctx))
-	}
+	positions := monitors(ctx)
+	tokens = outputTokens(tokens, len(positions))
 
 	var updated []string
 
@@ -40,6 +37,8 @@ func (s *Session) shareOutputs(ctx context.Context, selection Selection) string 
 		updated = s.shareAdditional(extras, outputSelection{tokens: tokens[len(s.layout):], remember: selection.Save != nil, updated: updated})
 		cancel()
 	}
+
+	s.place(positions)
 
 	if len(updated) > 0 && selection.Save(ctx, packOutputGrants(updated)) != nil {
 		return noRestore
@@ -147,30 +146,10 @@ func (s *Session) include(other *Session) bool {
 	return true
 }
 
-func monitorCount(ctx context.Context) int {
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-
-	raw, err := exec.CommandContext(ctx, "hyprctl", "-j", "monitors").Output()
-	if err != nil {
-		return 1
+func outputTokens(tokens []string, count int) []string {
+	if len(tokens) > 0 {
+		return tokens
 	}
 
-	var outputs []struct {
-		Name     string `json:"name"`
-		MirrorOf string `json:"mirrorOf"`
-	}
-	if json.Unmarshal(raw, &outputs) != nil {
-		return 1
-	}
-
-	count := 0
-
-	for _, output := range outputs {
-		if output.Name != "" && (output.MirrorOf == "" || output.MirrorOf == "none") {
-			count++
-		}
-	}
-
-	return min(max(count, 1), maxOutputs)
+	return make([]string, min(max(count, 1), maxOutputs))
 }

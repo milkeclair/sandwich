@@ -17,18 +17,26 @@ func (s selection) edges() []edge {
 		return edges
 	}
 
-	current := s.Layout[s.Index].Bounds
+	active := s.Layout[s.Index]
+
+	current := active.Placement()
+
 	for index, display := range s.Layout {
 		if index == s.Index || current.Empty() || display.Bounds.Empty() {
 			continue
 		}
 
-		side := adjacent(current, display.Bounds)
+		if active.Portal.Desktop.Empty() != display.Portal.Desktop.Empty() {
+			continue
+		}
+
+		next := display.Placement()
+
+		side := adjacent(current, next)
 		if side == "" {
 			continue
 		}
 
-		next := display.Bounds
 		item := edge{Side: side, Screen: index, Span: current.Dy(), Offset: next.Min.Y - current.Min.Y, Length: next.Dy()}
 
 		if side == "top" || side == "bottom" {

@@ -1,4 +1,4 @@
-//go:build (darwin && !ios && cgo) || (windows && amd64)
+//go:build (darwin && !ios && cgo) || (windows && amd64) || (linux && !android && cgo)
 
 package input
 
