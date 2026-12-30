@@ -7,6 +7,7 @@ import "testing"
 func TestOptionFlag(t *testing.T) {
 	device := keyboard{keys: map[string]bool{"AltRight": true}}
 	const option = 1 << 19
+
 	if device.modifiers() != option {
 		t.Fatal("右Optionが次の入力に付かない")
 	}
@@ -15,6 +16,7 @@ func TestOptionFlag(t *testing.T) {
 func TestCommandFlag(t *testing.T) {
 	device := keyboard{keys: map[string]bool{"MetaLeft": true}}
 	const command = 1 << 20
+
 	if device.modifiers() != command {
 		t.Fatal("左Commandが次の入力に付かない")
 	}
