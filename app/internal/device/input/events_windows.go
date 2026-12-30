@@ -15,7 +15,7 @@ func (k *keyboard) apply(event Event) bool {
 	}
 
 	switch event.Kind {
-	case "focus":
+	case focusEvent:
 		_, _, _ = enumWindows.Call(focusWindow, uintptr(event.Monitor))
 
 		return true

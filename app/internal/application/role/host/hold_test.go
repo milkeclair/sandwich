@@ -14,7 +14,7 @@ func TestHoldReleases(t *testing.T) {
 	target := controls{view: &view, apply: func(event input.Event) { received = event }}
 	frames.suspended(command{Kind: visibilityInput}, target)
 
-	if received.Kind != resetInput {
+	if received.Kind != input.SuspendEvent {
 		t.Fatal("入力を解放しなかった")
 	}
 }

@@ -20,6 +20,7 @@ type administrativeRelay struct {
 	approved func() bool
 	target   func(Event) *managerTarget
 	routed   bool
+	monitor  uint32
 }
 
 type administrativeTargeter interface {

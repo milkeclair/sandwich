@@ -13,8 +13,12 @@ const (
 	aliveEvent  = "alive"
 	stopEvent   = "stop"
 	moveEvent   = "move"
+	focusEvent  = "focus"
 	wheelEvent  = "wheel"
 )
+
+// SuspendEvent は受信中の表示休止で管理操作を停止する。
+const SuspendEvent = "suspend"
 
 // TouchOnly は Android が入力接続を提供できない場合だけ有効になる。
 var TouchOnly atomic.Bool
