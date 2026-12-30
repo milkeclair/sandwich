@@ -10,6 +10,7 @@ import (
 
 func TestHyprlandCenter(t *testing.T) {
 	window := focusedWindow{PID: os.Getpid(), At: [2]int{-1000, 300}, Size: [2]int{800, 600}}
+
 	target, ok := (cursorPoint{X: 0.5, Y: 0.5}).position(window, image.Pt(-500, 310))
 	if !ok || target != image.Pt(-600, 600) {
 		t.Fatal(target)

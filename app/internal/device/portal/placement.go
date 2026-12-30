@@ -26,9 +26,9 @@ func placement(value dbus.Variant, bounds image.Rectangle) image.Rectangle {
 }
 
 type monitor struct {
-	Name          string
-	MirrorOf      string
-	X, Y          int
+	Name     string
+	MirrorOf string
+	origin
 	Width, Height int
 	Scale         float64
 	Transform     int
@@ -70,7 +70,7 @@ func (m monitor) bounds() image.Rectangle {
 
 	size := image.Pt(int(math.Round(float64(width)/m.Scale)), int(math.Round(float64(height)/m.Scale)))
 
-	return image.Rectangle{Max: size}.Add(image.Pt(m.X, m.Y))
+	return image.Rectangle{Max: size}.Add(image.Pt(int(m.X), int(m.Y)))
 }
 
 // 画面の並びだけに論理座標を使う。キャプチャと入力は各出力の原点から測る。

@@ -27,6 +27,7 @@ func (point cursorPoint) position(window focusedWindow, cursor image.Point) (ima
 
 	offset := image.Pt(window.At[0], window.At[1])
 	width, height := window.Size[0], window.Size[1]
+
 	bounds := image.Rectangle{Min: offset, Max: offset.Add(image.Pt(width, height))}
 	if !cursor.In(bounds) {
 		return image.Point{}, false
@@ -58,12 +59,14 @@ func (point cursorPoint) move(win application.Window) {
 
 func (point cursorPoint) destination(ctx context.Context) (image.Point, bool) {
 	var cursor image.Point
+
 	raw, err := exec.CommandContext(ctx, "hyprctl", "-j", "cursorpos").Output()
 	if err != nil || json.Unmarshal(raw, &cursor) != nil {
 		return image.Point{}, false
 	}
 
 	var window focusedWindow
+
 	raw, err = exec.CommandContext(ctx, "hyprctl", "-j", "activewindow").Output()
 	if err != nil || json.Unmarshal(raw, &window) != nil {
 		return image.Point{}, false
