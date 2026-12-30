@@ -82,6 +82,7 @@ func (d *wayland) wheel(event Event) bool {
 	if event.Code == wheelPixels {
 		// 既存の離散入力と同じく、一目盛りを10単位に換算する。
 		const units = 10
+
 		amount := -float64(event.Y) * units / wheelStep
 		if d.native == nil {
 			return d.session.Notify("PointerAxis", float64(0), amount)

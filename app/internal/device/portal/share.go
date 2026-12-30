@@ -11,6 +11,7 @@ type share struct {
 
 func (s *Session) share(ctx context.Context, source share) string {
 	opts := source.selection.sources()
+
 	embedded := s.embedCursor(ctx, opts)
 	if s.request(ctx, call{method: cast + "SelectSources", opts: opts, args: []any{s.handle}}) == nil {
 		return noSources

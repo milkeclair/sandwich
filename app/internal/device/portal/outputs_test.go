@@ -63,12 +63,14 @@ func testOutput(id uint32, name string) *Session {
 
 func TestSharedPosition(t *testing.T) {
 	first := testOutput(10, "left")
+
 	second := testOutput(20, "right")
 	if !first.include(second) {
 		t.Fatal("二つ目の出力を登録できない")
 	}
 
 	first.place(map[string]image.Rectangle{"left": image.Rect(-640, 0, 0, 480), "right": image.Rect(0, 0, 640, 480)})
+
 	if display := first.screens()[1]; display != second.layout[0] || display.Desktop.Empty() || !display.Bounds.Min.Eq(image.Point{}) {
 		t.Fatal(display)
 	}

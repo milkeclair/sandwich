@@ -1,4 +1,4 @@
-//go:build (!darwin && !windows) || ios || !cgo
+//go:build (!darwin && !windows && !linux) || android || ios || !cgo
 
 package main
 

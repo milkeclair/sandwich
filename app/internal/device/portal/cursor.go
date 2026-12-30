@@ -12,6 +12,7 @@ const embeddedMode = uint32(2)
 
 func (s *Session) embedCursor(ctx context.Context, opts options) bool {
 	var modes dbus.Variant
+
 	call := s.desktop.CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, "org.freedesktop.portal.ScreenCast", "AvailableCursorModes")
 	if call.Store(&modes) != nil {
 		return false

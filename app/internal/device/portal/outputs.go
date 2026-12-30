@@ -17,9 +17,7 @@ func (s *Session) shareOutputs(ctx context.Context, selection Selection) string 
 	}
 
 	positions := monitors(ctx)
-	if len(tokens) == 0 {
-		tokens = make([]string, min(max(len(positions), 1), maxOutputs))
-	}
+	tokens = outputTokens(tokens, len(positions))
 
 	var updated []string
 
@@ -146,4 +144,12 @@ func (s *Session) include(other *Session) bool {
 	s.extra = append(s.extra, other)
 
 	return true
+}
+
+func outputTokens(tokens []string, count int) []string {
+	if len(tokens) > 0 {
+		return tokens
+	}
+
+	return make([]string, min(max(count, 1), maxOutputs))
 }
