@@ -20,6 +20,10 @@ type shortcut struct {
 
 // WatchStop は画面共有のイベントを消費しないよう、専用のセッションで停止操作だけを待つ。
 func WatchStop(ctx context.Context, stop func()) {
+	if stop == nil || ctx.Err() != nil {
+		return
+	}
+
 	setup, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 

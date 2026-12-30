@@ -69,9 +69,7 @@ func (d *desktop) activate(ctx context.Context, screens capture.Layout) string {
 	d.close = func() { release(); session.Close() }
 	d.gate = gate
 
-	if d.disconnect != nil {
-		go portal.WatchStop(ctx, d.disconnect)
-	}
+	go portal.WatchStop(ctx, d.disconnect)
 
 	return ""
 }
