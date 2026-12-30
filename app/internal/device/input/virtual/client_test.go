@@ -35,3 +35,31 @@ func TestOversizedAxis(t *testing.T) {
 		t.Fatal("Waylandで表せない画面寸法を受理した")
 	}
 }
+
+func TestTransparentCursor(t *testing.T) {
+	var pixel [4]byte
+	straight(pixel[:], []byte{22, 23, 24, 0})
+
+	if pixel != [4]byte{} {
+		t.Fatal(pixel)
+	}
+}
+
+func TestCursorAlpha(t *testing.T) {
+	var pixel [4]byte
+	straight(pixel[:], []byte{128, 64, 0, 128})
+
+	if pixel != [4]byte{255, 127, 0, 128} {
+		t.Fatal(pixel)
+	}
+}
+
+func TestCursorUnavailable(t *testing.T) {
+	t.Setenv("WAYLAND_DISPLAY", t.TempDir()+"/missing")
+	cursor := new(Cursor)
+	defer cursor.Close()
+
+	if _, _, _, ok := cursor.Sample(); ok {
+		t.Fatal("未接続の出力でカーソルを通知した")
+	}
+}

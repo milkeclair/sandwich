@@ -9,7 +9,9 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 )
 
-const cursorSupport = platform.SupportsCursor
+func (view selection) cursorSupport() bool {
+	return platform.SupportsCursor || (view.Index >= 0 && view.Index < len(view.Layout) && view.Layout[view.Index].Portal.Cursor != nil)
+}
 
 type cursorSample struct {
 	Screen     int  `json:"screen"`
@@ -84,6 +86,11 @@ func (feed *cursorFeed) run(view selection, channel cursorWire) {
 	defer timer.Stop()
 	var pointer platform.Pointer
 
+	remote := view.Layout[view.Index].Portal.Cursor
+	if remote != nil {
+		defer remote.Close()
+	}
+
 	for {
 		select {
 		case <-feed.cancel:
@@ -95,12 +102,13 @@ func (feed *cursorFeed) run(view selection, channel cursorWire) {
 
 			// 取得中に次の移動が適用されても、新しい番号を古い位置に付けない。
 			ack := feed.ack.Load()
-			current := cursorUpdate{sample: view.cursor(pointer.Read()), ack: ack}
 
-			if current.sample.Cursor {
-				current.icon = pointer.Icon()
+			current, ok := view.readCursor(&pointer)
+			if !ok {
+				continue
 			}
 
+			current.ack = ack
 			if !feed.send(current, channel) {
 				return
 			}
@@ -138,4 +146,23 @@ func (feed *cursorFeed) confirm(cmd command, view selection) {
 
 func (view selection) embeddedCursor() bool {
 	return view.Index >= 0 && view.Index < len(view.Layout) && view.Layout[view.Index].Portal.EmbeddedCursor
+}
+
+func (view selection) readCursor(pointer *platform.Pointer) (cursorUpdate, bool) {
+	display := view.Layout[view.Index]
+	if remote := display.Portal.Cursor; remote != nil {
+		point, visible, icon, ready := remote.Sample()
+		if !ready {
+			return cursorUpdate{}, false
+		}
+
+		return view.remoteCursor(pointerImage{position: point, visible: visible, icon: icon}), true
+	}
+
+	current := cursorUpdate{sample: view.cursor(pointer.Read())}
+	if current.sample.Cursor {
+		current.icon = pointer.Icon()
+	}
+
+	return current, true
 }

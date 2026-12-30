@@ -45,7 +45,7 @@ func (list licenses) linux() error {
 	list["Linux"] = notice + "\n" + lgpl
 	pattern := regexp.MustCompile(`(?s)/\*\n \* Copyright.*?\*/`)
 
-	for _, name := range []string{"virtual", "wlr"} {
+	for _, name := range []string{"virtual", "wlr", "output", "cursor"} {
 		source, err := text("internal/device/input/virtual/" + name + ".inc")
 		if err != nil {
 			return err

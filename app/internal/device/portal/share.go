@@ -12,7 +12,7 @@ type share struct {
 func (s *Session) share(ctx context.Context, source share) string {
 	opts := source.selection.sources()
 
-	embedded := s.embedCursor(ctx, opts)
+	embedded, independent := s.cursorMode(ctx, opts, source.service == cast)
 	if s.request(ctx, call{method: cast + "SelectSources", opts: opts, args: []any{s.handle}}) == nil {
 		return noSources
 	}
@@ -26,9 +26,7 @@ func (s *Session) share(ctx context.Context, source share) string {
 		return reason
 	}
 
-	for index := range s.layout {
-		s.layout[index].Portal.EmbeddedCursor = embedded
-	}
+	s.setCursor(embedded, independent)
 
 	if !source.selection.remember(ctx, granted) {
 		return noRestore

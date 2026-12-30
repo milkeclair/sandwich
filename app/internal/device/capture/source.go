@@ -9,7 +9,13 @@ type Display struct {
 	Portal Portal
 }
 
+type Cursor interface {
+	Sample() (image.Point, bool, string, bool)
+	Close()
+}
+
 type Portal struct {
+	Cursor         Cursor
 	Desktop        image.Rectangle
 	EmbeddedCursor bool
 }

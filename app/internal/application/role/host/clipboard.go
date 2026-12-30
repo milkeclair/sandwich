@@ -68,7 +68,7 @@ func (f *output) command(cmd command, target controls) string {
 
 	reason := f.control(cmd, target)
 	if initial && target.view.shown && reason == "" {
-		if cursorSupport && cmd.CursorSync && f.text.channel != nil {
+		if target.view.cursorSupport() && cmd.CursorSync && f.text.channel != nil {
 			f.cursor.start(*target.view, f.text.channel)
 		}
 
