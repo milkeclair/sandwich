@@ -6,6 +6,8 @@ import (
 	"image"
 	"math"
 	"unsafe"
+
+	"github.com/milkeclair/sandwich/app/internal/device/winconsole"
 )
 
 var monitorAtPoint = user.NewProc("MonitorFromPoint")
@@ -30,16 +32,35 @@ func (k *keyboard) acceptRelative(event Event) bool {
 	}
 
 	// 相対移動で別画面に出ても、見えていない位置をクリックしない。
-	var point uint64
+	point, ok := currentPointer()
 
+	return ok && point.monitor() == event.Monitor
+}
+
+type physicalPoint struct{ X, Y int32 }
+
+func currentPointer() (physicalPoint, bool) {
+	var point physicalPoint
 	ok, _, _ := physicalCursor.Call(uintptr(unsafe.Pointer(&point)))
-	if ok == 0 {
-		return false
-	}
 
-	monitor, _, _ := monitorAtPoint.Call(uintptr(point), 0)
+	return point, ok != 0
+}
 
-	return monitorID(monitor) == event.Monitor
+func (point physicalPoint) monitor() uint32 {
+	packed := winconsole.PackPoint(point.X, point.Y)
+	monitor, _, _ := monitorAtPoint.Call(uintptr(packed), 0)
+
+	return monitorID(monitor)
+}
+
+func absoluteClickReady(event Event) bool {
+	point, ok := currentPointer()
+
+	return ok && point.matches(event, point.monitor())
+}
+
+func (point physicalPoint) matches(event Event, monitor uint32) bool {
+	return monitor != 0 && monitor == event.Monitor && int(point.X) == event.X && int(point.Y) == event.Y
 }
 
 func moveMouse(point image.Point, relative bool) bool {

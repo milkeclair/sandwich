@@ -106,11 +106,14 @@ func (g *Gate) changeFocus(msg Event) bool {
 }
 
 func (g *Gate) applyInput(msg Event, target *managerTarget) bool {
-	if g.admin != nil && g.admin.monitor != 0 &&
-		(msg.Monitor != g.admin.monitor || g.driver.foreground() != g.admin.monitor) {
+	if g.admin != nil && g.admin.monitor != 0 && msg.Monitor != g.admin.monitor {
 		g.releaseInput()
 
 		return true
+	}
+
+	if g.admin != nil && g.admin.monitor != 0 && g.driver.foreground() != g.admin.monitor {
+		return g.applyFocusPointer(msg)
 	}
 
 	// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
@@ -121,4 +124,19 @@ func (g *Gate) applyInput(msg Event, target *managerTarget) bool {
 	}
 
 	return g.relay(msg, target) || g.driver.apply(msg)
+}
+
+type focusPointer interface {
+	applyFocusPointer(Event) bool
+}
+
+func (g *Gate) applyFocusPointer(msg Event) bool {
+	pointer, ok := g.driver.(focusPointer)
+	if !ok || msg.Relative || (msg.Kind != moveEvent && msg.Kind != buttonEvent) {
+		g.releaseInput()
+
+		return true
+	}
+
+	return pointer.applyFocusPointer(msg)
 }

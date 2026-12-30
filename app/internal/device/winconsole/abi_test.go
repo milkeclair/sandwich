@@ -9,7 +9,7 @@ import (
 
 func TestSignedPoints(t *testing.T) {
 	const expected = 0x80000000ffffffff
-	if got := packPoint(-1, math.MinInt32); got != expected {
+	if got := PackPoint(-1, math.MinInt32); got != expected {
 		t.Fatalf("unexpected POINT representation: %#x", got)
 	}
 }

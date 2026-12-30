@@ -30,7 +30,7 @@ type AdministrativeWindow struct {
 	Started  func(string)
 }
 
-// Serve は共有開始後の最初の操作で、前面の管理者ウィンドウを固定する。
+// Serve は各操作で指定された前面の管理者ウィンドウを照合する。
 // approved は通信路の照合とは別に、監督側で確認した操作の許可を返す。
 func (session AdministrativeWindow) Serve(ctx context.Context, pipe *winconsole.ConsolePipe) error {
 	approved, share, started := session.Approved, session.Share, session.Started
@@ -49,7 +49,7 @@ func (session AdministrativeWindow) Serve(ctx context.Context, pipe *winconsole.
 	defer window.close()
 
 	return serveManager(ctx, pipe, managerSession{
-		approved: func() bool { return approved() && window.active() },
+		approved: func() bool { return approved() && managerDesktopSafe() },
 		apply:    window.apply,
 		started:  started,
 		share:    share,
@@ -66,39 +66,36 @@ func (window *managedWindow) close() {
 	}
 }
 
-func (window *managedWindow) active() bool {
-	if window.target.process == 0 {
+func (window *managedWindow) apply(action managerAction) bool {
+	if action.Kind == keepaliveAction {
 		return managerDesktopSafe()
 	}
 
-	return window.target.activeWindow() != 0
+	return window.bind(action.Target, currentAdministrativeWindow) && window.target.apply(action)
 }
 
-func (window *managedWindow) apply(action managerAction) bool {
-	if action.Kind == keepaliveAction {
-		return window.active()
+func (window *managedWindow) bind(expected *managerTarget, open func() (administrativeWindow, error)) bool {
+	if window.target.process != 0 && window.target.matches(expected) {
+		return true
 	}
 
-	if window.target.process == 0 {
-		target, err := currentAdministrativeWindow()
-		if err != nil {
-			return false
-		}
+	target, err := open()
+	if err != nil {
+		return false
+	}
 
-		if !target.matches(action.Target) {
+	if !target.matches(expected) {
+		if target.process != 0 {
 			_ = windows.CloseHandle(target.process)
-
-			return false
 		}
 
-		window.target = target
+		return false
 	}
 
-	// 同じ親に属するダイアログでも、送出時とは別の前面に入力を移さない。
-	target := window.target
-	target.hwnd = target.activeWindow()
+	window.close()
+	window.target = target
 
-	return target.hwnd != 0 && target.matches(action.Target) && target.apply(action)
+	return true
 }
 
 func (target administrativeWindow) matches(expected *managerTarget) bool {

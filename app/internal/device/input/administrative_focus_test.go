@@ -100,3 +100,32 @@ func (probe focusProbe) checkClick(t *testing.T) {
 		t.Fatal("フォーカス確認後に新しい対象へクリックが届かなかった", click)
 	}
 }
+
+type focusPointerRecorder struct{ monitorRecorder }
+
+func (driver *focusPointerRecorder) applyFocusPointer(event Event) bool {
+	return driver.apply(event)
+}
+
+func TestFocusClick(t *testing.T) {
+	driver := &focusPointerRecorder{}
+	driver.monitor = 1
+	driver.elevated = true
+	probe := focusProbe{gate: active(driver), channel: &recordingAdministrativeChannel{}}
+	defer probe.gate.Stop()
+
+	approved := func() bool { return true }
+	if !probe.gate.ArmAdministrative(sample, AdministrativeGrant{Channel: probe.channel, Approved: approved}) {
+		t.Fatal("管理操作を開始できなかった")
+	}
+
+	probe.channel.Reset()
+	probe.send(t, Event{Kind: focusEvent, Seq: 1, Monitor: 2})
+	probe.send(t, Event{Kind: buttonEvent, Seq: 2, Monitor: 1, Code: "left", Down: true})
+	probe.send(t, Event{Kind: keyEvent, Seq: 3, Monitor: 2, Code: "KeyA", Down: true})
+	probe.send(t, Event{Kind: buttonEvent, Seq: 4, Monitor: 2, Code: "left", Down: true})
+
+	if len(driver.events) != 2 || driver.events[1].Kind != buttonEvent || probe.channel.Len() != 0 {
+		t.Fatal("フォーカス待ちのクリックが通常の入力経路へ届かなかった")
+	}
+}

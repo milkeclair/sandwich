@@ -27,7 +27,7 @@ func PointInWindow(target WindowTarget, point image.Point) bool {
 		return false
 	}
 
-	packed := uintptr(packPoint(int32(point.X), int32(point.Y)))
+	packed := uintptr(PackPoint(int32(point.X), int32(point.Y)))
 
 	child, _, _ := windowAtPoint.Call(packed)
 	if windowPID(windows.HWND(child)) != pid {
