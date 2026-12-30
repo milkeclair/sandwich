@@ -47,12 +47,16 @@ jobs:
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$PORT/"
           node --test --test-concurrency=1 tests/*.test.ts
   ui:
+    outputs:
+      desktop: ${{ steps.scope.outputs.desktop }}
+      android: ${{ steps.scope.outputs.android }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: app/go.mod
@@ -60,6 +64,12 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 'lts/*'
+      - name: 検査対象の判定をテスト
+        run: node --test --test-concurrency=1 .github/ci/scope.test.mts
+      - name: PRが変更する環境を選択
+        if: github.event_name == 'pull_request' && inputs.checks_only
+        id: scope
+        run: node .github/ci/scope.mts >> "$GITHUB_OUTPUT"
       - name: 共通画面の検査とビルド
         working-directory: app/frontend
         run: npm ci && npm run build
@@ -73,12 +83,14 @@ jobs:
           if-no-files-found: error
   package:
     needs: ui
+    if: needs.ui.outputs.desktop != '[]'
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
         os: >-
           ${{ fromJSON(
+            needs.ui.outputs.desktop ||
             inputs.target == 'all' && '["ubuntu-24.04","windows-latest","macos-15"]' ||
             (inputs.target == 'Windows' || inputs.target == 'Windows cache benchmark') && '["windows-latest"]' ||
             inputs.target == 'macOS' && '["macos-15"]' ||
@@ -220,9 +232,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   android:
-    if: inputs.target == 'all'
+    needs: ui
+    if: inputs.target == 'all' && needs.ui.outputs.android != 'false'
     uses: ./.github/workflows/android.yml
     with:
+      shared_ui: true
       checks_only: ${{ inputs.checks_only }}
       release_version: ${{ inputs.release_version }}
       release_key: ${{ inputs.release_key }}
