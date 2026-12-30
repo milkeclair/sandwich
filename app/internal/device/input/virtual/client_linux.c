@@ -209,6 +209,12 @@ int client_button(struct client *c, int b, int down) {
     zwlr_virtual_pointer_v1_frame(c->pointer);
     return wl_display_flush(c->display) >= 0;
 }
+int client_scroll(struct client *c, double amount) {
+    zwlr_virtual_pointer_v1_axis(c->pointer, now(), WL_POINTER_AXIS_VERTICAL_SCROLL,
+                                wl_fixed_from_double(amount));
+    zwlr_virtual_pointer_v1_frame(c->pointer);
+    return wl_display_flush(c->display) >= 0;
+}
 int client_wheel(struct client *c, int step) {
     zwlr_virtual_pointer_v1_axis_discrete(c->pointer, now(), WL_POINTER_AXIS_VERTICAL_SCROLL,
                                           wl_fixed_from_int(step * 10), step);
