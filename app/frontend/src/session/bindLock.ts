@@ -1,7 +1,7 @@
 import { locked } from "../pointer/locked";
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
-import { macLock } from "./macLock";
+import { nativeLock } from "./nativeLock";
 import { query } from "./query";
 
 export function bindLock(
@@ -15,8 +15,9 @@ export function bindLock(
 	const button = query("#lockMouse");
 	const info = query("#lockInfo");
 	const tools = query("#tools");
-	const native = macCursor
-		? macLock(connection, { video, transmit, macCursor, changed, failed })
+	const bridge = macCursor ?? window.sandwichAndroid;
+	const native = bridge
+		? nativeLock(connection, { video, transmit, bridge, changed, failed })
 		: undefined;
 
 	function release() {
@@ -38,9 +39,7 @@ export function bindLock(
 	function changed() {
 		transmit("reset");
 		info.hidden = true;
-		tools
-			.querySelector("summary")
-			?.replaceChildren(locked(video) ? "固定中 · Escで解除" : "操作");
+		tools.querySelector("summary")?.replaceChildren(label(video));
 	}
 	document.addEventListener("pointerlockchange", changed);
 	document.addEventListener("pointerlockerror", failed);
@@ -56,7 +55,7 @@ export function bindLock(
 
 type RequestOptions = {
 	video: HTMLCanvasElement;
-	native: ReturnType<typeof macLock> | undefined;
+	native: ReturnType<typeof nativeLock> | undefined;
 	failed: () => void;
 	release: () => void;
 };
@@ -80,7 +79,7 @@ function bindRequest(
 				!session.consent &&
 				!session.desktop &&
 				!session.login &&
-				!window.sandwichAndroid &&
+				(!window.sandwichAndroid || video.hasAttribute("data-mouse")) &&
 				!support.failed &&
 				(native || browser),
 		);
@@ -134,4 +133,14 @@ function bindEscape(video: HTMLCanvasElement, release: () => void) {
 		},
 		{ capture: true },
 	);
+}
+
+function label(video: HTMLCanvasElement) {
+	if (!locked(video)) {
+		return "操作";
+	}
+
+	return window.sandwichAndroid
+		? "固定中 · タップで解除"
+		: "固定中 · Escで解除";
 }

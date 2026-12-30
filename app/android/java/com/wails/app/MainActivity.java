@@ -22,7 +22,7 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity {
     private boolean fullscreen;
     private WailsBridge bridge;
-    private WebView view;
+    private MouseView view;
     private String endpoint;
     private Sharing sharing;
     private Updates updates;
@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
     }
 
     private void receive(String body) {
-        if (body == null) return;
+        if (body == null || view.receive(body)) return;
         String clipboard = "sandwich:clipboard:";
         if (body.startsWith(clipboard)) {
             if (textSync != null) textSync.receive(body.substring(clipboard.length()));
@@ -220,7 +220,7 @@ public final class MainActivity extends Activity {
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
                 throw new IllegalStateException();
             endpoint = url;
-            view = new WebView(this);
+            view = new MouseView(this);
             view.getSettings().setJavaScriptEnabled(true);
             view.getSettings().setDomStorageEnabled(true);
             view.getSettings().setAllowFileAccess(false);
@@ -242,6 +242,7 @@ public final class MainActivity extends Activity {
             }
             sharing = new Sharing(this, bridge);
             sharing.resumed(hasWindowFocus());
+            view.bind(bridge);
             logs = new LogExport(this, bridge);
             textSync = new TextSync(this, bridge);
             WebViewCompat.addWebMessageListener(view,"sandwichAndroid",Collections.singleton(origin),
@@ -278,7 +279,7 @@ public final class MainActivity extends Activity {
             if (sharing != null) sharing.end("終了しました。");
             bridge.close();
         }
-        if (view != null) view.destroy();
+        if (view != null) { view.unbind(); view.destroy(); }
         super.onDestroy();
     }
 }

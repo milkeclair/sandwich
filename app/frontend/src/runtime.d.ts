@@ -21,6 +21,9 @@ declare global {
 		logoutReply?: (isLoggedOut: boolean, isSaved: boolean) => void;
 		listeningError?: (isStopping: boolean) => void;
 		desktopReply?: (event: DesktopEvent) => void;
+		sandwichMouse?: (isConnected: boolean) => void;
+		sandwichButton?: (code: "left" | "right", isDown: boolean) => void;
+		sandwichWheel?: (delta: number) => void;
 		sandwichMotion?: (x: number, y: number) => void;
 		sandwichLock?: (status: "locked" | "released" | "failed") => void;
 		sandwichIme?: (code: "IMEOn" | "IMEOff") => void;
