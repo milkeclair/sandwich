@@ -14,7 +14,7 @@ type clipboardSession struct {
 	mirror *clipboard.Mirror
 }
 
-var androidClipboard clipboard.Port
+var androidClipboard clipboard.Inbox
 
 type localBoard struct{ desktop *runtimeState }
 
