@@ -75,7 +75,7 @@ jobs:
     needs: ui
     strategy:
       fail-fast: false
-      max-parallel: ${{ inputs.checks_only && 3 || 1 }}
+      max-parallel: 3
       matrix:
         os: >-
           ${{ fromJSON(
