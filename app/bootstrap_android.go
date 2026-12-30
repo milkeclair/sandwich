@@ -24,6 +24,7 @@ import (
 	"github.com/milkeclair/sandwich/app/internal/application/update"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/platform"
 	"github.com/milkeclair/sandwich/app/internal/device/capture/projection"
+	"github.com/milkeclair/sandwich/app/internal/device/clipboard"
 	"github.com/milkeclair/sandwich/app/internal/device/input"
 	"github.com/milkeclair/sandwich/app/internal/media/audio"
 	"github.com/milkeclair/sandwich/app/internal/security/keystore"
@@ -32,7 +33,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func init() { application.RegisterAndroidMain(main) }
+func init() {
+	androidClipboard = clipboard.Inbox(input.Paste)
+	application.RegisterAndroidMain(main)
+}
 
 func androidOrigin(env *C.JNIEnv, url, dir C.jstring) string {
 	target := C.chars(env, url)
