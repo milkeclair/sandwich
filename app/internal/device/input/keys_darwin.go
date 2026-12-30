@@ -4,6 +4,7 @@ package input
 
 /*
 #include <Carbon/Carbon.h>
+#include <ApplicationServices/ApplicationServices.h>
 */
 import "C"
 
@@ -55,6 +56,10 @@ var macKeys = map[string]C.CGKeyCode{
 	"Space":        C.kVK_Space,
 	"Backspace":    C.kVK_Delete,
 	"Escape":       C.kVK_Escape,
+	"AltLeft":      C.kVK_Option,
+	"AltRight":     C.kVK_RightOption,
+	"MetaLeft":     C.kVK_Command,
+	"MetaRight":    C.kVK_RightCommand,
 	"ShiftLeft":    C.kVK_Shift,
 	"ControlLeft":  C.kVK_Control,
 	"ShiftRight":   C.kVK_RightShift,
@@ -68,4 +73,21 @@ var macKeys = map[string]C.CGKeyCode{
 	"ArrowRight":   C.kVK_RightArrow,
 	"ArrowDown":    C.kVK_DownArrow,
 	"ArrowUp":      C.kVK_UpArrow,
+}
+
+func (k *keyboard) modifiers() C.CGEventFlags {
+	var flags C.CGEventFlags
+	if k.keys["ShiftLeft"] || k.keys["ShiftRight"] {
+		flags |= C.kCGEventFlagMaskShift
+	}
+	if k.keys["ControlLeft"] || k.keys["ControlRight"] {
+		flags |= C.kCGEventFlagMaskControl
+	}
+	if k.keys["AltLeft"] || k.keys["AltRight"] {
+		flags |= C.kCGEventFlagMaskAlternate
+	}
+	if k.keys["MetaLeft"] || k.keys["MetaRight"] {
+		flags |= C.kCGEventFlagMaskCommand
+	}
+	return flags
 }
