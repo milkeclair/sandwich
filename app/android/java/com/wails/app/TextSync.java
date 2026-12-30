@@ -56,23 +56,27 @@ final class TextSync {
                 clipboard.addPrimaryClipChangedListener(listener);
             } else if (id.equals(session)) {
                 if ("stop".equals(action)) stop();
-                if ("write".equals(action) && active()) write(message.getString("value"));
+                if ("write".equals(action) && active()) write(clipboard, message.getString("value"));
             }
-        } catch (JSONException | IllegalArgumentException | CharacterCodingException | SecurityException ignored) {
+        } catch (JSONException | SecurityException ignored) {
             // クリップボードの拒否で画面共有を終了しない。
         }
     }
 
-    private void write(String encoded) throws CharacterCodingException {
-        byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
-        if (bytes.length == 0 || bytes.length > LIMIT) return;
-        String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
-        if (text.indexOf(0) >= 0) return;
-        ClipData clip = ClipData.newPlainText("Sandwich", text);
-        android.os.PersistableBundle extras = new android.os.PersistableBundle();
-        extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-        clip.getDescription().setExtras(extras);
-        clipboard.setPrimaryClip(clip);
+    static void write(ClipboardManager clipboard, String encoded) {
+        try {
+            byte[] bytes = Base64.decode(encoded, Base64.NO_WRAP);
+            if (bytes.length == 0 || bytes.length > LIMIT) return;
+            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+            if (text.indexOf(0) >= 0) return;
+            ClipData clip = ClipData.newPlainText("Sandwich", text);
+            android.os.PersistableBundle extras = new android.os.PersistableBundle();
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(extras);
+            clipboard.setPrimaryClip(clip);
+        } catch (IllegalArgumentException | CharacterCodingException | SecurityException ignored) {
+            // 書き込みが拒否されても共有は継続する。
+        }
     }
 
     private void changed() {

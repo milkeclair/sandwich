@@ -80,3 +80,48 @@ it("Androidでは新規コピーの通知を使い接続前の内容を読み出
 		vi.useRealTimers();
 	}
 });
+
+it("Androidへ送信する間は相手からの書き戻しを拒否する", () => {
+	const postMessage = vi.fn();
+	requests.desktop = { postMessage };
+	const session: Session = {
+		active: true,
+		enabled: true,
+		nonce: "test",
+		channel: { readyState: "open", bufferedAmount: 0, send: vi.fn() },
+	};
+	syncText(session, { clipboard: "start", sendOnly: true });
+	postMessage.mockClear();
+	syncText(session, { clipboard: "text", value: "QQ==" });
+	session.stopText?.();
+	expect(postMessage.mock.calls).toEqual([
+		['sandwich:clipboard:{"action":"stop","id":"test"}'],
+	]);
+});
+
+it("一方向の共有では送信中と表示して新しいコピーを届ける", () => {
+	const postMessage = vi.fn();
+	const send = vi.fn();
+	requests.desktop = { postMessage };
+	const label = document.createElement("small");
+	label.id = "textSync";
+	document.body.append(label);
+	const session: Session = {
+		active: true,
+		enabled: true,
+		generation: 1,
+		nonce: "test",
+		channel: { readyState: "open", bufferedAmount: 0, send },
+	};
+	try {
+		syncText(session, { clipboard: "start", sendOnly: true });
+		replies.textReply?.("test", "QQ==");
+		expect(label.textContent).toBe("テキスト送信中");
+		expect(send).toHaveBeenCalledWith(
+			'{"kind":"clipboard","generation":1,"value":"QQ=="}',
+		);
+	} finally {
+		session.stopText?.();
+		label.remove();
+	}
+});

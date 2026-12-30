@@ -1,6 +1,7 @@
 import { requests } from "../copyRequests";
 import { replies } from "../replies";
 import type { Session } from "../sessionState";
+import { showSync } from "./showSync";
 
 const pollMs = 200;
 const backlogLimit = 16384;
@@ -8,9 +9,15 @@ const limit = 12288;
 
 type Screen = Pick<
 	Session,
-	"active" | "enabled" | "generation" | "channel" | "nonce" | "stopText"
+	| "active"
+	| "enabled"
+	| "generation"
+	| "channel"
+	| "nonce"
+	| "stopText"
+	| "sendOnly"
 >;
-type Packet = { clipboard: unknown; value?: unknown };
+type Packet = { clipboard: unknown; value?: unknown; sendOnly?: boolean };
 
 export function syncText(session: Screen, packet: Packet) {
 	const bridge = requests.desktop ?? window.sandwichAndroid;
@@ -29,6 +36,7 @@ export function syncText(session: Screen, packet: Packet) {
 
 	if (
 		packet.clipboard === "text" &&
+		!session.sendOnly &&
 		session.stopText &&
 		session.enabled &&
 		typeof packet.value === "string" &&
@@ -43,6 +51,7 @@ export function syncText(session: Screen, packet: Packet) {
 		return;
 	}
 
+	session.sendOnly = packet.sendOnly === true;
 	start(session, { notify, wire, id });
 }
 
@@ -54,11 +63,7 @@ type Transfer = {
 
 function start(session: Screen, { notify, wire, id }: Transfer) {
 	notify("start");
-	const label = document.querySelector<HTMLElement>("#textSync");
-
-	if (label) {
-		label.hidden = false;
-	}
+	const label = showSync(session.sendOnly ? "sender" : "both");
 
 	const read = window.sandwichAndroid
 		? undefined
@@ -94,6 +99,7 @@ function start(session: Screen, { notify, wire, id }: Transfer) {
 		clearInterval(read);
 		delete replies.textReply;
 		delete session.stopText;
+		delete session.sendOnly;
 
 		if (label) {
 			label.hidden = true;

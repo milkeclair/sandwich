@@ -64,6 +64,10 @@ public final class Gestures extends AccessibilityService {
                 release();
                 return true;
             }
+            if ("clipboard".equals(kind)) {
+                TextSync.write(service.getSystemService(android.content.ClipboardManager.class), action.getString("Text"));
+                return true;
+            }
             if ("key".equals(kind)) {
                 Keyboard.send(service, action.getJSONObject("Key"));
                 return true;

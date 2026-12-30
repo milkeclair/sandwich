@@ -1,9 +1,9 @@
 import type { Host, Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Bridge } from "../sessionTypes";
-
 import { query } from "./query";
 import { showPartner } from "./showPartner";
+import { showSync } from "./showSync";
 import { statusText } from "./status";
 
 type BindConsentOptions = {
@@ -44,7 +44,7 @@ function bindReply(
 		switch (reply.kind) {
 			case "clipboard":
 				if (session.active) {
-					document.querySelector("#textSync")?.removeAttribute("hidden");
+					showSync("host");
 				}
 
 				break;

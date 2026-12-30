@@ -14,11 +14,13 @@ type clipboardSession struct {
 	mirror *clipboard.Mirror
 }
 
+var androidClipboard clipboard.Inbox
+
 type localBoard struct{ desktop *runtimeState }
 
 func (desktop *runtimeState) clipPort() clipboard.Port {
 	if runtime.GOOS == osAndroid {
-		return nil
+		return androidClipboard
 	}
 
 	return localBoard{desktop: desktop}

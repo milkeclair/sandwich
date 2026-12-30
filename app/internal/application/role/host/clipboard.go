@@ -24,7 +24,13 @@ func (s *sharingText) begin() {
 	}
 
 	s.mirror = clipboard.Start(s.port)
-	if s.channel.SendText(`{"clipboard":"start"}`) != nil {
+
+	message := `{"clipboard":"start"}`
+	if _, ok := s.port.(clipboard.Inbox); ok {
+		message = `{"clipboard":"start","sendOnly":true}`
+	}
+
+	if s.channel.SendText(message) != nil {
 		s.mirror = nil
 
 		return

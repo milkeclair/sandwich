@@ -1,11 +1,17 @@
 package mobile
 
-import "image"
+import (
+	"encoding/base64"
+	"image"
+)
+
+type coordinates struct{ X, Y, Delta int }
 
 type Gesture struct {
-	Kind        string
-	X, Y, Delta int
-	Key         *Stroke
+	Kind string
+	coordinates
+	Text string `json:",omitempty"`
+	Key  *Stroke
 }
 
 type Pointer struct {
@@ -55,6 +61,11 @@ func (p *Pointer) Wheel(delta int) bool {
 	}
 
 	return p.push(Gesture{Kind: wheelKind, X: p.position.X, Y: p.position.Y, Delta: delta})
+}
+
+// Paste はタップと同じ順序で届ける。JNI を通るため絵文字も ASCII に変換する。
+func (p *Pointer) Paste(value string) bool {
+	return p.push(Gesture{Kind: "clipboard", Text: base64.StdEncoding.EncodeToString([]byte(value))})
 }
 
 func (p *Pointer) Key(stroke *Stroke) bool {

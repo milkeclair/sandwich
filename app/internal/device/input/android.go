@@ -39,6 +39,13 @@ func Poll(busy bool) string {
 	return string(raw)
 }
 
+func Paste(value string) bool {
+	queue.Lock()
+	defer queue.Unlock()
+
+	return !queue.last.IsZero() && queue.pointer.Paste(value)
+}
+
 func Halt() {
 	queue.Lock()
 	defer queue.Unlock()
