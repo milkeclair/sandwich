@@ -3,16 +3,22 @@ import type { Connection } from "../sessionState";
 import { movement } from "./movement";
 import { viewerFocused } from "./viewerFocused";
 
-type MacOptions = Pick<Services, "video" | "transmit" | "macCursor"> & {
+type LockOptions = Pick<Services, "video" | "transmit" | "bridge"> & {
 	changed: () => void;
 	failed: () => void;
 };
 
-export function macLock(
+export function nativeLock(
 	connection: Pick<Connection, "current">,
-	{ video, transmit, macCursor, changed, failed }: MacOptions,
+	{ video, transmit, bridge, changed, failed }: LockOptions,
 ) {
 	bindMotion(connection, { video, transmit });
+
+	if (window.sandwichAndroid) {
+		bindMouse(connection, { video, transmit });
+		bridge.postMessage("sandwich:mouse");
+	}
+
 	const lock = { pending: false };
 
 	function release() {
@@ -21,7 +27,7 @@ export function macLock(
 		}
 
 		lock.pending = false;
-		macCursor?.postMessage("sandwich:unlock");
+		bridge.postMessage("sandwich:unlock");
 
 		if (video.hasAttribute("data-locked")) {
 			video.removeAttribute("data-locked");
@@ -34,7 +40,7 @@ export function macLock(
 			status === "locked" &&
 			(!lock.pending || !viewerFocused(connection, video))
 		) {
-			macCursor?.postMessage("sandwich:unlock");
+			bridge.postMessage("sandwich:unlock");
 
 			return;
 		}
@@ -59,14 +65,14 @@ export function macLock(
 		release,
 		start() {
 			lock.pending = true;
-			macCursor?.postMessage("sandwich:lock");
+			bridge.postMessage("sandwich:lock");
 		},
 	};
 }
 
 function bindMotion(
 	connection: Pick<Connection, "current">,
-	{ video, transmit }: Pick<MacOptions, "video" | "transmit">,
+	{ video, transmit }: Pick<LockOptions, "video" | "transmit">,
 ) {
 	const move = movement(connection, { video, transmit });
 	window.sandwichMotion = (movementX, movementY) => {
@@ -84,5 +90,35 @@ function bindMotion(
 				clientY: 0,
 			});
 		}
+	};
+}
+
+function bindMouse(
+	connection: Pick<Connection, "current">,
+	{ video, transmit }: Pick<LockOptions, "video" | "transmit">,
+) {
+	function active() {
+		return (
+			video.hasAttribute("data-locked") &&
+			video.hasAttribute("data-mouse") &&
+			viewerFocused(connection, video)
+		);
+	}
+	window.sandwichMouse = (connected) => {
+		video.toggleAttribute("data-mouse", connected);
+		video.dispatchEvent(new Event("inputchange"));
+	};
+	window.sandwichButton = (code, down) => {
+		if (active()) {
+			transmit("button", { relative: true, code, down });
+		}
+	};
+	window.sandwichWheel = (delta) => {
+		if (!active() || !Number.isFinite(delta) || !delta) {
+			return;
+		}
+
+		const step = 120;
+		video.dispatchEvent(new WheelEvent("wheel", { deltaY: -delta * step }));
 	};
 }

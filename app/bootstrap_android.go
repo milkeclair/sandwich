@@ -83,6 +83,27 @@ func Java_com_wails_app_WailsBridge_configure(env *C.JNIEnv, cls C.jclass, url, 
 	return 1
 }
 
+//export Java_com_wails_app_WailsBridge_viewing
+func Java_com_wails_app_WailsBridge_viewing(env *C.JNIEnv, cls C.jclass, id C.jstring) C.jboolean {
+	local := C.chars(env, id)
+	if local == nil {
+		return 0
+	}
+	defer C.release(env, id, local)
+
+	state := mobile.Load()
+	if state == nil {
+		return 0
+	}
+	state.lock.Lock()
+	defer state.lock.Unlock()
+
+	if state.host.Devices != nil && state.host.Devices.Viewing(C.GoString(local)) {
+		return 1
+	}
+	return 0
+}
+
 //export Java_com_wails_app_WailsBridge_download
 func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C.jstring) C.jboolean {
 	path := C.chars(env, file)

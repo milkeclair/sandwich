@@ -101,7 +101,9 @@ export function App() {
 					<h2>遠隔操作の要求</h2>
 					<p id="identity"></p>
 					<small>
-						許可すると相手は全モニターを操作でき、再生音が共有されます。対応PC間では新しくコピーしたテキストも双方向に共有されます。
+						許可すると相手は全モニターを操作でき、再生音が共有されます。
+						{!window.sandwichAndroid &&
+							"PCの共有中は新しくコピーしたテキストも同期します。"}
 					</small>
 				</div>
 				<button type="button" id="reject" className={styles.stop}>
