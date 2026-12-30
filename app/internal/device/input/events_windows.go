@@ -20,6 +20,10 @@ func (k *keyboard) apply(event Event) bool {
 
 		return true
 	case keyEvent:
+		if open, ok := imeRequest(event.Code); ok {
+			return !event.Down || setIME(event.Monitor, open) || k.safe()
+		}
+
 		return k.stroke(event.Code, event.Down) || k.safe()
 	case buttonEvent:
 		return k.click(event.Code, event.Down) || k.safe()
