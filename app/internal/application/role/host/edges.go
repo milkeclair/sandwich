@@ -31,6 +31,7 @@ func (s selection) edges() []edge {
 		}
 
 		next := display.Placement()
+
 		side := adjacent(current, next)
 		if side == "" {
 			continue

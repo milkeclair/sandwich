@@ -95,3 +95,12 @@ it("カーソル同期中にドラッグしても予測位置を移動量とし�
 		},
 	]);
 });
+
+it("マウス固定直後も高精度スクロールを失わない", async () => {
+	const { current, video, events } = await capture();
+	Object.assign(current, { fineWheel: true });
+	fireEvent.wheel(video, { deltaY: 2 });
+	expect(events.map((raw) => JSON.parse(raw))).toEqual([
+		{ kind: "wheel", generation: 2, relative: true, y: -2, code: "pixel" },
+	]);
+});

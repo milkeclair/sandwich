@@ -316,7 +316,7 @@ Exec="/home/user/Applications/sandwich" --on-login
 
 ### Android
 
-Mac または Linux x64 で CMake、Perl、pkg-config、shasum、JDK 21、Android SDK（API 36、Build-Tools 36.0.0、NDK）を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
+Mac または Linux x64 で CMake、Perl、pkg-config、shasum、JDK 21、Android SDK（最低 API 34、コンパイルとターゲットは API 36、Build-Tools 36.0.0、NDK）を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
 
 ```sh
 cd app

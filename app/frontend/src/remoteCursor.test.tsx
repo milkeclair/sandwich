@@ -111,3 +111,11 @@ it("映像の拡大を解除するとスクロール範囲も戻る", () => {
 	fireEvent.change(zoom, { target: { value: "100" } });
 	expect(video.parentElement?.hasAttribute("data-scroll")).toBe(false);
 });
+
+it("相手の位置を受け取ったらタッチ用の矢印を重ねない", () => {
+	const { session, video } = cursorView();
+	const local = query("#touchCursor");
+	local.hidden = false;
+	remoteCursor(session, { video, packet });
+	expect(local.hidden).toBe(true);
+});
