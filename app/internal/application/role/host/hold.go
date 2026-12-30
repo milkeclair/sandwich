@@ -35,7 +35,7 @@ func (f *output) suspended(cmd command, target controls) bool {
 
 func (f *output) pause(target controls) {
 	f.paused.Store(true)
-	target.apply(input.Event{Kind: resetInput})
+	target.apply(input.Event{Kind: input.SuspendEvent})
 	f.cursor.stop()
 	f.text.mirror = nil
 	f.video.preview.discard()

@@ -27,7 +27,11 @@ func (g *Gate) ordered(event Event) bool {
 
 func (g *Gate) applyQueued(item queuedInput, receivedSeq int) bool {
 	if item.route != g.route {
-		return true
+		switch item.event.Kind {
+		case aliveEvent, "reset", focusEvent, SuspendEvent:
+		default:
+			return true
+		}
 	}
 
 	// 順番待ちの入力は受信時と異なる画面で実行される可能性がある。
@@ -61,33 +65,57 @@ func (g *Gate) process(msg Event, target *managerTarget) bool {
 		g.relay(msg, nil)
 
 		return true
-	case "reset":
+	case SuspendEvent:
 		g.disarmAdministrative()
 		g.driver.release()
 
 		return true
-	case "focus":
-		if msg.Monitor != 0 && g.driver.foreground() != msg.Monitor {
-			g.disarmAdministrative()
-
-			return g.driver.apply(msg)
-		}
+	case "reset":
+		g.releaseInput()
 
 		return true
-	case keyEvent:
-		return g.applyKey(msg, target)
-	case moveEvent, buttonEvent, wheelEvent:
-		return g.relay(msg, target) || g.driver.apply(msg)
+	case focusEvent:
+		return g.changeFocus(msg)
+	case keyEvent, moveEvent, buttonEvent, wheelEvent:
+		return g.applyInput(msg, target)
 	}
 
 	return false
 }
 
-func (g *Gate) applyKey(msg Event, target *managerTarget) bool {
+func (g *Gate) releaseInput() {
+	g.driver.release()
+
+	if g.admin != nil {
+		g.admin.routed = false
+		g.route++
+	}
+}
+
+func (g *Gate) changeFocus(msg Event) bool {
+	if msg.Monitor == 0 {
+		return true
+	}
+
+	if g.admin != nil {
+		g.releaseInput()
+		g.admin.monitor = msg.Monitor
+	}
+
+	return g.driver.foreground() == msg.Monitor || g.driver.apply(msg)
+}
+
+func (g *Gate) applyInput(msg Event, target *managerTarget) bool {
+	if g.admin != nil && g.admin.monitor != 0 &&
+		(msg.Monitor != g.admin.monitor || g.driver.foreground() != g.admin.monitor) {
+		g.releaseInput()
+
+		return true
+	}
+
 	// OSがフォーカス移動を拒否した場合も、前の画面への入力を防ぐ。
-	if msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
-		g.disarmAdministrative()
-		g.driver.release()
+	if msg.Kind == keyEvent && msg.Down && (msg.Monitor == 0 || g.driver.foreground() != msg.Monitor) {
+		g.releaseInput()
 
 		return true
 	}
