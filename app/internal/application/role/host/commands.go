@@ -3,6 +3,7 @@ package host
 import "github.com/milkeclair/sandwich/app/internal/device/signininput"
 
 const (
+	aliveInput  = "alive"
 	allowInput  = "allow"
 	shownInput  = "shown"
 	moveInput   = "move"

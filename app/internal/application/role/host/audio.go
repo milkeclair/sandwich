@@ -44,7 +44,7 @@ func attachAudio(conn *webrtc.PeerConnection) *webrtc.TrackLocalStaticSample {
 	return track
 }
 
-func shareAudio(parent context.Context, track *webrtc.TrackLocalStaticSample) func() {
+func (s *suspension) shareAudio(parent context.Context, track *webrtc.TrackLocalStaticSample) func() {
 	if track == nil {
 		return func() {}
 	}
@@ -61,7 +61,7 @@ func shareAudio(parent context.Context, track *webrtc.TrackLocalStaticSample) fu
 
 		defer enc.Close()
 		audio.Stream(ctx, func(packet audio.Packet) {
-			if ctx.Err() != nil {
+			if ctx.Err() != nil || s.paused.Load() {
 				return
 			}
 
