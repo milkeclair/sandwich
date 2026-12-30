@@ -15,7 +15,7 @@ import android.view.WindowManager;
 import java.nio.ByteBuffer;
 
 public final class Share extends Service {
-    private static native boolean prepare(int w, int h);
+    private static native boolean prepare(int w, int h, boolean keyboard);
     private static native boolean started();
     private static native int size();
     private static native boolean frame(ByteBuffer data, int stride, int width, int height);
@@ -91,7 +91,7 @@ public final class Share extends Service {
                 }
             },main);
             density = metrics.densityDpi;
-            if (!prepare(width, height) || onReady == null) { finish(); return START_NOT_STICKY; }
+            if (!prepare(width, height, Gestures.keyboard()) || onReady == null) { finish(); return START_NOT_STICKY; }
             onReady.run();
             tick();
         } catch (Exception e) { finish(); }

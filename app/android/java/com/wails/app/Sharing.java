@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -121,9 +120,7 @@ final class Sharing {
     private void screen() {
         request = SCREEN;
         MediaProjectionManager manager = activity.getSystemService(MediaProjectionManager.class);
-        Intent consent = Build.VERSION.SDK_INT >= 34
-            ? manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-            : manager.createScreenCaptureIntent();
+        Intent consent = manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay());
         activity.startActivityForResult(consent, SCREEN);
     }
 

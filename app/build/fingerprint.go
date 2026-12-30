@@ -75,7 +75,7 @@ func (list *inputs) toolchain(target string) error {
 			return err
 		}
 
-		return list.file(filepath.Join(os.Getenv("ANDROID_BIN"), "aarch64-linux-android29-clang"))
+		return list.file(filepath.Join(os.Getenv("ANDROID_BIN"), "aarch64-linux-android36-clang"))
 	case "windows":
 		return list.commands([]string{"pacman", "-Q"}, []string{"gcc", versionFlag})
 	case macOS:

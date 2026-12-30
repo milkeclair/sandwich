@@ -109,7 +109,8 @@ func Java_com_wails_app_WailsBridge_download(env *C.JNIEnv, cls C.jclass, file C
 }
 
 //export Java_com_wails_app_Share_prepare
-func Java_com_wails_app_Share_prepare(env *C.JNIEnv, cls C.jclass, w, h C.jint) C.jboolean {
+func Java_com_wails_app_Share_prepare(env *C.JNIEnv, cls C.jclass, w, h C.jint, keyboard C.jboolean) C.jboolean {
+	input.TouchOnly.Store(keyboard == 0)
 	if platform.Projection.Prepare(int(w), int(h)) {
 		return 1
 	}

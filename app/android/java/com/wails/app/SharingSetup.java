@@ -8,7 +8,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Icon;
-import android.os.Build;
 import android.provider.Settings;
 import android.widget.Toast;
 import java.util.ArrayList;
@@ -19,7 +18,7 @@ final class SharingSetup {
 
     static boolean ask(Activity activity, int request) {
         ArrayList<String> missing = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 33) add(activity, missing, Manifest.permission.POST_NOTIFICATIONS);
+        add(activity, missing, Manifest.permission.POST_NOTIFICATIONS);
         add(activity, missing, Manifest.permission.RECORD_AUDIO);
         if (missing.isEmpty()) return false;
         activity.requestPermissions(missing.toArray(new String[0]), request);
@@ -45,10 +44,6 @@ final class SharingSetup {
     }
 
     private static void tile(Activity activity) {
-        if (Build.VERSION.SDK_INT < 33) {
-            message(activity, "クイック設定の編集から sandwich を追加してください。");
-            return;
-        }
         activity.getSystemService(StatusBarManager.class).requestAddTileService(
             new ComponentName(activity, SharingTile.class), "sandwich",
             Icon.createWithResource(activity, android.R.drawable.ic_menu_view),

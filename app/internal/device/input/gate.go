@@ -3,6 +3,7 @@ package input
 import (
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -14,6 +15,9 @@ const (
 	moveEvent   = "move"
 	wheelEvent  = "wheel"
 )
+
+// TouchOnly は Android が入力接続を提供できない場合だけ有効になる。
+var TouchOnly atomic.Bool
 
 type order struct {
 	ID  string

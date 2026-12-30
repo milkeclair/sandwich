@@ -66,3 +66,23 @@ func TestResetDrag(t *testing.T) {
 		t.Fatal("停止後にも移動を送信")
 	}
 }
+
+func TestLongPress(t *testing.T) {
+	var pointer Pointer
+	pointer.Hold(image.Pt(20, 40))
+
+	if item, _ := pointer.Next(); item != (Gesture{Kind: "hold", X: 20, Y: 40}) {
+		t.Fatal(item)
+	}
+}
+
+func TestHoldDuringDrag(t *testing.T) {
+	var pointer Pointer
+	pointer.Button(image.Pt(5, 10), pressed)
+	pointer.Next()
+	pointer.Hold(image.Pt(20, 40))
+
+	if item, ok := pointer.Next(); ok {
+		t.Fatal(item)
+	}
+}

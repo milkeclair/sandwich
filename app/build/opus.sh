@@ -8,7 +8,7 @@ case "$target" in
     android)
         arch=arm64
         bin=${ANDROID_BIN:?android/build.sh から実行してください}
-        export CC="$bin/aarch64-linux-android29-clang" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib"
+        export CC="$bin/aarch64-linux-android36-clang" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib"
         set -- --host=aarch64-linux-android
         ;;
     darwin)

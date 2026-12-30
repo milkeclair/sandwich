@@ -39,6 +39,7 @@ public final class Gestures extends AccessibilityService {
     private int lastX, lastY;
     private boolean pending, stopping;
 
+    static boolean keyboard() { return service != null && service.getInputMethod() != null; }
     static boolean busy() { return service != null && service.pending; }
 
     static void release() {
@@ -64,15 +65,22 @@ public final class Gestures extends AccessibilityService {
                 return true;
             }
             if ("key".equals(kind)) {
-                if (android.os.Build.VERSION.SDK_INT >= 33)
-                    Keyboard.send(service, action.getJSONObject("Key"));
+                Keyboard.send(service, action.getJSONObject("Key"));
                 return true;
             }
             int x = action.getInt("X"), y = action.getInt("Y");
             if (x < 0 || x >= width || y < 0 || y >= height) return false;
             if ("wheel".equals(kind)) return service.scroll(x, y, action.getInt("Delta"), height);
+            if ("hold".equals(kind)) return service.hold(x, y);
             return service.touch(kind, x, y);
         } catch (Exception e) { return false; }
+    }
+
+    private boolean hold(int x, int y) {
+        if (previous != null) return true;
+        Path path = new Path();
+        path.moveTo(x, y);
+        return submit(path, x, y, false, android.view.ViewConfiguration.getLongPressTimeout() + 100);
     }
 
     private boolean touch(String kind, int x, int y) {
