@@ -86,3 +86,25 @@ func TestVerticalGap(t *testing.T) {
 		t.Fatal("上下の隙間を両側から渡れません")
 	}
 }
+
+func TestLocalScreens(t *testing.T) {
+	local := image.Rect(0, 0, 1920, 1080)
+
+	view := selection{Layout: capture.Layout{
+		{ID: 1, Bounds: local, Desktop: image.Rect(-1280, 0, 0, 720)},
+		{ID: 2, Bounds: local, Desktop: image.Rect(0, 0, 1920, 1080)},
+	}}
+	if got := view.edges(); len(got) != 1 || got[0].Side != "right" || got[0].Span != 720 {
+		t.Fatal(got)
+	}
+}
+
+func TestUnknownPlacement(t *testing.T) {
+	view := selection{Layout: capture.Layout{
+		{ID: 1, Bounds: image.Rect(0, 0, 100, 100), Desktop: image.Rect(-100, 0, 0, 100)},
+		{ID: 2, Bounds: image.Rect(0, 0, 100, 100)},
+	}}
+	if got := view.edges(); len(got) != 0 {
+		t.Fatal(got)
+	}
+}

@@ -4,8 +4,10 @@ import "image"
 
 // Display はOSの識別子とデスクトップ上の矩形を保持します。
 type Display struct {
-	ID     uint32
-	Bounds image.Rectangle
+	ID             uint32
+	Bounds         image.Rectangle
+	Desktop        image.Rectangle
+	EmbeddedCursor bool
 }
 
 // Layout は操作側の選択番号とモニターの対応を保持します。
@@ -28,4 +30,13 @@ func (l Layout) Point(index int, position image.Point) (image.Point, bool) {
 	}
 
 	return r.Min.Add(image.Pt((posX*(r.Dx()-1)+axisMax/2)/axisMax, (posY*(r.Dy()-1)+axisMax/2)/axisMax)), true
+}
+
+// Placement は画面間の移動に使う論理配置。入力は Bounds を基準にする。
+func (d Display) Placement() image.Rectangle {
+	if !d.Desktop.Empty() {
+		return d.Desktop
+	}
+
+	return d.Bounds
 }

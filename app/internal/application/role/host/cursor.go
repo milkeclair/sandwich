@@ -135,3 +135,7 @@ func (feed *cursorFeed) confirm(cmd command, view selection) {
 		feed.ack.Store(cmd.Motion)
 	}
 }
+
+func (view selection) embeddedCursor() bool {
+	return view.Index >= 0 && view.Index < len(view.Layout) && view.Layout[view.Index].EmbeddedCursor
+}
