@@ -162,7 +162,8 @@ type ConsentHeader = {
 	[consentKey]?: string;
 	consentFrame?: number;
 };
-type CursorHeader = {
+type InputHeader = {
+	keyPlatform?: string;
 	embeddedCursor?: boolean;
 	touchOnly?: boolean;
 	cursorSync?: boolean;
@@ -179,5 +180,5 @@ type StatusHeader = {
 	route?: { revision: number; kind: string };
 };
 export type Header = Readonly<
-	VideoHeader & Partial<Format & CursorHeader & StatusHeader & ConsentHeader>
+	VideoHeader & Partial<Format & InputHeader & StatusHeader & ConsentHeader>
 >;

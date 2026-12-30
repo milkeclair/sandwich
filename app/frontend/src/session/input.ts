@@ -104,7 +104,7 @@ export function bindInput(
 		return document.activeElement === video;
 	}
 	const controls = { video, stale, controlling, transmit };
-	bindKeys(connection, controls);
+	bindKeys(connection, { ...controls, platform });
 	bindPointer(connection, { ...controls, platform });
 
 	return transmit;

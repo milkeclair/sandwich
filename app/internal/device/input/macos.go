@@ -163,17 +163,6 @@ func (k *keyboard) release() {
 	clear(k.buttons)
 }
 
-func (k *keyboard) modifiers() C.CGEventFlags {
-	var flags C.CGEventFlags
-	if k.keys["ShiftLeft"] || k.keys["ShiftRight"] {
-		flags |= C.kCGEventFlagMaskShift
-	}
-	if k.keys["ControlLeft"] || k.keys["ControlRight"] {
-		flags |= C.kCGEventFlagMaskControl
-	}
-	return flags
-}
-
 func (k *keyboard) key(msg Event) bool {
 	if mark, ok := punctuation(msg.Code); ok {
 		event := C.CGEventCreateKeyboardEvent(0, 0, C.bool(msg.Down))

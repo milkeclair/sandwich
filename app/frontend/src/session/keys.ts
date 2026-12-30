@@ -3,6 +3,7 @@ import type { Controls, Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 
 type BindKeysOptions = {
+	platform: string;
 	video: HTMLCanvasElement;
 	stale: Controls["stale"];
 	controlling: Controls["controlling"];
@@ -41,23 +42,31 @@ function tap(code: string) {
 
 export function bindKeys(
 	connection: Pick<Connection, "current">,
-	{ video, stale, controlling, transmit }: BindKeysOptions,
+	{ video, stale, controlling, transmit, platform }: BindKeysOptions,
 ) {
 	video.onblur = () => transmit("reset");
 	window.addEventListener("blur", () => transmit("reset"));
 	document.addEventListener("keydown", keyboard);
 	document.addEventListener("keyup", keyboard);
-	function keyboard(event: KeyboardEvent) {
-		if (stale(event) || !document.hasFocus() || document.hidden) {
-			return;
-		}
+	function canSend(event: KeyboardEvent) {
+		return (
+			!stale(event) &&
+			document.hasFocus() &&
+			!document.hidden &&
+			!connection.current?.touchOnly &&
+			controlling(event)
+		);
+	}
 
-		if (connection.current?.touchOnly || !controlling(event)) {
+	function keyboard(event: KeyboardEvent) {
+		if (!canSend(event)) {
 			return;
 		}
 
 		event.preventDefault();
-		const code = keyCode(event);
+		const session = connection.current;
+		const target = session?.header?.keyPlatform;
+		const code = keyCode(event, { source: platform, target });
 
 		if (tap(code)) {
 			if (event.type === "keydown") {
@@ -67,14 +76,22 @@ export function bindKeys(
 			return;
 		}
 
-		if (
-			code &&
-			connection.current &&
-			accepted(connection.current, { event, code })
-		) {
-			transmit("key", { code, down: event.type === "keydown" });
+		if (!code || !session || !accepted(session, { event, code })) {
+			return;
 		}
+
+		if (platform === "darwin" && commandReleased(event)) {
+			releaseShortcut(session.keys, transmit);
+		}
+
+		transmit("key", { code, down: event.type === "keydown" });
 	}
+}
+
+function commandReleased(event: KeyboardEvent) {
+	return (
+		event.type === "keyup" && event.code.startsWith("Meta") && !event.metaKey
+	);
 }
 
 function press(transmit: Services["transmit"], code: string) {
@@ -84,4 +101,17 @@ function press(transmit: Services["transmit"], code: string) {
 
 	transmit("key", { code, down: true });
 	transmit("key", { code, down: false });
+}
+
+// macOSではCommandを押したまま文字を離すとWebKitにkeyupが届かないことがある。
+function releaseShortcut(
+	keys: Set<string> | undefined,
+	transmit: Services["transmit"],
+) {
+	for (const code of keys ?? []) {
+		if (!/^(Shift|Control|Alt|Meta)(Left|Right)$/.test(code)) {
+			keys?.delete(code);
+			transmit("key", { code, down: false });
+		}
+	}
 }

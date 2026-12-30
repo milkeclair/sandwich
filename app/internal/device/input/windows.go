@@ -60,6 +60,12 @@ func mouse(flags, delta uint32) bool {
 }
 
 func key(code uint16, down bool) bool {
+	stroke := keyPacket(code, down)
+
+	return inject(&stroke)
+}
+
+func keyPacket(code uint16, down bool) packet {
 	var flags uint32
 	if !down {
 		flags = 2
@@ -69,7 +75,30 @@ func key(code uint16, down bool) bool {
 		flags |= 1
 	}
 
-	return inject(&packet{kind: 1, fields: [4]uint32{uint32(code), flags}})
+	if scan, ok := modifierScans[code]; ok {
+		const scanCode = 8
+		const extended = 1
+
+		flags |= scanCode
+		if scan.extended {
+			flags |= extended
+		}
+
+		return packet{kind: 1, fields: [4]uint32{scan.value << 16, flags}}
+	}
+
+	return packet{kind: 1, fields: [4]uint32{uint32(code), flags}}
+}
+
+// 右Shiftは固有のスキャンコード、右Ctrlと右Altは拡張フラグで左右を区別する。
+var modifierScans = map[uint16]struct {
+	value    uint32
+	extended bool
+}{
+	windows.VK_LSHIFT: {0x2a, false}, windows.VK_RSHIFT: {0x36, false},
+	windows.VK_LCONTROL: {0x1d, false}, windows.VK_RCONTROL: {0x1d, true},
+	windows.VK_LMENU: {0x38, false}, windows.VK_RMENU: {0x38, true},
+	windows.VK_LWIN: {0x5b, true}, windows.VK_RWIN: {0x5c, true},
 }
 
 var special = map[string]uint16{
@@ -78,10 +107,14 @@ var special = map[string]uint16{
 	"Backspace":    windows.VK_BACK,
 	"Tab":          windows.VK_TAB,
 	"Enter":        windows.VK_RETURN,
-	"ShiftLeft":    windows.VK_SHIFT,
-	"ShiftRight":   windows.VK_SHIFT,
-	"ControlLeft":  windows.VK_CONTROL,
-	"ControlRight": windows.VK_CONTROL,
+	"ShiftLeft":    windows.VK_LSHIFT,
+	"ShiftRight":   windows.VK_RSHIFT,
+	"ControlLeft":  windows.VK_LCONTROL,
+	"ControlRight": windows.VK_RCONTROL,
+	"AltLeft":      windows.VK_LMENU,
+	"AltRight":     windows.VK_RMENU,
+	"MetaLeft":     windows.VK_LWIN,
+	"MetaRight":    windows.VK_RWIN,
 	"Escape":       windows.VK_ESCAPE,
 	"Space":        windows.VK_SPACE,
 	"PageUp":       windows.VK_PRIOR,
