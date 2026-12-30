@@ -1,4 +1,4 @@
-//go:build !windows || !cgo || !amd64
+//go:build (!windows && !android) || !cgo || (windows && !amd64)
 
 package host
 
