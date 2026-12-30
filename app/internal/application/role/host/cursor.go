@@ -137,5 +137,5 @@ func (feed *cursorFeed) confirm(cmd command, view selection) {
 }
 
 func (view selection) embeddedCursor() bool {
-	return view.Index >= 0 && view.Index < len(view.Layout) && view.Layout[view.Index].EmbeddedCursor
+	return view.Index >= 0 && view.Index < len(view.Layout) && view.Layout[view.Index].Portal.EmbeddedCursor
 }

@@ -77,7 +77,7 @@ func (m monitor) bounds() image.Rectangle {
 func (s *Session) place(positions map[string]image.Rectangle) {
 	for index, display := range s.layout {
 		if bounds := positions[s.outputs[display.ID]]; !bounds.Empty() {
-			s.layout[index].Desktop = bounds
+			s.layout[index].Portal.Desktop = bounds
 		}
 	}
 

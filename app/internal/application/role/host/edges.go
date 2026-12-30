@@ -26,7 +26,7 @@ func (s selection) edges() []edge {
 			continue
 		}
 
-		if active.Desktop.Empty() != display.Desktop.Empty() {
+		if active.Portal.Desktop.Empty() != display.Portal.Desktop.Empty() {
 			continue
 		}
 

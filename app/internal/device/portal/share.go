@@ -27,7 +27,7 @@ func (s *Session) share(ctx context.Context, source share) string {
 	}
 
 	for index := range s.layout {
-		s.layout[index].EmbeddedCursor = embedded
+		s.layout[index].Portal.EmbeddedCursor = embedded
 	}
 
 	if !source.selection.remember(ctx, granted) {
