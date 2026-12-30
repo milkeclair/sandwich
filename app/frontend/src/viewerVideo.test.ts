@@ -157,3 +157,36 @@ it("復号が始まった後の差分画像では再要求しない", () => {
 	expect(refresh).not.toHaveBeenCalled();
 	stream.reset();
 });
+
+it("AV1ではシーケンスヘッダーを含む映像から開始する", () => {
+	const { stream, draw } = player();
+	stream.header(
+		JSON.stringify({
+			video: 1,
+			screen: 0,
+			count: 1,
+			generation: 2,
+			codec: "AV1",
+		}),
+	);
+	stream.receive({ screen: 0, codec: "video/AV1", value: "CgIAATIBAQ==" });
+	vi.advanceTimersByTime(period);
+	expect(draw).toHaveBeenCalledOnce();
+	stream.reset();
+});
+
+it("AV1で先に差分が届いた場合は再送を要求する", () => {
+	const { stream, refresh } = player();
+	stream.header(
+		JSON.stringify({
+			video: 1,
+			screen: 0,
+			count: 1,
+			generation: 2,
+			codec: "AV1",
+		}),
+	);
+	stream.receive({ screen: 0, codec: "video/AV1", value: "MgEB" });
+	expect(refresh).toHaveBeenCalledWith(0);
+	stream.reset();
+});

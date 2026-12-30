@@ -1,3 +1,4 @@
+import { av1Config } from "./av1Config";
 import { identifier } from "./identifier";
 import { replies } from "./replies";
 import { statistics } from "./viewerStats";
@@ -60,20 +61,10 @@ function dispatch(
 
 export function linuxViewer(sdp: string, receiver: Receiver) {
 	const id = identifier();
-	function post(
-		kind: string,
-		{
-			value = "",
-			request,
-			screen,
-		}: { value?: string; request?: number; screen?: number } = {},
-	) {
-		if (channel.readyState !== "closed") {
-			receiver.post(
-				`sandwich:viewer:${JSON.stringify({ id, kind, value, request, screen })}`,
-			);
-		}
-	}
+	const post = sender(id, {
+		receiver,
+		closed: () => channel.readyState === "closed",
+	});
 	const channel: Channel = {
 		readyState: "connecting",
 		bufferedAmount: 0,
@@ -88,11 +79,12 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
 			painted: () => post("painted"),
 			failed: () =>
 				receiver.end(
-					"Linuxで映像を復号できません。GStreamerのvp9parseとvp9decを確認してください。",
+					"Linuxで映像を復号できません。GStreamerの映像デコーダーを確認してください。",
 				),
 		},
 		(screen) => post("refresh", { screen }),
 	);
+
 	const receive: NonNullable<typeof replies.viewerReply> = (msg) => {
 		if (msg.id !== id || channel.readyState === "closed") {
 			return;
@@ -105,7 +97,7 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
 		}
 	};
 	replies.viewerReply = receive;
-	post("offer", { value: sdp });
+	void negotiate(sdp, post);
 	function close() {
 		post("stop");
 		channel.readyState = "closed";
@@ -119,4 +111,52 @@ export function linuxViewer(sdp: string, receiver: Receiver) {
 	}
 
 	return { close, getStats: stats.getStats };
+}
+
+async function negotiate(
+	value: string,
+	post: (kind: string, options: { value: string; codec?: string }) => void,
+) {
+	if (
+		!/ av1\/90000/i.test(value) ||
+		typeof globalThis.VideoDecoder?.isConfigSupported !== "function"
+	) {
+		post("offer", { value });
+
+		return;
+	}
+
+	const support = await VideoDecoder.isConfigSupported(av1Config).catch(
+		() => undefined,
+	);
+	post("offer", { value, codec: support?.supported ? "video/AV1" : undefined });
+}
+
+function sender(
+	id: string,
+	{
+		receiver,
+		closed,
+	}: { receiver: Pick<Receiver, "post">; closed: () => boolean },
+) {
+	return function post(
+		kind: string,
+		{
+			value = "",
+			request,
+			codec,
+			screen,
+		}: {
+			value?: string;
+			request?: number;
+			screen?: number;
+			codec?: string;
+		} = {},
+	) {
+		if (!closed()) {
+			receiver.post(
+				`sandwich:viewer:${JSON.stringify({ id, kind, value, request, screen, codec })}`,
+			);
+		}
+	};
 }
