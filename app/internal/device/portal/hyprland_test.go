@@ -59,3 +59,26 @@ func TestNoEmbeddedCursor(t *testing.T) {
 		t.Fatal(opts)
 	}
 }
+
+func TestCursorOnlyForSelectedOutput(t *testing.T) {
+	selected := testOutput(10, "Virtual-1")
+	const embedded = false
+	const independent = true
+	selected.setCursor(embedded, independent)
+
+	if selected.layout[0].Portal.Cursor == nil || selected.layout[0].Portal.EmbeddedCursor {
+		t.Fatal("位置の独立取得と映像埋め込みを排他にできない")
+	}
+}
+
+func TestNoCursorWithoutGrant(t *testing.T) {
+	selected := testOutput(10, "Virtual-1")
+	selected.outputs = nil
+	const embedded = false
+	const independent = true
+	selected.setCursor(embedded, independent)
+
+	if selected.layout[0].Portal.Cursor != nil {
+		t.Fatal("出力名のない画面を独立取得した")
+	}
+}
