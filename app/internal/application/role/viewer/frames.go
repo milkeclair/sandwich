@@ -110,9 +110,13 @@ type arrival struct {
 	waiting bool
 }
 
-type assembler struct {
+type packetStream struct {
 	codec  string
 	counts *videoTrack
+}
+
+type assembler struct {
+	packetStream
 	starts arrivals
 	delivery
 	arrival
