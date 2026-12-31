@@ -23,6 +23,7 @@ interface History {
 }
 
 interface Source {
+	moves?: Record<string, number>;
 	refreshes?: number;
 	isWebCodecs?: boolean;
 	host?: unknown;
@@ -49,7 +50,10 @@ function reset(metrics: Metrics, history: History) {
 			track: metrics.source.track,
 			refreshes: metrics.source.refreshes ?? 0,
 			isWebCodecs: metrics.source.isWebCodecs,
-			host: hostSample(metrics.source.host),
+			host: Object.assign(
+				hostSample(metrics.source.host),
+				metrics.source.moves,
+			),
 		},
 		last: history.transport,
 		previous: history.video,
@@ -125,7 +129,7 @@ export function createMetrics(codec: string): Metrics {
 	const history: History = { start: performance.now() };
 
 	return {
-		source: {},
+		source: { moves: { moveSeen: 0, moveSent: 0, moveWindow: 0 } },
 		counters: counters(),
 		present(count) {
 			this.counters.received +=

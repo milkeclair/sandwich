@@ -9,6 +9,16 @@ const duration = 900_000;
 
 const fields = [
 	...hostFields,
+	"moveWindow",
+	"moveSeen",
+	"moveDragDrop",
+	"moveSent",
+	"moveStale",
+	"moveNoFocus",
+	"moveOutside",
+	"moveMerged",
+	"moveNoChannel",
+
 	"width",
 	"height",
 	"targetFps",

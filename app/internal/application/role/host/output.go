@@ -29,12 +29,17 @@ type delivery struct {
 	pending bool
 }
 
-type output struct {
-	delivery
-	size    resolution
-	sender  pacer
-	video   *video
+type tracking struct {
+	moves   moveReport
 	metrics *measurements
+}
+
+type output struct {
+	tracking
+	delivery
+	size   resolution
+	sender pacer
+	video  *video
 }
 
 type frameTarget struct {
@@ -175,6 +180,7 @@ func (f *output) sendVideo(ctx context.Context, target frameTarget, frame pictur
 
 func (f *output) report() map[string]int64 {
 	report := f.metrics.report(time.Now())
+	f.moves.write(report)
 	report["targetBps"] = int64(f.video.rate.bps)
 	report["estimatedBps"] = int64(f.video.rate.estimate.Target())
 

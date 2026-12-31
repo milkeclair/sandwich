@@ -11,6 +11,8 @@ import (
 // 拒否された操作を別の画面で再送せず、共有停止の条件だけを確認する。
 func (k *keyboard) apply(event Event) bool {
 	if event.Relative && !k.acceptRelative(event) {
+		k.moves.add(event.Kind, "moveFocusDrop")
+
 		return true
 	}
 
@@ -28,7 +30,7 @@ func (k *keyboard) apply(event Event) bool {
 	case buttonEvent:
 		return k.applyButton(event)
 	case moveEvent:
-		return moveMouse(image.Pt(event.X, event.Y), event.Relative) || k.safe()
+		return k.applyMove(event) || k.safe()
 	case wheelEvent:
 		if !event.validWheel() {
 			return false
@@ -124,4 +126,46 @@ func (k *keyboard) stroke(name string, down bool) bool {
 	k.keys[code] = down
 
 	return true
+}
+
+func (k *keyboard) observeMoves(counts motionCounts) { k.moves = counts }
+
+func (k *keyboard) applyMove(event Event) bool {
+	success := moveMouse(image.Pt(event.X, event.Y), event.Relative)
+	if k.moves == nil {
+		return success
+	}
+
+	if !success {
+		k.moves.add(event.Kind, "moveFailed")
+
+		return false
+	}
+
+	k.moves.add(event.Kind, "moveSucceeded")
+
+	if !event.Relative {
+		// API の成功と実際の移動は一致しないことがある。再送はしない。
+		point, ok := currentPointer()
+		k.moves.recordPosition(event, observation{point: point, valid: ok})
+	}
+
+	return true
+}
+
+type observation struct {
+	point physicalPoint
+	valid bool
+}
+
+func (counts motionCounts) recordPosition(event Event, observed observation) {
+	point, ok := observed.point, observed.valid
+	switch {
+	case !ok:
+		counts.add(event.Kind, "moveUnreadable")
+	case int(point.X) == event.X && int(point.Y) == event.Y:
+		counts.add(event.Kind, "moveMatched")
+	default:
+		counts.add(event.Kind, "moveMismatch")
+	}
 }

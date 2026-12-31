@@ -79,6 +79,7 @@ type Gate struct {
 }
 
 type inputRoute struct {
+	moves motionCounts
 	reply func(string)
 	admin *administrativeRelay
 	route uint64

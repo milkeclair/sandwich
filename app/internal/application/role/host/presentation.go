@@ -37,13 +37,14 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
 	frames := output{
+		moves: moveReport{gate: stream.desk.gate},
 		video: stream.video,
 		text:  sharingText{port: s.Clipboard, channel: stream.channel, notify: screen.notify},
 	}
 	defer frames.shareAudio(ctx, stream.sound)()
 	frames.sender.estimate = stream.video.rate.estimate.Target
 	defer frames.sender.stop()
-	defer frames.cursor.stop()
+	defer frames.stopTracking()
 	defer frames.video.preview.close()
 
 	target := controls{view: &view, screens: stream.desk.screens, apply: screen.apply}

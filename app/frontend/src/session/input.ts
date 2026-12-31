@@ -1,4 +1,5 @@
 import { cancelMove } from "../pointer/cancelMove";
+import { countMove } from "../pointer/countMove";
 import type { Services } from "../sessionActions";
 import type { Connection } from "../sessionState";
 
@@ -75,6 +76,10 @@ export function bindInput(
 			connection.current.role !== "viewer" ||
 			connection.current.channel?.readyState !== "open"
 		) {
+			if (kind === "move") {
+				countMove(connection.current, "moveNoChannel");
+			}
+
 			return;
 		}
 
@@ -89,6 +94,10 @@ export function bindInput(
 				...props,
 			}),
 		);
+
+		if (kind === "move") {
+			countMove(connection.current, "moveSent");
+		}
 	}
 
 	function controlling(event: Event | undefined) {

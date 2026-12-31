@@ -116,6 +116,8 @@ func (f *output) configure(cmd command, playback playback) {
 		}
 	} else if view.shown && cmd.Kind == "metrics" {
 		f.metrics = nil
+		f.moves.measure(cmd.Enabled)
+
 		if cmd.Enabled {
 			f.metrics = &measurements{start: time.Now()}
 		}

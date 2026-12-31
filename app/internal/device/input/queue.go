@@ -8,6 +8,8 @@ func (g *Gate) ordered(event Event) bool {
 		return false
 	}
 
+	g.moves.add(event.Kind, "moveGate")
+
 	g.queue[event.Seq] = queuedInput{event: event, route: g.route, target: g.administrativeTarget(event)}
 	for {
 		item, ok := g.queue[g.next]
@@ -30,6 +32,8 @@ func (g *Gate) applyQueued(item queuedInput, receivedSeq int) bool {
 		switch item.event.Kind {
 		case aliveEvent, "reset", focusEvent, SuspendEvent:
 		default:
+			g.moves.add(item.event.Kind, "moveRouteDrop")
+
 			return true
 		}
 	}
@@ -41,6 +45,7 @@ func (g *Gate) applyQueued(item queuedInput, receivedSeq int) bool {
 		}
 
 		if !sameManagerTarget(item.target, g.administrativeTarget(item.event)) {
+			g.moves.add(item.event.Kind, "moveTargetDrop")
 			g.driver.release()
 
 			return true
@@ -107,6 +112,7 @@ func (g *Gate) changeFocus(msg Event) bool {
 
 func (g *Gate) applyInput(msg Event, target *managerTarget) bool {
 	if g.admin != nil && g.admin.monitor != 0 && msg.Monitor != g.admin.monitor {
+		g.moves.add(msg.Kind, "moveMonitorDrop")
 		g.releaseInput()
 
 		return true
@@ -133,10 +139,13 @@ type focusPointer interface {
 func (g *Gate) applyFocusPointer(msg Event) bool {
 	pointer, ok := g.driver.(focusPointer)
 	if !ok || msg.Relative || (msg.Kind != moveEvent && msg.Kind != buttonEvent) {
+		g.moves.add(msg.Kind, "moveFocusDrop")
 		g.releaseInput()
 
 		return true
 	}
+
+	g.moves.add(msg.Kind, "moveFocusWait")
 
 	return pointer.applyFocusPointer(msg)
 }
