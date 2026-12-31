@@ -1,7 +1,6 @@
 package input
 
 import (
-	"encoding/json"
 	"io"
 	"math"
 	"time"
@@ -92,6 +91,7 @@ func (g *Gate) relay(event Event, target *managerTarget) bool {
 	}
 
 	if !g.admin.approved() {
+		g.moves.add(event.Kind, "moveRevoked")
 		g.disarmAdministrative()
 
 		return true
@@ -108,7 +108,10 @@ func (g *Gate) relay(event Event, target *managerTarget) bool {
 		}
 	}
 
+	g.moves.add(event.Kind, "moveRelay")
+
 	if !g.admin.forward(event, target) {
+		g.moves.add(event.Kind, "moveRelayFailed")
 		g.disarmAdministrative()
 	}
 
@@ -122,20 +125,6 @@ func (relay administrativeRelay) forward(event Event, target *managerTarget) boo
 	}
 
 	return action.valid() && relay.write(action)
-}
-
-func (relay administrativeRelay) write(action managerAction) bool {
-	const writeTimeout = 100 * time.Millisecond
-
-	raw, err := json.Marshal(action)
-	if err != nil || relay.channel.SetDeadline(time.Now().Add(writeTimeout)) != nil {
-		return false
-	}
-
-	frame := append(raw, '\n')
-	count, err := relay.channel.Write(frame)
-
-	return err == nil && count == len(frame)
 }
 
 func administrativeAction(event Event, target *managerTarget) (managerAction, bool) {

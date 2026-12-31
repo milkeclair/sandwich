@@ -80,6 +80,7 @@ func (g *Gate) close() {
 	g.driver.release()
 	g.active = ""
 	g.queue = nil
+	g.setMoves(nil)
 	g.reply = nil
 }
 

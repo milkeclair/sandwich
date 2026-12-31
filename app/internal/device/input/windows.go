@@ -20,6 +20,7 @@ var (
 )
 
 type keyboard struct {
+	moves   motionCounts
 	keys    map[uint16]bool
 	buttons map[uint32]bool
 }
