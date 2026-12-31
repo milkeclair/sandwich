@@ -106,7 +106,7 @@ func (f *output) control(cmd command, target controls) string {
 
 		return ""
 	default:
-		reason := target.dispatch(cmd)
+		reason := target.dispatch(cmd, &f.moves)
 		f.cursor.confirm(cmd, *target.view)
 
 		return reason
@@ -160,20 +160,17 @@ func (f *output) selectScreen(change screenChange, target controls) string {
 	f.size = resolution{limit: change.limit, fixed: change.fixed}
 	f.last = nil
 	f.metrics = nil
+	f.moves.stop()
 	f.video.reset()
 
 	return ""
 }
 
-func (target controls) dispatch(cmd command) string {
+func (target controls) dispatch(cmd command, moves *moveReport) string {
 	view, apply := target.view, target.apply
 	screens := view.Layout
 
-	if !view.shown || (cmd.Relative && !relativeMouse) {
-		return ""
-	}
-
-	event, ok := view.event(cmd)
+	event, ok := moves.resolve(cmd, *view)
 	if !ok {
 		return ""
 	}
@@ -184,6 +181,7 @@ func (target controls) dispatch(cmd command) string {
 	}
 
 	if event.Kind == buttonInput && event.Down && !event.Relative {
+		moves.count("moveBeforeClick")
 		apply(input.Event{Kind: moveInput, Monitor: event.Monitor, X: event.X, Y: event.Y})
 	}
 
