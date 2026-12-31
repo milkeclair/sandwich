@@ -10,7 +10,7 @@ type Callbacks struct {
 	Reply func(string)
 }
 
-// Receive は画面からの停止とAndroidのOS許可後の開始を受け付ける。
+// Receive は端末内の画面からの記録設定、停止、Androidの共有開始を受け付ける。
 func (s *Session) Receive(raw string, callbacks Callbacks) {
 	var msg message
 	if len(raw) > 55000 || json.Unmarshal([]byte(raw), &msg) != nil || len(msg.ID) != 36 {
@@ -19,6 +19,17 @@ func (s *Session) Receive(raw string, callbacks Callbacks) {
 
 	if msg.Kind == allowInput && callbacks.Start != nil {
 		s.Begin(msg.ID, callbacks)
+
+		return
+	}
+
+	if msg.Kind == "recordMoves" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+
+		if s.cancel != nil && msg.ID == s.id {
+			s.localMoves.Store(msg.Enabled)
+		}
 
 		return
 	}

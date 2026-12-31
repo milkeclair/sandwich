@@ -8,23 +8,51 @@ import (
 
 type moveReport struct {
 	gate   *input.Gate
+	local  localLog
+	remote map[string]int64
 	totals map[string]int64
 }
 
 func (m *moveReport) measure(enabled bool) {
+	if enabled {
+		m.start()
+		m.remote = m.snapshot()
+	} else {
+		m.remote = nil
+		m.release()
+	}
+}
+
+func (m *moveReport) start() {
+	if m.totals != nil {
+		return
+	}
+
+	m.totals = map[string]int64{"moveReceived": 0}
 	if m.gate != nil {
-		m.gate.MeasureMoves(enabled)
+		m.gate.MeasureMoves(true)
+	}
+}
+
+func (m *moveReport) release() {
+	if m.local.base != nil || m.remote != nil || m.totals == nil {
+		return
 	}
 
 	m.totals = nil
-	if enabled {
-		m.totals = map[string]int64{"moveReceived": 0}
+	if m.gate != nil {
+		m.gate.MeasureMoves(false)
 	}
 }
 
 func (m *moveReport) stop() {
-	const disabled = false
-	m.measure(disabled)
+	if m.local.base != nil && m.local.enabled() {
+		m.publish()
+	}
+
+	m.local.base = nil
+	m.remote = nil
+	m.release()
 }
 
 func (m *moveReport) count(field string) {
@@ -64,12 +92,32 @@ func (m *moveReport) resolve(cmd command, view selection) (input.Event, bool) {
 	return event, valid
 }
 
-func (m *moveReport) write(report map[string]int64) {
+func (m *moveReport) snapshot() map[string]int64 {
+	totals := maps.Clone(m.totals)
 	if m.gate != nil {
-		m.gate.ReportMoves(report)
+		m.gate.ReportMoves(totals)
 	}
 
-	maps.Copy(report, m.totals)
+	return totals
+}
+
+// 後から計測を始めた側へ、それ以前の移動件数を渡さない。
+func (m *moveReport) since(base map[string]int64) map[string]int64 {
+	totals := m.snapshot()
+	for name, value := range base {
+		totals[name] -= value
+		if totals[name] == 0 && name != "moveReceived" && name != "moveGate" {
+			delete(totals, name)
+		}
+	}
+
+	return totals
+}
+
+func (m *moveReport) write(report map[string]int64) {
+	if m.remote != nil {
+		maps.Copy(report, m.since(m.remote))
+	}
 }
 
 func (f *output) stopTracking() {

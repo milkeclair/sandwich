@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/milkeclair/sandwich/app/internal/application/consoleagent"
@@ -60,10 +61,14 @@ type lifetime struct {
 
 // Session は同時に1件だけ受け付けるホスト側の接続です。
 type Session struct {
+	localMoves atomic.Bool
 	hooks
 	lifetime
 }
-type message struct{ Kind, ID string }
+type message struct {
+	Kind, ID string
+	Enabled  bool
+}
 
 const (
 	leaseDuration  = session.LeaseDuration
@@ -92,6 +97,7 @@ func (s *Session) finish(cancel context.CancelFunc, result string) string {
 		s.lease = nil
 	}
 
+	s.localMoves.Store(false)
 	s.cancel = nil
 	// 仲介先の切断通知より先に共有が終わっても、通常終了として受付を再開させない。
 	if s.halt != "" {
