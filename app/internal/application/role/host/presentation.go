@@ -37,7 +37,7 @@ func (s *Session) show(ctx context.Context, stream streaming, screen showing) st
 	ticker := time.NewTicker(stream.video.interval)
 	defer ticker.Stop()
 	frames := output{
-		moves: moveReport{gate: stream.desk.gate},
+		moves: moveReport{gate: stream.desk.gate, local: localLog{enabled: s.localMoves.Load, notify: screen.notify}},
 		video: stream.video,
 		text:  sharingText{port: s.Clipboard, channel: stream.channel, notify: screen.notify},
 	}
@@ -69,6 +69,8 @@ func (frames *output) drawFrames(ctx context.Context, show presentation) string 
 		if reason := frames.awaitFrame(ctx, loop); reason != "" {
 			return reason
 		}
+
+		frames.moves.poll(time.Now())
 
 		if reason := frames.draw(ctx, frameTarget{channel: channel, view: *target.view, screens: target.screens}); reason != "" {
 			return reason
