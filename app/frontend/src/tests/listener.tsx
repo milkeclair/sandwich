@@ -51,11 +51,11 @@ function events(
 		event("message", JSON.stringify({ type: "ready", nonce: current.local }));
 	}
 	ready();
-	function native(kind: string) {
+	function native(kind: string, value?: string) {
 		if (platform === "android") {
-			window.sandwichReply?.({ id: current.session, kind });
+			window.sandwichReply?.({ id: current.session, kind, value });
 		} else {
-			event("host", JSON.stringify({ id: current.session, kind }));
+			event("host", JSON.stringify({ id: current.session, kind, value }));
 		}
 	}
 

@@ -83,6 +83,7 @@ function useExport(text: string) {
 
 	function clear() {
 		clearSamples();
+		delete journal.motion;
 		updateLog([]);
 		report("");
 	}
@@ -105,6 +106,7 @@ function useLog() {
 }
 
 export function Diagnostics({ className }: { className: string }) {
+	const motion = useSyncExternalStore(subscribe, () => journal.motion);
 	const available = useSyncExternalStore(observeSamples, hasSamples);
 
 	const { text, filter, search } = useLog();
@@ -120,6 +122,7 @@ export function Diagnostics({ className }: { className: string }) {
 						defaultChecked={journal.isEnabled}
 						onChange={(event) => {
 							journal.isEnabled = event.target.checked;
+							journal.recordMoves?.();
 						}}
 					/>
 					この起動中に記録
@@ -156,6 +159,7 @@ export function Diagnostics({ className }: { className: string }) {
 				</button>
 				<small aria-live="polite">{notice}</small>
 			</section>
+			{motion && <p>{motion}</p>}
 			<pre>{text}</pre>
 		</details>
 	);

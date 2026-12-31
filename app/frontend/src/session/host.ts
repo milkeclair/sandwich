@@ -1,9 +1,9 @@
 import type { Host, Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
 import type { Bridge } from "../sessionTypes";
+import { bindRecording } from "./bindRecording";
+import { bindReply } from "./bindReply";
 import { query } from "./query";
-import { showPartner } from "./showPartner";
-import { showSync } from "./showSync";
 import { statusText } from "./status";
 
 type BindConsentOptions = {
@@ -19,67 +19,6 @@ type BindHostOptions = {
 	finish: Services["finish"];
 	retry: Services["retry"];
 };
-
-function bindReply(
-	connection: Pick<Connection, "current">,
-	{
-		tray,
-		retry,
-		finish,
-		stop,
-	}: {
-		stop: string;
-		tray: Services["tray"];
-		retry: Services["retry"];
-		finish: Services["finish"];
-	},
-) {
-	window.sandwichReply = (reply) => {
-		const session = connection.current;
-
-		if (!session?.token || session.token !== reply.id) {
-			return;
-		}
-
-		switch (reply.kind) {
-			case "clipboard":
-				if (session.active) {
-					showSync("host");
-				}
-
-				break;
-			case "blocked":
-				session.blockReason = reply.value;
-				break;
-			case "sharing":
-			case "active": {
-				tray("sharing");
-				session.sharing = true;
-				session.active = reply.kind === "active";
-				showPartner(session);
-				const phase = session.active
-					? "遠隔操作中"
-					: "共有中・相手の画面表示を待っています";
-				statusText(`${phase} · ${stop}`);
-				query("#identity").textContent = "";
-				break;
-			}
-			case "viewer_revoked":
-				session.viewerRevoked?.();
-				break;
-			case "revoked":
-			case "expired":
-				session.halt?.(reply.kind);
-				break;
-			case "lost":
-				retry(session);
-				break;
-			case "end":
-				finish(reply.value ?? "");
-				break;
-		}
-	};
-}
 
 function bindConsent(
 	connection: Pick<Connection, "current">,
@@ -132,6 +71,7 @@ export function bindHost(
 		connection.platform === "windows" || connection.platform === "darwin"
 			? "F12 で切断"
 			: "「切断」で共有停止";
+	bindRecording(connection, bridge);
 	bindReply(connection, { tray, retry, finish, stop });
 
 	if (connection.platform === "linux") {
