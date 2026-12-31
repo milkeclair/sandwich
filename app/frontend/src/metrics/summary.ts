@@ -47,6 +47,28 @@ function decoder(value: number | undefined) {
 	return value === 1 ? "はい" : "いいえ";
 }
 
+function movement(sample: Record<string, number | undefined>) {
+	const counts = [
+		sample.moveWindow,
+		sample.moveSeen,
+		sample.moveSent,
+		sample.moveReceived,
+		sample.moveGate,
+	]
+		.map((value) => value ?? "—")
+		.join("/");
+	const matched = sample.moveMatched ?? 0;
+	const failed = sample.moveFailed ?? 0;
+	const checked =
+		matched + (sample.moveMismatch ?? 0) + (sample.moveUnreadable ?? 0);
+	const verdict =
+		checked || failed
+			? ` ｜ 位置一致 ${matched}/${checked}・移動失敗 ${failed}`
+			: "";
+
+	return `マウス累計 窓/映像/送信/受信/入力 ${counts}${verdict}`;
+}
+
 function pipeline(sample: Record<string, number | undefined>) {
 	const frames = [sample.framesReceived, sample.decoded, sample.drawn]
 		.map((count) => count ?? "—")
@@ -72,6 +94,7 @@ export function summary(
 		`操作側 ${codec}`,
 		format(sample.fps, " FPS"),
 		...pipeline(sample),
+		movement(sample),
 		`描画落ち ${format(sample.drawLossPct, "%")}`,
 		`RTT ${format(sample.rttMs, " ms")}`,
 		`受信 ${format(sample.rxKbps, " kbps")}`,

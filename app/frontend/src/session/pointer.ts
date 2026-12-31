@@ -1,10 +1,9 @@
 import { cancelMove } from "../pointer/cancelMove";
 import { locked } from "../pointer/locked";
-import { queueMove } from "../pointer/queueMove";
 import { relativeMode } from "../pointer/relativeMode";
-import { released } from "../pointer/released";
 import type { Controls, Services } from "../sessionActions";
 import type { Connection, Session } from "../sessionState";
+import { bindMotion } from "./bindMotion";
 import { bindWheel } from "./bindWheel";
 import { movement } from "./movement";
 
@@ -14,14 +13,6 @@ type ButtonOptions = {
 	controlling: Controls["controlling"];
 	move: (event: MouseEvent, mode?: { isWheel: boolean }) => boolean;
 	transmit: Services["transmit"];
-};
-
-type BindMotionOptions = {
-	video: HTMLCanvasElement;
-	stale: Controls["stale"];
-	controlling: Controls["controlling"];
-	move: (event: MouseEvent, mode?: { isWheel: boolean }) => boolean;
-	endDrag: (event: PointerEvent) => void;
 };
 
 type BindReleaseOptions = {
@@ -75,47 +66,6 @@ function release(
 			...target(video, connection.current),
 			code,
 			down: false,
-		});
-	};
-}
-
-function bindMotion(
-	connection: Pick<Connection, "current">,
-	{ video, stale, controlling, move, endDrag }: BindMotionOptions,
-) {
-	video.onpointermove = (event) => {
-		if (stale(event) || !controlling(event)) {
-			return;
-		}
-
-		const session = connection.current;
-
-		if (!session) {
-			return;
-		}
-
-		if (session.drag && session.drag.id !== event.pointerId) {
-			return;
-		}
-
-		if (released(session.drag, event)) {
-			return endDrag(event);
-		}
-
-		// 固定中はイベントごとに移動量が届くため、最後の1件だけに間引くと距離が変わる。
-		if (locked(video)) {
-			move(event);
-
-			return;
-		}
-
-		queueMove(session, {
-			event,
-			send(latest) {
-				if (connection.current === session && controlling()) {
-					move(latest);
-				}
-			},
 		});
 	};
 }

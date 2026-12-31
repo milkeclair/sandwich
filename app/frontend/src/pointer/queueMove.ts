@@ -1,7 +1,14 @@
+import type { Session } from "../sessionState";
+import { countMove } from "./countMove";
+
 export function queueMove(
-	session: { generation?: number; frame?: number; motion?: PointerEvent },
+	session: Pick<Session, "generation" | "frame" | "motion" | "metrics">,
 	{ event, send }: { event: PointerEvent; send: (point: PointerEvent) => void },
 ) {
+	if (session.motion) {
+		countMove(session, "moveMerged");
+	}
+
 	session.motion = event;
 
 	if (session.frame !== undefined) {

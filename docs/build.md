@@ -328,6 +328,15 @@ bash android/build.sh
 
 出力先は `app/android/out/app/build/outputs/apk/` です。試験用は `debug/app-debug.apk`、自動更新用は `release/app-release-unsigned.apk` を署名して使います。
 
+## マウス移動の切り分け
+
+共有中に「性能」を開くか、診断ログを有効にしてから試します。移動の件数は計測開始からの累計で、モニター切り替えでリセットされます。座標や入力内容は記録しません。
+
+- `moveWindow` と `moveSeen` はウィンドウ全体と共有映像での検出数です。`moveMerged` は描画待ちにまとめた回数です。
+- `moveSent`、`moveReceived`、`moveGate` は送信、ホスト受信、入力処理への到着です。クリック直前にホストで追加する移動は `moveBeforeClick` にも計上します。
+- `moveGenerationDrop` は切り替え前の指示、`moveMonitorDrop` は操作対象の不一致です。`moveRelay` は管理操作への中継回数です。
+- Windows 通常入力の `moveSucceeded` と `moveFailed` は API の成否です。絶対移動の成功直後に位置を読み、`moveMatched`、`moveMismatch`、`moveUnreadable` で一致、不一致、取得失敗を区別します。後から位置が戻ったかは判定できません。
+
 ## GitHub Actions
 
 PR は検査のみです。手動の `desktop`、`Android`、`Windows codec` は動作確認用です。外部 Action を変更したら `gh actions-lock` で固定先を更新し、差分を確認します。
